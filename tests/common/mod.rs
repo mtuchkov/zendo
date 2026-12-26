@@ -121,7 +121,7 @@ pub fn measured_app(root: &Path) -> App {
         config(root),
         core_app::Machine {
             measured: true,
-            ..runtime::platform::machine()
+            ..runtime::terminal::machine()
         },
     )
     .unwrap()

@@ -90,6 +90,24 @@ impl<H> Screen<H> {
     }
 }
 
+/// The writer of the frames takes over the terminal, and the bytes of the loop go to it; the
+/// frames that it wrote come back through the receiver (FRAME-1, FRAME-6).
+pub(super) fn open_screen<B, H>(
+    (term, out, hold): (
+        ratatui::Terminal<B>,
+        impl Write + Send + 'static,
+        frames::Hold,
+    ),
+) -> Screen<H>
+where
+    B: Backend + Send + 'static,
+    B::Error: 'static,
+{
+    let screen = Screen::new(term, out, hold);
+    super::effects::send_to(screen.bytes());
+    screen
+}
+
 /// One frame. The loop keeps its cells: the text of a mouse selection is read from them.
 pub(super) fn draw<P: Program>(
     screen: &mut Screen<P::Hits>,

@@ -13,8 +13,8 @@ use crate::core::shared::tree::{Scan, Want};
 use crate::core::shared::{Latest, library_io, tree_io};
 use crate::core::shared::{backup_io, writes_io};
 use crate::keys::{KeySeq, Pane};
+use crate::runtime::platform::event_loop::Effect;
 use crate::runtime::platform::sources::Asked;
-use crate::runtime::platform::terminal::Effect;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 

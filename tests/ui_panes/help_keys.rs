@@ -10,7 +10,7 @@ use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::core::agent;
 use zendo::keys::Pane;
 use zendo::runtime::Driver;
-use zendo::runtime::platform;
+use zendo::runtime::terminal;
 use zendo::setup::doctor;
 
 // PANES-16, PANES-26: f1 shows the keys of the pane in focus or of the mode, and the status bar always names it.
@@ -111,7 +111,7 @@ fn the_help_shows_groups_the_keymap_file_and_the_version() {
     );
     let machine = Machine {
         version: doctor::help_version(),
-        ..platform::machine()
+        ..terminal::machine()
     };
     let mut a = Driver::on_machine(config(&root), machine).unwrap();
     key(&mut a, KeyCode::F(1));

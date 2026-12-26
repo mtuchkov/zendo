@@ -12,7 +12,7 @@ enum Part {
 }
 
 /// The order of the parts and the char between them, from the locale of the system, which the
-/// runtime reads (`runtime::platform::system_dates`).
+/// runtime reads (`runtime::terminal::system_dates`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DateFormat {
     order: [Part; 3],

@@ -21,7 +21,7 @@
 //! cycles then count there.
 //!
 //! A build with debug checks is slower than the program, so a debug build skips the runs:
-//! `cargo test --release --lib -- runtime::platform::terminal::perf --nocapture --test-threads=1`
+//! `cargo test --release --lib -- runtime::terminal::perf --nocapture --test-threads=1`
 //! runs them and prints the numbers of each step; `.githooks/perf-compare.sh` compares two
 //! revisions.
 use super::start::begin_with;
@@ -135,9 +135,9 @@ fn app_at(root: &Path, offline: bool) -> (Engine, Vec<app::Cmd>) {
     let (mut app, first) = new::init(
         config,
         &config::settings_of(&user, &locks),
-        runtime::platform::machine(),
+        runtime::terminal::machine(),
         clock::now(),
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         false,
     );
     let sized = step::update(
@@ -384,7 +384,7 @@ fn runs_asked(value: Option<&str>) -> Option<usize> {
 async fn best_of_three<F: Future<Output = Vec<Numbers>>>(test: &str, mut run: impl FnMut() -> F) {
     if cfg!(debug_assertions) {
         eprintln!(
-            "{test}: skipped in a debug build; run it with `cargo test --release --lib -- runtime::platform::terminal::perf --nocapture --test-threads=1`"
+            "{test}: skipped in a debug build; run it with `cargo test --release --lib -- runtime::terminal::perf --nocapture --test-threads=1`"
         );
         return;
     }

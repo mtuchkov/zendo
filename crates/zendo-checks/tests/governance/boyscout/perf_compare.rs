@@ -640,3 +640,85 @@ fn a_revision_before_the_crate_gets_the_crate_test_of_perf_test_from() {
         "the copy keeps the folders of its revision"
     );
 }
+
+/// The perf test of the checkout `dir` beside the binding at the root of the runtime (plan of the
+/// platform crate, commit 13): the files of `runtime_crate`, in `crates/zendo-runtime/src/runtime`,
+/// and the loop of the platform in `event_loop.rs`.
+fn runtime_root(dir: &Path) {
+    runtime_crate(dir);
+    let (from, to) = (
+        "crates/zendo-runtime/src/runtime/platform",
+        "crates/zendo-runtime/src/runtime",
+    );
+    for file in [
+        "terminal.rs",
+        "terminal_tests.rs",
+        "terminal_perf_tests.rs",
+        "terminal_perf_data_tests.rs",
+    ] {
+        let text = read(dir, &format!("{from}/{file}"));
+        write(dir, &format!("{to}/{file}"), &text);
+        fs::remove_file(dir.join(format!("{from}/{file}"))).unwrap();
+    }
+    write(dir, &format!("{from}/event_loop.rs"), "// the loop\n");
+}
+
+/// After the move of the binding to the root of the runtime a revision keeps the perf test of
+/// that root.
+#[test]
+fn a_revision_with_the_perf_test_at_the_root_of_the_runtime_keeps_its_own() {
+    let dir = folder("root-own");
+    repo(&dir);
+    runtime_root(&dir);
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "the binding at the root"]);
+    let out = copy(&dir, "HEAD");
+    let copied = dir.join("copy");
+    assert!(
+        !stderr(&out).contains("has no perf test"),
+        "{}",
+        stderr(&out)
+    );
+    assert_eq!(
+        read(
+            &copied,
+            "crates/zendo-runtime/src/runtime/terminal_perf_tests.rs"
+        ),
+        "// the perf test in the platform\n"
+    );
+}
+
+/// A revision with the perf test in the platform of the crate, without the perf test, gets the
+/// test of a checkout whose test lives at the root of the runtime, in the platform of its crate.
+#[test]
+fn a_revision_with_the_platform_in_the_crate_gets_the_test_of_the_root() {
+    let dir = folder("root-overlay");
+    repo(&dir);
+    runtime_crate(&dir);
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "the crate of the runtime"]);
+    let platform = "crates/zendo-runtime/src/runtime/platform";
+    git(
+        &dir,
+        &["rm", "-q", &format!("{platform}/terminal_perf*_tests.rs")],
+    );
+    git(&dir, &["commit", "-q", "-m", "no perf test"]);
+    let old = git(&dir, &["rev-parse", "HEAD"]);
+    git(&dir, &["checkout", "-q", "HEAD~1"]);
+    runtime_root(&dir);
+    let out = copy(&dir, &old);
+    let copied = dir.join("copy");
+    assert!(
+        stderr(&out).contains("has no perf test; it gets the test of this checkout"),
+        "{}",
+        stderr(&out)
+    );
+    assert_eq!(
+        read(&copied, &format!("{platform}/terminal_perf_tests.rs")),
+        "// the perf test in the platform\n"
+    );
+    assert!(
+        read(&copied, &format!("{platform}/terminal.rs")).contains("mod perf;"),
+        "the copy should declare the perf test"
+    );
+}

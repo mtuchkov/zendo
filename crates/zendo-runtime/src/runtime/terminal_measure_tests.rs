@@ -2,12 +2,12 @@
 //! real loop, the real executor and disk, a test terminal, a budget of zero so that each cycle and
 //! each `update` is a record with its time (BUDGET-2). Run by hand, one file a process:
 //! `ZENDO_MEASURE_FILE=<file> cargo test --release --lib -- --ignored --exact
-//! runtime::platform::terminal::measure::measure_large_document --nocapture`. The measurement
+//! runtime::terminal::measure::measure_large_document --nocapture`. The measurement
 //! copies the file into a folder of its own, the root of the app, with `.git`, a config with
 //! `music = false` and the telemetry folder, and removes that folder at its end: the folder of the
 //! given file and the file stay as they are (A6W-181).
 use super::start::begin_with;
-use super::{Duration, Executor, Input, Instant, Msg, Result, Start, clock, mpsc, run_on};
+use super::{Executor, Input, Msg, Result, Start, mpsc, run_on};
 use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{Focus, new, step};
@@ -17,6 +17,7 @@ use crate::core::shared::FileRequest;
 use crate::runtime::Engine;
 use crate::runtime::perform::Context;
 use crate::runtime::platform::budget::Budget;
+use crate::runtime::platform::clock;
 use crate::runtime::platform::frames::Hold;
 use crate::runtime::platform::syntax_load;
 use crate::setup::config::{self, layers};
@@ -29,6 +30,7 @@ use ratatui::layout::{Position, Size};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 use std::{env, fs, io, process, thread};
 use tokio::{task, time};
 use zendo_test_support::test_folder;
@@ -535,9 +537,9 @@ fn started(root: &Path) -> (Engine, Vec<app::Cmd>) {
     let (mut app, first) = new::init(
         config,
         &config::settings_of(&user, &locks),
-        runtime::platform::machine(),
+        runtime::terminal::machine(),
         clock::now(),
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         false,
     );
     let sized = step::update(

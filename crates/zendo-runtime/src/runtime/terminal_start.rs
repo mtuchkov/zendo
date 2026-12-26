@@ -1,62 +1,26 @@
-//! The start of the loop of the terminal: the input thread, what the start of the program hands
-//! over, the executor with its services, the writer of the frames, and the first facts of the
-//! terminal.
-use super::effects::run as executor_run;
-use super::frame::Screen;
-use super::send;
+//! The start of the loop of the terminal with the app: what the start of the program hands over,
+//! the executor with its services, the first messages, and the facts of the machine that the
+//! runtime reads once (PILLAR-12).
 use crate::core::app;
 use crate::core::app::Msg;
 use crate::core::machine::version;
 use crate::core::media::music as core_music;
 use crate::core::screen::tips as core_tips;
 use crate::core::shared::library_io;
+use crate::runtime::Engine;
 use crate::runtime::perform::Context;
-use crate::runtime::platform::program::{Program, Told};
-use crate::runtime::platform::{Executor, frames};
+use crate::runtime::platform::Executor;
+use crate::runtime::platform::event_loop::executor_run;
+use crate::runtime::platform::program::Program;
 use crate::runtime::sink::Sink;
 use crate::setup::sync::Syncer;
+use crate::text::editor::DateFormat;
 use crate::{atomic, telemetry};
-use ratatui::backend::Backend;
-use ratatui::crossterm::event::{self, Event};
-use ratatui::layout::Size;
-use std::io::Write;
-use std::time::{Duration, Instant};
-use std::{mem, thread};
+use std::env;
+use std::mem;
+use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::sync::mpsc;
 use tokio::sync::oneshot::Receiver;
-
-/// An input event and the time when the input thread read it: the time of its actions starts
-/// there, so the wait in the queue is in it (RESP-1).
-pub struct Input {
-    pub event: Event,
-    pub read: Instant,
-}
-
-/// Terminal input runs on its own thread.
-pub fn spawn_input(tx: mpsc::UnboundedSender<Input>) {
-    thread::spawn(move || {
-        loop {
-            match event::poll(Duration::from_millis(100)) {
-                Ok(true) => match event::read() {
-                    Ok(event) => {
-                        if tx
-                            .send(Input {
-                                event,
-                                read: Instant::now(),
-                            })
-                            .is_err()
-                        {
-                            return;
-                        }
-                    }
-                    Err(_) => return,
-                },
-                Ok(false) => {}
-                Err(_) => return,
-            }
-        }
-    });
-}
 
 /// What the start of the program hands to the loop.
 #[derive(smart_default::SmartDefault)]
@@ -84,22 +48,24 @@ pub struct Start {
 /// The start plays the music (LOFI-11) and starts the tip menu, each with a message to `update`
 /// once the executor ran the first commands of the core: the music opens its output `music` here,
 /// not in `init`, so tests of the core play nothing (CORE-3).
-pub(super) fn started<P: Program>(app: &mut P, executor: &Executor, music: core_music::Output) {
-    send(app, executor, Msg::sound(core_music::Msg::Start(music)));
-    send(app, executor, Msg::Tips(core_tips::Msg::Start));
+pub(super) fn started(music: core_music::Output) -> Vec<Msg> {
+    vec![
+        Msg::sound(core_music::Msg::Start(music)),
+        Msg::Tips(core_tips::Msg::Start),
+    ]
 }
 
 /// The executor of the program with its services, and what the start hands over to it.
-pub(super) fn begin<P: Program>(
-    app: &P,
+pub(super) fn begin(
+    app: &Engine,
     start: &mut Start,
     results: mpsc::UnboundedSender<Msg>,
 ) -> Executor {
-    begin_with(app, start, results, services::<P>)
+    begin_with(app, start, results, services)
 }
 
 /// The executor of the program, with the services on the disk.
-fn services<P: Program>(app: &P, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn services(app: &Engine, results: mpsc::UnboundedSender<Msg>) -> Executor {
     // The lock files of the documents are of the user: two zendo of two folders that write one
     // file wait for each other (WRITE-17).
     let mut context = Context::new(app.root().to_path_buf());
@@ -110,11 +76,11 @@ fn services<P: Program>(app: &P, results: mpsc::UnboundedSender<Msg>) -> Executo
 /// The executor that `build` makes, and what the start of the program hands over to it: the
 /// first commands of the core start, and the answer of the update check comes as a message. A
 /// test gives its own `build`, with fake services, and runs the rest as the program does.
-pub(super) fn begin_with<P: Program>(
-    app: &P,
+pub(super) fn begin_with(
+    app: &Engine,
     start: &mut Start,
     results: mpsc::UnboundedSender<Msg>,
-    build: fn(&P, mpsc::UnboundedSender<Msg>) -> Executor,
+    build: fn(&Engine, mpsc::UnboundedSender<Msg>) -> Executor,
 ) -> Executor {
     let executor = build(app, results.clone());
     executor.set_version(start.version);
@@ -124,12 +90,7 @@ pub(super) fn begin_with<P: Program>(
     if let Some(update) = start.update.take() {
         tell_the_update(update, Sink::new(&results));
     }
-    executor_run(
-        app,
-        &executor,
-        mem::take(&mut start.first),
-        super::sound::ring,
-    );
+    executor_run(app, &executor, mem::take(&mut start.first), Engine::ring);
     executor
 }
 
@@ -143,37 +104,6 @@ pub(super) fn tell_the_update(update: Receiver<Option<String>>, sink: Sink<versi
     });
 }
 
-/// The first size of the terminal, each later one comes as an event (LAYOUT-4); then its keyboard
-/// protocol, so that the first fit has that size.
-pub(super) fn told_the_terminal<P: Program>(app: &mut P, executor: &Executor, size: Option<Size>) {
-    if let Some(size) = size {
-        let resize = app.message(Told::Input(Event::Resize(size.width, size.height)));
-        send(app, executor, resize);
-    }
-    let keyboard = app.message(Told::Keyboard {
-        legacy: !super::kitty(),
-    });
-    send(app, executor, keyboard);
-}
-
-/// The writer of the frames takes over the terminal, and the bytes of the loop go to it; the
-/// frames that it wrote come back through the receiver (FRAME-1, FRAME-6).
-pub(super) fn open_screen<B, H>(
-    (term, out, hold): (
-        ratatui::Terminal<B>,
-        impl Write + Send + 'static,
-        frames::Hold,
-    ),
-) -> Screen<H>
-where
-    B: Backend + Send + 'static,
-    B::Error: 'static,
-{
-    let screen = Screen::new(term, out, hold);
-    super::effects::send_to(screen.bytes());
-    screen
-}
-
 /// What the notes sync wants the user to know comes to the library by itself when it changes
 /// (NOTESREP-17, ASYNC-1, ADR 0043).
 pub(super) fn tell_the_sync(start: &Start, sink: Sink<library_io::News>) {
@@ -182,4 +112,36 @@ pub(super) fn tell_the_sync(start: &Start, sink: Sink<library_io::News>) {
             sink.send(library_io::News::Sync(label));
         }));
     }
+}
+
+/// A new identity of an app of this process, for `app::new::init`: no two apps get the same one.
+/// The cache of the view is shared by the apps of a thread, and keeps the results of each apart
+/// by it (VIEW-6).
+pub fn app_identity() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+/// The facts of the machine that the core shows: the runtime reads them once, at the start. The
+/// program adds the version of the help, which `setup::doctor` above the runtime makes, the fonts,
+/// the message board and whether the actions are measured (`main`); with no version, the help
+/// shows none. The keymap file is no fact of the machine:
+/// `config::settings_of` reads it under the locks of the program, and `Driver::on_machine` under
+/// those of its context (WRITE-17, A3R-100, A3R-110, A3R-120).
+pub fn machine() -> app::Machine {
+    app::Machine {
+        dates: system_dates(),
+        ..Default::default()
+    }
+}
+
+/// The format of the dates of the locale of the system: the first of `LC_ALL`, `LC_TIME` and
+/// `LANG` that is set and not empty (TEXT-15). The runtime reads the environment; `text` only
+/// turns the name of the locale into a format (CORE-1).
+pub fn system_dates() -> DateFormat {
+    let var = ["LC_ALL", "LC_TIME", "LANG"]
+        .into_iter()
+        .filter_map(|v| env::var(v).ok())
+        .find(|v| !v.is_empty());
+    DateFormat::from_locale(&var.unwrap_or_default())
 }

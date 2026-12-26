@@ -4,7 +4,7 @@
 //! (PILLAR-18). The messages, the commands and the subscriptions are still those of the core,
 //! until the executor and the sources take them as types of the program.
 use super::Executor;
-use super::terminal::Effect;
+use super::event_loop::Effect;
 use crate::core::app::{Cmd, Msg, Sub};
 use crate::core::shared::At;
 use ratatui::crossterm::event::Event;
@@ -58,6 +58,9 @@ pub trait Program: Sized + 'static {
     fn message(&mut self, told: Told) -> Msg;
     /// What the loop does with the command `cmd`: the program names its effect (PILLAR-18).
     fn effect(cmd: Cmd) -> Effect<Self>;
+    /// The sound of a turn that ended, from the player of the program; false when none plays: the
+    /// loop then writes the terminal bell, between two frames (ATTN-12).
+    fn ring() -> bool;
     /// The subscriptions as the model is now (SUB-2).
     fn subscriptions(&self) -> Vec<Sub>;
     /// The time of the next timed change of the model.

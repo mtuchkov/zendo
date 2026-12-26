@@ -30,12 +30,9 @@ pub(super) fn play(player: Option<Player>) -> bool {
     child.map(|mut c| thread::spawn(move || c.wait())).is_ok()
 }
 
-/// The terminal bell: the terminal decides what the user hears.
-pub(super) const BELL: &[u8] = b"\x07";
-
 /// The sound of a turn that ended, from the player of this system. False when no player plays:
 /// the loop then writes the terminal bell, between two frames.
-pub(super) fn ring() -> bool {
+pub(in crate::runtime) fn ring() -> bool {
     let ssh = env::var_os("SSH_CONNECTION").is_some() || env::var_os("SSH_TTY").is_some();
     play(player(OS, ssh))
 }

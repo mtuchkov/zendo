@@ -3,10 +3,11 @@
 //! knows the elements of the frame that the terminal shows (ADR 0028, PILLAR-12, MOUSE-1). The
 //! loop and the exit name only the trait `Program`, which the engine implements here.
 use super::exit_words::{given_up, moves_of, way_out_words};
+use super::media::terminal_sound;
 use super::perform::keys;
 use super::platform::Executor;
+use super::platform::event_loop::{Effect, input};
 use super::platform::program::{Cursor, Program, Told};
-use super::platform::terminal::{Effect, input};
 use super::screen::pointer::{self, Mouse};
 use crate::core::app::wake;
 use crate::core::app::{App, At, Cmd, Msg, Sub, Target, fit, leaving_group, query, step, sub};
@@ -108,6 +109,10 @@ impl Program for Engine {
 
     fn effect(cmd: Cmd) -> Effect<Self> {
         keys::effect(cmd)
+    }
+
+    fn ring() -> bool {
+        terminal_sound::ring()
     }
 
     fn subscriptions(&self) -> Vec<Sub> {

@@ -1,5 +1,6 @@
-//! The terminal loop of the runtime: input on its own thread, one draw for all waiting input, the
-//! output of the Claude Code sessions, and the terminal modes.
+//! The loop of the platform on the terminal: input on its own thread, one draw for all waiting
+//! input, the output of the Claude Code sessions, and the terminal modes. It runs a `Program`; the
+//! binding at the runtime root gives it the app (`runtime::terminal`, PILLAR-12).
 
 #[path = "terminal_caret.rs"]
 mod caret;
@@ -15,27 +16,22 @@ pub mod input;
 mod modes;
 #[path = "terminal_panic.rs"]
 mod panic;
-#[path = "terminal_sound.rs"]
-mod sound;
 
-#[path = "terminal_start.rs"]
-mod start;
-
-use effects::run as executor_run;
+pub(in crate::runtime) use effects::run as executor_run;
 pub use effects::{Effect, Read};
-use frame::{Redraw, Screen, draw, shown, written};
+use frame::{Redraw, Screen, draw, open_screen, shown, written};
+pub use input::{Input, spawn_input};
 pub use modes::{kitty, terminal_off, terminal_on};
 pub use panic::Restore;
-pub use start::{Input, Start, spawn_input};
-use start::{begin, open_screen, started, tell_the_sync, told_the_terminal};
 
 use crate::core::app;
 use crate::core::app::Msg;
 use crate::runtime::platform::program::{Program, Told};
-use crate::runtime::platform::{EXIT_LIMIT, Executor, budget, clock, exit, frames, tty};
-use crate::runtime::sink::Sink;
+use crate::runtime::platform::{EXIT_LIMIT, Executor, budget, clock, exit, frames};
 use anyhow::Result;
 use ratatui::backend::Backend;
+use ratatui::crossterm::event::Event;
+use ratatui::layout::Size;
 use std::cell::RefCell;
 use std::io::Write;
 use std::mem;
@@ -43,32 +39,12 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use tokio::time;
 
-/// The way the loop gets its executor: the one of the program, or one of a test.
-pub(in crate::runtime) type Begin<P> = fn(&P, &mut Start, mpsc::UnboundedSender<Msg>) -> Executor;
-
-/// The loop of the program on the terminal `term`, which a writer of the frames takes over
-/// (FRAME-1) through a terminal of its own (FAIL-8, S81-1): the terminal of ratatui writes
-/// nothing more.
-pub async fn run<P: Program>(
-    term: ratatui::DefaultTerminal,
-    app: &mut P,
-    keys: &mut mpsc::UnboundedReceiver<Input>,
-    start: &mut Start,
-) -> Result<()> {
-    drop(term);
-    run_on(
-        tty::writer_terminal(&Restore::given())?,
-        app,
-        keys,
-        start,
-        begin,
-    )
-    .await
-}
-
-/// The loop on the terminal `term`, whose other bytes go to `out`, which the writer holds as
-/// `hold` says, with the executor of `begin`.
-pub(in crate::runtime) async fn run_on<B: Backend<Error: 'static> + Send + 'static, P: Program>(
+/// The loop of the program `app` on the terminal `term`, whose other bytes go to `out`, which the
+/// writer holds as `hold` says. `begin` gives the executor, made with the channel of the results,
+/// once the bytes of the loop go to the writer, and the messages of the start, which go to the
+/// program once the executor ran the first commands. `given_up` gets what an exit gave up, for the
+/// terminal after it (S76-5).
+pub async fn run_on<B: Backend<Error: 'static> + Send + 'static, P: Program>(
     (term, out, hold): (
         ratatui::Terminal<B>,
         impl Write + Send + 'static,
@@ -76,15 +52,14 @@ pub(in crate::runtime) async fn run_on<B: Backend<Error: 'static> + Send + 'stat
     ),
     app: &mut P,
     keys: &mut mpsc::UnboundedReceiver<Input>,
-    start: &mut Start,
-    begin: Begin<P>,
+    begin: impl FnOnce(&P, mpsc::UnboundedSender<Msg>) -> (Executor, Vec<Msg>),
+    given_up: &mut Option<String>,
 ) -> Result<()> {
     let (results_tx, mut results) = mpsc::unbounded_channel();
-    tell_the_sync(start, Sink::new(&results_tx));
     let size = term.size().ok();
     let mut screen = open_screen((term, out, hold));
-    let mut executor = begin(app, start, results_tx);
-    started(app, &executor, start.music);
+    let (mut executor, started) = begin(app, results_tx);
+    send_all(app, &executor, started);
     told_the_terminal(app, &executor, size);
     // A service of the runtime has messages: the find panel has results (ADR 0017).
     let served = executor.wake();
@@ -106,10 +81,10 @@ pub(in crate::runtime) async fn run_on<B: Backend<Error: 'static> + Send + 'stat
                 Redraw::Messages
             };
             let drawn = draw(&mut screen, app, &executor, why);
-            exit::way_out(drawn, app, &mut executor, &mut results, &mut start.given_up)?;
+            exit::way_out(drawn, app, &mut executor, &mut results, given_up)?;
             frame_at = app.frame_wait().map(|wait| time::Instant::now() + wait);
         }
-        let quit = (&mut start.given_up, &mut exit_deadline);
+        let quit = (&mut *given_up, &mut exit_deadline);
         if leaves(&mut screen, app, &mut executor, &mut results, quit).await {
             return Ok(());
         }
@@ -127,7 +102,7 @@ pub(in crate::runtime) async fn run_on<B: Backend<Error: 'static> + Send + 'stat
             .due()
             .map(|at| time::Instant::from_std(at).max(kept + TIMER_GAP));
         #[cfg(test)]
-        tests::waits(
+        loop_tests::waits(
             [wake, due, frame_at, screens_at],
             kept,
             screen.writes.on_way(),
@@ -196,7 +171,7 @@ const LAST_WRITE: Duration = Duration::from_millis(500);
 const SCREEN_GAP: Duration = Duration::from_millis(30);
 /// The least time between two timer messages: a deadline that the core does not move cannot
 /// make the loop spin.
-const TIMER_GAP: Duration = Duration::from_millis(20);
+pub(in crate::runtime) const TIMER_GAP: Duration = Duration::from_millis(20);
 
 /// Each message goes to the core. True when there was one: the screen draws again.
 fn send_all<P: Program>(
@@ -270,7 +245,7 @@ fn send_at<P: Program>(app: &mut P, executor: &Executor, msg: Msg, at: app::At) 
     #[cfg(test)]
     scenario::updated(app, seen, kind);
     executor.updated(kind, (started, budget::end()));
-    executor_run(app, executor, commands, sound::ring);
+    executor_run(app, executor, commands, P::ring);
 }
 
 /// The commands that a step of the core returned, as they leave the core: a test records them
@@ -340,18 +315,18 @@ async fn leaves<P: Program>(
     }
 }
 
-#[cfg(test)]
-#[path = "terminal_tests.rs"]
-mod tests;
+/// The first size of the terminal, each later one comes as an event (LAYOUT-4); then its keyboard
+/// protocol, so that the first fit has that size.
+fn told_the_terminal<P: Program>(app: &mut P, executor: &Executor, size: Option<Size>) {
+    if let Some(size) = size {
+        let resize = app.message(Told::Input(Event::Resize(size.width, size.height)));
+        send(app, executor, resize);
+    }
+    let keyboard = app.message(Told::Keyboard { legacy: !kitty() });
+    send(app, executor, keyboard);
+}
 
+/// The recorder of the scenario tests of the loop with the app, which the loop tells what it did,
+/// and the waits of the loop, which the tests of the loop with the app read.
 #[cfg(test)]
-#[path = "terminal_scenario_tests.rs"]
-mod scenario;
-
-#[cfg(test)]
-#[path = "terminal_measure_tests.rs"]
-mod measure;
-
-#[cfg(test)]
-#[path = "terminal_perf_tests.rs"]
-mod perf;
+use crate::runtime::terminal::{scenario, tests as loop_tests};

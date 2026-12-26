@@ -9,7 +9,7 @@ use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::keys::{MouseButton, MouseEventKind};
 use crate::runtime::Driver;
 use crate::runtime::platform::clock;
-use crate::runtime::platform::machine;
+use crate::runtime::terminal::machine;
 use crate::text::decor::Highlight;
 use crate::text::select::Region;
 use ratatui::backend::TestBackend;

@@ -1,5 +1,4 @@
 //! What the end of a draw tells the core.
-use super::super::tests::{Flushes, Odd, WITHIN, held};
 use super::{
     Duration, Executor, Redraw, Screen, Terminal, TestBackend, Writes, clock, draw, frame, shown,
     written,
@@ -11,6 +10,7 @@ use crate::runtime::Engine;
 use crate::runtime::perform;
 use crate::runtime::platform::frames;
 use crate::runtime::platform::program::Program;
+use crate::runtime::terminal::tests::{Flushes, Odd, WITHIN, held};
 
 /// The elements of a frame that the engine names.
 type Hits = <Engine as Program>::Hits;

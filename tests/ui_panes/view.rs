@@ -261,7 +261,7 @@ fn first_model(root: &Path, at: core_app::At) -> (App, core_app::Ticket) {
         &Settings::default(),
         core_app::Machine::default(),
         at,
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         false,
     );
     let ticket = first

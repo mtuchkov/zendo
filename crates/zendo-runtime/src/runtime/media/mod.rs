@@ -2,3 +2,4 @@
 //! of the music and the command of the music.
 pub mod music;
 pub(super) mod perform_music;
+pub(in crate::runtime) mod terminal_sound;

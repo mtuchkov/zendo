@@ -535,7 +535,7 @@ fn step_core(name: &str) -> (PathBuf, core_app::App) {
         &Settings::default(),
         core_app::Machine::default(),
         clock::now(),
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         false,
     );
     (root, core)

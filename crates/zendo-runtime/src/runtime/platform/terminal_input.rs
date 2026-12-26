@@ -1,11 +1,47 @@
-//! The seam of the keys (ADR 0049, step K1): the one place where a key or a mouse event of
-//! crossterm becomes a key or a mouse event of zendo, as the runtime reads the terminal. The core,
-//! the keymap and base know only the types of zendo.
+//! The input of the terminal: its thread, and the seam of the keys (ADR 0049, step K1), the one
+//! place where a key or a mouse event of crossterm becomes a key or a mouse event of zendo, as the
+//! runtime reads the terminal. The core, the keymap and base know only the types of zendo.
 use crate::keys::{
     KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MediaKeyCode, ModifierKeyCode, MouseButton,
     MouseEvent, MouseEventKind,
 };
-use ratatui::crossterm::event as term;
+use ratatui::crossterm::event::{self as term, Event};
+use std::thread;
+use std::time::{Duration, Instant};
+use tokio::sync::mpsc;
+
+/// An input event and the time when the input thread read it: the time of its actions starts
+/// there, so the wait in the queue is in it (RESP-1).
+pub struct Input {
+    pub event: Event,
+    pub read: Instant,
+}
+
+/// Terminal input runs on its own thread.
+pub fn spawn_input(tx: mpsc::UnboundedSender<Input>) {
+    thread::spawn(move || {
+        loop {
+            match term::poll(Duration::from_millis(100)) {
+                Ok(true) => match term::read() {
+                    Ok(event) => {
+                        if tx
+                            .send(Input {
+                                event,
+                                read: Instant::now(),
+                            })
+                            .is_err()
+                        {
+                            return;
+                        }
+                    }
+                    Err(_) => return,
+                },
+                Ok(false) => {}
+                Err(_) => return,
+            }
+        }
+    });
+}
 
 /// The key of zendo of the key event `k` of the terminal. The state of the keypad and of the lock
 /// keys (`KeyEventState`) is dropped on purpose: nothing in zendo reads it, and the keymap tells

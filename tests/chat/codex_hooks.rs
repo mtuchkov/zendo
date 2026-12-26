@@ -60,7 +60,7 @@ fn app_on(root: &Path, machine: impl FnOnce(app::Machine) -> app::Machine) -> Ap
         zendo: Some(env!("CARGO_BIN_EXE_zendo-mock-cli").into()),
         // As the start of zendo: the questions whose yes did not persist (CMD-33).
         ask_again: Answers::at(root.join("answers.json"), root.join("locks")).retries(),
-        ..runtime::platform::machine()
+        ..runtime::terminal::machine()
     };
     let mut a = App::on_machine(cfg, machine(base)).unwrap();
     a.agent_msg(agent::Msg::thread_session(

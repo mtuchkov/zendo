@@ -48,7 +48,7 @@ fn app_of(name: &str, with: &[&str], recipe: Option<&str>, offline: bool) -> (Pa
             root.join("terminal-fonts.toml"),
             "test-term".into(),
         ),
-        ..runtime::platform::machine()
+        ..runtime::terminal::machine()
     };
     let a = App::on_machine(
         app::Config {

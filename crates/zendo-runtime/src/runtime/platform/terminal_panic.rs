@@ -122,7 +122,7 @@ impl Restore {
     /// The terminal of the writer goes back to the shell: the writer writes nothing more, and
     /// `restore` runs with the lock of the terminal, after a write in flight ends (FAIL-8). The
     /// terminal is the one of `given`, which the writer holds: in a test build that of the thread.
-    pub(super) fn given_back(restore: impl FnOnce()) {
+    pub(in crate::runtime) fn given_back(restore: impl FnOnce()) {
         let given = Self::given();
         let _terminal = given.give_back(WRITE_IN_FLIGHT);
         restore();

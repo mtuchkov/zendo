@@ -407,7 +407,7 @@ fn a_click_on_a_later_row_of_a_long_task_is_no_click_on_its_box() {
 }
 
 fn today() -> String {
-    runtime::platform::system_dates().format(chrono::Local::now().date_naive())
+    runtime::terminal::system_dates().format(chrono::Local::now().date_naive())
 }
 
 // TEXT-15, TEXT-16, TEXT-17: in write mode `//` puts the date of today; while the selector is on, `k`

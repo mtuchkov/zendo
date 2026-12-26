@@ -4,7 +4,7 @@
 //! the loop names no command of a pillar (PILLAR-18).
 use std::io::Write;
 
-use super::{shown, sound};
+use super::shown;
 use crate::core::app::Cmd;
 use crate::runtime::platform::program::Program;
 use crate::runtime::platform::{Executor, frames};
@@ -32,6 +32,9 @@ pub enum Effect<P> {
     Run(Cmd),
 }
 
+/// The terminal bell: the terminal decides what the user hears.
+const BELL: &[u8] = b"\x07";
+
 /// The bytes of the loop for the terminal: the writer of the frames takes them between two
 /// frames, so that they never land inside a frame (FRAME-1). None before the loop starts.
 static OUT: Mutex<Option<frames::Bytes>> = Mutex::new(None);
@@ -43,7 +46,7 @@ pub(super) fn send_to(out: frames::Bytes) {
 
 /// The commands of one message of `app` go to the executor, and the loop goes on (COMMAND-6,
 /// ASYNC-1); `played` plays the sound of a turn that ended, which the caller gives.
-pub(super) fn run<P: Program>(
+pub(in crate::runtime) fn run<P: Program>(
     app: &P,
     executor: &Executor,
     commands: Vec<Cmd>,
@@ -70,7 +73,7 @@ fn run_to<P: Program>(
         match P::effect(command) {
             Effect::Bytes(bytes) => write(&bytes),
             // The terminal bell where zendo has no player of its own (ATTN-12).
-            Effect::Ring if !played() => write(sound::BELL),
+            Effect::Ring if !played() => write(BELL),
             Effect::Ring => {}
             // The clipboard of the terminal takes the text here; the tool of the system runs
             // away from the loop.

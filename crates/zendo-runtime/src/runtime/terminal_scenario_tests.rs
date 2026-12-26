@@ -7,7 +7,7 @@ use super::tests::{
     music_answered, plays_nothing, quit_key, reload_msg, sent, two_notes, wait_until,
     wait_until_telling, waited_at_step, waits_settled, waits_so_far, waits_with_no_timer,
 };
-use super::{Begin, Duration, Executor, Input, Instant, Msg, Start, mpsc, run_on};
+use super::{Begin, Executor, Input, Msg, Start, mpsc, run_on};
 use crate::core::app::query;
 use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, fit, info};
 use crate::core::docs::PlainMsg;
@@ -34,12 +34,13 @@ use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard, mpsc as sync_mpsc};
+use std::time::{Duration, Instant};
 use std::{fs, io, mem, panic, thread};
 use tokio::{task, time};
 use zendo_test_support::test_folder;
 
 /// What the loop did while a test records.
-pub(super) enum Did {
+pub(in crate::runtime) enum Did {
     /// One `update`: the kind and the text of its message, and the state of the model before and
     /// after it.
     Update {
@@ -74,17 +75,17 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// The number of steps of the loop in the record, while a test records.
-pub(super) fn steps() -> usize {
+pub(in crate::runtime) fn steps() -> usize {
     lock(&RECORD).as_ref().map_or(0, Vec::len)
 }
 
 /// A test records what the loop does.
-pub(super) fn recording() -> bool {
+pub(in crate::runtime) fn recording() -> bool {
     lock(&RECORD).is_some()
 }
 
 /// One more step of the loop in the record, while a test records.
-pub(super) fn record(did: impl FnOnce() -> Did) {
+pub(in crate::runtime) fn record(did: impl FnOnce() -> Did) {
     if let Some(record) = lock(&RECORD).as_mut() {
         record.push(did());
     }
@@ -99,7 +100,11 @@ fn texts(commands: &[Cmd]) -> Vec<String> {
 }
 
 /// `update` ran; `seen` is its message and the state before it, while a test records.
-pub(super) fn updated(app: &dyn Any, seen: Option<(String, Vec<String>)>, kind: &'static str) {
+pub(in crate::runtime) fn updated(
+    app: &dyn Any,
+    seen: Option<(String, Vec<String>)>,
+    kind: &'static str,
+) {
     if let Some((msg, before)) = seen {
         record(|| Did::Update {
             kind,
@@ -111,14 +116,14 @@ pub(super) fn updated(app: &dyn Any, seen: Option<(String, Vec<String>)>, kind: 
 }
 
 /// A step of the core outside `update` returned `commands`.
-pub(super) fn asked(commands: &[Cmd]) {
+pub(in crate::runtime) fn asked(commands: &[Cmd]) {
     record(|| Did::Asked(texts(commands)));
 }
 
 /// What the check "only `update` changes the model" compares: the screen of the model at its
 /// size and its time, with no cache, and the parts of the model that a screen may not show: the
 /// focus, the overlays, the saved state, the size and the quit.
-pub(super) fn state_of(app: &dyn Any) -> Vec<String> {
+pub(in crate::runtime) fn state_of(app: &dyn Any) -> Vec<String> {
     let app: &Engine = app
         .downcast_ref()
         .expect("the loop of a test runs the engine of the app");
@@ -165,7 +170,7 @@ fn asked_of(did: &[Did]) -> Vec<&String> {
 async fn recorded<T: Send + 'static>(
     app: &mut Engine,
     start: &mut Start,
-    (begin, flushes): (Begin<Engine>, &Flushes),
+    (begin, flushes): (Begin, &Flushes),
     script: impl FnOnce(&mpsc::UnboundedSender<Input>) -> T + Send + 'static,
 ) -> (Vec<Did>, T) {
     // The first commands that the test gave are of the core: they are in the record before the

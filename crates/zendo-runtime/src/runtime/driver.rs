@@ -78,7 +78,7 @@ impl Driver {
     /// `init` gives the first model, and each first command is done before this returns. No
     /// agent starts: a test starts it with its first question.
     pub fn new(config: Config) -> anyhow::Result<Self> {
-        Self::on_machine(config, super::platform::machine())
+        Self::on_machine(config, super::terminal::machine())
     }
 
     /// `new` on the machine `machine` of the test: its fonts and its message board, as a start
@@ -105,7 +105,7 @@ impl Driver {
             &config::settings_of(&user, &context.locks),
             machine,
             at,
-            super::platform::app_identity(),
+            super::terminal::app_identity(),
             false,
         );
         let (sink, inbox) = mpsc::unbounded_channel();

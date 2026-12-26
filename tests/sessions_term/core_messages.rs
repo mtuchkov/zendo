@@ -318,7 +318,7 @@ fn the_first_frame_does_not_wait() {
         &Settings::default(),
         core_app::Machine::default(),
         at,
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         true,
     );
     the_first_commands_bring_the_state_the_documents_and_the_agent(&first);
@@ -459,7 +459,7 @@ fn bare(name: &str) -> (core_app::App, core_app::At, PathBuf) {
         &Settings::default(),
         core_app::Machine::default(),
         at,
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         false,
     );
     (core, at, root)
@@ -1063,7 +1063,7 @@ fn core_of_a_repository_with_a_note() -> (core_app::App, PathBuf) {
         &Settings::default(),
         core_app::Machine::default(),
         clock::now(),
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         false,
     );
     (core, root)

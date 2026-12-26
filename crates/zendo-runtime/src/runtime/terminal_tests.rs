@@ -1,10 +1,7 @@
 //! The loop of the program on test terminals, with a fake disk: the exit and the way out of an
 //! error, as the program runs them (R2C-8). Each loop writes the frame of the mouse of the process:
 //! the tests are serial with the test that reads it.
-use super::{
-    Begin, Duration, EXIT_LIMIT, Executor, Input, Instant, Msg, Restore, Result, Start,
-    executor_run, mpsc, run_on,
-};
+use super::{Begin, Executor, Input, Msg, Restore, Result, Start, mpsc, run_on};
 use crate::core::app::query;
 use crate::core::app::testing;
 use crate::core::app::{At, Cmd, Config, info, step};
@@ -18,10 +15,13 @@ use crate::core::shared::note::Note;
 use crate::core::shared::writes_io;
 use crate::core::{agent, docs};
 use crate::runtime::Engine;
+use crate::runtime::media::terminal_sound;
 use crate::runtime::perform::Context;
+use crate::runtime::platform::EXIT_LIMIT;
 use crate::runtime::platform::budget;
 use crate::runtime::platform::budget::Budget;
 use crate::runtime::platform::clock;
+use crate::runtime::platform::event_loop::{TIMER_GAP, executor_run};
 use crate::runtime::platform::frames::Hold;
 use crate::runtime::platform::test_app;
 use crate::runtime::sink::Sink;
@@ -38,6 +38,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, mpsc as sync_mpsc};
+use std::time::{Duration, Instant};
 use std::{fs, io, mem, panic, process, thread};
 use tokio::sync::oneshot;
 use tokio::{task, time};
@@ -62,7 +63,7 @@ fn never(command: Cmd, _: &Context) -> Vec<Msg> {
 }
 
 /// The executor of a test: the disk `never`, and the first commands of the start.
-pub(super) fn begin_never(
+pub(in crate::runtime) fn begin_never(
     app: &Engine,
     start: &mut Start,
     results: mpsc::UnboundedSender<Msg>,
@@ -72,14 +73,14 @@ pub(super) fn begin_never(
         app,
         &executor,
         mem::take(&mut start.first),
-        super::sound::ring,
+        terminal_sound::ring,
     );
     executor
 }
 
 /// The commands of `msgs`, each a message of a test at the time of now, one after the other: the
 /// tests drive the core with messages (CORE-3).
-pub(super) fn sent(app: &mut Engine, msgs: impl IntoIterator<Item = Msg>) -> Vec<Cmd> {
+pub(in crate::runtime) fn sent(app: &mut Engine, msgs: impl IntoIterator<Item = Msg>) -> Vec<Cmd> {
     sent_at(app, msgs, clock::now())
 }
 
@@ -91,12 +92,12 @@ fn sent_at(app: &mut Engine, msgs: impl IntoIterator<Item = Msg>, at: At) -> Vec
 }
 
 /// The documents are read again.
-pub(super) fn reload_msg() -> Msg {
+pub(in crate::runtime) fn reload_msg() -> Msg {
     Msg::docs(PlainMsg::Library(LibraryPlain::Reload))
 }
 
 /// The question of the music at the first start was answered.
-pub(super) fn music_answered() -> Msg {
+pub(in crate::runtime) fn music_answered() -> Msg {
     Msg::sound(core_music::Msg::Answer(false))
 }
 
@@ -115,7 +116,7 @@ fn writing() -> (Engine, Start) {
 }
 
 /// The quit key, read now.
-pub(super) fn quit_key() -> Input {
+pub(in crate::runtime) fn quit_key() -> Input {
     Input {
         event: Event::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)),
         read: Instant::now(),
@@ -123,8 +124,10 @@ pub(super) fn quit_key() -> Input {
 }
 
 /// The waits of the tests, shared with the other tests of the crate.
-pub(super) use zendo_test_support::testing::waits::{WITHIN, wait_until, wait_until_telling};
-pub(super) use zendo_test_support::testing::within_three_runs;
+pub(in crate::runtime) use zendo_test_support::testing::waits::{
+    WITHIN, wait_until, wait_until_telling,
+};
+pub(in crate::runtime) use zendo_test_support::testing::within_three_runs;
 
 /// The longest time of a run of the loop with a write that never ends: one limit of the exit, and
 /// the work of the loop.
@@ -132,12 +135,12 @@ const ONE_LIMIT: Duration = EXIT_LIMIT.saturating_add(Duration::from_millis(1500
 
 /// The deadline of a loop that ends: above a chain of waits of its script, so that a script that
 /// failed names its wait.
-pub(super) const ENDS_WITHIN: Duration = WITHIN.saturating_mul(4);
+pub(in crate::runtime) const ENDS_WITHIN: Duration = WITHIN.saturating_mul(4);
 
 /// The music of a test of the loop opens the output that plays nothing and opens at once: the
 /// core asks for it, and the start is the same on a machine with a sound server and on one with
 /// none, as a runner of CI, whose output tells nothing (LOFI-3).
-pub(super) fn plays_nothing(start: &mut Start) {
+pub(in crate::runtime) fn plays_nothing(start: &mut Start) {
     start.music = core_music::Output::Test;
 }
 
@@ -146,7 +149,7 @@ async fn timed<B: Backend<Error: 'static> + Send + 'static>(
     term: ratatui::Terminal<B>,
     app: &mut Engine,
     (keys, start): (&mut mpsc::UnboundedReceiver<Input>, &mut Start),
-    begin: Begin<Engine>,
+    begin: Begin,
 ) -> (Result<()>, Duration) {
     let begun = Instant::now();
     plays_nothing(start);
@@ -197,10 +200,10 @@ async fn a_quit_of_the_loop_ends_within_one_limit() {
 }
 
 /// The frames that a terminal of a test got: the time, the text, the cursor and the cells of each.
-pub(super) type Flushes = Arc<Mutex<Vec<(Instant, String, Option<Position>, Buffer)>>>;
+pub(in crate::runtime) type Flushes = Arc<Mutex<Vec<(Instant, String, Option<Position>, Buffer)>>>;
 
 /// How long a write of a terminal of a test takes.
-pub(super) enum Takes {
+pub(in crate::runtime) enum Takes {
     /// This time: a slow terminal.
     Time(Duration),
     /// This time, and each write keeps the time that it really took: a sleep of a busy machine
@@ -219,26 +222,26 @@ pub(super) enum Takes {
 }
 
 /// What lets the writes of `Takes::Held` go.
-pub(super) struct Gate {
+pub(in crate::runtime) struct Gate {
     lets_go: Sender<()>,
     overdue: Arc<AtomicBool>,
 }
 
 impl Gate {
     /// The test lets each write go: true when no write went on before.
-    pub(super) fn open(self) -> bool {
+    pub(in crate::runtime) fn open(self) -> bool {
         drop(self.lets_go);
         !self.overdue.load(Ordering::SeqCst)
     }
 
     /// The test lets one write go; the next one waits again.
-    pub(super) fn one(&self) {
+    pub(in crate::runtime) fn one(&self) {
         let _ = self.lets_go.send(());
     }
 }
 
 /// Writes that are held until the test opens the gate, and the signal that a write began.
-pub(super) fn held() -> (Takes, Receiver<()>, Gate) {
+pub(in crate::runtime) fn held() -> (Takes, Receiver<()>, Gate) {
     let ((started, begins), (lets_go, go)) = (sync_mpsc::channel(), sync_mpsc::channel());
     let overdue = Arc::default();
     (
@@ -253,11 +256,11 @@ pub(super) fn held() -> (Takes, Receiver<()>, Gate) {
 }
 
 /// A terminal whose writes take a time, and then fail or draw; it keeps the time of each frame.
-pub(super) struct Odd(
-    pub(super) TestBackend,
-    pub(super) Takes,
-    pub(super) bool,
-    pub(super) Flushes,
+pub(in crate::runtime) struct Odd(
+    pub(in crate::runtime) TestBackend,
+    pub(in crate::runtime) Takes,
+    pub(in crate::runtime) bool,
+    pub(in crate::runtime) Flushes,
 );
 
 /// The result of the test backend, which has no error, as a result of a terminal.
@@ -545,7 +548,7 @@ async fn the_last_slow_write_is_in_the_telemetry() {
 }
 
 /// A key with `modifiers`, read now.
-pub(super) fn key_of(code: KeyCode, modifiers: KeyModifiers) -> Input {
+pub(in crate::runtime) fn key_of(code: KeyCode, modifiers: KeyModifiers) -> Input {
     Input {
         event: Event::Key(KeyEvent::new(code, modifiers)),
         read: Instant::now(),
@@ -611,7 +614,7 @@ fn begin_measured(
 
 /// The time of the first frame that `flushes` got at or after `since` and that `shows`, within
 /// `WITHIN`; the failure names `what`.
-pub(super) fn frame_after(
+pub(in crate::runtime) fn frame_after(
     flushes: &Flushes,
     since: Instant,
     what: &str,
@@ -683,7 +686,11 @@ static KEPT: Mutex<Option<time::Instant>> = Mutex::new(None);
 /// The loop of the program waits for news with these timers, did the work of the services at its
 /// time last at `kept`, and has a frame `on_way` to the terminal, whose report wakes it: a test
 /// sees that an idle loop does not wake (ASYNC-1).
-pub(super) fn waits(timers: [Option<time::Instant>; 4], kept: time::Instant, on_way: bool) {
+pub(in crate::runtime) fn waits(
+    timers: [Option<time::Instant>; 4],
+    kept: time::Instant,
+    on_way: bool,
+) {
     let first = timers
         .into_iter()
         .flatten()
@@ -702,17 +709,17 @@ pub(super) fn waits(timers: [Option<time::Instant>; 4], kept: time::Instant, on_
 }
 
 /// The number of steps in the record of the scenarios when the last wait began.
-pub(super) fn waited_at_step() -> usize {
+pub(in crate::runtime) fn waited_at_step() -> usize {
     WAIT_RECORDED.load(Ordering::SeqCst)
 }
 
 /// The waits of the loop so far.
-pub(super) fn waits_so_far() -> u64 {
+pub(in crate::runtime) fn waits_so_far() -> u64 {
     WAITS.load(Ordering::SeqCst)
 }
 
 /// The waits of a loop of an earlier test are not the waits of this one.
-pub(super) fn forget_the_waits() {
+pub(in crate::runtime) fn forget_the_waits() {
     *WAIT.lock().unwrap() = None;
     *KEPT.lock().unwrap() = None;
 }
@@ -725,7 +732,7 @@ fn waits_so(after: Instant, comes: impl Fn(Instant, Instant) -> bool) -> bool {
 
 /// As `waits_so`; with `settled`, also no frame was on its way to the terminal when the wait
 /// began. One read of the wait, so that its parts are of one wait.
-pub(super) fn waits_so_with(
+pub(in crate::runtime) fn waits_so_with(
     after: Instant,
     settled: bool,
     comes: impl Fn(Instant, Instant) -> bool,
@@ -738,13 +745,13 @@ pub(super) fn waits_so_with(
 /// The last wait of the loop began after `after`, and it has no timer before the end of the
 /// minute of the frame writes, whose digest goes to the log then (FRAME-9): with no news, the loop
 /// does not wake. A timer within two seconds of the end of the minute is not taken for it.
-pub(super) fn waits_with_no_timer(after: Instant) -> bool {
+pub(in crate::runtime) fn waits_with_no_timer(after: Instant) -> bool {
     no_timer_before_the_minute(after, false)
 }
 
 /// As `waits_with_no_timer`, and no frame was on its way to the terminal: no report of a write
 /// wakes the loop either. The loop is idle.
-pub(super) fn waits_settled(after: Instant) -> bool {
+pub(in crate::runtime) fn waits_settled(after: Instant) -> bool {
     no_timer_before_the_minute(after, true)
 }
 
@@ -837,7 +844,7 @@ fn begin_slow(app: &Engine, start: &mut Start, results: mpsc::UnboundedSender<Ms
         app,
         &executor,
         mem::take(&mut start.first),
-        super::sound::ring,
+        terminal_sound::ring,
     );
     executor.set_telemetry(telemetry::Telemetry::start(&stats(), 9));
     executor.set_budget(Budget::each_cycle());
@@ -862,7 +869,7 @@ const B_TEXT: &str = "# B\n\nbeta\n";
 
 /// An app on the notes a and b of the folder of the loop test `name` (`notes_folder`), with b open
 /// before a, and a open.
-pub(super) fn two_notes(name: &str) -> Engine {
+pub(in crate::runtime) fn two_notes(name: &str) -> Engine {
     let root = notes_folder(name);
     let notes = root.join("docs/notes");
     let mut app = Engine::new(test_app::app_of(Config {
@@ -1009,7 +1016,7 @@ fn plain() -> Odd {
 async fn scripted<T: Send + 'static>(
     app: &mut Engine,
     start: &mut Start,
-    begin: Begin<Engine>,
+    begin: Begin,
     terminal: Odd,
     script: impl FnOnce(&mpsc::UnboundedSender<Input>, &Flushes) -> T + Send + 'static,
 ) -> T {
@@ -1172,7 +1179,7 @@ async fn a_hanging_log_write_does_not_spin_the_loop() {
                 .expect("the write of the log begins");
             let after = Instant::now() + LOG_EVERY;
             wait_until("the loop waits for the next interval of the log", || {
-                waits_so(after, |began, at| at > began + super::TIMER_GAP)
+                waits_so(after, |began, at| at > began + TIMER_GAP)
             });
             drop(lets_go);
         },

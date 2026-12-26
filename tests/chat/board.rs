@@ -57,7 +57,7 @@ fn app_of(cfg: app::Config, dir: &Path) -> App {
     // The machine of the test has its own board folder, which the start opens.
     let machine = app::Machine {
         board: Some((dir.to_path_buf(), zendo_board::repo_of(&cfg.root))),
-        ..runtime::platform::machine()
+        ..runtime::terminal::machine()
     };
     App::on_machine(cfg, machine).unwrap()
 }
@@ -842,7 +842,7 @@ fn the_board_hears_and_asks_through_the_agent_group() {
         &Default::default(),
         machine,
         clock::now(),
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         false,
     );
     let cmds = board_step(&mut core, BoardNews::Stirred(Vec::new()));

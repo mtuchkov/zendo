@@ -21,6 +21,7 @@ pub mod screen;
 mod services;
 pub mod sink;
 pub mod starter;
+pub mod terminal;
 
 pub use driver::Driver;
 pub use engine::Engine;

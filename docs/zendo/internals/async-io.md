@@ -66,13 +66,13 @@ the result comes, the view shows the old result from the cache or a placeholder
 
 ### Acceptance tests
 
-**`a_key_is_handled_while_a_command_runs`** (scenario test with fake services, `crates/zendo-runtime/src/runtime/platform/terminal_scenario_tests.rs`; verifies ASYNC-1)
+**`a_key_is_handled_while_a_command_runs`** (scenario test with fake services, `crates/zendo-runtime/src/runtime/terminal_scenario_tests.rs`; verifies ASYNC-1)
 
 - Given the runtime with a fake disk that holds the answer of a delete.
 - When the user confirms the delete of a file, and then moves the cursor of the tree two times.
 - Then the screen shows the cursor on its new row while the delete still runs.
 
-**`a_burst_of_messages_gives_one_frame`** (scenario test with fake services, `crates/zendo-runtime/src/runtime/platform/terminal_scenario_tests.rs`; verifies ASYNC-2)
+**`a_burst_of_messages_gives_one_frame`** (scenario test with fake services, `crates/zendo-runtime/src/runtime/terminal_scenario_tests.rs`; verifies ASYNC-2)
 
 - Given the runtime with a fake agent and a fake terminal that counts the frames.
 - When the agent sends 50 parts of text before the loop takes the next message.

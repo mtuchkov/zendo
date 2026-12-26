@@ -113,13 +113,14 @@ EOF
 
 # Part III: the table of the steps, each within its gate, or the top pull request of the stack,
 # whose file in a branch holds such a table.
-references=crates/zendo-runtime/src/runtime/platform/terminal_perf_reference_tests.rs
+references=crates/zendo-runtime/src/runtime/terminal_perf_reference_tests.rs
 
-# The file of the table of references at the commit $1: in the platform of the crate of the
-# runtime (ADR 0049), or, in a commit from before that move, in src/runtime/platform, or, from
-# before the move of the platform (#363), in src/runtime.
+# The file of the table of references at the commit $1: beside the binding at the root of the crate
+# of the runtime, or, in a commit from before the move of the binding, in the platform of that
+# crate, or, from before the crate (ADR 0049), in src/runtime/platform, or, from before the move of
+# the platform (#363), in src/runtime.
 references_at() {
-    for file in "$references" src/runtime/platform/terminal_perf_reference_tests.rs; do
+    for file in "$references" crates/zendo-runtime/src/runtime/platform/terminal_perf_reference_tests.rs src/runtime/platform/terminal_perf_reference_tests.rs; do
         git cat-file -e "$1:$file" 2>/dev/null && { echo "$file"; return; }
     done
     echo src/runtime/terminal_perf_reference_tests.rs

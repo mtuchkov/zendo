@@ -94,7 +94,7 @@ fn a_default_app_names_no_config_file() {
         &user,
         app::Machine::default(),
         clock::now(),
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         false,
     );
     let none = PathBuf::new();

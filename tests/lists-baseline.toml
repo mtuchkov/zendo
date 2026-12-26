@@ -31,7 +31,7 @@
 "crates/zendo-runtime/src/setup/sync/git.rs" = { programs = ["git"], reason = "the sync of the notes repository", by_design = "2026-11-20" }
 "crates/zendo-runtime/src/setup/sync/mod.rs" = { programs = ["git", "scutil", "hostname"], reason = "the origin of a repository, and the name of the machine", by_design = "2026-11-20" }
 "crates/zendo-runtime/src/runtime/platform/clipboard.rs" = { programs = ["pbcopy", "pbpaste", "wl-copy", "wl-paste", "xclip", "xsel", "osascript"], reason = "the clipboard; `open` and `xdg-open`, by a variable, for a link", by_design = "2026-11-20" }
-"crates/zendo-runtime/src/runtime/platform/terminal_sound.rs" = { programs = [], reason = "afplay, by a variable: the sound of a notice on macOS", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/runtime/media/terminal_sound.rs" = { programs = [], reason = "afplay, by a variable: the sound of a notice on macOS", by_design = "2026-11-20" }
 "crates/zendo-runtime/src/lsp/programs.rs" = { programs = [], reason = "language servers, approved by the user on 2026-12-10 (ADR 0037): the server of an entry of [lsp] with --version, and its install command; rust-analyzer and rustup by default, as data of the entry", by_design = "2026-12-10" }
 "crates/zendo-runtime/src/lsp/session.rs" = { programs = [], reason = "language servers, approved by the user on 2026-12-10 (ADR 0037): the command of an entry of [lsp], as a server of the code of a checkout", by_design = "2026-12-10" }
 "src/bin/" = { programs = [], reason = "the mock programs of the tests", by_design = "2026-11-20" }

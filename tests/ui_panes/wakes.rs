@@ -318,7 +318,7 @@ fn an_agent_that_does_not_answer_is_late_at_a_wake() {
         &Settings::default(),
         core_app::Machine::default(),
         at,
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         true,
     );
     let due = timer(&core, "agent late").expect("the agent was asked for");

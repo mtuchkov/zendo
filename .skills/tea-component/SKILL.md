@@ -159,7 +159,7 @@ A variant that moves or gets a new name changes these places with it:
   `crates/zendo-checks/tests/governance/core_update.rs`, the list of the answers of the runtime with their reason; the
   list stays in alphabetical order, so a new name goes to its place;
 - the kind of the message in `crates/zendo-core/src/core/app/msg_kind.rs`;
-- `STARTS` in `crates/zendo-runtime/src/runtime/platform/terminal_scenario_tests.rs`, the answers of the start, by that
+- `STARTS` in `crates/zendo-runtime/src/runtime/terminal_scenario_tests.rs`, the answers of the start, by that
   kind;
 - `crates/zendo-core/src/core/app/cmd_order.rs`, the lane of each command;
 - each test that sends the old variant: `cargo build --tests` names them.

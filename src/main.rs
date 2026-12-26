@@ -7,7 +7,8 @@ use zendo::board::{Journal, watch};
 use zendo::core::app;
 use zendo::core::app::{Config, info, new, query};
 use zendo::runtime::codenav::lsp_client;
-use zendo::runtime::platform::{clock, exit, terminal};
+use zendo::runtime::platform::{clock, exit};
+use zendo::runtime::terminal;
 use zendo::setup::answers::Answers;
 use zendo::setup::config;
 use zendo::setup::fonts::recipe;
@@ -175,7 +176,7 @@ async fn open_app(cfg: Config) -> Result<(runtime::Engine, terminal::Start)> {
         &settings,
         machine,
         clock::now(),
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         connect,
     );
     let telemetry = telemetry::Telemetry::for_process(stats).version(VERSION);
@@ -262,7 +263,7 @@ fn machine(
         zendo: exe::exe(),
         after_upgrade,
         ask_again,
-        ..runtime::platform::machine()
+        ..runtime::terminal::machine()
     }
 }
 
