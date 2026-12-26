@@ -49,7 +49,7 @@ fn the_start_and_the_commands_for_the_agent_go_up_in_their_order() {
         "{ready:?}"
     );
     assert_eq!(c.view().name.as_deref(), Some("Claude"));
-    assert!(c.takes_images() && c.cannot_fork());
+    assert!(c.takes_images());
     c.update(Msg::down("gone".into()), now);
     assert_eq!(c.view().down.as_deref(), Some("gone"));
 }

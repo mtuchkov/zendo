@@ -168,8 +168,8 @@ impl BackgroundWork {
     }
 
     /// The agent can take a job in the background: it runs, told its name, has no job, and no input
-    /// of a recap is read (WORK-9, ADR 0008).
-    pub(in crate::core::agent) fn takes_job(&self) -> bool {
+    /// of a recap is read (WORK-9, ADR 0008). The group keeps it from `Out::TakesJob`.
+    fn takes_job(&self) -> bool {
         self.jobs.takes_job()
     }
 

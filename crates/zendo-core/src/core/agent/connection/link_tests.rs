@@ -87,8 +87,12 @@ fn the_agent_is_ready_with_its_name_and_leaves_a_reason_when_it_goes() {
         images: true,
         fork: true,
     };
-    l.update(ready, now);
-    assert!(l.ready() && l.takes_images() && !l.cannot_fork());
+    let told = l.update(ready, now);
+    assert!(
+        matches!(&told[..], [Out::Forks(true), Out::Up(true)]),
+        "{told:?}"
+    );
+    assert!(l.ready() && l.takes_images());
     let up = View {
         name: Some("claude".into()),
         down: None,
