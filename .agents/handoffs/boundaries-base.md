@@ -244,7 +244,8 @@ The details, with a table per pillar, are in [s6-state.md](boundaries-base/s6-st
 8. R1 (after P1): `graph_decisions_outside_owner`, `tea_components_without_shape` and
    `parent_doors` to 0 by real changes, then strict; with it, Follow-ups (a)–(d); then the large
    removal of D-S6-3.
-9. Row 20: the manual pass of the seven flows, by the user.
+9. Row 20: the manual pass of the seven flows, by the user, with the guided script
+   [row20-guide.md](boundaries-base/row20-guide.md).
 10. S7–S8.
 
 ## 5. Watch

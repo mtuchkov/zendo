@@ -451,6 +451,13 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   the editor took it, through the `cfg(test)` fact `spare_wanted` (D2). The `testing` feature
   builds 7 places of the pillar (20 in pass 8): `with_large_margin` (4) and the modules of the
   four facts (3). No baseline number rose against `36bcd19a`.*
+  *Documents pass 10 (2026-12-25, `ea39b20c`): N1 and N2 of the critic of pass 9
+  ([critic-s6-docs9.md](critics/critic-s6-docs9.md)). The routing test asserts the room that the
+  editor wants before the news, and `Docs::spare_wanted` is visible in the docs group only.
+  Passes 8–10 are one squashed commit, `3e16bfcc` on the S6 removal: `graph_core_cross_edges`
+  262 -> 250, `graph_root_fan_out` 24 -> 22. For the final review of the user (D1): the four
+  facts that name `Kept` or `Geometry` stay under `testing`, a trade that the critic of pass 9
+  accepted as recorded.*
   Decisions of the user (the user's word of 2026-12-25):
   - Outside code names only pillar-level types, not the types of a child of the pillar.
   - The pillars are grouped by functional domain.
@@ -484,7 +491,12 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   from base into the 12 modules of IO fail the build (E0433, E0432); its line at 0 left the
   baseline. Kept:
   `the_models_outside_the_core_are_pure` and its tests of the marks of IO (the runtime has no
-  clippy file of IO), and `does_io` for the weight and the top cycles of ADR 0047.
+  clippy file of IO), and `does_io` for the weight and the top cycles of ADR 0047. The critic of
+  the fixes found three syntect reads of the disk and three crossterm reads of the environment
+  that no ban covered (N1–N4, `e620efe2`), and the third critic the two syntect dumps that write
+  the disk (N5, `780b1ed2`); each is banned, with a plant. The `Display` of `Colored` reads
+  `NO_COLOR`, which no ban of a method covers: a known gap. The removal is one squashed commit,
+  `3b1fde36` on `232afa14`; no number changed but the line of the key.
 - **P1. The platform crate** (after S6, with S8). Count the pairs of `graph_platform_to_pillar` that
   are left after the seams. The modules that name a pillar today (`perform`, `services`, `sink`,
   `sources`, `exit`, `terminal`, `writer`, `tree_watch`) stay in the platform as generic

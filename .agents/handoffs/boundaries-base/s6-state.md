@@ -150,7 +150,10 @@ Passes 1–7 are on `boundaries/base` as one squashed commit on `d9685477` (the 
 the agent passes 1–11, checked only at its tip. The original commits stay in the clones and in
 the `wip/` branches. Each pass is stacked on the one before it. The critic of the squash accepted
 it ([critic-s6-docs-squash.md](critics/critic-s6-docs-squash.md)); the squash was made again only
-for one word of its message, as `36bcd19a` (the same tree as `6fa8b766`).
+for one word of its message, as `36bcd19a` (the same tree as `6fa8b766`). Passes 8–10 are on
+`boundaries/base` as one squashed commit, `3e16bfcc` on the S6 removal `3b1fde36` (the second
+integration, 2026-12-25): one three-way merge of `36bcd19a..ea39b20c` (14 commits), checked only
+at the tip.
 
 | Pass | Clone branch | Clone | Range (commits) | Head | Saved as | Critic report |
 |---|---|---|---|---|---|---|
@@ -161,8 +164,9 @@ for one word of its message, as `36bcd19a` (the same tree as `6fa8b766`).
 | 5 | `s6-docs5` | `docs5` | `d4e8cac6..14b11806` (6) | `14b11806` | `wip/s6-docs5` | [critic-s6-docs5.md](critics/critic-s6-docs5.md), accepted |
 | 6 | `s6-docs6` | `docs6` | `14b11806..18eb7cb4` (7) | `18eb7cb4` | `wip/s6-docs6` | [critic-s6-docs6.md](critics/critic-s6-docs6.md), accepted |
 | 7 | `s6-docs7` | `docs7` | `18eb7cb4..35847d5d` (12) | `35847d5d` | `wip/s6-docs7` | [critic-s6-docs7.md](critics/critic-s6-docs7.md), accepted |
-| 8 | `s6-docs8` | `docs8` | `36bcd19a..aecc1967` (10) | `aecc1967` | not pushed | [critic-s6-docs8.md](critics/critic-s6-docs8.md), accepted |
-| 9 | `s6-docs8` | `docs8` | `aecc1967..` (3, the last is this record) | this record | not pushed | under review |
+| 8 | `s6-docs8` | `docs8` | in `3e16bfcc`, from `36bcd19a..aecc1967` (10) | `aecc1967` | `wip/s6-docs8b` | [critic-s6-docs8.md](critics/critic-s6-docs8.md), accepted |
+| 9 | `s6-docs8` | `docs8` | in `3e16bfcc`, from `aecc1967..0aa2bc67` (3) | `0aa2bc67` | `wip/s6-docs9` | [critic-s6-docs9.md](critics/critic-s6-docs9.md), accepted |
+| 10 | `s6-docs8` | `docs8` | in `3e16bfcc`, from `0aa2bc67..ea39b20c` (1) | `ea39b20c` | `wip/s6-docs9` | none of its own: it fixes N1 and N2 of the critic of pass 9 |
 
 State after pass 7, as the squash recorded it: 17 names in `docs/mod.rs`; the non-test code of
 the docs group names nothing below the groups but `TreeView`, `conflicts_window` and `LogsMsg`.
@@ -209,6 +213,17 @@ State after pass 9:
   their place change more than the paths of the flow tests, which read the blocks and the rows
   whole.
 
+State after pass 10:
+
+- The core test of the group's routing asserts the room that the editor wants before the news
+  (`spare_wanted() == Some(bytes)`, N1) and none after it; `Docs::spare_wanted` is
+  `pub(in crate::core::docs)`, the narrowest visibility that compiles (N2). No number changes.
+- For the review of the user (D1 of the critic of pass 8): the four facts `read_rows`,
+  `document_rows`, `document_kept` and `written_kept_in` stay under `testing`, each in a module of
+  its own. The choices: keep the gates; make them plain facts (+2 `graph_cross_edges`, +2
+  `graph_core_cross_edges`); or give plain answers and rewrite the flow tests that read the blocks
+  and the rows whole. The critic of pass 9 accepted the gates as this recorded trade.
+
 Baselines of the squash, against `d9685477`; no number rose (pass 8, against `36bcd19a`:
 `graph_core_cross_edges` 293 -> 281, `graph_root_fan_out` 28 -> 26):
 
@@ -224,19 +239,36 @@ Baselines of the squash, against `d9685477`; no number rose (pass 8, against `36
 | `tea_components_without_shape` | 23 | 22 |
 | `tea_edges_through_the_root` | 58 | 48 |
 
+The squash of passes 8–10 (`3e16bfcc`), against `232afa14`: `graph_core_cross_edges` 262 -> 250,
+`graph_root_fan_out` 24 -> 22, measured on the merged code; no other number changed, none rose.
+
 ## The S6 removal
 
-Branch `s6-removal` in the clone `s6rm`, on `36bcd19a` (D-S6-3, D-S6-4). The report:
-`/data0/tmp-s4/s6/s6rm-report.txt`.
+Branch `s6-removal` in the clone `s6rm`, on `36bcd19a` (D-S6-3, D-S6-4), saved as `wip/s6-removal`
+(`780b1ed2`). On `boundaries/base` as one squashed commit, `3b1fde36` on `232afa14`: one three-way
+merge of `36bcd19a..780b1ed2` (7 commits), checked at the tip of the second integration. The
+reports: `/data0/tmp-s4/s6/s6rm-report.txt`, `s6rm2-report.txt`, `s6rm3-report.txt`.
 
 - `dfa41362`: `graph_core_to_io` leaves `app_graph` and `tests/graph-baseline.toml` (it was 0),
   with 28 planted paths into the modules of IO that fail the build.
 - The CORE-8 and CORE-1 checks of `core_source` and the spec line had gone in C6; a plant on
   `36bcd19a` confirms the guards. No number of a baseline changed.
-- The fixes of its critic (`/data0/tmp-s4/critic-s6-removal.md`): `69b268ef` bans the channels
+- The fixes of its critic ([critic-s6-removal.md](critics/critic-s6-removal.md)): `69b268ef` bans the channels
   in base and the core, the terminal queries of crossterm in the core and the disk reads of
   syntect in base; `4009bdac` makes ADR 0047 and the milestone `legacy-io-and-seam.md` name the
   build in place of the key and drops CORE-1 from three test comments.
+- The fixes of the critic of the fixes ([critic-s6rm-fix.md](critics/critic-s6rm-fix.md), N1–N4):
+  `e620efe2` bans three syntect reads of the disk in base (`find_syntax_for_file`,
+  `discover_theme_paths`, `HighlightFile::new`) and three crossterm reads of the environment in
+  the core (`available_color_count`, `Colored::ansi_color_disabled` and its memoized form), each
+  with a plant, and gives the entries a reason that fits. Known gap: the `Display` of `Colored`
+  reads `NO_COLOR`, which no ban of a method covers; `std::sync::mpmc` is unstable, so the build
+  fails it.
+- N5 of the third critic ([critic-s6rm3.md](critics/critic-s6rm3.md)): `780b1ed2` bans
+  `syntect::dumps::dump_to_file` and `dump_to_uncompressed_file` in base, which the feature
+  `parsing` builds through `dump-create`, with a plant (`SYNTECT_BANS` 7 -> 9). This fix has no
+  critic of its own; the critic of the integration reviews it.
+- Baselines of the squash, against `232afa14`: only the line of `graph_core_to_io` (0) left.
 - Left for R1: the large removal (`app_graph`, `core_update`, the rest of `core_source`,
   `pillars`, `graph_changes`).
 
@@ -244,7 +276,9 @@ Branch `s6-removal` in the clone `s6rm`, on `36bcd19a` (D-S6-3, D-S6-4). The rep
 
 On 2026-12-25 the head of each clone was pushed to origin, without force, as `wip/s6-<clone>`. The
 heads are in the columns "Head" and "Head in the clone" of the tables above; `wip/s6-agent11` was
-later updated to `43ef7840`, and `wip/s6-agent12` is `25c36bc5`, the head of pass 13. Agents still
+later updated to `43ef7840`, and `wip/s6-agent12` is `25c36bc5`, the head of pass 13. `wip/s6-docs8b` is `aecc1967` (pass 8),
+`wip/s6-docs9` is `ea39b20c` (pass 10) and `wip/s6-removal` is `780b1ed2`; `wip/s6-docs8`
+(`98006acd`) is an earlier head of the clone `docs8`. Agents still
 ran in `agent11` and `docs7`, so a clone can hold newer commits than its `wip/` branch. Before you
 use a branch, compare it with `git -C /data0/tmp-s4/s6/<clone> log -1`. IF the scratch disk is gone,
 THEN the `wip/` branches are the only copy, and the work after their heads is lost.
@@ -263,4 +297,5 @@ commits `cc3397a5` and `dae773e9`; its findings are fixed in the same integratio
   debug text test of `9bbaa479` nor the unchanged graph of `a8175117`, and `1fef107a` is inside it.
   The S6 line of the plan holds the state of the documents pillar and of the agent pillar after
   pass 13. The integration of passes 12–13 fixes H1 of the critic of pass 13: this file and the
-  plan record pass 13.
+  plan record pass 13. The second integration records the S6 removal and documents passes 8–10
+  here and in the plan.
