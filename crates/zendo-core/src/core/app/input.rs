@@ -62,7 +62,7 @@ pub(super) fn global_key(
     ran
 }
 
-pub fn open_help(app: &mut App, pane: keys::Pane) {
+pub(in crate::core) fn open_help(app: &mut App, pane: keys::Pane) {
     app.key_help.update(help::Msg::Show(pane));
     app.overlays.update(overlays::Msg::Open(Overlay::Help));
 }

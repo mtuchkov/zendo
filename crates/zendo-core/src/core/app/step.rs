@@ -88,9 +88,13 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     }
 }
 
-/// A step outside a message, of the runtime or of a test: `change` changes the state with the
-/// commands of a step, and the step ends as after a message.
-pub fn run<R>(app: &mut App, change: impl FnOnce(&mut App, &mut Commands) -> R) -> (R, Vec<Cmd>) {
+/// A step outside a message, of a unit test of the core: `change` changes the state with the
+/// commands of a step, and the step ends as after a message. The program runs none.
+#[cfg(test)]
+pub(in crate::core) fn run<R>(
+    app: &mut App,
+    change: impl FnOnce(&mut App, &mut Commands) -> R,
+) -> (R, Vec<Cmd>) {
     let mut cmds = Commands::default();
     let result = change(app, &mut cmds);
     (result, finish(app, cmds))
@@ -98,7 +102,7 @@ pub fn run<R>(app: &mut App, change: impl FnOnce(&mut App, &mut Commands) -> R) 
 
 /// The end of a step: the asks that follow the state as it is now, and the commands of the step
 /// in the order of the runtime.
-pub fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
+pub(in crate::core) fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
     wake::follow_writes(app);
     selection::clip_out(app, &mut cmds);
     files::look_for_new_paths(app, &mut cmds);
