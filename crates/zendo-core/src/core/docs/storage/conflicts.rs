@@ -129,16 +129,20 @@ pub enum Out {
     /// The text of zendo of `path` is in no file: the editor keeps it as not saved (WRITE-3).
     Unsaved(PathBuf),
     /// A command of the backup of `path` failed (WRITE-27); the parent tells it on (COMP-3).
-    Failed(PathBuf),
+    /// `zendo`: the text of zendo that the backup holds after the message (S74-26).
+    Failed {
+        path: PathBuf,
+        zendo: Option<String>,
+    },
 }
 
 impl Conflicts {
-    /// The message changes the backups; each hold tells the text of zendo that the backup of its
-    /// file holds after the message (S74-20).
+    /// The message changes the backups; each hold and each failure tells the text of zendo that
+    /// the backup of its file holds after the message (S74-20, S74-26).
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         let mut outs = self.apply(msg);
         for out in &mut outs {
-            if let Out::Hold { path, zendo } = out {
+            if let Out::Hold { path, zendo } | Out::Failed { path, zendo } = out {
                 *zendo = self.text_of_zendo(path).map(str::to_string);
             }
         }

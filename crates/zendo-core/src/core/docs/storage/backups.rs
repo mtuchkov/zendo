@@ -27,13 +27,12 @@ impl Storage {
                 said.into_iter().filter_map(msg::writes_said).collect()
             }
             ConflictsOut::Flash(text) => vec![Out::Flash(text)],
-            // A command of the backup failed for a text in no file that kept a quit once: the root
-            // keeps the words of the quit (WRITE-7, S74-26).
-            ConflictsOut::Failed(path) => (self.writes.stopped_for(&path)
-                && self.texts_in_no_file().contains(&path))
-            .then_some(Out::BackupFailed(path))
-            .into_iter()
-            .collect(),
+            // A command of the backup failed: the writes tell it on for a text in no file that kept
+            // a quit once, with the text of zendo of the backup (WRITE-7, S74-26).
+            ConflictsOut::Failed { path, zendo } => {
+                let said = self.writes.update(WritesMsg::BackupFailed { path, zendo });
+                said.into_iter().filter_map(msg::writes_said).collect()
+            }
             ConflictsOut::Unsaved(path) => vec![Out::NotWritten(path)],
             ConflictsOut::Done {
                 path,
@@ -168,7 +167,7 @@ impl Storage {
             ConflictsOut::Done { .. }
             | ConflictsOut::Flash(_)
             | ConflictsOut::Unsaved(_)
-            | ConflictsOut::Failed(_) => None,
+            | ConflictsOut::Failed { .. } => None,
         };
         outs.into_iter().filter_map(said).collect()
     }

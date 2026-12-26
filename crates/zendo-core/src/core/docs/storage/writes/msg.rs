@@ -38,6 +38,12 @@ pub enum Msg {
         path: PathBuf,
         zendo: Option<String>,
     },
+    /// A command of the backup of `path` failed, which holds the text of zendo `zendo`: the
+    /// failure goes on for a held text in no file that kept a quit once (WRITE-7, S74-26).
+    BackupFailed {
+        path: PathBuf,
+        zendo: Option<String>,
+    },
     /// No backup of `path` waits: the file holds `disk` (none: as the model knew it). With `write`,
     /// the text of zendo that waits, or `text` in its place, goes on that file; else it goes.
     Release {
@@ -135,6 +141,9 @@ pub enum Out {
     Waiting(Vec<PathBuf>),
     /// The text of `path` that waits is in no file: the editors mark it as not saved (WRITE-3).
     NotWritten(PathBuf),
+    /// A command of the backup of `path` failed for a text in no file that kept a quit once: the
+    /// root keeps the words of the quit (WRITE-7, S74-26).
+    BackupFailed(PathBuf),
 }
 
 impl Writes {
@@ -156,6 +165,10 @@ impl Writes {
             Msg::Hold { path, text, disk } => {
                 self.hold(path, text, disk);
                 None
+            }
+            Msg::BackupFailed { path, zendo } => {
+                let held = self.held.contains(&path) && self.in_no_file(&path, zendo.as_deref());
+                (held && self.stopped_for(&path)).then_some(Out::BackupFailed(path))
             }
             Msg::Held { path, zendo } => {
                 self.hold(path.clone(), None, None);

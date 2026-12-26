@@ -334,6 +334,7 @@ pub(super) fn writes_said(out: writes::Out) -> Option<Out> {
         writes::Out::Waits => Some(Out::WritesWait),
         writes::Out::Waiting(paths) => Some(Out::Waiting(paths)),
         writes::Out::NotWritten(path) => Some(Out::NotWritten(path)),
+        writes::Out::BackupFailed(path) => Some(Out::BackupFailed(path)),
         _ => None,
     }
 }

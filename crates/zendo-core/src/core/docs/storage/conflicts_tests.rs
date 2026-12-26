@@ -320,7 +320,7 @@ fn a_failure_is_told_and_the_backup_waits() {
         found: Found::Failed("the disk is full".into()),
     }));
     assert!(
-        matches!(&outs[..], [Out::Flash(f), Out::Failed(p)] if f.contains("a.md") && f.contains("the disk is full") && *p == path()),
+        matches!(&outs[..], [Out::Flash(f), Out::Failed { path: p, zendo: Some(z) }] if f.contains("a.md") && f.contains("the disk is full") && *p == path() && z == "zendo\nmine\n"),
         "{outs:?}"
     );
     assert!(c.holds(&path()));
@@ -343,7 +343,7 @@ fn a_failed_keep_is_told_and_tried_again() {
         found: Found::Failed("Permission denied".into()),
     }));
     assert!(
-        matches!(&outs[..], [Out::Flash(f), Out::Unsaved(p), Out::Failed(q)] if f.contains("only in the editor") && f.contains("Permission denied") && *p == path() && *q == path()),
+        matches!(&outs[..], [Out::Flash(f), Out::Unsaved(p), Out::Failed { path: q, zendo: None }] if f.contains("only in the editor") && f.contains("Permission denied") && *p == path() && *q == path()),
         "{outs:?}"
     );
     assert!(c.holds(&path()));

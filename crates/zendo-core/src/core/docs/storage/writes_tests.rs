@@ -741,3 +741,37 @@ fn a_held_text_that_the_backup_does_not_hold_is_not_saved() {
     assert_eq!(writes.update(held(None)), lost, "a backup not of zendo");
     assert_eq!(writes.update(held(Some("other"))), lost);
 }
+
+// WRITE-7, S74-26, COMP-3: a command of a backup failed, which tells the text of zendo that the
+// backup holds: the writes tell the failure on only for a held text in no file that kept a quit
+// once.
+#[test]
+fn a_failed_backup_is_told_for_a_held_text_in_no_file_that_kept_a_quit() {
+    let failed = |zendo: Option<&str>| Msg::BackupFailed {
+        path: path().to_path_buf(),
+        zendo: zendo.map(str::to_string),
+    };
+    let told = [Out::BackupFailed(path().to_path_buf())];
+    let mut writes = Writes::default();
+    go(&mut writes, "mine", Some("old"));
+    writes.update(Msg::ExitStopped(path().to_path_buf()));
+    assert_eq!(writes.update(failed(None)), [], "the writes are not held");
+    let held = Msg::Held {
+        path: path().to_path_buf(),
+        zendo: None,
+    };
+    writes.update(held);
+    assert_eq!(
+        writes.update(failed(Some("mine"))),
+        [],
+        "the backup holds it"
+    );
+    assert_eq!(writes.update(failed(None)), told);
+    let mut writes = Writes::default();
+    go(&mut writes, "mine", Some("old"));
+    writes.update(Msg::Held {
+        path: path().to_path_buf(),
+        zendo: None,
+    });
+    assert_eq!(writes.update(failed(None)), [], "no quit stayed for it");
+}
