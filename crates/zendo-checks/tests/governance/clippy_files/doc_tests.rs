@@ -3,8 +3,9 @@
 //! clippy does not lint. `doctest = false` keeps them out of `cargo test`, not out of
 //! `cargo test --doc`. So the doc of either crate holds no form that can hold a doc test, by a rule
 //! stricter than rustdoc's: no doc attribute, no block doc comment, no fence that is not `text`,
-//! and no line of a doc comment indented four columns or more past the least indented line of its
-//! doc block. As rustdoc, a doc block joins the doc lines of an item across its attributes, plain
+//! also in a block quote or a list item, no fence left open, and no line of a doc comment indented
+//! four columns or more past the least indented line of its doc block or past the mark of its block
+//! quote or list item. As rustdoc, a doc block joins the doc lines of an item across its attributes, plain
 //! comments and blank lines.
 
 use super::code_only::{self, Kind};
@@ -149,29 +150,127 @@ fn fence(text: &str) -> Option<(char, usize, &str)> {
     (len >= 3).then(|| (mark, len, text[len..].trim()))
 }
 
-/// The forms of a doc block that can hold a doc test: a fence that is not tagged `text`, and a
-/// line outside a fence indented four columns or more past the least indented line of the block.
+/// Where a doc line stands: in the block itself, in a block quote, or in a list item whose text
+/// starts at the column it holds.
+#[derive(Clone, Copy, PartialEq)]
+enum Within {
+    Block,
+    Quote,
+    List(usize),
+}
+
+/// The doc text `text` past the marks of its block quotes (`>`) and list items (`-`, `*`, `+`,
+/// `1.`, `1)`), each with one space after it, and where its text stands.
+fn unmarked(text: &str) -> (&str, Within) {
+    let (mut rest, mut within) = (text, Within::Block);
+    loop {
+        let trimmed = rest.trim_start();
+        if let Some(after) = trimmed.strip_prefix('>') {
+            (rest, within) = (after.strip_prefix(' ').unwrap_or(after), Within::Quote);
+        } else if let Some(after) = list_marker(trimmed) {
+            rest = &after[1..];
+            if within != Within::Quote {
+                within = Within::List(text.len() - rest.len());
+            }
+        } else {
+            return (rest, within);
+        }
+    }
+}
+
+/// The text after the mark of a list item at the start of `text`, with the space or tab that
+/// follows the mark.
+fn list_marker(text: &str) -> Option<&str> {
+    let digits = text.chars().take_while(char::is_ascii_digit).count();
+    let after = match digits {
+        0 => text.strip_prefix(['-', '*', '+'])?,
+        1..=9 => text[digits..].strip_prefix(['.', ')'])?,
+        _ => return None,
+    };
+    after.starts_with([' ', '\t']).then_some(after)
+}
+
+/// Whether the doc text `text` holds text indented four columns or more past `least`.
+fn indented(text: &str, least: usize) -> bool {
+    !text.trim().is_empty() && indent(text) >= least + 4
+}
+
+/// A fence that is open in a doc block: its mark, its length, the line where it opened, and
+/// where it stands.
+#[derive(Clone, Copy)]
+struct Open {
+    mark: char,
+    len: usize,
+    line: usize,
+    within: Within,
+}
+
+impl Open {
+    /// Whether the doc text `text` stays in the block quote or the list item of the fence: in a
+    /// quote each line starts with `>`, in a list item each line that holds text is indented to
+    /// the text of the item.
+    fn keeps(self, text: &str) -> bool {
+        match self.within {
+            Within::Block => true,
+            Within::Quote => text.trim_start().starts_with('>'),
+            Within::List(column) => text.trim().is_empty() || indent(text) >= column,
+        }
+    }
+
+    /// Whether `fence`, the fence of a line, closes the fence: the same mark, as long or longer,
+    /// and no info string.
+    fn closed_by(self, fence: Option<(char, usize, &str)>) -> bool {
+        fence.is_some_and(|(mark, len, info)| {
+            mark == self.mark && len >= self.len && info.is_empty()
+        })
+    }
+}
+
+/// The forms of a doc block that can hold a doc test: a fence that is not tagged `text`, also in
+/// a block quote or a list item; a fence that is still open at the end of the block; a line that
+/// leaves the block quote or the list item of its fence, and so closes it, as for rustdoc; and a
+/// line outside a fence indented four columns or more past the least indented line of the block,
+/// or past the mark of its block quote or list item. A fence indented so is no fence but text of
+/// an indented code block.
 fn in_block(block: &[(usize, &str)]) -> Vec<(usize, &'static str)> {
     let filled = block.iter().filter(|(_, text)| !text.trim().is_empty());
     let least = filled.map(|(_, text)| indent(text)).min().unwrap_or(0);
-    let mut open: Option<(char, usize)> = None;
+    let mut open: Option<Open> = None;
     let mut found = Vec::new();
     for &(line, text) in block {
-        match (open, fence(text)) {
-            (Some((mark, len)), Some((m, l, ""))) if m == mark && l >= len => open = None,
-            (Some(_), _) => {}
-            (None, Some((mark, len, info))) => {
-                open = Some((mark, len));
-                if info != "text" {
-                    found.push((line, "a fence that is not `text`"));
+        let (content, within) = unmarked(text);
+        let code = indented(text, least) || (within != Within::Block && indented(content, 0));
+        let fence = fence(content).filter(|_| !code);
+        if open.is_some_and(|fenced| !fenced.keeps(text)) {
+            found.push((
+                line,
+                "a line that leaves the list item or block quote of its fence",
+            ));
+            open = None;
+        }
+        match open {
+            Some(fenced) if fenced.closed_by(fence) => open = None,
+            Some(_) => {}
+            None => match fence {
+                Some((mark, len, info)) => {
+                    open = Some(Open {
+                        mark,
+                        len,
+                        line,
+                        within,
+                    });
+                    if info != "text" {
+                        found.push((line, "a fence that is not `text`"));
+                    }
                 }
-            }
-            (None, None) if !text.trim().is_empty() && indent(text) >= least + 4 => {
-                found.push((line, "a doc line indented four columns past its block"));
-            }
-            (None, None) => {}
+                None if code => {
+                    found.push((line, "a doc line indented four columns past its block"))
+                }
+                None => {}
+            },
         }
     }
+    found.extend(open.map(|fenced| (fenced.line, "an open fence")));
     found
 }
 
@@ -332,4 +431,61 @@ pub fn n() {}
 pub fn o() {}
 ";
     assert_eq!(lines(text), [4, 13]);
+}
+
+// CORE-1 (form c, the plants M and N2 of the critic of round 6 of C6): a fence after the mark of
+// a block quote or of a list item is a fence: one that is not `text` is found, and so is a fence
+// still open at the end of its block and a line that leaves the quote or the item of its fence; a
+// closed `text` fence in a quote or an item is not.
+#[test]
+fn a_fence_in_a_block_quote_or_a_list_item_is_found() {
+    let text = "\
+/// > ```
+/// > assert!(true); // M a fence in a block quote
+/// > ```
+pub fn m() {}
+/// - ```
+///   assert!(true); // N2 an open fence in a list item
+pub fn n() {}
+/// 1. ```text
+///    x
+///    ```
+/// > ```text
+/// > x
+/// > ```
+pub fn t() {}
+/// - ```text
+/// x
+/// ```
+/// assert!(true); // the fence of the item ends at `x`, and the next one is open
+pub fn u() {}
+/// > ```text
+///
+/// > ```
+pub fn v() {}
+/// Text
+/// ```text
+pub fn w() {}
+";
+    assert_eq!(lines(text), [1, 5, 5, 16, 17, 17, 21, 22, 22, 25]);
+}
+
+// CORE-1 (form d): a fence indented four columns past its block is the text of an indented code
+// block, and a line indented four columns past the mark of its block quote or list item is an
+// indented code block too: each is found.
+#[test]
+fn an_indented_fence_or_an_indented_line_in_a_quote_or_an_item_is_found() {
+    let text = "\
+/// Text
+///
+///     ```text
+///     assert!(true); // an indented code block that holds a fence
+///     ```
+pub fn a() {}
+/// >     assert!(true); // indented code in a block quote
+pub fn b() {}
+/// -     assert!(true); // indented code in a list item
+pub fn c() {}
+";
+    assert_eq!(lines(text), [3, 4, 5, 7, 9]);
 }
