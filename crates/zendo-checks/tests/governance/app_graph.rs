@@ -1347,9 +1347,9 @@ fn platform_names(graph: &Graph) -> BTreeSet<String> {
         .collect()
 }
 
-// PILLAR-18: the crate of the platform needs only base among the crates of zendo, so the compiler
-// refuses each path into the core, the runtime or a pillar (E0433); and the type graph has no
-// pair from the platform to the core but its shared types, or to a pillar.
+// PILLAR-18: the crate of the platform needs only base among the crates of zendo, also for its
+// tests, so the compiler refuses each path into the core, the runtime or a pillar (E0433); and the
+// type graph has no pair from the platform to the core but its shared types, or to a pillar.
 #[test]
 fn the_platform_names_neither_the_core_nor_a_pillar() {
     let members = [
@@ -1361,7 +1361,7 @@ fn the_platform_names_neither_the_core_nor_a_pillar() {
     ];
     let needs: BTreeSet<String> = workspace::dependencies(&workspace::metadata())
         .into_iter()
-        .filter(|d| d.from == "zendo-platform" && d.kind != "dev")
+        .filter(|d| d.from == "zendo-platform")
         .filter(|d| members.contains(&d.to.as_str()))
         .map(|d| d.to)
         .collect();
