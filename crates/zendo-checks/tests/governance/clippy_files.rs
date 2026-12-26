@@ -162,9 +162,10 @@ const TERMINAL_BANS: [&str; 10] = [
     "crossterm::style::Colored::ansi_color_disabled_memoized",
 ];
 
-/// The methods of syntect that read the disk, which base shall not call, also in its tests: the
-/// runtime reads the files of the syntaxes, and base builds them from their text (S6).
-const SYNTECT_BANS: [&str; 7] = [
+/// The methods of syntect that read or write the disk, which base shall not call, also in its
+/// tests: the runtime reads the files of the syntaxes and writes the disk, and base builds the
+/// syntaxes from their text (S6).
+const SYNTECT_BANS: [&str; 9] = [
     "syntect::parsing::SyntaxSet::load_from_folder",
     "syntect::parsing::SyntaxSetBuilder::add_from_folder",
     "syntect::dumps::from_dump_file",
@@ -172,6 +173,8 @@ const SYNTECT_BANS: [&str; 7] = [
     "syntect::parsing::SyntaxSet::find_syntax_for_file",
     "syntect::highlighting::ThemeSet::discover_theme_paths",
     "syntect::easy::HighlightFile::new",
+    "syntect::dumps::dump_to_file",
+    "syntect::dumps::dump_to_uncompressed_file",
 ];
 
 /// The types of the terminal that the core shall not name, also in its tests (step K1): the event
@@ -251,8 +254,9 @@ fn not_banned(text: &str, key: &str, bans: &[&str]) -> Vec<String> {
 // kind of IO, and their `lib.rs` forbid those lints and the macros of the standard streams, so
 // that clippy fails a call of base, of the core or of their tests that does IO, and no `allow`
 // turns it off; the file of the core forbids the methods and the types of the terminal too, which
-// only the core can reach (step K1), and the file of base the reads of the disk by syntect. Neither
-// crate depends on tokio or on the runtime (`workspace`), so the build fails each path to them.
+// only the core can reach (step K1), and the file of base the reads and writes of the disk by
+// syntect. Neither crate depends on tokio or on the runtime (`workspace`), so the build fails each
+// path to them.
 #[test]
 fn the_core_uses_no_io() {
     let terminal = [IO_BANS.as_slice(), TERMINAL_BANS.as_slice()].concat();
