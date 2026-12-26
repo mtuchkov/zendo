@@ -120,14 +120,6 @@ impl Writes {
         self.again.retain(|again| again != path);
     }
 
-    /// The last write of `path` failed and found no file: the next one is of a new note, which
-    /// a file that came meanwhile does not take (NOTE-35, S76-18).
-    pub fn new_again(&self, path: &Path) -> bool {
-        self.waiting
-            .get(path)
-            .is_some_and(|waiting| waiting.failed && waiting.disk.is_none())
-    }
-
     /// The texts whose last write failed, by path, and whether the last load found their file
     /// gone (WRITE-7, S76-12, S76-17).
     pub fn unsaved(&self) -> impl Iterator<Item = (&PathBuf, &shared::Shared, bool)> {
@@ -156,6 +148,23 @@ impl Writes {
         let stays = !lost.is_empty();
         lost.into_iter().for_each(|path| self.stop_exit(path));
         stays.then_some(Out::Stays)
+    }
+
+    /// The newest load read or found busy the files `there` and names `gone` as gone: each file of
+    /// a failed write that it names is there or not; another file keeps its mark (S76-17, S76-22,
+    /// S76-28).
+    pub(super) fn saw(&mut self, there: &[PathBuf], gone: &[PathBuf]) {
+        let failed: Vec<PathBuf> = self.unsaved().map(|(path, ..)| path.clone()).collect();
+        let seen = failed.into_iter().filter_map(|path| {
+            match (there.contains(&path), gone.contains(&path)) {
+                (true, _) => Some((path, true)),
+                (false, true) => Some((path, false)),
+                (false, false) => None,
+            }
+        });
+        seen.collect::<Vec<_>>()
+            .into_iter()
+            .for_each(|(path, there)| self.seen(&path, there));
     }
 
     /// A load found the file of `path` (`there`), or did not (S76-17).

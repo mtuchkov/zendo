@@ -51,8 +51,19 @@ pub enum Msg {
     Quit(Vec<PathBuf>),
     /// The document was deleted in zendo (S76-16).
     Deleted(PathBuf),
-    /// A load found the file `path` (`there`), or did not (S76-17).
-    Seen { path: PathBuf, there: bool },
+    /// The newest load read or found busy the files `there`, and names the files `gone` as gone:
+    /// the files of the failed writes are there, or not; another file keeps its mark (S76-17,
+    /// S76-22, S76-28).
+    Saw {
+        there: Vec<PathBuf>,
+        gone: Vec<PathBuf>,
+    },
+    /// The user chose a backup that was there: the file holds `chosen`. The text that waits goes
+    /// into a new backup unless the file holds it; else the path is free (S74-14).
+    Apart {
+        path: PathBuf,
+        chosen: Option<String>,
+    },
     /// The write of `body` to `path` goes to the runtime, on the file that holds `base`; `queued`
     /// and `new` as the command says (S76-25).
     Send {
@@ -106,6 +117,9 @@ pub enum Out {
     Retry { path: PathBuf, body: Shared },
     /// The quit stays open once for a text of zendo in no file (WRITE-7, WRITE-34, S74-20).
     Stays,
+    /// The text of zendo `0`, which the chosen file does not hold, waits for a new backup: its
+    /// writes are held on the chosen file (S74-14).
+    Apart(String),
 }
 
 impl Writes {
@@ -145,10 +159,11 @@ impl Writes {
                 self.deleted(&path);
                 None
             }
-            Msg::Seen { path, there } => {
-                self.seen(&path, there);
+            Msg::Saw { there, gone } => {
+                self.saw(&there, &gone);
                 None
             }
+            Msg::Apart { path, chosen } => self.apart(path, chosen),
             Msg::Send {
                 path,
                 body,

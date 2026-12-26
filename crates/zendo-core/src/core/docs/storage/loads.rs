@@ -71,6 +71,7 @@ impl Loads {
                 News::Ended { path, .. } | News::Written { path, .. } | News::Outside { path, .. },
             )
             | WritesMsg::Release { path, .. }
+            | WritesMsg::Apart { path, .. }
             | WritesMsg::Unknown(path)
             | WritesMsg::Hold { path, .. } => Some(path),
             _ => None,

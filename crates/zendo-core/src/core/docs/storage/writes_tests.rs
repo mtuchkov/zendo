@@ -26,14 +26,16 @@ fn a_write_holds_the_text_that_the_file_has() {
         writes.ask(path(), "one".into(), Some("zero".into())),
         Base {
             text: Some("zero".into()),
-            queued: false
+            queued: false,
+            new: false
         }
     );
     assert_eq!(
         writes.ask(path(), "two".into(), Some("zero".into())),
         Base {
             text: Some("one".into()),
-            queued: true
+            queued: true,
+            new: false
         }
     );
     assert_eq!(
@@ -47,7 +49,8 @@ fn a_write_holds_the_text_that_the_file_has() {
         writes.ask(Path::new("/r/new.md"), "text".into(), None),
         Base {
             text: None,
-            queued: false
+            queued: false,
+            new: false
         },
         "a new file has no base"
     );
@@ -260,7 +263,8 @@ fn a_failure_while_a_request_is_out_marks_nothing() {
         go(&mut writes, "F3", None),
         Base {
             text: Some("F2".into()),
-            queued: true
+            queued: true,
+            new: false
         }
     );
     assert_eq!(writes.written(path(), &"F2".into()), vec![]);
@@ -504,7 +508,7 @@ fn the_writes_change_by_their_messages() {
         known: Some("old".into()),
     };
     assert!(
-        matches!(&w.update(ask)[..], [Out::Base(Base { text: Some(b), queued: false })] if b == "old")
+        matches!(&w.update(ask)[..], [Out::Base(Base { text: Some(b), queued: false, .. })] if b == "old")
     );
     assert!(matches!(
         &w.update(Msg::Then {
@@ -619,4 +623,71 @@ fn a_write_over_a_backup_that_waits_goes_up_from_the_writes() {
         path: path().to_path_buf(),
     }));
     assert_eq!(outs, vec![Out::BackupWaits(path().to_path_buf())]);
+}
+
+#[test]
+fn a_load_marks_the_files_of_failed_writes_that_it_saw() {
+    // S76-17, S76-22, S76-28, COMP-8: the writes take the whole newest load and mark only their
+    // failed texts: a file that the load saw is there, a file that it names as gone is not, and a
+    // file that it could not look at keeps its mark; a path with no failed write gets nothing.
+    let mut writes = Writes::default();
+    go(&mut writes, "F1\n", Some("O\n"));
+    writes.failed(path());
+    writes.ended(path(), 1);
+    let gone = |w: &Writes| w.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>();
+    let other = PathBuf::from("/r/docs/b.md");
+    let saw = |there: &[&Path], gone: &[&Path]| Msg::Saw {
+        there: there.iter().map(|p| p.to_path_buf()).collect(),
+        gone: gone.iter().map(|p| p.to_path_buf()).collect(),
+    };
+    assert_eq!(writes.update(saw(&[], &[path(), &other])), []);
+    assert_eq!(gone(&writes), [true]);
+    writes.update(saw(&[], &[]));
+    assert_eq!(gone(&writes), [true], "not looked at: the mark stays");
+    writes.update(saw(&[path()], &[]));
+    assert_eq!(gone(&writes), [false]);
+    assert!(!writes.waits(&other));
+}
+
+#[test]
+fn the_write_of_a_new_note_whose_write_failed_is_new_again() {
+    // S76-18, COMP-8: a new note whose write failed still has no file, so the next write of its
+    // text is of a new note, as its base tells; a text on a file is not.
+    let mut writes = Writes::default();
+    let first = writes.ask(path(), "N1\n".into(), None);
+    writes.sent(path());
+    writes.failed(path());
+    writes.ended(path(), 1);
+    assert!(!first.new, "the first write");
+    assert!(writes.ask(path(), "N2\n".into(), None).new, "no file yet");
+    let mut writes = Writes::default();
+    go(&mut writes, "F1\n", Some("O\n"));
+    writes.failed(path());
+    writes.ended(path(), 1);
+    assert!(
+        !writes.ask(path(), "F2\n".into(), None).new,
+        "the file is there"
+    );
+}
+
+#[test]
+fn a_text_apart_from_the_chosen_version_waits_for_a_new_backup() {
+    // S74-14, COMP-8: after the choice of a backup that was there, the writes decide on their own
+    // text: a text that the chosen file does not hold waits for a new backup, held; the chosen
+    // text itself releases the path.
+    let mut writes = Writes::default();
+    go(&mut writes, "mine\n", Some("O\n"));
+    let apart = |chosen: &str| Msg::Apart {
+        path: path().to_path_buf(),
+        chosen: Some(chosen.into()),
+    };
+    assert_eq!(
+        writes.update(apart("theirs\n")),
+        [Out::Apart("mine\n".into())]
+    );
+    assert_eq!(writes.held_paths().count(), 1, "held for the new backup");
+    let mut writes = Writes::default();
+    go(&mut writes, "mine\n", Some("O\n"));
+    assert_eq!(writes.update(apart("mine\n")), []);
+    assert_eq!(writes.held_paths().count(), 0);
 }
