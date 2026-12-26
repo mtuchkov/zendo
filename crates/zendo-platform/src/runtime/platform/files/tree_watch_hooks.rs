@@ -1,6 +1,7 @@
 //! The hooks of the tests in the source of the tree (ADR 0049): the rounds that a source began,
 //! and the holds of a test on the scans of a root, where the scans wait until the test opens them.
-//! Only the tests turn them on; they name std only.
+//! Only the tests turn them on; they name std only. The tests of the runtime reach `hold` and
+//! `Hold` through `tree_watch`; the rest stays in the crate.
 use crate::core::shared::tree::Scan;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
@@ -11,20 +12,20 @@ const HELD_AT_MOST: Duration = Duration::from_secs(60);
 
 /// A gate that a test opens once: each wait for it ends then.
 #[derive(Default)]
-pub struct Signal {
+pub(crate) struct Signal {
     open: Mutex<bool>,
     opened: Condvar,
 }
 
 impl Signal {
     /// The gate opens.
-    pub fn set(&self) {
+    pub(crate) fn set(&self) {
         *self.open.lock().unwrap() = true;
         self.opened.notify_all();
     }
 
     /// Waits until the gate opens, at most `wait`: true when it opened.
-    pub fn set_within(&self, wait: Duration) -> bool {
+    pub(crate) fn set_within(&self, wait: Duration) -> bool {
         let open = self.open.lock().unwrap();
         let (open, _) = self
             .opened
@@ -39,7 +40,7 @@ impl Signal {
 static ROUNDS: Mutex<Vec<(PathBuf, usize)>> = Mutex::new(Vec::new());
 
 /// A source of the tree of `root` begins a round.
-pub fn round(root: &Path) {
+pub(crate) fn round(root: &Path) {
     let mut rounds = ROUNDS.lock().unwrap();
     match rounds.iter_mut().find(|(known, _)| known == root) {
         Some((_, count)) => *count += 1,
@@ -48,7 +49,8 @@ pub fn round(root: &Path) {
 }
 
 /// The rounds that the source of the tree of `root` began so far.
-pub fn rounds(root: &Path) -> usize {
+#[cfg(test)]
+pub(crate) fn rounds(root: &Path) -> usize {
     ROUNDS
         .lock()
         .unwrap()
@@ -58,15 +60,15 @@ pub fn rounds(root: &Path) -> usize {
 }
 
 /// The gates of the scans of the tree that tests hold, by their roots.
-pub type Gate = Arc<Signal>;
-pub static HOLDS: Mutex<Vec<(PathBuf, Gate)>> = Mutex::new(Vec::new());
+pub(crate) type Gate = Arc<Signal>;
+pub(crate) static HOLDS: Mutex<Vec<(PathBuf, Gate)>> = Mutex::new(Vec::new());
 
 /// The hold of a test on the scans of the tree of a root, of the source and of the command: they
 /// wait until it opens, and the answer of a scan comes at a point that the test knows. It opens
 /// and ends when it goes, also when the test fails before it opens it.
 pub struct Hold {
     root: PathBuf,
-    pub gate: Gate,
+    pub(crate) gate: Gate,
 }
 
 impl Hold {
@@ -98,7 +100,7 @@ pub fn hold(root: &Path) -> Hold {
 
 /// The scan `scan` waits while a test holds the scans of its root, at most twice `WITHIN`, so that
 /// a test that never opens its gate ends, and fails.
-pub fn held(scan: &Scan) {
+pub(crate) fn held(scan: &Scan) {
     let gate = HOLDS
         .lock()
         .unwrap()

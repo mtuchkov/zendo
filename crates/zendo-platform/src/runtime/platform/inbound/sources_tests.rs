@@ -3,6 +3,7 @@ use super::{Arc, Duration, Look, Mutex, Ptys, Scan, Scans, Seen, Told, ToldTree,
 use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
 use crate::core::shared::watches::WatchFailed;
+use crate::runtime::platform::files::tree_watch_hooks::rounds;
 use crate::runtime::platform::outlet::Outlet;
 use crate::runtime::platform::sources::{Own, PtySubs};
 use crate::runtime::platform::test_sources::{self, Got};
@@ -188,9 +189,9 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
     };
     assert_eq!(first.files, vec![PathBuf::from("docs/a.md")]);
     // One more whole round of the source: a round that began after now ended the one before it.
-    let now = tree_watch::rounds(&root);
+    let now = rounds(&root);
     wait_until("the source of the tree ends one more round", || {
-        tree_watch::rounds(&root) >= now + 2
+        rounds(&root) >= now + 2
     });
     assert!(inbox.try_recv().is_err(), "nothing changed: no message");
     std_fs::write(root.join("docs/b.md"), "# B\n").unwrap();

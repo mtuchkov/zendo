@@ -20,11 +20,11 @@ use super::outlet::Outlet;
 use super::sources::{Knows, ToldTree, Watched, tell_found, watched};
 use super::tree_walk::{Walk, Walked};
 #[cfg(any(test, feature = "testing"))]
-pub use super::tree_watch_hooks::held;
+pub(crate) use super::tree_watch_hooks::held;
 #[cfg(any(test, feature = "testing"))]
 use super::tree_watch_hooks::round;
 #[cfg(any(test, feature = "testing"))]
-pub use super::tree_watch_hooks::{hold, rounds};
+pub use super::tree_watch_hooks::{Hold, hold};
 use super::tree_watcher::Backend;
 use super::tree_watching::{Told, Watching, Woke};
 use crate::core::shared::tree::{Scan, Scanned, Want};

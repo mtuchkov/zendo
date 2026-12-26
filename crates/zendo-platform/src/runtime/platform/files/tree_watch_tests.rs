@@ -4,10 +4,10 @@ use super::{
 };
 use crate::core::shared::tree_io;
 use crate::core::shared::watches::WatchStop;
+use crate::runtime::platform::files::tree_watch_hooks::{Gate, HOLDS};
 use crate::runtime::platform::files::tree_watching::{Told, Watching, Woke};
 use crate::runtime::platform::outlet::Outlet;
 use crate::runtime::platform::test_sources::{self, Got};
-use crate::runtime::platform::tree_watch_hooks::{Gate, HOLDS};
 use crate::runtime::platform::tree_watcher::{Heard, Refused, Watcher};
 use std::fs::Permissions;
 use std::sync::mpsc::Sender;
