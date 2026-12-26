@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use syn::visit::Visit;
 
 use super::edges::Paths;
-use crate::core_update::{cells, of_tests};
+use crate::tea_rules::{cells, of_tests};
 
 /// A source file: its path, its module from `crate` (with no `crate`), and its syntax tree.
 pub struct Source {

@@ -7,9 +7,9 @@
 //! (`workspace`, ADR 0049). `ZENDO_UPDATE_GRAPH=1` writes the report `tests/app-graph.md` and the
 //! full graph `tests/app-graph.dot`.
 
-use crate::core_source::paths;
 use crate::exceptions::{COUNT, Exception};
-use crate::{core_source, core_update, exceptions, pillars, workspace};
+use crate::tea_rules::{members, paths, pillars};
+use crate::{exceptions, tea_rules, workspace};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::{env, fs};
@@ -45,8 +45,6 @@ mod lcom;
 mod macros;
 #[path = "app_graph/macros_tests.rs"]
 mod macros_tests;
-#[path = "app_graph/members.rs"]
-pub(crate) mod members;
 #[path = "app_graph/nodes.rs"]
 mod nodes;
 #[path = "app_graph/nodes_tests.rs"]
@@ -238,7 +236,7 @@ pub(crate) fn parent_models(graph: &Graph) -> Vec<(String, String)> {
 /// The models: each type with a method `update`, or that a free `update` changes.
 fn models(index: &Index, sources: &[Source]) -> BTreeSet<usize> {
     let of = |source: &Source| {
-        let mut models = core_update::Models::default();
+        let mut models = tea_rules::Models::default();
         visit::Visit::visit_file(&mut models, &source.tree);
         let found = models.found.into_iter();
         found
@@ -392,7 +390,7 @@ fn files() -> Vec<PathBuf> {
     let mut files = Vec::new();
     members::folders()
         .iter()
-        .for_each(|folder| core_source::sources(folder, &mut files));
+        .for_each(|folder| tea_rules::sources(folder, &mut files));
     files.sort_by_cached_key(|file| zendo_checks::in_app_src(file));
     files
 }
@@ -457,7 +455,7 @@ fn gated(items: &[syn::Item], module: &[String]) -> Vec<Vec<String>> {
                 .chain([declared.ident.to_string()])
                 .collect();
             match &declared.content {
-                _ if core_update::of_tests(&declared.attrs) => vec![child],
+                _ if tea_rules::of_tests(&declared.attrs) => vec![child],
                 Some((_, inner)) => gated(inner, &child),
                 None => Vec::new(),
             }

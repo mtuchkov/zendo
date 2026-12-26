@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::edges::EdgeKind;
 use super::nodes::{Index, Kind, Source, walk};
 use super::{Graph, Item, component};
-use crate::{core_update, pillars};
+use crate::tea_rules::{self, pillars};
 
 /// The component of the core that a module belongs to, without `shared`, which every component
 /// may name.
@@ -108,7 +108,7 @@ const NO_VIEW: [&str; 17] = [
 /// True if `ty` is `&mut Frame`.
 fn a_frame(ty: &syn::Type) -> bool {
     matches!(ty, syn::Type::Reference(r) if r.mutability.is_some()
-        && core_update::type_name(&r.elem).is_some_and(|name| name == "Frame"))
+        && tea_rules::type_name(&r.elem).is_some_and(|name| name == "Frame"))
 }
 
 /// True if the function is a view (VIEW-1): `view` or `draw` that draws into a `&mut Frame`, or
@@ -130,7 +130,7 @@ pub fn is_view(sig: &syn::Signature) -> bool {
     };
     let gives = match &sig.output {
         syn::ReturnType::Type(_, ty) => {
-            core_update::type_name(ty).is_some_and(|name| !NO_VIEW.contains(&name.as_str()))
+            tea_rules::type_name(ty).is_some_and(|name| !NO_VIEW.contains(&name.as_str()))
         }
         syn::ReturnType::Default => false,
     };
@@ -160,7 +160,7 @@ fn shapes(sources: &[Source]) -> BTreeMap<String, Shape> {
             &mut |item, _| match item {
                 syn::Item::Fn(f) => mark(shape, &f.sig),
                 syn::Item::Impl(i) => i.items.iter().for_each(|inner| match inner {
-                    syn::ImplItem::Fn(f) if !core_update::of_tests(&f.attrs) => {
+                    syn::ImplItem::Fn(f) if !tea_rules::of_tests(&f.attrs) => {
                         mark(shape, &f.sig);
                     }
                     _ => {}

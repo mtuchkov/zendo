@@ -15,7 +15,7 @@ use super::origins::{Method as Origin, Read, Values};
 use super::reads::Reads;
 use super::returns::Returns;
 use super::shapes::Shapes;
-use crate::core_update::of_tests;
+use crate::tea_rules::of_tests;
 use syn::visit;
 
 /// What an edge says.

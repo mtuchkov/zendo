@@ -1,6 +1,6 @@
 //! COMP-11: the ways into the children of a parent past a message.
 
-use crate::pillars;
+use crate::tea_rules::{of_tests, pillars, type_name};
 use std::fs;
 use std::path::{Path, PathBuf};
 use syn::visit;
@@ -121,9 +121,9 @@ impl<'ast> Visit<'ast> for Doors<'_> {
             self.mut_self,
         );
         // An `impl` for `&mut Parent` is an `impl` of the parent too (B4D-13).
-        self.mut_self = matches!(&*item.self_ty, syn::Type::Reference(r) if r.mutability.is_some() && super::type_name(&r.elem).as_deref() == Some(self.parent));
+        self.mut_self = matches!(&*item.self_ty, syn::Type::Reference(r) if r.mutability.is_some() && type_name(&r.elem).as_deref() == Some(self.parent));
         let of_the_parent =
-            self.mut_self || super::type_name(&item.self_ty).as_deref() == Some(self.parent);
+            self.mut_self || type_name(&item.self_ty).as_deref() == Some(self.parent);
         (self.in_the_parent, self.in_another) = if of_the_parent {
             (Some(trait_name), None)
         } else {
@@ -143,7 +143,7 @@ impl<'ast> Visit<'ast> for Doors<'_> {
                 format!("impl {trait_name} ")
             };
             let open = !trait_name.is_empty() || self.open(&function.vis);
-            if open && self.takes_the_parent(&function.sig) && !super::of_tests(&function.attrs) {
+            if open && self.takes_the_parent(&function.sig) && !of_tests(&function.attrs) {
                 self.found
                     .push(format!("{of_trait}fn {}", function.sig.ident));
             }
@@ -163,7 +163,7 @@ impl<'ast> Visit<'ast> for Doors<'_> {
         if function.sig.ident != "update"
             && (gives_mut || changes)
             && open
-            && !super::of_tests(&function.attrs)
+            && !of_tests(&function.attrs)
         {
             let of_trait = if trait_name.is_empty() {
                 String::new()
@@ -178,7 +178,7 @@ impl<'ast> Visit<'ast> for Doors<'_> {
     fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
         if self.open(&function.vis)
             && self.takes_the_parent(&function.sig)
-            && !super::of_tests(&function.attrs)
+            && !of_tests(&function.attrs)
         {
             self.found.push(format!("fn {}", function.sig.ident));
         }
