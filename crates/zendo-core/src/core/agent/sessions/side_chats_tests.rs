@@ -493,3 +493,19 @@ fn the_end_of_a_turn_past_the_sessions_lets_no_fork_go() {
     );
     assert!(s.get(&last).unwrap().waits(), "the last session waits");
 }
+
+// ASIDE-9, VIEW-1: the view of the side chats of an agent session gives what the tab row draws of
+// them: its tabs as facts, in their order, and the key of the tab that shows; the tabs of another
+// session are not in it.
+#[test]
+fn the_view_gives_the_tabs_of_a_session_and_the_one_that_shows() {
+    let mut s = SideChats::default();
+    let first = open(&mut s, 1).expect("a side chat");
+    let second = open(&mut s, 1).expect("a second side chat");
+    let view = s.view(1);
+    let keys: Vec<&str> = view.tabs.iter().map(|t| t.key.as_str()).collect();
+    assert_eq!(keys, [first.as_str(), second.as_str()]);
+    assert_eq!(view.shown, Some(second.as_str()), "a new one shows");
+    assert_eq!(s.view(0).tabs, [], "another session");
+    assert_eq!(s.view(0).shown, None);
+}

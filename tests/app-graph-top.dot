@@ -111,7 +111,7 @@ digraph app_top {
   "core/base_pick" -> "core/shared" [label="12"];
   "core/base_pick" -> "keys" [label="4"];
   "core/base_pick" -> "text" [label="4"];
-  "core/board_link" -> "core/shared" [label="14"];
+  "core/board_link" -> "core/shared" [label="15"];
   "core/chat_input" -> "core/composer" [label="15"];
   "core/chat_input" -> "core/shared" [label="21"];
   "core/codenav" -> "core/comments" [label="4"];
@@ -230,12 +230,12 @@ digraph app_top {
   "core/root" -> "text" [label="104"];
   "core/sessions" -> "core/board_link" [label="4"];
   "core/sessions" -> "core/names" [label="3"];
-  "core/sessions" -> "core/shared" [label="28"];
+  "core/sessions" -> "core/shared" [label="30"];
   "core/sessions" -> "core/side_chats" [label="3"];
   "core/sessions" -> "core/terms_io" [label="2"];
   "core/shared" -> "keys" [label="7"];
   "core/shared" -> "text" [label="62"];
-  "core/side_chats" -> "core/shared" [label="17"];
+  "core/side_chats" -> "core/shared" [label="18"];
   "core/side_chats" -> "text" [label="3"];
   "core/storage" -> "core/conflicts" [label="5"];
   "core/storage" -> "core/logs" [label="4"];

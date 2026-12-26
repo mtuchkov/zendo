@@ -121,7 +121,7 @@ impl Sessions {
 
     /// The fuse of the board holds the deliveries to zendo session `n`.
     pub(in crate::core::agent) fn board_holds(&self, n: usize) -> bool {
-        self.board.holds(n)
+        self.board.view().holds(n)
     }
 
     /// zendo has a message board.
@@ -159,7 +159,7 @@ impl Sessions {
 
     /// The tabs of agent session `s`.
     pub(in crate::core::agent) fn side_tabs(&self, s: usize) -> Vec<Tab> {
-        self.sides.tabs(s)
+        self.sides.view(s).tabs
     }
 
     /// The tab `key`.
