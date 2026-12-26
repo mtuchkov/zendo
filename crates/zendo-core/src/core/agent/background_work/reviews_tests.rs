@@ -35,7 +35,7 @@ fn the_reviews_run_alone() {
     assert_eq!(r.update(Msg::Key, now), [Out::Now]);
     assert_eq!(r.update(Msg::Ask("a.md".into()), now), [Out::Asked]);
     assert_eq!(r.update(Msg::Ask("a.md".into()), now), [], "it waits once");
-    assert!(r.waits("a.md"));
+    assert!(r.view().waits("a.md"));
     assert_eq!(r.update(Msg::Next, now), [Out::Start("a.md".into())]);
     let out = r.update(
         Msg::Done {
@@ -69,5 +69,32 @@ fn the_review_key_and_the_review_take_the_time_of_their_update() {
         failed: None,
     };
     r.update(done, soon);
-    assert_eq!(r.shown().as_ref().map(|review| review.at), Some(soon.local));
+    assert_eq!(r.view().shown.map(|review| review.at), Some(soon.local));
+}
+
+// WORK-13, VIEW-1: the view of the reviews gives what the screen draws of them: the files whose
+// review waits for the agent, and the review that shows, until another file is open.
+#[test]
+fn the_view_gives_the_reviews_that_wait_and_the_one_that_shows() {
+    let (mut r, now) = (Reviews::default(), times::now());
+    assert_eq!(r.view().shown, None);
+    r.update(Msg::Ask("a.md".into()), now);
+    assert!(r.view().waits("a.md") && !r.view().waits("b.md"));
+    r.update(Msg::Next, now);
+    assert!(!r.view().waits("a.md"), "its job runs");
+    r.update(
+        Msg::Done {
+            rel: "a.md".into(),
+            buf: "SUMMARY: s\nLINE 2: why".into(),
+            failed: None,
+        },
+        now,
+    );
+    let shown = r
+        .view()
+        .shown
+        .map(|review| (review.rel.clone(), review.lines.len()));
+    assert_eq!(shown, Some(("a.md".to_string(), 1)));
+    r.update(Msg::Here(Some("b.md".into())), now);
+    assert_eq!(r.view().shown, None, "another file is open");
 }

@@ -106,7 +106,7 @@ digraph app_top {
   "core/background" -> "core/shared" [label="6"];
   "core/background_work" -> "core/background" [label="5"];
   "core/background_work" -> "core/jobs" [label="7"];
-  "core/background_work" -> "core/shared" [label="11"];
+  "core/background_work" -> "core/shared" [label="13"];
   "core/background_work" -> "core/titles" [label="3"];
   "core/base_pick" -> "core/shared" [label="12"];
   "core/base_pick" -> "keys" [label="4"];
@@ -201,7 +201,7 @@ digraph app_top {
   "core/recaps" -> "core/shared" [label="3"];
   "core/rekey" -> "core/shared" [label="4"];
   "core/rekey" -> "keys" [label="25"];
-  "core/reviews" -> "core/shared" [label="2"];
+  "core/reviews" -> "core/shared" [label="3"];
   "core/root" -> "core/agent" [label="145"];
   "core/root" -> "core/codenav" [label="21"];
   "core/root" -> "core/codex_trust" [label="12"];
