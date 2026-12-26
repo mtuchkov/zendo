@@ -1674,8 +1674,7 @@ fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
         )
         .is_empty()
     );
-    // The editor keeps the room: its alone test reads it (COMP-4,
-    // `editor::tests::write_mode_on_a_large_document_asks_for_room`).
+    assert_eq!(d.spare_wanted(), None, "the editor took the room");
     annotations_go_through_the_group(&mut d, at);
 }
 

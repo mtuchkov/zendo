@@ -217,3 +217,13 @@ impl Editing {
         self.writer.unsaved_of(path)
     }
 }
+
+/// What only the unit tests of the docs group read of the editor in front (COMP-4).
+#[cfg(test)]
+impl Editing {
+    /// The room in bytes that the editor in front still wants for the first save of a large
+    /// document; none once the room came (BUDGET-1).
+    pub(in crate::core::docs) fn spare_wanted(&self) -> Option<usize> {
+        self.writer.editor().spare_wanted()
+    }
+}
