@@ -11,6 +11,8 @@ mod code_only;
 mod doc_macros;
 #[path = "clippy_files/doc_tests.rs"]
 mod doc_tests;
+#[path = "clippy_files/hashes.rs"]
+mod hashes;
 #[path = "clippy_files/outside_src.rs"]
 mod outside_src;
 
