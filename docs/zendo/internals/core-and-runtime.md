@@ -6,7 +6,7 @@ date: "2026-11-21"
 parent: "internals.md"
 next: "messages.md"
 level: "the division of the TUI into a core that decides and a runtime that does"
-note: "From the chapter Core and Runtime of the zendo book, the target architecture (User, 2026-11-20), and from the decisions of the user of 2026-11-21 on the start. On 2026-12-08 the user asked for its acceptance tests; with them in the code, the status is implemented. Step C6 of the plan of real boundaries (#177, 2026-12-24) changed the acceptance tests of CORE-1 and CORE-8 to read the clippy files and the crates, not the source; the requirements did not change. The new steps are auto-approved for the final review of the user."
+note: "From the chapter Core and Runtime of the zendo book, the target architecture (User, 2026-11-20), and from the decisions of the user of 2026-11-21 on the start. On 2026-12-08 the user asked for its acceptance tests; with them in the code, the status is implemented. Step C6 of the plan of real boundaries (#177, 2026-12-24) changed the acceptance tests of CORE-1 and CORE-8 to read the clippy files and the crates, not the source; the requirements did not change. Part 12a of step R1 (2026-12-26) retired the source checks of the core that the compiler and the crates hold (ADR 0050); the requirements did not change. The new steps are auto-approved for the final review of the user."
 ---
 
 # Core and runtime
