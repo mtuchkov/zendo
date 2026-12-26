@@ -212,7 +212,7 @@ digraph app_top {
   "core/root" -> "core/docs" [label="163"];
   "core/root" -> "core/find" [label="9"];
   "core/root" -> "core/help" [label="6"];
-  "core/root" -> "core/key_seq" [label="6"];
+  "core/root" -> "core/key_seq" [label="7"];
   "core/root" -> "core/library" [label="43"];
   "core/root" -> "core/logs" [label="1"];
   "core/root" -> "core/look" [label="34"];

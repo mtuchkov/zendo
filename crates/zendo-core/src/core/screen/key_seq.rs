@@ -25,6 +25,14 @@ pub struct KeySeq {
     came: Option<Waiting>,
 }
 
+/// What the status bar draws of the sequences (NAV-19, VIEW-1).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Shown {
+    /// The first key of the sequence that waits, and the keys that can follow it with their
+    /// actions; none while no sequence waits.
+    pub waits: Option<(Key, Vec<(Key, &'static str)>)>,
+}
+
 /// A message of the sequences.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Msg {
@@ -83,25 +91,27 @@ impl KeySeq {
         Seq::None
     }
 
-    /// The first key of the sequence that waits in `pane`, and the keys that can follow it with
-    /// their actions, the keys of `code` first where `served`: the layer `code` stands over the
-    /// pane. The status bar shows them (NAV-19).
-    pub fn follows(
-        &self,
-        keys: &Keymap,
-        pane: Pane,
-        served: bool,
-    ) -> Option<(Key, Vec<(Key, &'static str)>)> {
-        let w = self.waiting.filter(|w| w.pane == pane)?;
-        let mut all: Vec<(Key, &'static str)> = Vec::new();
-        for (then, name) in layers(w.code && served, w.pane).flat_map(|p| keys.follows(p, w.first))
-        {
-            if !all.iter().any(|(k, _)| *k == then) {
-                all.push((then, name));
-            }
+    /// What the status bar draws of the sequences in `pane` (NAV-19, VIEW-1): the first key of the
+    /// sequence that waits there, and the keys that can follow it with their actions, the keys of
+    /// `code` first where `served`: the layer `code` stands over the pane.
+    pub fn view(&self, keys: &Keymap, pane: Pane, served: bool) -> Shown {
+        let waits = self.waiting.filter(|w| w.pane == pane);
+        Shown {
+            waits: waits.map(|w| (w.first, follows(keys, w, served))),
         }
-        Some((w.first, all))
     }
+}
+
+/// The keys that can follow the first key of the sequence `w`, with their actions, each key once:
+/// the keys of `code` first where the layer took the first key and is still `served`.
+fn follows(keys: &Keymap, w: Waiting, served: bool) -> Vec<(Key, &'static str)> {
+    let mut all: Vec<(Key, &'static str)> = Vec::new();
+    for (then, name) in layers(w.code && served, w.pane).flat_map(|p| keys.follows(p, w.first)) {
+        if !all.iter().any(|(k, _)| *k == then) {
+            all.push((then, name));
+        }
+    }
+    all
 }
 
 /// A key in `pane` after the sequence `waiting`: it ends that sequence where it waits in `pane`, or
