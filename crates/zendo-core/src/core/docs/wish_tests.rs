@@ -144,11 +144,11 @@ fn the_delta_wants_the_diff_of_the_document_of_the_note_pane() {
     let mut d = group();
     let outs = wish(&mut d, Wish::WantDiff { key: 7, width: 40 });
     let want = |o: &Out| matches!(o, Out::DiffWanted { path, key: 7, width: 40 } if path.as_os_str().is_empty());
-    assert!(
-        outs.iter()
-            .all(|o| !matches!(o, Out::DiffWanted { .. }) || want(o)),
-        "{outs:?}"
-    );
+    let wanted: Vec<&Out> = outs
+        .iter()
+        .filter(|o| matches!(o, Out::DiffWanted { .. }))
+        .collect();
+    assert!(matches!(&wanted[..], [o] if want(o)), "{outs:?}");
 }
 
 // DOC-4 (#290): read → write: the editor cursor goes to the source char of the read cursor, as
@@ -317,4 +317,37 @@ fn the_tree_scans_the_repository_or_the_notes_folder() {
     );
     let inside = wish(&mut d, scan());
     assert_eq!(scan_notes(&inside), Some(Some("/n".into())), "{inside:?}");
+}
+
+/// The group with the large document `/r/big.md` open in the note pane, 10 lines high.
+fn large_shown() -> Docs {
+    use crate::core::docs::News;
+    let (mut d, path, at) = (group(), PathBuf::from("/r/big.md"), times::now());
+    let open = library::Msg::Open { path: path.clone() };
+    let asked = d.update(Msg::Navigation(navigation::Msg::Library(open)), at);
+    let [Out::Library(LibraryOut::Open { ticket, .. })] = &asked[..] else {
+        panic!("an open: {asked:?}")
+    };
+    let opened = library::News::LargeOpened {
+        ticket: *ticket,
+        path,
+        budget: 1024,
+        height: 10,
+    };
+    d.update(Msg::News(News::Library(opened)), at);
+    assert!(d.large_shows(), "the note pane shows the large document");
+    d
+}
+
+// DOC-32: with a large document on the screen and no held key, write mode starts on it and is
+// told; with none, it does not.
+#[test]
+fn write_mode_starts_on_the_large_document_that_shows() {
+    let mut d = large_shown();
+    let writes = |outs: &[Out]| outs.iter().any(|o| matches!(o, Out::LargeWrites));
+    assert!(writes(&wish(&mut d, Wish::LargeStart { height: 10 })));
+    assert!(!writes(&wish(
+        &mut group(),
+        Wish::LargeStart { height: 10 }
+    )));
 }

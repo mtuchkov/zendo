@@ -6,7 +6,7 @@ use crate::core::app::new::tests;
 use crate::core::app::target::Under;
 use crate::core::app::{
     App, Commands, Focus, Pointed, Target, chat, delta, events, files, find, float, jumps, modes,
-    note_tabs, sound,
+    mouse, note_tabs, selection, sound,
 };
 use crate::core::media;
 use crate::core::screen::look;
@@ -157,4 +157,96 @@ fn the_write_key_of_the_delta_follows_write_mode_of_the_copy() {
     app.shown.docs.writing = false;
     delta::key(&mut app, cmds, Some(DeltaAct::Write));
     assert_eq!(app.agent.chat_pinned(), None, "write mode starts");
+}
+
+/// What the status bar says now.
+fn said(app: &App) -> String {
+    app.status.view().said.unwrap_or_default()
+}
+
+/// A turn of the wheel down over `target`.
+fn wheel_on(target: Target) -> Pointed {
+    Pointed {
+        kind: MouseEventKind::ScrollDown,
+        ..press_on(target)
+    }
+}
+
+/// Write mode on a new note of 40 lines, with the cursor on its first line.
+fn writing_lines(app: &mut App, cmds: &mut Commands) {
+    use crate::core::app::files_apply::docs_msg;
+    use crate::core::docs::Msg;
+    files::start_write(app, cmds, true);
+    let text: Vec<String> = (0..40).map(|n| format!("line {n}")).collect();
+    docs_msg(app, cmds, Msg::editor_type_str(text.join("\n")));
+    docs_msg(app, cmds, Msg::editor_cursor(0, 0));
+}
+
+// D-R1-2, `find::find_said`: the find panel that the user left goes back to the full screen of
+// the copy.
+#[test]
+fn a_left_find_panel_keeps_the_full_screen_of_the_copy() {
+    use crate::core::app::docs_told::Find;
+    let mut app = tests::app();
+    let cmds = &mut Commands::default();
+    app.shown.agent.full_screen = Some(2);
+    find::find_said(&mut app, cmds, Find::Left);
+    assert_eq!(app.agent.full_screen(), Some(2), "the way back");
+}
+
+// D-R1-2, `selection::add_line_to_chat`: while the copy says that the chat shows, the focus comes
+// back to the pane of the user, and the status bar says where the line went.
+#[test]
+fn a_line_goes_to_the_chat_and_the_focus_comes_back() {
+    let mut app = tests::app();
+    let cmds = &mut Commands::default();
+    writing_lines(&mut app, cmds);
+    app.focus = Focus::Note;
+    selection::add_line_to_chat(&mut app, cmds);
+    assert!(app.shown.agent.chat, "the chat shows");
+    assert_eq!(app.focus, Focus::Note);
+    assert!(said(&app).ends_with("is in the chat"), "{}", said(&app));
+}
+
+// D-R1-2, `chat::paste_in`: a session on the full screen of the copy takes the paste, not write
+// mode.
+#[test]
+fn a_paste_goes_to_the_full_screen_session_of_the_copy() {
+    let mut app = tests::app();
+    let cmds = &mut Commands::default();
+    files::start_write(&mut app, cmds, true);
+    app.shown.agent.full_screen = Some(1);
+    chat::paste_in(&mut app, cmds, "pasted".into());
+    assert!(
+        !app.docs.edit_lines().concat().contains("pasted"),
+        "the session takes it"
+    );
+}
+
+// D-R1-2, `mouse::mouse_in`: a session on the full screen of the copy takes the press: the pane
+// under it gets no click.
+#[test]
+fn the_full_screen_session_of_the_copy_takes_the_press() {
+    let mut app = tests::app();
+    let cmds = &mut Commands::default();
+    app.focus = Focus::Tree;
+    app.shown.agent.full_screen = Some(1);
+    mouse::mouse_in(&mut app, cmds, press_on(Target::Pane(Focus::Note)));
+    assert_eq!(app.focus, Focus::Tree);
+}
+
+// D-R1-2, `mouse::wheel`: over the note, write mode of the copy moves the cursor by the rows of
+// the screen; without it the read view takes the wheel and the cursor of write mode stays.
+#[test]
+fn the_wheel_over_the_note_follows_write_mode_of_the_copy() {
+    use crate::core::app::Region;
+    let mut app = tests::app();
+    let cmds = &mut Commands::default();
+    writing_lines(&mut app, cmds);
+    app.shown.docs.writing = false;
+    mouse::mouse_in(&mut app, cmds, wheel_on(Target::Region(Region::Note)));
+    assert_eq!(app.docs.edit_cursor().0, 0, "the read view takes it");
+    app.shown.docs.writing = true;
+    mouse::mouse_in(&mut app, cmds, wheel_on(Target::Region(Region::Note)));
+    assert!(app.docs.edit_cursor().0 > 0, "write mode moves the cursor");
 }
