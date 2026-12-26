@@ -141,7 +141,7 @@ digraph app_top {
   "core/docs" -> "core/logs" [label="1"];
   "core/docs" -> "core/navigation" [label="14"];
   "core/docs" -> "core/root" [label="5"];
-  "core/docs" -> "core/shared" [label="123"];
+  "core/docs" -> "core/shared" [label="122"];
   "core/docs" -> "core/storage" [label="8"];
   "core/docs" -> "text" [label="2"];
   "core/editing" -> "core/editor" [label="8"];
@@ -192,7 +192,7 @@ digraph app_top {
   "core/navigation" -> "core/find" [label="5"];
   "core/navigation" -> "core/library" [label="6"];
   "core/navigation" -> "core/link_open" [label="4"];
-  "core/navigation" -> "core/shared" [label="49"];
+  "core/navigation" -> "core/shared" [label="50"];
   "core/navigation" -> "core/tree" [label="7"];
   "core/navigation" -> "text" [label="3"];
   "core/occ" -> "core/shared" [label="9"];

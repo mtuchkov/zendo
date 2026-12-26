@@ -73,7 +73,12 @@ fn the_newest_load_keeps_a_waiting_text_and_asks_for_the_editors() {
     assert!(
         matches!(
             &outs[..],
-            [Out::Loaded, Out::Library(library::Out::Loaded), ..]
+            [
+                Out::Saw { .. },
+                Out::Loaded,
+                Out::Library(library::Out::Loaded),
+                ..
+            ]
         ),
         "{outs:?}"
     );

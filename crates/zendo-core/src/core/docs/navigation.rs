@@ -34,8 +34,6 @@ pub struct Navigation {
     library: library::Library,
     /// The file tree (FILES-4).
     tree: tree::FileTree,
-    /// The number of the change of the notes that the tree has (FILES-69).
-    notes_given: u64,
     /// `alt-/`: the find panel and the recent files (FIND-1).
     find: find::Find,
     /// The name of the worktree changed view as a button, and the base window (FILES-91).
@@ -96,14 +94,14 @@ impl Navigation {
                 new,
                 names,
             } => {
-                let library = &self.library;
-                let known = names.iter().find_map(|name| library.shared_body_of(name));
+                let (known, waiting) = self.save_base(names, at);
+                let known = known.map(|note| note.shared_body().clone());
                 vec![Out::SaveOn {
                     path,
                     body,
                     new,
-                    known: known.cloned(),
-                    waiting: library.waiting_load(),
+                    known,
+                    waiting,
                 }]
             }
             Msg::LoadAgain => {

@@ -37,6 +37,8 @@ pub struct Library {
     marks: Latest<BTreeSet<PathBuf>>,
     /// The number of the changes of the notes and of the day, for the Notes view (FILES-69).
     notes_rev: u64,
+    /// The number of the change of the notes that the tree has (FILES-69).
+    notes_given: u64,
     /// `delete`, `f2` or `m` on a file: the question in the status bar; the last question that got
     /// a key, which opens again when its operation waits, with why it waits (B4B-245, B4B-261).
     prompt: Option<FilePrompt>,
@@ -142,7 +144,9 @@ impl Library {
         self.place.as_ref()
     }
 
-    /// The date of today, as the last message told it.
+    /// The date of today, as the last message told it: the unit tests read it; the tree takes it
+    /// with the notes (`Out::Notes`).
+    #[cfg(test)]
     pub fn today(&self) -> chrono::NaiveDate {
         self.today
     }
@@ -192,6 +196,7 @@ impl Library {
             replaces,
             dir: self.store.dir.clone(),
             extra: self.extra.clone(),
+            open: None,
         }
     }
 

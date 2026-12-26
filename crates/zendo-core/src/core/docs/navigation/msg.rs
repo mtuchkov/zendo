@@ -90,6 +90,12 @@ pub enum Out {
         extra: Vec<PathBuf>,
         open: Option<PathBuf>,
     },
+    /// The newest load saw the files `there` and names `gone` as gone: the storage group marks the
+    /// files of its failed writes (S76-17, S76-22).
+    Saw {
+        there: Vec<PathBuf>,
+        gone: Vec<PathBuf>,
+    },
     /// The save of `body` to `path` on `known`, the text that the library has of it, with the
     /// load `waiting` of the library: the storage group writes it (WRITE-13, WRITE-31).
     SaveOn {

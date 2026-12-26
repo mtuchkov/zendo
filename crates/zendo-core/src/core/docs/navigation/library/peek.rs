@@ -53,10 +53,17 @@ pub enum Msg {
 }
 
 impl Peek {
-    /// The ticket of the read of the other version, when the message starts one, and the ticket
-    /// of the read that it makes old, which the caller cancels (TICKET-6, TICKET-7). `now` is the
-    /// time of the message of the root (MSG-3).
-    pub fn update(&mut self, msg: Msg, now: Instant) -> (Option<Ticket>, Option<Ticket>) {
+    /// The ticket of the read of the other version, when the message starts one, the ticket of
+    /// the read that it makes old, which the caller cancels (TICKET-6, TICKET-7), and whether the
+    /// hold of a key ended (FILES-45, FILES-46). `now` is the time of the message of the root
+    /// (MSG-3).
+    pub fn update(&mut self, msg: Msg, now: Instant) -> (Option<Ticket>, Option<Ticket>, bool) {
+        let held = self.on.is_some();
+        let (asked, cancel) = self.step(msg, now);
+        (asked, cancel, held && self.on.is_none())
+    }
+
+    fn step(&mut self, msg: Msg, now: Instant) -> (Option<Ticket>, Option<Ticket>) {
         match msg {
             Msg::Hold { other, doc } => {
                 self.last = Some(now);
@@ -76,10 +83,8 @@ impl Peek {
                 self.note.resolve(ticket, note.map(|note| *note));
                 (None, None)
             }
-            Msg::Tick if self.is_up(now) => self.update(Msg::End, now),
-            Msg::Key { up, held } if self.on.is_some() && (up || !held) => {
-                self.update(Msg::End, now)
-            }
+            Msg::Tick if self.is_up(now) => self.step(Msg::End, now),
+            Msg::Key { up, held } if self.on.is_some() && (up || !held) => self.step(Msg::End, now),
             Msg::Tick | Msg::Key { .. } => (None, None),
             Msg::End => {
                 self.on = None;

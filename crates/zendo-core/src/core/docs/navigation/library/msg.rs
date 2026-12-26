@@ -75,6 +75,9 @@ pub enum Msg {
     /// The answer of the look with the number of the next look makes the screen follow the active
     /// agent session.
     FollowAtLook,
+    /// The tree takes the notes of the notes folder: the library tells them when they or the day
+    /// changed since it told them last (FILES-58, FILES-69).
+    GiveNotes,
     /// The rows of the Notes view are made again, with the date of today (FILES-69).
     NotesView,
     /// The runtime did the file operation `op`, or refused it.
@@ -84,6 +87,11 @@ pub enum Msg {
     },
     /// Read the documents again.
     Reload,
+    /// A save of the document whose names since the last write are `names`: the library tells
+    /// what it goes on (WRITE-13, WRITE-31, S76-27).
+    SaveBase {
+        names: Vec<PathBuf>,
+    },
     /// Read the documents again after the load that waits, or now when none waits: a look that
     /// saw a change asks no second load in the ordered lane (S75-1).
     ReloadSoon,
