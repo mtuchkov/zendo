@@ -3,11 +3,11 @@
 //! COMMAND-6); the tests of the core wait for nothing (CORE-4); the models outside the core are
 //! pure (A6W-8); a component names no neighbour (COMP-2) and the shared types name no component;
 //! the core names no key but `esc` (KEYMAP-5); each answer of the runtime has a ticket or a reason
-//! (TICKET-1); and a pillar declares each component visibly (the S6 guard, `pillars`). Each check
-//! asserts that it finds no item: its key of `tests/core-baseline.toml` is named in its test and
-//! stays at 0. The helpers here and
-//! in the children (`sources`, `paths`, `members`, `pillars`, `Models`, `of_tests`, `type_name`,
-//! `cells`) serve the graph of the app (`app_graph`) too.
+//! (TICKET-1); `shared` holds no model and decides nothing (PILLAR-6, `shared`); and a pillar
+//! declares each component visibly (the S6 guard, `pillars`). Each check asserts that it finds no
+//! item: its key of `tests/core-baseline.toml` is named in its test and stays at 0. The helpers
+//! here and in the children (`sources`, `paths`, `members`, `pillars`, `Models`, `of_tests`,
+//! `type_name`, `cells`) serve the graph of the app (`app_graph`) too.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -30,6 +30,8 @@ pub(crate) mod paths;
 pub(crate) mod pillars;
 #[path = "tea_rules/root.rs"]
 pub(crate) mod root;
+#[path = "tea_rules/shared.rs"]
+mod shared;
 #[path = "tea_rules/source.rs"]
 mod source;
 #[path = "tea_rules/tickets.rs"]
