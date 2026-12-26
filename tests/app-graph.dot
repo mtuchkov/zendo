@@ -3213,6 +3213,15 @@ digraph app {
     "runtime::codenav::lsp_servers::Servers" [label="Servers"];
     "runtime::codenav::lsp_servers::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_runtime::docs::block_sum" {
+    label="runtime::docs::block_sum";
+    "runtime::docs::block_sum::fn" [label="fn", shape=note];
+    "runtime::docs::block_sum::Sum" [label="Sum"];
+  }
+  subgraph "cluster_runtime::docs::disk_look" {
+    label="runtime::docs::disk_look";
+    "runtime::docs::disk_look::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_runtime::docs::find" {
     label="runtime::docs::find";
     "runtime::docs::find::fn" [label="fn", shape=note];
@@ -3275,6 +3284,10 @@ digraph app {
     label="runtime::docs::perform_view";
     "runtime::docs::perform_view::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_runtime::docs::placed" {
+    label="runtime::docs::placed";
+    "runtime::docs::placed::Placed" [label="Placed"];
+  }
   subgraph "cluster_runtime::docs::range_read" {
     label="runtime::docs::range_read";
     "runtime::docs::range_read::fn" [label="fn", shape=note];
@@ -3297,6 +3310,11 @@ digraph app {
     label="runtime::docs::tree_git_read";
     "runtime::docs::tree_git_read::fn" [label="fn", shape=note];
     "runtime::docs::tree_git_read::Entry" [label="Entry"];
+  }
+  subgraph "cluster_runtime::docs::write_locked" {
+    label="runtime::docs::write_locked";
+    "runtime::docs::write_locked::Over" [label="Over"];
+    "runtime::docs::write_locked::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::driver" {
     label="runtime::driver";
@@ -3420,11 +3438,6 @@ digraph app {
     "runtime::platform::abort::Handle" [label="Handle"];
     "runtime::platform::abort::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_runtime::platform::block_sum" {
-    label="runtime::platform::block_sum";
-    "runtime::platform::block_sum::fn" [label="fn", shape=note];
-    "runtime::platform::block_sum::Sum" [label="Sum"];
-  }
   subgraph "cluster_runtime::platform::budget" {
     label="runtime::platform::budget";
     "runtime::platform::budget::fn" [label="fn", shape=note];
@@ -3445,10 +3458,6 @@ digraph app {
     "runtime::platform::digest::fn" [label="fn", shape=note];
     "runtime::platform::digest::Digest" [label="Digest"];
     "runtime::platform::digest::Minutes" [label="Minutes"];
-  }
-  subgraph "cluster_runtime::platform::disk_look" {
-    label="runtime::platform::disk_look";
-    "runtime::platform::disk_look::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::platform::event_loop" {
     label="runtime::platform::event_loop";
@@ -3541,17 +3550,9 @@ digraph app {
     "runtime::platform::lane::Shared" [label="Shared"];
     "runtime::platform::lane::Lane" [label="Lane"];
   }
-  subgraph "cluster_runtime::platform::line_scan" {
-    label="runtime::platform::line_scan";
-    "runtime::platform::line_scan::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_runtime::platform::outlet" {
     label="runtime::platform::outlet";
     "runtime::platform::outlet::Outlet" [label="Outlet"];
-  }
-  subgraph "cluster_runtime::platform::placed" {
-    label="runtime::platform::placed";
-    "runtime::platform::placed::Placed" [label="Placed"];
   }
   subgraph "cluster_runtime::platform::program" {
     label="runtime::platform::program";
@@ -3621,11 +3622,6 @@ digraph app {
     "runtime::platform::tty::Tty" [label="Tty"];
     "runtime::platform::tty::fn" [label="fn", shape=note];
     "runtime::platform::tty::Out" [label="Out"];
-  }
-  subgraph "cluster_runtime::platform::write_locked" {
-    label="runtime::platform::write_locked";
-    "runtime::platform::write_locked::Over" [label="Over"];
-    "runtime::platform::write_locked::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::platform::writer" {
     label="runtime::platform::writer";
@@ -13325,6 +13321,18 @@ digraph app {
   "runtime::codenav::lsp_servers::fn" -> "lsp::detect::fn" [label="uses"];
   "runtime::codenav::lsp_servers::fn" -> "setup::config::agent_env::fn" [label="uses"];
   "runtime::codenav::lsp_servers::fn" -> "setup::config::lsp_choice::fn" [label="uses"];
+  "runtime::docs::block_sum::Sum" -> "runtime::docs::block_sum::fn" [label="uses"];
+  "runtime::docs::disk_look::fn" -> "atomic::in_place::fn" [label="uses"];
+  "runtime::docs::disk_look::fn" -> "atomic::lock::fn" [label="uses"];
+  "runtime::docs::disk_look::fn" -> "core::shared::disk::Look" [label="reads"];
+  "runtime::docs::disk_look::fn" -> "core::shared::disk::Look" [label="uses"];
+  "runtime::docs::disk_look::fn" -> "core::shared::disk::Stamp" [label="uses"];
+  "runtime::docs::disk_look::fn" -> "core::shared::disk::Seen" [label="uses"];
+  "runtime::docs::disk_look::fn" -> "docs::notes::fn" [label="uses"];
+  "runtime::docs::disk_look::fn" -> "docs::structure::fn" [label="uses"];
+  "runtime::docs::disk_look::fn" -> "docs::tree::worktree::fn" [label="uses"];
+  "runtime::docs::disk_look::fn" -> "repo::fn" [label="uses"];
+  "runtime::docs::disk_look::fn" -> "text::zendo_dir::fn" [label="uses"];
   "runtime::docs::find::file::fn" -> "core::shared::find_grep::Snippet" [label="uses"];
   "runtime::docs::find::file::fn" -> "core::shared::find_grep::Hit" [label="reads"];
   "runtime::docs::find::file::fn" -> "core::shared::find_grep::Hit" [label="uses"];
@@ -13438,10 +13446,10 @@ digraph app {
   "runtime::docs::large_save::fn" -> "core::shared::large_draft::Base" [label="uses"];
   "runtime::docs::large_save::fn" -> "core::shared::large_draft::Draft" [label="uses"];
   "runtime::docs::large_save::fn" -> "core::shared::large_read::Stamp" [label="reads"];
+  "runtime::docs::large_save::fn" -> "runtime::docs::block_sum::Sum" [label="uses"];
   "runtime::docs::large_save::fn" -> "runtime::docs::perform_files::fn" [label="uses"];
-  "runtime::docs::large_save::fn" -> "runtime::platform::block_sum::Sum" [label="uses"];
-  "runtime::docs::large_save::fn" -> "runtime::platform::write_locked::Over" [label="uses"];
-  "runtime::docs::large_save::fn" -> "runtime::platform::write_locked::fn" [label="uses"];
+  "runtime::docs::large_save::fn" -> "runtime::docs::write_locked::Over" [label="uses"];
+  "runtime::docs::large_save::fn" -> "runtime::docs::write_locked::fn" [label="uses"];
   "runtime::docs::large_save::fn" -> "text::windows::edits::Edits" [label="reads"];
   "runtime::docs::link_resolve::fn" -> "atomic::in_place::fn" [label="uses"];
   "runtime::docs::link_resolve::fn" -> "core::shared::link_io::Opening" [label="uses"];
@@ -13496,6 +13504,7 @@ digraph app {
   "runtime::docs::perform_docs::fn" -> "docs::disk::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "docs::notes::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "docs::tree::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::docs::disk_look::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::docs::perform_backup::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::docs::perform_files::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::docs::perform_link::fn" [label="uses"];
@@ -13506,7 +13515,6 @@ digraph app {
   "runtime::docs::perform_docs::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::docs::perform_docs::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::platform::clipboard::fn" [label="uses"];
-  "runtime::docs::perform_docs::fn" -> "runtime::platform::disk_look::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::platform::tree_git::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "text::fnv::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "text::note_hash::fn" [label="uses"];
@@ -13531,10 +13539,10 @@ digraph app {
   "runtime::docs::perform_files::fn" -> "docs::notes::fn" [label="uses"];
   "runtime::docs::perform_files::fn" -> "runtime::docs::perform_backup::fn" [label="uses"];
   "runtime::docs::perform_files::fn" -> "runtime::docs::tree_git_read::fn" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "runtime::docs::write_locked::Over" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "runtime::docs::write_locked::fn" [label="uses"];
   "runtime::docs::perform_files::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::docs::perform_files::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::docs::perform_files::fn" -> "runtime::platform::write_locked::Over" [label="uses"];
-  "runtime::docs::perform_files::fn" -> "runtime::platform::write_locked::fn" [label="uses"];
   "runtime::docs::perform_files::fn" -> "text::code::fn" [label="uses"];
   "runtime::docs::perform_files::fn" -> "text::markdown::kept::Kept" [label="uses"];
   "runtime::docs::perform_files::fn" -> "text::markdown::fn" [label="uses"];
@@ -13572,28 +13580,28 @@ digraph app {
   "runtime::docs::range_read::fn" -> "core::shared::large_read::Failure" [label="uses"];
   "runtime::docs::range_read::fn" -> "core::shared::large_read::Cmd" [label="uses"];
   "runtime::docs::range_read::fn" -> "core::shared::large_read::News" [label="uses"];
+  "runtime::docs::range_read::fn" -> "runtime::docs::block_sum::Sum" [label="uses"];
   "runtime::docs::range_read::fn" -> "runtime::docs::large_save::fn" [label="uses"];
   "runtime::docs::range_read::fn" -> "runtime::docs::range_scan::fn" [label="uses"];
   "runtime::docs::range_read::fn" -> "runtime::platform::abort::fn" [label="uses"];
-  "runtime::docs::range_read::fn" -> "runtime::platform::block_sum::Sum" [label="uses"];
   "runtime::docs::range_read::fn" -> "text::windows::Read" [label="reads"];
   "runtime::docs::range_scan::fn" -> "core::shared::large_read::Stamp" [label="reads"];
   "runtime::docs::range_scan::fn" -> "core::shared::large_read::Stamp" [label="uses"];
   "runtime::docs::range_scan::fn" -> "core::shared::large_read::Scan" [label="reads"];
   "runtime::docs::range_scan::fn" -> "core::shared::large_read::Scan" [label="uses"];
   "runtime::docs::range_scan::fn" -> "core::shared::large_read::Failure" [label="uses"];
+  "runtime::docs::range_scan::fn" -> "runtime::docs::block_sum::Sum" [label="uses"];
   "runtime::docs::range_scan::fn" -> "runtime::docs::range_read::fn" [label="uses"];
   "runtime::docs::range_scan::fn" -> "runtime::docs::range_scan::Going" [label="reads"];
   "runtime::docs::range_scan::fn" -> "runtime::docs::range_scan::Going" [label="uses"];
   "runtime::docs::range_scan::fn" -> "runtime::docs::range_scan::Found" [label="uses"];
   "runtime::docs::range_scan::fn" -> "runtime::platform::abort::fn" [label="uses"];
-  "runtime::docs::range_scan::fn" -> "runtime::platform::block_sum::Sum" [label="uses"];
   "runtime::docs::range_scan::fn" -> "text::windows::index::LineIndex" [label="reads"];
   "runtime::docs::range_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
   "runtime::docs::range_scan::Going" -> "core::shared::large_read::Stamp" [label="uses"];
   "runtime::docs::range_scan::Going" -> "core::shared::large_read::Scan" [label="uses"];
-  "runtime::docs::range_scan::Going" -> "runtime::platform::block_sum::Sum" [label="has"];
-  "runtime::docs::range_scan::Going" -> "runtime::platform::block_sum::Sum" [label="reads"];
+  "runtime::docs::range_scan::Going" -> "runtime::docs::block_sum::Sum" [label="has"];
+  "runtime::docs::range_scan::Going" -> "runtime::docs::block_sum::Sum" [label="reads"];
   "runtime::docs::range_scan::Going" -> "text::windows::index::LineIndex" [label="has"];
   "runtime::docs::range_scan::Going" -> "text::windows::index::LineIndex" [label="reads"];
   "runtime::docs::range_scan::Found" -> "core::shared::large_read::Scan" [label="has"];
@@ -13624,6 +13632,10 @@ digraph app {
   "runtime::docs::tree_git_read::fn" -> "setup::sync::git::fn" [label="uses"];
   "runtime::docs::tree_git_read::fn" -> "text::git_ref::fn" [label="uses"];
   "runtime::docs::tree_git_read::fn" -> "text::worktree::fn" [label="uses"];
+  "runtime::docs::write_locked::fn" -> "atomic::in_place::Locked" [label="uses"];
+  "runtime::docs::write_locked::fn" -> "atomic::in_place::Step" [label="uses"];
+  "runtime::docs::write_locked::fn" -> "atomic::lock::fn" [label="uses"];
+  "runtime::docs::write_locked::fn" -> "runtime::docs::write_locked::Over" [label="uses"];
   "runtime::driver::Driver" -> "core::agent::board::Sub" [label="uses"];
   "runtime::driver::Driver" -> "core::agent::cmd::Cmd" [label="reads"];
   "runtime::driver::Driver" -> "core::agent::cmd::Cmd" [label="uses"];
@@ -13682,6 +13694,7 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::agent::sources_polled::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::agent::sources_polled::BoardEye" [label="has"];
   "runtime::driver::Driver" -> "runtime::agent::sources_polled::BoardEye" [label="reads"];
+  "runtime::driver::Driver" -> "runtime::docs::disk_look::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::driver_screen::Screen" [label="uses"];
   "runtime::driver::Driver" -> "runtime::driver::steps::Terminal" [label="has"];
   "runtime::driver::Driver" -> "runtime::driver::steps::Terminal" [label="reads"];
@@ -13692,7 +13705,6 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::perform::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::perform::keys::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::clock::fn" [label="uses"];
-  "runtime::driver::Driver" -> "runtime::platform::disk_look::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::program::Told" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::sources::PtySubs" [label="has"];
   "runtime::driver::Driver" -> "runtime::platform::sources::PtySubs" [label="reads"];
@@ -13944,9 +13956,9 @@ digraph app {
   "runtime::media::perform_music::fn" -> "core::media::music::Cmd" [label="uses"];
   "runtime::media::perform_music::fn" -> "runtime::media::music::Control" [label="reads"];
   "runtime::media::perform_music::fn" -> "runtime::media::music::Speaker" [label="uses"];
+  "runtime::perform::Context" -> "runtime::docs::placed::Placed" [label="has"];
   "runtime::perform::Context" -> "runtime::perform::fn" [label="uses"];
   "runtime::perform::Context" -> "runtime::platform::clipboard::fn" [label="uses"];
-  "runtime::perform::Context" -> "runtime::platform::placed::Placed" [label="has"];
   "runtime::perform::Context" -> "text::decor::Decor" [label="has"];
   "runtime::perform::Context" -> "text::windows::fn" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -14022,7 +14034,6 @@ digraph app {
   "runtime::platform::abort::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::abort::fn" -> "runtime::platform::abort::Aborts" [label="uses"];
   "runtime::platform::abort::fn" -> "runtime::platform::abort::Handle" [label="uses"];
-  "runtime::platform::block_sum::Sum" -> "runtime::platform::block_sum::fn" [label="uses"];
   "runtime::platform::budget::fn" -> "runtime::platform::budget::Edge" [label="uses"];
   "runtime::platform::budget::Budget" -> "runtime::platform::budget::fn" [label="uses"];
   "runtime::platform::budget::Budget" -> "runtime::platform::budget::Calls" [label="has"];
@@ -14031,17 +14042,6 @@ digraph app {
   "runtime::platform::digest::Digest" -> "runtime::platform::digest::fn" [label="uses"];
   "runtime::platform::digest::Minutes" -> "runtime::platform::digest::Digest" [label="has"];
   "runtime::platform::digest::Minutes" -> "runtime::platform::digest::Digest" [label="reads"];
-  "runtime::platform::disk_look::fn" -> "atomic::in_place::fn" [label="uses"];
-  "runtime::platform::disk_look::fn" -> "atomic::lock::fn" [label="uses"];
-  "runtime::platform::disk_look::fn" -> "core::shared::disk::Look" [label="reads"];
-  "runtime::platform::disk_look::fn" -> "core::shared::disk::Look" [label="uses"];
-  "runtime::platform::disk_look::fn" -> "core::shared::disk::Stamp" [label="uses"];
-  "runtime::platform::disk_look::fn" -> "core::shared::disk::Seen" [label="uses"];
-  "runtime::platform::disk_look::fn" -> "docs::notes::fn" [label="uses"];
-  "runtime::platform::disk_look::fn" -> "docs::structure::fn" [label="uses"];
-  "runtime::platform::disk_look::fn" -> "docs::tree::worktree::fn" [label="uses"];
-  "runtime::platform::disk_look::fn" -> "repo::fn" [label="uses"];
-  "runtime::platform::disk_look::fn" -> "text::zendo_dir::fn" [label="uses"];
   "runtime::platform::event_loop::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::event_loop::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::event_loop::fn" -> "core::shared::At" [label="uses"];
@@ -14179,7 +14179,6 @@ digraph app {
   "runtime::platform::lane::Lane" -> "runtime::platform::lane::Shared" [label="has"];
   "runtime::platform::lane::Lane" -> "runtime::platform::lane::Shared" [label="reads"];
   "runtime::platform::lane::Lane" -> "runtime::platform::lane::Shared" [label="uses"];
-  "runtime::platform::line_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
   "runtime::platform::program::Program" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::program::Program" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::program::Program" -> "core::app::sub::Sub" [label="uses"];
@@ -14240,7 +14239,6 @@ digraph app {
   "runtime::platform::syntax_load::fn" -> "text::syntaxes::Engine" [label="reads"];
   "runtime::platform::syntax_load::fn" -> "text::syntaxes::Engine" [label="uses"];
   "runtime::platform::syntax_load::fn" -> "text::syntaxes::fn" [label="uses"];
-  "runtime::platform::syntax_load::Loader" -> "runtime::machine::syntax_watch::fn" [label="uses"];
   "runtime::platform::syntax_load::Loader" -> "runtime::platform::syntax_load::fn" [label="uses"];
   "runtime::platform::syntax_load::Loader" -> "text::highlight::Config" [label="has"];
   "runtime::platform::syntax_load::Loader" -> "text::highlight::Config" [label="uses"];
@@ -14418,10 +14416,6 @@ digraph app {
   "runtime::platform::tty::fn" -> "runtime::platform::tty::Out" [label="uses"];
   "runtime::platform::tty::Out" -> "runtime::platform::tty::Tty" [label="has"];
   "runtime::platform::tty::Out" -> "runtime::platform::tty::Tty" [label="reads"];
-  "runtime::platform::write_locked::fn" -> "atomic::in_place::Locked" [label="uses"];
-  "runtime::platform::write_locked::fn" -> "atomic::in_place::Step" [label="uses"];
-  "runtime::platform::write_locked::fn" -> "atomic::lock::fn" [label="uses"];
-  "runtime::platform::write_locked::fn" -> "runtime::platform::write_locked::Over" [label="uses"];
   "runtime::platform::writer::Keys" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::platform::writer::Keys" -> "core::app::msg::Msg" [label="has"];
   "runtime::platform::writer::Queue" -> "core::app::cmd::Cmd" [label="has"];
@@ -14533,7 +14527,7 @@ digraph app {
   "runtime::sink::Sink" -> "runtime::platform::outlet::Outlet" [label="implements"];
   "runtime::sink::Sink" -> "runtime::platform::outlet::Outlet" [label="uses"];
   "runtime::starter::fn" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::starter::fn" -> "runtime::platform::disk_look::fn" [label="uses"];
+  "runtime::starter::fn" -> "runtime::docs::disk_look::fn" [label="uses"];
   "runtime::starter::fn" -> "runtime::platform::sources::Sinks" [label="uses"];
   "runtime::starter::fn" -> "runtime::platform::sources::Sources" [label="uses"];
   "runtime::starter::fn" -> "runtime::platform::tree_watch::Sinks" [label="uses"];

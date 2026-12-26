@@ -8,7 +8,7 @@ use crate::core::app::{Msg, sub};
 use crate::core::shared::library_io;
 use crate::core::{agent, app};
 use crate::runtime::agent::sources_polled;
-use crate::runtime::platform::disk_look;
+use crate::runtime::docs::disk_look;
 use std::time::{Duration, Instant};
 use tokio::time;
 

@@ -1,17 +1,41 @@
 //! The load of the syntaxes from the plugin folder: the files that the runtime reads, and the
 //! syntaxes that it builds from them and puts in (NOTE-21, SYNTAX-5, SYNTAX-9).
 
-use crate::runtime::machine::syntax_watch;
-use crate::runtime::machine::syntax_watch::Stamp;
 use crate::setup::config;
 use crate::text::highlight::Config;
 use crate::text::syntaxes;
 use crate::text::syntaxes::{Engine, Syntaxes, build_from};
 use std::fs;
+use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::SystemTime;
 use syntect::parsing::SyntaxDefinition;
+
+/// The syntax files of a folder, each with its size and its time of change.
+pub(crate) type Stamp = Vec<(PathBuf, u64, Option<SystemTime>)>;
+
+/// The syntax files of the folder, each with its size and its time of change, in the order of
+/// their paths. Another stamp means another syntax.
+pub(crate) fn stamp(dir: &Path) -> Stamp {
+    let mut files: Vec<_> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "sublime-syntax"))
+        .map(|e| {
+            let meta = e.metadata().ok();
+            (
+                e.path(),
+                meta.as_ref().map_or(0, Metadata::len),
+                meta.and_then(|m| m.modified().ok()),
+            )
+        })
+        .collect();
+    files.sort();
+    files
+}
 
 /// The loads of the syntaxes of the process.
 static PROCESS: Loader<'static> = Loader::new(&syntaxes::PROCESS);
@@ -128,7 +152,7 @@ impl<'a> Loader<'a> {
     /// Load the syntaxes of the plugin folder `dir` with the languages of `cfg`.
     fn load_with(&self, cfg: Option<&Config>, dir: &Path) {
         let load = self.loads.fetch_add(1, Ordering::SeqCst) + 1;
-        let stamp = syntax_watch::stamp(dir);
+        let stamp = stamp(dir);
         let mut read = self.read.lock().unwrap();
         // The stamp of a newer load stays: the loads take their numbers in the order they start.
         if read.as_ref().is_none_or(|(last, ..)| *last < load) {

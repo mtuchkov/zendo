@@ -45,7 +45,7 @@ pub struct Context {
     /// The new notes that got a different file name than the core asked for, and the files that
     /// moved: the name of the core, and the name of the file. The commands that wait in the queue
     /// still have the name of the core (NOTE-35, FILES-13).
-    pub(in crate::runtime) placed: Arc<Mutex<super::platform::placed::Placed>>,
+    pub(in crate::runtime) placed: Arc<Mutex<super::docs::placed::Placed>>,
     /// The cache of the view for the highlight of code: the commands fill it, the draw reads it
     /// (DOC-3, TICKET-9).
     pub decor: Arc<Mutex<Decor>>,

@@ -6,6 +6,7 @@ use crate::core::screen::status;
 use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
 use crate::core::shared::watches::WatchFailed;
+use crate::runtime::docs::disk_look;
 use crate::runtime::platform::outlet::Outlet;
 use crate::runtime::platform::tree_watch;
 use crate::runtime::platform::tree_watcher::Backend;
@@ -41,7 +42,7 @@ static LOOKS: [AtomicUsize; 3] = [
 /// The look at the disk of the program, counted in `LOOKS[N]`.
 fn counted<const N: usize>(look: &Look) -> Seen {
     LOOKS[N].fetch_add(1, Ordering::SeqCst);
-    super::super::disk_look::look(look)
+    disk_look::look(look)
 }
 
 /// Waits until the disk source of the test `N` ended a look after now: it starts a look after

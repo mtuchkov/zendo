@@ -15,7 +15,7 @@
 # seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
 # into `core::app::query` while each of its functions is a query of `&App` and the module has no
 # constant and no static: the door through which the runtime reads the model.
-graph_cross_edges = 1189
+graph_cross_edges = 1188
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by which
 # a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
@@ -87,11 +87,11 @@ graph_decisions_outside_owner = 217
 # Distinct pairs (A, B) of any kind from a node of the platform (src/runtime/platform) into a node
 # of a pillar of the core or of the runtime: a struct, an enum, a trait, or the free code of a
 # module, so that a call of a function of a pillar counts too (ADR 0045, guard 2: the
-# edges from the platform to a pillar). Not seen: a type alias of std types (`syntax_load` names
-# `Stamp`) and a path inside a macro of the program (#251: the `owned!` routes of `sink`). A ratchet
-# with no goal of 0 (decision D1 of the plan of real boundaries, 2026-12-23): the number only goes
-# down, when the platform depends on traits or plain types that it owns.
-graph_platform_to_pillar = 1
+# edges from the platform to a pillar). Not seen: a type alias of std types and a path inside a
+# macro of the program (#251: the `owned!` routes of `sink`). The platform depends on traits and
+# plain types that it owns (PILLAR-18): the key is 0, strict, and its line goes in a pull request
+# whose base has 0 (D-S6-3).
+graph_platform_to_pillar = 0
 
 # The models (a type with an `update`) and the decisions (graph_decisions_outside_owner: a function
 # that gives or builds a message) of src/core/shared (PILLAR-6). Strict at 0.
@@ -196,7 +196,7 @@ tea_edges_through_the_root = 48
 # no exception itself, and it only goes down: an exception that the user approves raises it in the
 # same pull request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each
 # exception.
-governance_exceptions = 85
+governance_exceptions = 84
 
 # Each number above 0, with its reason and its end (issue #229,
 # crates/zendo-checks/tests/governance/exceptions.rs).
@@ -206,7 +206,6 @@ graph_core_cross_edges = { reason = "pairs between two components of the core, w
 graph_split_structs = { reason = "structs with LCOM4 > 1: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
 graph_public_model_fields = { reason = "public fields of the state of the core, which rule 1 of ADR 0048 makes private", issue = 363 }
 graph_decisions_outside_owner = { reason = "decisions outside the component whose state they read, which rule 2 of ADR 0048 moves to their data", issue = 363 }
-graph_platform_to_pillar = { reason = "pairs from the platform into the pillars, a ratchet with no goal of 0 after decision D1 of the plan of real boundaries (ADR 0045, guard 2)", issue = 363 }
 graph_root_fan_out = { reason = "components that the root names, with the models that the root keeps (ADR 0048 rule 3): the group pull requests of #301 lower it (PILLAR-7)", issue = 301 }
 graph_component_cycle_cut = { reason = "pairs that close a cycle of the components of the core: the component pull requests lower it", issue = 187 }
 graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs of graph_core_to_io: the moves of `Theme`, `memo` and the paths of the config lower it", issue = 188 }

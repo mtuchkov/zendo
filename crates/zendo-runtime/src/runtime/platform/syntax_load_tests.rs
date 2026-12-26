@@ -1,5 +1,5 @@
 use super::{Config, Loader, Mutex, Path, PathBuf, SyntaxDefinition, Syntaxes, build, build_from};
-use crate::runtime::machine::syntax_watch;
+
 use crate::text::highlight::{Kind, generation, pieces};
 use std::sync::{TryLockError, mpsc};
 use std::{env, fs, thread};
@@ -144,7 +144,7 @@ fn the_look_starts_from_the_folder_that_the_load_read() {
     let syntaxes = Syntaxes::new();
     let loader = Loader::new(&syntaxes);
     loader.load(&dir);
-    assert_eq!(loader.read_stamp(&dir), Some(syntax_watch::stamp(&dir)));
+    assert_eq!(loader.read_stamp(&dir), Some(super::stamp(&dir)));
     assert_eq!(
         loader.read_stamp(&dir.join("other")),
         None,

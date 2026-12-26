@@ -327,7 +327,7 @@ digraph app_top {
   "runtime" -> "session" [label="2"];
   "runtime" -> "setup" [label="32"];
   "runtime" -> "telemetry" [label="4"];
-  "runtime" -> "text" [label="54"];
+  "runtime" -> "text" [label="53"];
   "session" -> "core/shared" [label="21"];
   "session" -> "mcp" [label="1"];
   "session" -> "setup" [label="1"];

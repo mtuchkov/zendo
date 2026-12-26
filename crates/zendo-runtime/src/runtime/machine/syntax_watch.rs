@@ -6,37 +6,13 @@
 use crate::core::machine::syntax_ask::Msg as SyntaxMsg;
 use crate::runtime::platform::sources::{Watched, watched};
 use crate::runtime::platform::syntax_load;
+use crate::runtime::platform::syntax_load::{Stamp, stamp};
 use crate::runtime::sink::Sink;
-use std::fs::Metadata;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
-use std::{fs, thread};
+use std::thread;
+use std::time::Duration;
 
 const EVERY: Duration = Duration::from_secs(2);
-
-/// The syntax files of a folder, each with its size and its time of change.
-pub(crate) type Stamp = Vec<(PathBuf, u64, Option<SystemTime>)>;
-
-/// The syntax files of the folder, each with its size and its time of change, in the order of
-/// their paths. Another stamp means another syntax.
-pub(crate) fn stamp(dir: &Path) -> Stamp {
-    let mut files: Vec<_> = fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| e.path().extension().is_some_and(|x| x == "sublime-syntax"))
-        .map(|e| {
-            let meta = e.metadata().ok();
-            (
-                e.path(),
-                meta.as_ref().map_or(0, Metadata::len),
-                meta.and_then(|m| m.modified().ok()),
-            )
-        })
-        .collect();
-    files.sort();
-    files
-}
 
 /// The source: a message of the question about the syntaxes when the stamp of the folder changes,
 /// while the core listens (ADR 0043).
