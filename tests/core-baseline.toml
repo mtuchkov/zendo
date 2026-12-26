@@ -4,8 +4,10 @@
 # here goes down. Each number was to be 0 at the end of the move; the numbers that are left name
 # their reason and wait for a decision of the user (plan 8.3). The checks of stage 1 and stage 2
 # (IO, clock, handles) have no number: they are strict in
-# crates/zendo-checks/tests/governance/core_source.rs. An item of the unit tests of the crate
-# (`#[cfg(test)]`) is not in the program and does not count.
+# crates/zendo-checks/tests/governance/tea_rules.rs. An item of the unit tests of the crate
+# (`#[cfg(test)]`) is not in the program and does not count. The checks of `key_literals`,
+# `component_neighbors`, `model_changers` and `model_cells` and of the table `[long_queues]` are
+# strict in tea_rules.rs too: they assert no item and read no number here, so each stays at 0.
 
 # Lines of src/core/ui where a function takes `&mut App`, and draw functions of the rest of the
 # core that take it (VIEW-1). Stage 4 made the view take `&App`; the wrapper of the view,

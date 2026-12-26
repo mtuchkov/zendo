@@ -17,7 +17,7 @@ use super::nodes::{Index, Source, walk};
 use super::tea_alone::in_test;
 use super::tea_paths::{Count, Found, Resolve, Seam, collect, listed};
 use super::{Graph, Item, top};
-use crate::core_update::{self, cells};
+use crate::tea_rules::{self, cells};
 
 /// The fix of an item of the key.
 const FIX: &str = "send the message or press the key of the user, and read the model through a query that changes nothing (CORE-3)";
@@ -215,6 +215,6 @@ pub fn integration(file: &Path) -> Source {
     Source {
         file: file.display().to_string(),
         module: module.filter(|part| part != "mod").collect(),
-        tree: core_update::parse(file),
+        tree: tea_rules::parse(file),
     }
 }

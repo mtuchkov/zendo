@@ -29,7 +29,7 @@ use std::collections::BTreeMap;
 
 use super::nodes::{Index, Kind, Source, inner_path, self_path, walk};
 use super::reads::Reads;
-use crate::core_update::of_tests;
+use crate::tea_rules::of_tests;
 
 /// The node of the type that each method gives, under the node of its type and its name, and that
 /// each free function gives, under the node of the free code of its module and its name; none

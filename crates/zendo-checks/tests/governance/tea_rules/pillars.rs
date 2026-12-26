@@ -19,10 +19,10 @@
 //! it a component on purpose, as the mark of a child. `a_pillar_declares_each_component_visibly`
 //! fails on a module with no visibility or with `pub(self)` that defines a model. A child sits
 //! under the module of the group, so Rust lets it see the private items and fields of the group;
-//! only the path check of COMP-2 (`component_neighbors` of `core_source`, where a path into the
+//! only the path check of COMP-2 (`component_neighbors` of `tea_rules`, where a path into the
 //! pillar outside a child names the group, a parent) stops a child from using them.
 
-use crate::core_update::{Models, of_tests, sources};
+use super::{Models, of_tests, sources};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};

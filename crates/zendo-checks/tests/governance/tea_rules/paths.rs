@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::{fs, iter};
 
-use crate::app_graph::members;
+use super::members;
 use syn::visit;
 use syn::visit::Visit;
 
