@@ -147,8 +147,8 @@ impl Nav {
     /// (NAV-31).
     pub fn view(&self, text: Option<(&Path, u64)>) -> View<'_> {
         View {
-            hover: self.hover.shown(),
-            marks: self.occ.marks(text),
+            hover: self.hover.view().shown,
+            marks: self.occ.view(text).marks,
         }
     }
 

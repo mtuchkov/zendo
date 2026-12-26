@@ -2430,6 +2430,8 @@ digraph app {
     "core::shared::nav::Shown" [label="Shown"];
     "core::shared::nav::At" [label="At"];
     "core::shared::nav::Mark" [label="Mark"];
+    "core::shared::nav::HoverView" [label="HoverView"];
+    "core::shared::nav::OccView" [label="OccView"];
   }
   subgraph "cluster_core::shared::note" {
     label="core::shared::note";
@@ -9706,6 +9708,7 @@ digraph app {
   "core::codenav::nav::hover::Hover" -> "core::shared::nav::Name" [label="uses"];
   "core::codenav::nav::hover::Hover" -> "core::shared::nav::Here" [label="uses"];
   "core::codenav::nav::hover::Hover" -> "core::shared::nav::Shown" [label="uses"];
+  "core::codenav::nav::hover::Hover" -> "core::shared::nav::HoverView" [label="uses"];
   "core::codenav::nav::hover::Hover" -> "text::ink::Row" [label="uses"];
   "core::codenav::nav::hover::Msg" -> "core::shared::nav::Name" [label="has"];
   "core::codenav::nav::hover::Msg" -> "core::shared::nav::Here" [label="has"];
@@ -9725,6 +9728,7 @@ digraph app {
   "core::codenav::nav::occ::Occ" -> "core::shared::nav::At" [label="uses"];
   "core::codenav::nav::occ::Occ" -> "core::shared::nav::Mark" [label="has"];
   "core::codenav::nav::occ::Occ" -> "core::shared::nav::Mark" [label="uses"];
+  "core::codenav::nav::occ::Occ" -> "core::shared::nav::OccView" [label="uses"];
   "core::codenav::nav::occ::Msg" -> "core::shared::lsp::values::Occurrence" [label="has"];
   "core::codenav::nav::occ::Msg" -> "core::shared::nav::At" [label="has"];
   "core::codenav::nav::occ::Out" -> "core::shared::nav::At" [label="has"];
@@ -9741,6 +9745,8 @@ digraph app {
   "core::codenav::nav::Nav" -> "core::codenav::nav::Out" [label="uses"];
   "core::codenav::nav::Nav" -> "core::shared::lsp::client::Kind" [label="uses"];
   "core::codenav::nav::Nav" -> "core::shared::nav::Spot" [label="uses"];
+  "core::codenav::nav::Nav" -> "core::shared::nav::HoverView" [label="reads"];
+  "core::codenav::nav::Nav" -> "core::shared::nav::OccView" [label="reads"];
   "core::codenav::nav::View" -> "core::shared::nav::Shown" [label="has"];
   "core::codenav::nav::View" -> "core::shared::nav::Mark" [label="has"];
   "core::codenav::nav::Asked" -> "core::shared::lsp::client::Kind" [label="has"];
@@ -11739,6 +11745,8 @@ digraph app {
   "core::shared::nav::Spot" -> "core::shared::Focus" [label="has"];
   "core::shared::nav::Here" -> "core::shared::nav::Spot" [label="has"];
   "core::shared::nav::Shown" -> "text::ink::Row" [label="has"];
+  "core::shared::nav::HoverView" -> "core::shared::nav::Shown" [label="has"];
+  "core::shared::nav::OccView" -> "core::shared::nav::Mark" [label="has"];
   "core::shared::note::sums::Facts" -> "core::shared::note::sums::TextKey" [label="has"];
   "core::shared::note::Note" -> "core::shared::note::sums::TextHash" [label="has"];
   "core::shared::note::Note" -> "core::shared::note::sums::TextHash" [label="reads"];
