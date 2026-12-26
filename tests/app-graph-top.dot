@@ -175,7 +175,7 @@ digraph app_top {
   "core/link" -> "core/shared" [label="20"];
   "core/link_open" -> "core/shared" [label="18"];
   "core/link_open" -> "text" [label="3"];
-  "core/logs" -> "core/shared" [label="3"];
+  "core/logs" -> "core/shared" [label="5"];
   "core/logs" -> "text" [label="6"];
   "core/look" -> "core/fonts" [label="9"];
   "core/look" -> "core/picker" [label="7"];
@@ -241,7 +241,7 @@ digraph app_top {
   "core/side_chats" -> "text" [label="3"];
   "core/storage" -> "core/conflicts" [label="5"];
   "core/storage" -> "core/logs" [label="4"];
-  "core/storage" -> "core/shared" [label="27"];
+  "core/storage" -> "core/shared" [label="26"];
   "core/storage" -> "core/writes" [label="7"];
   "core/storage" -> "text" [label="5"];
   "core/tabs" -> "core/shared" [label="16"];

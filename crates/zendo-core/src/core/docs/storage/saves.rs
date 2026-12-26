@@ -55,8 +55,6 @@ impl Storage {
         (known, waiting): (Option<Shared>, Option<Ticket>),
     ) -> Vec<Out> {
         let (path, named) = self.save_target(path, new);
-        // A new note whose write failed is still new: its write goes to a free name (S76-18).
-        let new = new || self.writes.new_again(&path);
         let outs = self.writes.update(WritesMsg::Ask {
             path: path.clone(),
             text: body.clone(),
@@ -67,6 +65,8 @@ impl Storage {
             .into_iter()
             .find_map(|o| if let Said::Base(b) = o { Some(b) } else { None })
             .expect("a write gives its base");
+        // A new note whose write failed is still new: its write goes to a free name (S76-18).
+        let new = new || base.new;
         // The note pane in read mode that holds the document shows the new text (DOC-1).
         let mut said = vec![
             Out::HasText {
@@ -222,27 +222,6 @@ impl Storage {
         ]
     }
 
-    /// The newest load tells whether the files of failed writes are there: a file that it read or
-    /// found busy, of `there`, is there, a file of `gone` is not, and a file that it could not look
-    /// at keeps its mark (S76-17, S76-22, S76-28).
-    fn saw(&mut self, there: &[PathBuf], gone: &[PathBuf]) {
-        let failed: Vec<PathBuf> = self
-            .writes
-            .unsaved()
-            .map(|(path, ..)| path.clone())
-            .collect();
-        let seen = failed.into_iter().filter_map(|path| {
-            match (there.contains(&path), gone.contains(&path)) {
-                (true, _) => Some((path, true)),
-                (false, true) => Some((path, false)),
-                (false, false) => None,
-            }
-        });
-        seen.collect::<Vec<_>>()
-            .into_iter()
-            .for_each(|(path, there)| drop(self.writes_update(WritesMsg::Seen { path, there })));
-    }
-
     /// The user quits: a text whose write failed gets one more try; a deleted document has none
     /// (WRITE-7, S76-12, S76-16).
     fn retry(&mut self) -> Vec<Out> {
@@ -275,11 +254,6 @@ pub(super) fn ended(storage: &mut Storage, path: PathBuf, done: u64) -> Vec<Out>
 /// What the runtime tells the writes goes to them (COMP-6).
 pub(super) fn news(storage: &mut Storage, news: News, waiting: Option<Ticket>) -> Vec<Out> {
     storage.news(news, waiting)
-}
-
-/// The newest load tells whether the files of failed writes are there (S76-22).
-pub(super) fn saw(storage: &mut Storage, there: &[PathBuf], gone: &[PathBuf]) {
-    storage.saw(there, gone)
 }
 
 /// The user quits: a text whose write failed gets one more try (WRITE-7).

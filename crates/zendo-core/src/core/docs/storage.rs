@@ -6,7 +6,6 @@
 //! does what it asks of them, which it tells as out-messages (COMP-3, COMP-7).
 use crate::core::shared::At;
 use crate::core::shared::backup::QuestionView;
-use crate::core::shared::own_text::OwnText;
 use std::path::PathBuf;
 
 pub(in crate::core::docs) mod conflicts;
@@ -52,7 +51,7 @@ impl Storage {
             Msg::Logs(msg) => self.logs_msg(msg, at),
             Msg::Conflicts(msg) => backups::conflicts_msg(self, msg),
             Msg::Saw { there, gone } => {
-                saves::saw(self, &there, &gone);
+                drop(self.writes_update(writes::Msg::Saw { there, gone }));
                 Vec::new()
             }
             Msg::Save { path, body, new } => {
@@ -120,7 +119,7 @@ impl Storage {
     fn logs_msg(&mut self, msg: logs::Msg, at: At) -> Vec<Out> {
         let outs = self.logs.update(msg, at.local);
         let said = |out| match out {
-            logs::Out::Changed => Out::Logs(OwnText::Logs(Box::new(self.logs.view()))),
+            logs::Out::Changed(file) => Out::Logs(file),
             logs::Out::Resume(kept) => Out::Resume(kept),
         };
         outs.into_iter().map(said).collect()

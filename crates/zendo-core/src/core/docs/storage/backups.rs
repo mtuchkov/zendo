@@ -86,7 +86,7 @@ impl Storage {
 
     /// The choice of a backup that was there is on the disk (`chosen`: what the file holds, which
     /// the library takes); the text of zendo, which waited apart, goes into a new backup now, with
-    /// its question, unless the file holds it (S74-14).
+    /// its question, unless the file holds it, as the writes decide (S74-14).
     fn apart(&mut self, path: PathBuf, chosen: Option<String>) -> Vec<Out> {
         let mut said: Vec<Out> = chosen
             .iter()
@@ -95,30 +95,19 @@ impl Storage {
                 body: chosen.as_str().into(),
             })
             .collect();
-        let latest = self
-            .writes
-            .text_of(&path)
-            .map(|(_, latest)| latest.to_string());
-        match latest.filter(|latest| Some(latest) != chosen.as_ref()) {
-            Some(latest) => {
-                self.writes_update(WritesMsg::Hold {
-                    path: path.clone(),
-                    text: None,
-                    disk: chosen,
-                });
-                said.push(Out::KeepBoth {
-                    path,
-                    own: latest,
-                    chosen: true,
-                });
-            }
-            None => drop(self.writes_update(WritesMsg::Release {
-                path,
-                disk: None,
-                write: false,
-                text: None,
-            })),
-        }
+        let outs = self.writes_update(WritesMsg::Apart {
+            path: path.clone(),
+            chosen,
+        });
+        let own = outs.into_iter().find_map(|out| match out {
+            WritesOut::Apart(own) => Some(own),
+            _ => None,
+        });
+        said.extend(own.map(|own| Out::KeepBoth {
+            path,
+            own,
+            chosen: true,
+        }));
         said
     }
 

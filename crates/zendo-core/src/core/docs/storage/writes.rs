@@ -99,6 +99,7 @@ impl Writes {
                 Base {
                     text: waiting.disk.clone(),
                     queued: false,
+                    new: waiting.disk.is_none(),
                 }
             }
             Some(waiting) => {
@@ -106,6 +107,7 @@ impl Writes {
                 Base {
                     text: Some(before),
                     queued: true,
+                    new: false,
                 }
             }
             None => {
@@ -114,6 +116,7 @@ impl Writes {
                 Base {
                     text: known,
                     queued: false,
+                    new: false,
                 }
             }
         }

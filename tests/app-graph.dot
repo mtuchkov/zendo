@@ -11078,6 +11078,7 @@ digraph app {
   "core::docs::storage::logs::Logs" -> "core::docs::storage::logs::Out" [label="uses"];
   "core::docs::storage::logs::Logs" -> "core::shared::own_text::Kept" [label="reads"];
   "core::docs::storage::logs::Logs" -> "core::shared::own_text::Kept" [label="uses"];
+  "core::docs::storage::logs::Logs" -> "core::shared::own_text::OwnText" [label="uses"];
   "core::docs::storage::logs::Logs" -> "text::loglet::Loglet" [label="uses"];
   "core::docs::storage::logs::Logs" -> "text::loglets::DocLog" [label="uses"];
   "core::docs::storage::logs::Logs" -> "text::loglets::SharedLog" [label="has"];
@@ -11087,6 +11088,7 @@ digraph app {
   "core::docs::storage::logs::Msg" -> "core::shared::own_text::Kept" [label="has"];
   "core::docs::storage::logs::Msg" -> "text::loglets::Loglets" [label="has"];
   "core::docs::storage::logs::Out" -> "core::shared::own_text::Kept" [label="has"];
+  "core::docs::storage::logs::Out" -> "core::shared::own_text::OwnText" [label="has"];
   "core::docs::storage::moves::Moves" -> "core::docs::storage::moves::Ask" [label="has"];
   "core::docs::storage::moves::Moves" -> "core::docs::storage::moves::Ask" [label="uses"];
   "core::docs::storage::moves::Moves" -> "core::docs::storage::moves::fn" [label="uses"];
@@ -11181,7 +11183,6 @@ digraph app {
   "core::docs::storage::Storage" -> "core::shared::backup::QuestionView" [label="uses"];
   "core::docs::storage::Storage" -> "core::shared::file_op::Follow" [label="uses"];
   "core::docs::storage::Storage" -> "core::shared::latest::Ticket" [label="uses"];
-  "core::docs::storage::Storage" -> "core::shared::own_text::OwnText" [label="uses"];
   "core::docs::storage::Storage" -> "core::shared::writes_io::News" [label="uses"];
   "core::docs::storage::Storage" -> "core::shared::At" [label="reads"];
   "core::docs::storage::Storage" -> "core::shared::At" [label="uses"];

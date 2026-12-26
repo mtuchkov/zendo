@@ -69,6 +69,23 @@ impl Writes {
         self.held.insert(path);
     }
 
+    /// The user chose a backup that was there: the file holds `chosen`. The text that waits, when
+    /// the file does not hold it, waits for a new backup, held on that file; else no backup holds
+    /// the path any more, and nothing is written (S74-14).
+    pub(super) fn apart(&mut self, path: PathBuf, chosen: Option<String>) -> Option<Out> {
+        let latest = self.waiting.get(&path).map(|w| w.latest.to_string());
+        match latest.filter(|latest| Some(latest) != chosen.as_ref()) {
+            Some(latest) => {
+                self.hold(path, None, chosen);
+                Some(Out::Apart(latest))
+            }
+            None => {
+                drop(self.release(&path, None, false, None));
+                None
+            }
+        }
+    }
+
     /// No backup of `path` waits; the file holds `disk`, or what the model knew. With `write`, the
     /// text that waits goes on that file, when it differs; else it goes, with its steps.
     pub(super) fn release(
