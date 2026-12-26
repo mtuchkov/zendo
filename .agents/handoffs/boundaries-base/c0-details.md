@@ -197,15 +197,17 @@ deny, by rules on tokens stricter than rustc and rustdoc:
   `#[$x]` of `#[$x:meta]`; a `tt` (or a name that the matcher does not bind) followed by a
   bracket, a `!`, a `tt` or a repetition, which can write `#[…]`; a repetition with no separator
   that ends with a `tt`; a `!` after a metavariable or a repetition, as the separator of a
-  repetition or at its start; `$i $b` with `$b:tt` before arguments; and a `macro_rules!` inside a
-  rule.
+  repetition or at its start; `$i $b` with `$b:tt`, or a repetition that holds a `tt`, before
+  arguments; and a `macro_rules!` inside a rule.
 - Code from outside `src` (`outside_src`): `include` in `include!`, a `use`, a `macro_rules!` or
   the arguments of a macro call, also as `r#include`; a `#[path]` out of `src` or to a file that
   is not `.rs`.
 
 A token check does not see what a macro of another crate or a proc macro writes. The reviews of C6
 and of R1 found forms that rustdoc ran past earlier versions of these rules; each one led to a rule
-above, and the tests of `clippy_files` keep its plant.
+above, and the tests of `clippy_files` keep its plant. `clippy_files/rule_statements.rs` has one
+test for each sentence of these rules and of ADR 0049 Limitations: it plants the forms of the
+sentence and the legal code that the sentence keeps.
 
 The check of the forbid reads the code without its comments and strings
 (`clippy_files/code_only.rs`): a lint in a comment of the list or a forbid line in a doc attribute

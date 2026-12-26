@@ -17,7 +17,7 @@ use std::fs;
 use std::path::Path;
 
 /// The lines, from 1, of the forms of `text` that can hold a doc test, each with its form.
-fn doc_test_forms(text: &str) -> Vec<(usize, &'static str)> {
+pub(super) fn doc_test_forms(text: &str) -> Vec<(usize, &'static str)> {
     let line_of = |at: usize| text[..at].matches('\n').count() + 1;
     let spans = code_only::spans(text);
     let blocks = spans.iter().filter(|span| span.kind == Kind::BlockComment);
