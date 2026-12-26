@@ -8,8 +8,7 @@
 //! full graph `tests/app-graph.dot`.
 
 use crate::exceptions::{COUNT, Exception};
-use crate::tea_rules::{members, paths, pillars};
-use crate::{exceptions, tea_rules, workspace};
+use crate::{exceptions, workspace};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::{env, fs};
@@ -45,16 +44,22 @@ mod lcom;
 mod macros;
 #[path = "app_graph/macros_tests.rs"]
 mod macros_tests;
+#[path = "app_graph/members.rs"]
+pub(crate) mod members;
 #[path = "app_graph/nodes.rs"]
 mod nodes;
 #[path = "app_graph/nodes_tests.rs"]
 mod nodes_tests;
 #[path = "app_graph/origins.rs"]
 mod origins;
+#[path = "app_graph/paths.rs"]
+pub(crate) mod paths;
 #[path = "app_graph/pillar_keys.rs"]
 mod pillar_keys;
 #[path = "app_graph/pillar_keys_tests.rs"]
 mod pillar_keys_tests;
+#[path = "app_graph/pillars.rs"]
+pub(crate) mod pillars;
 #[path = "app_graph/public_fields.rs"]
 mod public_fields;
 #[path = "app_graph/public_fields_tests.rs"]
@@ -73,6 +78,8 @@ mod report_top;
 mod returns;
 #[path = "app_graph/returns_tests.rs"]
 mod returns_tests;
+#[path = "app_graph/rust_files.rs"]
+pub(crate) mod rust_files;
 #[path = "app_graph/scopes.rs"]
 mod scopes;
 #[path = "app_graph/shapes.rs"]
@@ -101,6 +108,8 @@ mod tea_test_paths;
 mod tea_tests;
 #[path = "app_graph/type_marks.rs"]
 mod type_marks;
+#[path = "app_graph/uses.rs"]
+mod uses;
 #[path = "app_graph/weight.rs"]
 mod weight;
 #[path = "app_graph/weight_tests.rs"]
@@ -236,7 +245,7 @@ pub(crate) fn parent_models(graph: &Graph) -> Vec<(String, String)> {
 /// The models: each type with a method `update`, or that a free `update` changes.
 fn models(index: &Index, sources: &[Source]) -> BTreeSet<usize> {
     let of = |source: &Source| {
-        let mut models = tea_rules::Models::default();
+        let mut models = rust_files::Models::default();
         visit::Visit::visit_file(&mut models, &source.tree);
         let found = models.found.into_iter();
         found
@@ -390,7 +399,7 @@ fn files() -> Vec<PathBuf> {
     let mut files = Vec::new();
     members::folders()
         .iter()
-        .for_each(|folder| tea_rules::sources(folder, &mut files));
+        .for_each(|folder| rust_files::sources(folder, &mut files));
     files.sort_by_cached_key(|file| zendo_checks::in_app_src(file));
     files
 }
@@ -455,7 +464,7 @@ fn gated(items: &[syn::Item], module: &[String]) -> Vec<Vec<String>> {
                 .chain([declared.ident.to_string()])
                 .collect();
             match &declared.content {
-                _ if tea_rules::of_tests(&declared.attrs) => vec![child],
+                _ if rust_files::of_tests(&declared.attrs) => vec![child],
                 Some((_, inner)) => gated(inner, &child),
                 None => Vec::new(),
             }

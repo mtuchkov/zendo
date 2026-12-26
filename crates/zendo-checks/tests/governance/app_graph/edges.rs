@@ -14,8 +14,8 @@ use super::nodes::{Index, Kind, Source, inner_path, self_path, walk};
 use super::origins::{Method as Origin, Read, Values};
 use super::reads::Reads;
 use super::returns::Returns;
+use super::rust_files::of_tests;
 use super::shapes::Shapes;
-use crate::tea_rules::of_tests;
 use syn::visit;
 
 /// What an edge says.

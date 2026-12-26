@@ -5,9 +5,8 @@
 //! a message of a test is built in `core::times` from this clock. The threads that a test of base
 //! starts are in `host`, the reads of the sources by a test of the core in `files`, and the
 //! terminal of a test of a view of base or of the core in `screen`. The waits of a test for another
-//! thread or process are in `waits`, which no test of the core names
-//! (`crates/zendo-checks/tests/governance/tea_rules/source.rs`). The folders of the tests are in
-//! `crate::test_folder`.
+//! thread or process are in `waits`, which no test of the core names (the clippy file of the core
+//! bans them, CORE-4, ADR 0050). The folders of the tests are in `crate::test_folder`.
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use std::{env, fs};
