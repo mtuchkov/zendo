@@ -273,12 +273,13 @@ fn the_messages_of_the_driver_go_through_update() {
 }
 
 // MSG-8, CORE-3 (finding 6 of the critic of step 7 of #188, finding 4 of the critic of its fix): a
-// world that a test arranges is corrected by one message that changes nothing, which marks that
-// the next draw sends `Frame` first, as each message does; a message of `commands_of` corrects it
-// too, and then nothing is arranged and no command waits, which is all that a settle corrects.
+// test changes the model only through messages. A message of `commands_of`, a probe of `update`,
+// does not mark that the next draw sends `Frame` and leaves no command waiting, so a settle after it
+// has nothing to do and sends no message; a message of a step marks that the next draw sends `Frame`
+// first, as each message of the loop does.
 #[test]
-fn an_arranged_world_is_corrected_by_one_message() {
-    let root = test_folder::temp("zendo-driver-arranged");
+fn a_probe_of_update_leaves_nothing_to_settle() {
+    let root = test_folder::temp("zendo-driver-probe");
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("docs/notes")).unwrap();
     let config = app::Config {
@@ -290,22 +291,17 @@ fn an_arranged_world_is_corrected_by_one_message() {
         ..Default::default()
     };
     let mut d = Driver::new(config).unwrap();
-    d.sent = false;
-    d.arrange(|_| ());
     d.settle();
-    assert!(
-        d.sent && !d.arranged,
-        "the correction is a message: the next draw sends `Frame` first"
-    );
-    d.arrange(|_| ());
+    d.sent = false;
     drop(d.asks_now());
+    assert!(!d.sent, "a probe of `update` marks no `Frame`");
+    assert!(d.waiting().is_empty(), "no command of the probe waits");
+    d.settle();
+    assert!(!d.sent, "a settle after a probe sends no message");
+    d.send(app::Msg::Highlighted);
     assert!(
-        !d.arranged,
-        "the message of `commands_of` corrected the world"
-    );
-    assert!(
-        d.waiting().is_empty(),
-        "no second correction: a settle has nothing to do"
+        d.sent,
+        "a message of a step: the next draw sends `Frame` first"
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -449,7 +445,7 @@ fn the_steps_of_the_driver_answer_at_the_time_of_the_last_message() {
 fn move_waits(d: &mut Driver, old: &Path, target: &Path) {
     let at = d.step_time();
     d.went_to(at);
-    (d.touched, d.arranged) = (true, false);
+    d.touched = true;
     let commands = testing::move_as_title(&mut d.app, old, target, at);
     d.waiting.extend(commands);
 }
@@ -886,7 +882,7 @@ fn rename_folder(d: &mut Driver, root: &Path) {
     };
     let at = d.step_time();
     d.went_to(at);
-    (d.touched, d.arranged) = (true, false);
+    d.touched = true;
     let commands = testing::tree_file(&mut d.app, op, at);
     d.waiting.extend(commands);
     d.settle();

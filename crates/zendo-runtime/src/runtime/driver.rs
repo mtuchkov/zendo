@@ -55,11 +55,6 @@ pub struct Driver {
     sent: bool,
     /// Commands wait: the next draw does them first.
     touched: bool,
-    /// A test arranged the model with no message: the next draw or settle corrects it with a
-    /// message that changes nothing, as `update` corrects a model after a message. That message
-    /// is a message for MSG-8: the next draw sends `Frame` after it. Each other message of a
-    /// test, also the one of `commands_of`, corrects the model as well; that one marks no `Frame`.
-    arranged: bool,
     /// The writes of each path that the driver did, as the writer of the program counts them.
     ended: HashMap<PathBuf, u64>,
     /// The files whose title the find panel asked the runtime for, in the order of the asks.
@@ -124,7 +119,6 @@ impl Driver {
             waiting: Vec::new(),
             sent: false,
             touched: false,
-            arranged: false,
             ended: Default::default(),
             titles: Vec::new(),
             passed: Duration::ZERO,
@@ -150,7 +144,7 @@ impl Driver {
     /// One message with a time that the caller gives: a test of what the time changes.
     pub fn send_at(&mut self, msg: Msg, at: At) {
         self.went_to(at);
-        (self.sent, self.arranged) = (true, false);
+        self.sent = true;
         let mut commands = mem::take(&mut self.waiting);
         commands.extend(step::update(&mut self.app, msg, at));
         self.perform(commands, at);
@@ -163,11 +157,7 @@ impl Driver {
     }
 
     fn settle_at(&mut self, at: At) {
-        let mut commands = mem::take(&mut self.waiting);
-        if mem::take(&mut self.arranged) {
-            commands.extend(step::update(&mut self.app, Msg::Highlighted, at));
-            self.sent = true;
-        }
+        let commands = mem::take(&mut self.waiting);
         self.perform(commands, at);
     }
 
@@ -254,7 +244,7 @@ impl Driver {
     /// One frame at `at`, as the loop draws it: the size of the terminal of the test, then, after
     /// messages, `Frame` (MSG-8), then the draw. The commands that wait are done first.
     pub fn draw_at(&mut self, frame: &mut ratatui::Frame, at: At) {
-        if mem::take(&mut self.touched) || self.arranged {
+        if mem::take(&mut self.touched) {
             self.settle_at(at);
         }
         // A terminal that printed wakes the loop, and its screen comes before the frame.
