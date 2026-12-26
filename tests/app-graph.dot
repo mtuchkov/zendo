@@ -9619,6 +9619,7 @@ digraph app {
   "core::codenav::lsp::Lsp" -> "core::shared::latest::Latest" [label="reads"];
   "core::codenav::lsp::Lsp" -> "core::shared::latest::Latest" [label="uses"];
   "core::codenav::lsp::Lsp" -> "core::shared::lsp::client::fn" [label="uses"];
+  "core::codenav::lsp::Lsp" -> "core::shared::lsp::client::Kind" [label="uses"];
   "core::codenav::lsp::Lsp" -> "core::shared::lsp::client::Cmd" [label="uses"];
   "core::codenav::lsp::Lsp" -> "core::shared::lsp::client::Answer" [label="uses"];
   "core::codenav::lsp::Lsp" -> "core::shared::lsp::client::End" [label="uses"];
