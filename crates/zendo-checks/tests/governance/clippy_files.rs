@@ -17,6 +17,8 @@ mod hashes;
 mod macro_tokens;
 #[path = "clippy_files/outside_src.rs"]
 mod outside_src;
+#[path = "clippy_files/rule_statements.rs"]
+mod rule_statements;
 
 /// The keys of the root `clippy.toml` that the file `crate_file` of a crate does not repeat with
 /// the same value, each as `<key>: <what is wrong>`.

@@ -18,13 +18,16 @@ const BANG_AFTER: &str = "a `!` after a metavariable or a repetition";
 const IN_CALL: &str = "`include` in the arguments of a macro";
 /// The form of `$i $b (…)` with `$b:tt`, which a call can make `include ! (…)`.
 const ARGUMENTS: &str = "a metavariable, a `tt` that can be `!`, then arguments";
+/// The form of a repetition that holds a `tt`, which can end with `!`, before arguments.
+const REPETITION: &str = "a repetition that holds a `tt`, then arguments";
 /// The form of a repetition `$( … )!*`, whose separator is `!`.
 const SEPARATOR: &str = "a `!` as the separator of a repetition";
 /// The form of a repetition `$(! … )*`, which starts with `!`.
 const STARTS: &str = "a `!` that starts a repetition";
 /// The form of a macro that a rule defines.
 const NESTED: &str = "a `macro_rules!` inside a rule";
-/// The words before which a `!` is a negation, not the `!` of a macro call.
+/// The words before which a `!` is a negation, not the `!` of a macro call. A raw identifier
+/// (`r#match`) is no keyword: before a `!` it names a macro.
 const KEYWORDS: [&str; 6] = ["if", "while", "return", "match", "in", "break"];
 
 /// A form of the tokens of a file that can take code from outside `src`.
@@ -47,7 +50,7 @@ enum Taken {
 /// each `include!`, also renamed in a `use` or named by a metavariable, and each `#[path = …]`
 /// that names a file outside `src` or a file that is not `.rs`, also in a `cfg_attr`; each with
 /// its line, from 1.
-fn outside_src(src: &Path, file: &Path, text: &str) -> Vec<(usize, String)> {
+pub(super) fn outside_src(src: &Path, file: &Path, text: &str) -> Vec<(usize, String)> {
     let Ok(tokens) = text.parse::<TokenStream>() else {
         return vec![(1, "a text that is no Rust tokens".to_string())];
     };
@@ -94,7 +97,7 @@ fn in_tokens(tokens: TokenStream, each: &mut impl FnMut(usize, Taken)) {
                 TokenTree::Ident(word),
                 Some(TokenTree::Punct(bang)),
                 Some(args @ TokenTree::Group(_)),
-            ) if bang.as_char() == '!' && !KEYWORDS.contains(&unraw(word).as_str()) => {
+            ) if bang.as_char() == '!' && !KEYWORDS.contains(&word.to_string().as_str()) => {
                 includes(args, &mut |line| each(line, Taken::InCall));
             }
             (TokenTree::Punct(hash), Some(TokenTree::Group(group)), _)
@@ -142,9 +145,10 @@ fn in_macro(body: TokenStream, each: &mut impl FnMut(usize, Taken)) {
 
 /// The forms of `transcriber`, also in a group, that can write a `!` after a name that the rule
 /// gets: a `!` after a metavariable or a repetition of any fragment, as the separator of a
-/// repetition or at its start; and `$i $b` with `$b:tt` before arguments, a group, a `tt` or a
-/// repetition, where `$i` can name a macro (an `ident`, a `tt` or a `path`). An `expr` after the
-/// `!` is no arguments (rustc wants `(`, `[` or `{`), so `$a $o $b` of expressions passes.
+/// repetition or at its start; and `$i $b` with `$b:tt`, or a repetition that holds a `tt` (which
+/// can end with `$i $b`), before arguments, a group, a `tt` or a repetition, where `$i` can name a
+/// macro (an `ident`, a `tt` or a `path`). An `expr` after the `!` is no arguments (rustc wants
+/// `(`, `[` or `{`), so `$a $o $b` of expressions passes.
 fn shape(
     transcriber: TokenStream,
     bound: &[(String, String)],
@@ -152,6 +156,8 @@ fn shape(
 ) {
     let list: Vec<TokenTree> = transcriber.into_iter().collect();
     let tt = |at: usize| carrying(&list, at, bound, &["tt"]);
+    let before_arguments =
+        |end: usize| group(&list, end) || tt(end).is_some() || repetition(&list, end).is_some();
     for (at, tree) in list.iter().enumerate() {
         let line = tree.span().start().line;
         if metavariable_end(&list, at).is_some_and(|end| is_bang(&list, end)) {
@@ -166,10 +172,14 @@ fn shape(
                 each(line, Taken::Shape(STARTS));
             }
         }
-        if let Some(next) = carrying(&list, at, bound, &["ident", "tt", "path"]).and_then(tt)
-            && (group(&list, next) || tt(next).is_some() || repetition(&list, next).is_some())
+        if carrying(&list, at, bound, &["ident", "tt", "path"])
+            .and_then(tt)
+            .is_some_and(before_arguments)
         {
             each(line, Taken::Shape(ARGUMENTS));
+        }
+        if repetition(&list, at).is_some() && tt(at).is_some_and(before_arguments) {
+            each(line, Taken::Shape(REPETITION));
         }
         if let TokenTree::Group(inner) = tree {
             shape(inner.stream(), bound, each);
@@ -335,8 +345,11 @@ pub mod h4;
 // of a `macro_rules!` is found, and in the arguments of a macro call, also as a field
 // (`m.include`). By the structure of a rule: a `!` after a metavariable or a repetition (a callback
 // `$cb!(1)` too), as the separator of a repetition or at its start, a `macro_rules!` inside a rule,
-// and `$i $b` with `$b:tt` before arguments, which a call needs after its `!`. `struct $n $f`,
-// `$a $o $b` of `expr` fragments (rustc wants `(`, `[` or `{` after a `!`) and `$a[0]` are not.
+// and `$i $b` with `$b:tt`, or a repetition that holds a `tt`, before arguments, which a call
+// needs after its `!` (K1 to K3 of the third critic: `$($i $b)? (…)`, `$($i $b);* (…)`,
+// `$($i $b)? $g`). A macro with a raw keyword name (`r#match!`) is a call. `struct $n $f`,
+// `$a $o $b` of `expr` fragments (rustc wants `(`, `[` or `{` after a `!`), `$a[0]` and
+// `if !(…)` are not.
 #[test]
 fn a_rule_that_can_get_or_write_include_is_found() {
     let text = "\
@@ -354,6 +367,12 @@ p3!(include (\"../x.rs\"));
 macro_rules! o4 { ($n:ident) => { macro_rules! $n { ($i:ident, $b:tt) => { $i $b (\"x\"); } } } }
 macro_rules! st { ($n:ident $f:tt) => { pub struct $n $f } }
 assert!(m.include.is_empty());
+macro_rules! r#match { ($($i:ident, $b:tt)?) => { $($i $b)? (\"x\"); } }
+r#match!(include, !);
+macro_rules! r#if { ($($i:ident, $b:tt);*) => { $($i $b);* (\"x\"); } }
+r#if!(include, !);
+macro_rules! r#while { ($($i:ident, $b:tt)? ; $g:tt) => { $($i $b)? $g; } }
+fn f(m: &Modes) { if !(m.include.is_empty()) {} }
 ";
     let src = Path::new("crates/zendo-base/src");
     let found = outside_src(src, &src.join("keys/act.rs"), text);
@@ -369,6 +388,11 @@ assert!(m.include.is_empty());
         (12, NESTED),
         (12, ARGUMENTS),
         (14, IN_CALL),
+        (15, REPETITION),
+        (16, IN_CALL),
+        (17, REPETITION),
+        (18, IN_CALL),
+        (19, REPETITION),
     ];
     assert_eq!(found, want.map(|(line, form)| (line, form.to_string())));
 }
