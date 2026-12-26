@@ -74,7 +74,7 @@ impl Agent {
     /// then a title or a name, which does not wait for the turns of the chat; then, when it is
     /// idle, a recap (WORK-2, WORK-9, NAMES-1).
     fn job_tick(&mut self, s: &Settle, at: At, out: &mut Vec<Out>) {
-        if !self.takes_job {
+        if !self.takes_job() {
             return;
         }
         let idle = !self.answers();

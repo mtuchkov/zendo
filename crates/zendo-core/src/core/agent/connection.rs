@@ -151,11 +151,6 @@ impl Connection {
         self.link.takes_images()
     }
 
-    /// The agent copies no session, so it has no side chats and no forks (ASIDE-6).
-    pub(in crate::core::agent) fn cannot_fork(&self) -> bool {
-        self.link.cannot_fork()
-    }
-
     /// A question to the light model has no answer yet.
     pub(in crate::core::agent) fn asks(&self) -> bool {
         self.link.asks()

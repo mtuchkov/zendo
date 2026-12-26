@@ -69,11 +69,6 @@ impl AgentLink {
         self.images
     }
 
-    /// The agent told that it copies no session (ASIDE-6); before it is ready, nothing is told.
-    pub fn cannot_fork(&self) -> bool {
-        self.fork == Some(false)
-    }
-
     /// The light model of the names, once zendo checked it (NAMES-15, NAMES-21).
     pub(super) fn api(&self) -> Option<Api> {
         self.api.checked().cloned()
