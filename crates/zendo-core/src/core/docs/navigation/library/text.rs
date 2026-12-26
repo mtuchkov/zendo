@@ -142,14 +142,13 @@ impl Library {
     }
 
     /// What a save goes on: the note that the library has under the first of `names` that it
-    /// knows, while its load waits (WRITE-13, WRITE-31, S76-27).
+    /// knows (WRITE-13, S76-27).
     pub(super) fn save_base(&self, names: &[PathBuf]) -> Out {
         let known = names
             .iter()
             .find_map(|name| self.notes().iter().find(|note| note.path == *name));
         Out::SaveBase {
             known: known.cloned(),
-            waiting: self.waiting_load(),
         }
     }
 

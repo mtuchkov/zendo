@@ -257,12 +257,13 @@ pub enum Out {
         gone: Vec<PathBuf>,
     },
     /// What the save that the library was asked about goes on: `known`, the note that the library
-    /// has under the first name of the save that it knows, while the load `waiting` waits
-    /// (WRITE-13, WRITE-31, S76-27). The navigation group gives it on with the save.
-    SaveBase {
-        known: Option<Note>,
-        waiting: Option<Ticket>,
-    },
+    /// has under the first name of the save that it knows (WRITE-13, S76-27). The navigation
+    /// group gives it on with the save.
+    SaveBase { known: Option<Note> },
+    /// The load of the documents that waits for its answer changed: a new load, or none after the
+    /// answer or the failure of the newest one. The library tells each change after the outs of
+    /// the message that made it; the storage group keeps it (WRITE-31, S75-4).
+    LoadWaits(Option<Ticket>),
     /// The notes of the notes folder, the newest first, for the Notes view of the tree: the path
     /// of each from the root of the repository, its title and the day of its last change, with
     /// the day of today (FILES-69).

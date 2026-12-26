@@ -95,7 +95,7 @@ fn a_load_names_the_load_that_it_replaces() {
     assert!(
         matches!(
             &outs[..],
-            [Out::Load { replaces: Some(old), open: None, .. }] if *old == first
+            [Out::Load { replaces: Some(old), open: None, .. }, Out::LoadWaits(_)] if *old == first
         ),
         "{outs:?}"
     );
@@ -107,7 +107,10 @@ fn a_load_names_the_load_that_it_replaces() {
 fn a_reload_of_the_storage_group_goes_up_as_the_load() {
     let mut n = Navigation::default();
     let outs = n.update(Msg::LoadAgain, times::now());
-    assert!(matches!(&outs[..], [Out::Load { .. }]), "{outs:?}");
+    assert!(
+        matches!(&outs[..], [Out::Load { ticket, .. }, Out::LoadWaits(Some(w))] if w == ticket),
+        "{outs:?}"
+    );
 }
 
 // WRITE-13, FILES-13: the text that the storage group gives and a move that the docs group

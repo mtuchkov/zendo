@@ -29,8 +29,7 @@ pub enum Msg {
     /// The library takes the file `old` as `new` now, and tells nothing for it (FILES-13).
     Moved { old: PathBuf, new: PathBuf },
     /// The save of `body` to `path`, `new` for the first save of a new note, takes its base from
-    /// the text that the library has under the first of `names` that it knows, while the load of
-    /// the library waits (WRITE-13, WRITE-31, S76-27).
+    /// the text that the library has under the first of `names` that it knows (WRITE-13, S76-27).
     SaveBase {
         path: PathBuf,
         body: Shared,
@@ -96,15 +95,16 @@ pub enum Out {
         there: Vec<PathBuf>,
         gone: Vec<PathBuf>,
     },
-    /// The save of `body` to `path` on `known`, the text that the library has of it, with the
-    /// load `waiting` of the library: the storage group writes it (WRITE-13, WRITE-31).
+    /// The save of `body` to `path` on `known`, the text that the library has of it: the storage
+    /// group writes it (WRITE-13).
     SaveOn {
         path: PathBuf,
         body: Shared,
         new: bool,
         known: Option<Shared>,
-        waiting: Option<Ticket>,
     },
+    /// The load of the library that waits changed: the storage group keeps it (WRITE-31).
+    LoadWaits(Option<Ticket>),
     /// The request `ticket` of `asked` is old: its task is cancelled (TICKET-6, TICKET-7).
     Cancel(Asked, Ticket),
     /// The documents of a load, which the library takes as news with the facts of the other

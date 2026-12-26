@@ -1,7 +1,6 @@
 //! The facts of the storage group, which the docs group reads to route its messages and to answer
 //! the root and the runtime: the models stay in the group (MODEL-2, PILLAR-4).
 use super::Storage;
-use crate::core::shared::Ticket;
 use crate::text::shared as text_shared;
 use std::path::{Path, PathBuf};
 
@@ -43,15 +42,14 @@ impl Storage {
         self.conflicts.holds(path)
     }
 
-    /// The load `waiting` waited when the model asked for the write of `text` to `path`, and still
-    /// waits: it may have read the file before the write ended (WRITE-31, S75-4, S75-9).
+    /// The load that waited when the model asked for the write of `text` to `path` still waits:
+    /// it may have read the file before the write ended (WRITE-31, S75-4, S75-9).
     pub(in crate::core::docs) fn load_from_before(
         &self,
         path: &Path,
         text: &text_shared::Shared,
-        waiting: Option<Ticket>,
     ) -> bool {
-        self.load_before.before(path, text, waiting)
+        self.load_before.before(path, text)
     }
 
     /// Each document whose write waits for the choice of a version and whose text no file holds

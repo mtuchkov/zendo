@@ -1217,7 +1217,12 @@ fn a_load_that_waits_takes_the_next_one() {
     assert!(
         matches!(
             &effects[..],
-            [Out::Saw { .. }, Out::Loaded, Out::Load { .. }]
+            [
+                Out::Saw { .. },
+                Out::Loaded,
+                Out::Load { .. },
+                Out::LoadWaits(Some(_))
+            ]
         ),
         "{effects:?}"
     );
@@ -1700,6 +1705,11 @@ fn a_large_file_that_opens_tells_its_budget() {
         },
         times::now(),
     );
+    // The open that the library did not know loads the documents again: the load waits, last.
+    let load = said.iter().find_map(|o| match o {
+        Out::Load { ticket, .. } => Some(*ticket),
+        _ => None,
+    });
     assert!(
         said.ends_with(&[
             Out::Shown { write: false },
@@ -1707,7 +1717,8 @@ fn a_large_file_that_opens_tells_its_budget() {
                 path,
                 budget: 1024,
                 height: 20
-            }
+            },
+            Out::LoadWaits(load),
         ]),
         "{said:?}"
     );
@@ -1739,12 +1750,19 @@ fn a_large_file_of_megabytes_names_its_budget_in_mb() {
         },
         times::now(),
     );
+    let load = said.iter().find_map(|o| match o {
+        Out::Load { ticket, .. } => Some(*ticket),
+        _ => None,
+    });
     assert!(
-        said.ends_with(&[Out::Large {
-            path,
-            budget,
-            height: 5
-        }]),
+        said.ends_with(&[
+            Out::Large {
+                path,
+                budget,
+                height: 5
+            },
+            Out::LoadWaits(load),
+        ]),
         "{said:?}"
     );
     assert_eq!(
@@ -2238,13 +2256,13 @@ fn a_load_names_the_open_note() {
     open_now(&mut f, note.clone());
     let outs = f.update(library::Msg::Reload, times::now());
     assert!(
-        matches!(&outs[..], [Out::Load { open: Some(p), .. }] if *p == note),
+        matches!(&outs[..], [Out::Load { open: Some(p), .. }, Out::LoadWaits(_)] if *p == note),
         "{outs:?}"
     );
     f.current = None;
     let outs = f.update(library::Msg::Reload, times::now());
     assert!(
-        matches!(&outs[..], [Out::Load { open: None, .. }]),
+        matches!(&outs[..], [Out::Load { open: None, .. }, Out::LoadWaits(_)]),
         "{outs:?}"
     );
     fake_disk::remove_dir_all(&root);
@@ -2262,7 +2280,7 @@ fn a_save_goes_on_the_text_that_the_library_has() {
     };
     let outs = f.update(save, times::now());
     assert!(
-        matches!(&outs[..], [Out::SaveBase { known: Some(k), waiting: None }]
+        matches!(&outs[..], [Out::SaveBase { known: Some(k) }]
             if k.path == note && k.body() == "# A\n\nfirst\n"),
         "{outs:?}"
     );
@@ -2271,13 +2289,7 @@ fn a_save_goes_on_the_text_that_the_library_has() {
     };
     let outs = f.update(save, times::now());
     assert!(
-        matches!(
-            &outs[..],
-            [Out::SaveBase {
-                known: None,
-                waiting: None
-            }]
-        ),
+        matches!(&outs[..], [Out::SaveBase { known: None }]),
         "a name that the library does not know: {outs:?}"
     );
     fake_disk::remove_dir_all(&root);
@@ -2289,8 +2301,8 @@ fn a_save_goes_on_the_text_that_the_library_has() {
 #[test]
 fn the_newest_load_tells_the_files_that_it_saw() {
     let (root, mut f) = repo("load-saw");
-    let reload = |f: &mut Library| match f.update(library::Msg::Reload, times::now()).pop() {
-        Some(Out::Load { ticket, .. }) => ticket,
+    let reload = |f: &mut Library| match f.update(library::Msg::Reload, times::now()).first() {
+        Some(Out::Load { ticket, .. }) => *ticket,
         out => panic!("a load: {out:?}"),
     };
     let (older, newest) = (reload(&mut f), reload(&mut f));
@@ -2354,5 +2366,55 @@ fn the_library_gives_the_notes_when_they_changed() {
         notes(&mut f).is_some(),
         "the Notes view lists them again, for the day of today"
     );
+    fake_disk::remove_dir_all(&root);
+}
+
+// WRITE-31, COMP-3, COMP-7: the library tells each change of the load that waits, after the outs
+// of the message that changed it, so the storage group keeps it with no read of the library: a
+// new load, the answer of the newest load, and the failure of a load; a message that changes no
+// load tells nothing of it.
+#[test]
+fn the_library_tells_each_change_of_the_load_that_waits() {
+    let (root, mut f) = repo("load-waits");
+    let waits = |outs: &[Out]| {
+        let told: Vec<Option<Ticket>> = outs
+            .iter()
+            .filter_map(|o| match o {
+                Out::LoadWaits(waiting) => Some(*waiting),
+                _ => None,
+            })
+            .collect();
+        let last = matches!(outs.last(), Some(Out::LoadWaits(_)));
+        assert!(told.is_empty() || last, "the change comes last: {outs:?}");
+        told
+    };
+    let outs = f.update(library::Msg::Reload, times::now());
+    let Some(Out::Load { ticket, .. }) = outs.first().cloned() else {
+        panic!("a load: {outs:?}");
+    };
+    assert_eq!(waits(&outs), [Some(ticket)]);
+    let has_text = library::Msg::HasText {
+        path: root.join("docs/a.md"),
+        body: "# A\n".into(),
+    };
+    assert_eq!(waits(&f.update(has_text, times::now())), []);
+    let loaded = library::Msg::Loaded {
+        ticket,
+        notes: f.notes().to_vec(),
+        gone: Vec::new(),
+        waiting: Vec::new(),
+        busy: Vec::new(),
+        held: None,
+    };
+    assert_eq!(waits(&f.update(loaded, times::now())), [None]);
+    let outs = f.update(library::Msg::Reload, times::now());
+    let Some(Out::Load { ticket, .. }) = outs.first().cloned() else {
+        panic!("a load: {outs:?}");
+    };
+    let failed = library::Msg::LoadFailed {
+        ticket,
+        error: "no room".into(),
+    };
+    assert_eq!(waits(&f.update(failed, times::now())), [None]);
     fake_disk::remove_dir_all(&root);
 }

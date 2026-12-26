@@ -24,7 +24,6 @@ fn save(path: &Path, body: &str, known: Option<&str>) -> Msg {
         body: body.into(),
         new: false,
         known: known.map(Into::into),
-        waiting: None,
     }
 }
 
@@ -90,13 +89,10 @@ fn a_change_outside_that_meets_the_text_asks_to_keep_both() {
     let mut s = Storage::default();
     let a = note("a.md");
     s.update(save(&a, "a\nmine\n", Some("a\n")), times::now());
-    let outside = Msg::News {
-        news: News::Outside {
-            path: a.clone(),
-            disk: "a\ntheirs\n".into(),
-        },
-        waiting: None,
-    };
+    let outside = Msg::News(News::Outside {
+        path: a.clone(),
+        disk: "a\ntheirs\n".into(),
+    });
     let outs = s.update(outside, times::now());
     assert!(
         matches!(&outs[..], [Out::KeepBoth { path, chosen: false, .. }] if path == &a),
@@ -111,13 +107,10 @@ fn a_failed_write_is_not_saved_and_the_quit_tries_it_again() {
     let mut s = Storage::default();
     let a = note("a.md");
     s.update(save(&a, "mine\n", Some("old\n")), times::now());
-    let failed = Msg::News {
-        news: News::Written {
-            path: a.clone(),
-            result: Err("no room".into()),
-        },
-        waiting: None,
-    };
+    let failed = Msg::News(News::Written {
+        path: a.clone(),
+        result: Err("no room".into()),
+    });
     let outs = s.update(failed, times::now());
     assert!(
         matches!(outs.last(), Some(Out::NotWritten(path)) if path == &a),
@@ -157,38 +150,42 @@ fn a_kept_history_comes_back() {
     );
 }
 
-// WRITE-31 (S75-4): a write asked while a load waits makes that load old, until the write ends.
+// WRITE-31 (S75-4), COMP-3: a write asked while a load waits makes that load old, until the write
+// ends or the load changes: the library tells each change of its load that waits
+// (`Msg::LoadWaits`), so the group keeps no ticket of the library.
 #[test]
 fn a_write_asked_while_a_load_waits_makes_it_old() {
     let mut s = Storage::default();
     let a = note("a.md");
-    let (ticket, _) = Latest::new(()).start();
-    let msg = Msg::SaveOn {
-        path: a.clone(),
-        body: "mine\n".into(),
-        new: false,
-        known: Some("old\n".into()),
-        waiting: Some(ticket),
-    };
-    s.update(msg, times::now());
-    assert!(s.load_from_before(&a, &"mine\n".into(), Some(ticket)));
-    assert!(!s.load_from_before(&a, &"mine\n".into(), None));
+    let mut loads = Latest::new(());
+    let (ticket, _) = loads.start();
+    s.update(save(&a, "before\n", Some("old\n")), times::now());
+    s.update(Msg::LoadWaits(Some(ticket)), times::now());
+    s.update(save(&a, "mine\n", Some("old\n")), times::now());
+    assert!(s.load_from_before(&a, &"mine\n".into()));
+    assert!(
+        !s.load_from_before(&a, &"before\n".into()),
+        "no load waited at that write"
+    );
     // The write is done while that load waits: the documents load again before the news goes on.
-    let news = |waiting| Msg::News {
-        news: News::Written {
+    let news = |text: &str| {
+        Msg::News(News::Written {
             path: a.clone(),
-            result: Ok("mine\n".into()),
-        },
-        waiting,
+            result: Ok(text.into()),
+        })
     };
-    let outs = s.update(news(Some(ticket)), times::now());
+    let outs = s.update(news("mine\n"), times::now());
     assert!(matches!(&outs[..], [Out::Old(_)]), "{outs:?}");
     assert_eq!(
         s.writes_running(),
         slice::from_ref(&a),
         "the news waits for the loads"
     );
-    s.update(news(None), times::now());
+    // A newer load replaces the one that waited: it reads after the write.
+    let (newer, _) = loads.start();
+    s.update(Msg::LoadWaits(Some(newer)), times::now());
+    assert!(!s.load_from_before(&a, &"mine\n".into()));
+    s.update(news("mine\n"), times::now());
     assert!(s.writes_running().is_empty(), "{:?}", s.writes_running());
 }
 
@@ -252,13 +249,10 @@ fn a_load_looks_at_the_files_of_failed_writes() {
     let mut s = Storage::default();
     let (failed, read) = (note("a.md"), note("b.md"));
     s.update(save(&failed, "mine\n", Some("old\n")), times::now());
-    let written = Msg::News {
-        news: News::Written {
-            path: failed.clone(),
-            result: Err("no room".into()),
-        },
-        waiting: None,
-    };
+    let written = Msg::News(News::Written {
+        path: failed.clone(),
+        result: Err("no room".into()),
+    });
     s.update(written, times::now());
     let ended = Msg::Writes(writes::Msg::News(News::Ended {
         path: failed.clone(),

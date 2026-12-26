@@ -60,7 +60,7 @@ impl Docs {
             News::Editor(news) => self.editing_update(editing::Msg::editor_news(news), at),
             News::Conflicts(news) => self.storage_update(storage::Msg::backup_news(news), at),
             News::Tabs(news) => self.editing_update(editing::Msg::tabs_news(news), at),
-            News::Writes(news) => loads::writes_news(self, news, at),
+            News::Writes(news) => self.storage_update(storage::Msg::News(news), at),
             News::Work(news) => self.editing_update(editing::Msg::work_news(news), at),
             News::Find(news) => self.navigation_update(navigation::Msg::find_news(news), at),
             News::Tree(news) => self.navigation_update(navigation::Msg::tree_news(news), at),

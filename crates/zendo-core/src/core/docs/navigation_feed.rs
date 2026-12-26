@@ -52,17 +52,16 @@ impl Docs {
                 body,
                 new,
                 known,
-                waiting,
             } => {
                 let save = storage::Msg::SaveOn {
                     path,
                     body,
                     new,
                     known,
-                    waiting,
                 };
                 self.storage_update(save, at)
             }
+            Said::LoadWaits(waiting) => self.storage_update(storage::Msg::LoadWaits(waiting), at),
             Said::BaseMoved => self.editing_update(editing::Msg::work_base_moved(), at),
             Said::Saw { there, gone } => {
                 drop(self.storage_update(storage::Msg::Saw { there, gone }, at));
@@ -152,6 +151,7 @@ fn to_root(out: navigation::Out) -> Vec<Out> {
         | Said::Renamed { .. }
         | Said::BaseMoved
         | Said::SaveOn { .. }
+        | Said::LoadWaits(_)
         | Said::Saw { .. } => Vec::new(),
     }
 }

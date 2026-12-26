@@ -3,7 +3,6 @@
 //! WRITE-13, WRITE-31, S76-21, S76-25, S76-27).
 use super::writes::{Msg as WritesMsg, News, Out as Said};
 use super::{Out, Storage, conflicts, msg};
-use crate::core::shared::Ticket;
 use crate::text::shared::Shared;
 use std::path::{Path, PathBuf};
 
@@ -44,15 +43,15 @@ impl Storage {
     }
 
     /// The save of `body` to `path` starts in the writes, with the text `known` that the library
-    /// has, while the load `waiting` waits; the library and the read view take the text. A new
-    /// note that took the old name of a moved note has no base, so it goes to a free name and
+    /// has, while the load that the group kept waits; the library and the read view take the
+    /// text. A new note that took the old name of a moved note has no base, so it goes to a free name and
     /// never over the moved note (NOTE-35).
     pub(super) fn save(
         &mut self,
         path: PathBuf,
         body: Shared,
         new: bool,
-        (known, waiting): (Option<Shared>, Option<Ticket>),
+        known: Option<Shared>,
     ) -> Vec<Out> {
         let (path, named) = self.save_target(path, new);
         let outs = self.writes.update(WritesMsg::Ask {
@@ -88,7 +87,7 @@ impl Storage {
             ));
             return said;
         }
-        self.load_before.asked(&path, &body, waiting);
+        self.load_before.asked(&path, &body);
         // A held move goes to this name: the write waits for it, so that the move finds no file
         // there and the note stays one file (B4B-82).
         if let Some(after) = self.moving.held_over(&path) {
@@ -139,12 +138,13 @@ impl Storage {
         outs.into_iter().filter_map(|o| write(self, o)).collect()
     }
 
-    /// What the runtime tells the writes goes to them (COMP-6), while the load `waiting` waits: a
+    /// What the runtime tells the writes goes to them (COMP-6), while the load that the group kept
+    /// waits: a
     /// failed write keeps its text in the editor, marked as not saved (WRITE-3); the end of the
     /// requests of a path settles it (S76-21); a change from outside merges into the text that
     /// waits (WRITE-12); a new note or a write that met a backup that waits goes on (NOTE-35,
     /// WRITE-26).
-    fn news(&mut self, news: News, waiting: Option<Ticket>) -> Vec<Out> {
+    fn news(&mut self, news: News) -> Vec<Out> {
         match news {
             News::Written {
                 ref path,
@@ -158,10 +158,10 @@ impl Storage {
             News::Written {
                 ref path,
                 result: Ok(ref disk),
-            } if self.load_from_before(path, disk, waiting) => vec![Out::Old(news)],
+            } if self.load_from_before(path, disk) => vec![Out::Old(news)],
             news @ News::Written { .. } => self.writes_msg(WritesMsg::News(news)),
             News::Ended { path, done } => self.ended(path, done),
-            News::Outside { path, disk } => self.outside(path, disk, waiting),
+            News::Outside { path, disk } => self.outside(path, disk),
             news @ (News::Placed { .. } | News::Waits { .. }) => self.told(news),
         }
     }
@@ -182,9 +182,9 @@ impl Storage {
 
     /// The file `path` changed outside to `disk` while a write waits: the change merges into the
     /// text that waits, the editors and the library take it, and the merged text is written, while
-    /// the load `waiting` waits (UNDO-6, WRITE-12); a change that meets the text of zendo keeps
-    /// both (WRITE-18).
-    fn outside(&mut self, path: PathBuf, disk: String, waiting: Option<Ticket>) -> Vec<Out> {
+    /// the load that the group kept waits (UNDO-6, WRITE-12); a change that meets the text of
+    /// zendo keeps both (WRITE-18).
+    fn outside(&mut self, path: PathBuf, disk: String) -> Vec<Out> {
         let outs = self.writes_update(WritesMsg::News(News::Outside {
             path: path.clone(),
             disk: disk.clone(),
@@ -208,7 +208,7 @@ impl Storage {
         };
         let merged = Shared::from(merged);
         let text = merged.trim_end_matches('\n').to_string();
-        self.load_before.asked(&path, &merged, waiting);
+        self.load_before.asked(&path, &merged);
         vec![
             Out::External {
                 path: path.clone(),
@@ -252,8 +252,8 @@ pub(super) fn ended(storage: &mut Storage, path: PathBuf, done: u64) -> Vec<Out>
 }
 
 /// What the runtime tells the writes goes to them (COMP-6).
-pub(super) fn news(storage: &mut Storage, news: News, waiting: Option<Ticket>) -> Vec<Out> {
-    storage.news(news, waiting)
+pub(super) fn news(storage: &mut Storage, news: News) -> Vec<Out> {
+    storage.news(news)
 }
 
 /// The user quits: a text whose write failed gets one more try (WRITE-7).
