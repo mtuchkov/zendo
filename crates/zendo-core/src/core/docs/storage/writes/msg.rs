@@ -77,6 +77,15 @@ pub enum Msg {
         path: PathBuf,
         chosen: Option<String>,
     },
+    /// No backup of `path` waits: the file holds the version that the user chose, `chosen`; `zendo`:
+    /// the text of zendo in the backup; `typed`: the text that the editors saved and their own
+    /// text (S74-3, S74-17).
+    Chosen {
+        path: PathBuf,
+        chosen: Option<String>,
+        zendo: Option<String>,
+        typed: Option<(String, String)>,
+    },
     /// The step of the group ended: the writes tell the paths whose write waits, when they changed
     /// since they told them last (WRITE-13).
     Settle,
@@ -147,6 +156,17 @@ pub enum Out {
     /// The writes of `path` ran before the message and run no more: the loads that waited for them
     /// go (WRITE-31, S75-12). It comes last.
     Settled(PathBuf),
+    /// The editors and the library take `text` as the text of `path` (S74-3).
+    Take { path: PathBuf, text: String },
+    /// The library has `body` as the text of `path` (WRITE-13).
+    HasText { path: PathBuf, body: Shared },
+    /// Words for the status line.
+    Flash(String),
+    /// The documents load again (S74-2).
+    Reload,
+    /// The text of zendo `own` meets the chosen file `path`: it goes beside the file, with its
+    /// question again (S74-22).
+    KeepBoth { path: PathBuf, own: String },
 }
 
 impl Msg {
@@ -161,7 +181,8 @@ impl Msg {
             | Msg::Apart { path, .. }
             | Msg::Unknown(path)
             | Msg::Hold { path, .. }
-            | Msg::Held { path, .. } => Some(path),
+            | Msg::Held { path, .. }
+            | Msg::Chosen { path, .. } => Some(path),
             _ => None,
         }
     }
@@ -198,15 +219,8 @@ impl Writes {
                 self.hold(path, text, disk);
                 None
             }
-            Msg::BackupFailed { path, zendo } => {
-                let held = self.held.contains(&path) && self.in_no_file(&path, zendo.as_deref());
-                (held && self.stopped_for(&path)).then_some(Out::BackupFailed(path))
-            }
-            Msg::Held { path, zendo } => {
-                self.hold(path.clone(), None, None);
-                self.in_no_file(&path, zendo.as_deref())
-                    .then_some(Out::NotWritten(path))
-            }
+            Msg::BackupFailed { path, zendo } => self.backup_failed(path, zendo.as_deref()),
+            Msg::Held { path, zendo } => self.held(path, zendo.as_deref()),
             Msg::Release {
                 path,
                 disk,
@@ -230,6 +244,12 @@ impl Writes {
             }
             Msg::Apart { path, chosen } => self.apart(path, chosen),
             Msg::Settle => self.tell(),
+            Msg::Chosen {
+                path,
+                chosen,
+                zendo,
+                typed,
+            } => return self.chosen(path, chosen, zendo, typed),
             Msg::Send {
                 path,
                 body,
