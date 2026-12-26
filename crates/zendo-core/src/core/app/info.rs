@@ -17,7 +17,7 @@ use crate::text::code::CODE_WIDTH;
 use std::path;
 
 /// Fill the file tree. In a repo: the repo. Outside a repo (the home folder): only the notes.
-pub fn scan_tree(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn scan_tree(app: &mut App, cmds: &mut Commands) {
     // FILES-25: the notes of the notes repo live outside the repository. FILES-32: the worktree
     // views show the worktree of the active agent session. The docs group decides the scan in a
     // repository and outside one.
@@ -133,7 +133,7 @@ pub fn word_limit_for(app: &App, path: &Path) -> usize {
 }
 
 /// `S`: ask Claude to split the open document, and keep the altitude.
-pub fn split_document(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn split_document(app: &mut App, cmds: &mut Commands) {
     let (words, limit, over) = words(app);
     if over.is_none() {
         flash(app, format!("{words} words: within the limit of {limit}"));
@@ -228,7 +228,7 @@ pub fn scope(app: &App, pass: Pass) -> String {
     }
 }
 
-pub fn flash(app: &mut App, s: impl Into<String>) {
+pub(in crate::core) fn flash(app: &mut App, s: impl Into<String>) {
     app.status
         .update(status::Msg::Say(s.into()), app.now.instant);
 }
@@ -299,7 +299,7 @@ pub fn code_width(app: &App) -> u16 {
 
 /// `alt-=` and `alt--`: a wider or a narrower column, kept for the repository: the code column
 /// on a code file, else the text column.
-pub fn change_width(app: &mut App, cmds: &mut Commands, by: i16) {
+pub(in crate::core) fn change_width(app: &mut App, cmds: &mut Commands, by: i16) {
     let code = active_doc(app, Pass::Front).is_some_and(|path| code::is_code(path));
     let w = ((if code {
         code_width(app)

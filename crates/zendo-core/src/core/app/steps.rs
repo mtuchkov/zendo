@@ -44,7 +44,7 @@ pub(in crate::core) fn step_file_said(app: &mut App, cmds: &mut Commands, out: a
 /// step goes with it for a line past the end of the file (INTER-15). A new click replaces the read
 /// of the one before, which is cancelled: only the latest click opens its file (TICKET-1,
 /// TICKET-6, S81-74).
-pub fn open_step_file(
+pub(in crate::core) fn open_step_file(
     app: &mut App,
     cmds: &mut Commands,
     place: String,

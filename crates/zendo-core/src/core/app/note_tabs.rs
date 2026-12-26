@@ -150,7 +150,12 @@ pub fn shown_tab(app: &App, pass: Pass) -> Option<String> {
 
 /// A link opens a file: in its tab, or in a new tab right of the active one, then at the line
 /// of the link, from 1 (TABS-1, TABS-2, LINK-2).
-pub fn open_in_tab(app: &mut App, cmds: &mut Commands, path: PathBuf, line: Option<u32>) {
+pub(in crate::core) fn open_in_tab(
+    app: &mut App,
+    cmds: &mut Commands,
+    path: PathBuf,
+    line: Option<u32>,
+) {
     leave_and_change(app, cmds, TabChange::Open { path, line });
 }
 

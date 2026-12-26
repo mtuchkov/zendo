@@ -23,7 +23,7 @@ struct Sent {
 
 /// While the tree shows, it shows the open document now, also when it did not change: the
 /// pane opens, the session changes, a file opens (FILES-58). Each draw follows other changes.
-pub fn follow_open_file(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn follow_open_file(app: &mut App, cmds: &mut Commands) {
     tree(app, cmds, docs::Msg::tree_follow_again());
     if app.state.tree {
         tree(app, cmds, docs::Msg::tree_follow_current());
@@ -31,7 +31,7 @@ pub fn follow_open_file(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The saved tree view, else the structure when the repo has one, else docs.
-pub fn apply_tree_view(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn apply_tree_view(app: &mut App, cmds: &mut Commands) {
     let (saved, all) = (app.state.tree_view.clone(), app.state.tree_all);
     tree(app, cmds, docs::Msg::tree_apply_view(saved, all));
 }
@@ -88,7 +88,7 @@ pub(in crate::core) fn recap_ask(app: &App) -> Option<(PathBuf, Option<String>, 
 }
 
 /// Ask for `project-structure.toml` again.
-pub fn load_structure(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn load_structure(app: &mut App, cmds: &mut Commands) {
     let root = app.cfg.root.clone();
     tree(app, cmds, docs::Msg::tree_load_structure(root));
 }
@@ -164,12 +164,12 @@ fn toggle_tree_filter(app: &mut App, cmds: &mut Commands) {
 }
 
 /// A click on a letter of the view strip or a name of its hint; `o` (FILES-73, FILES-76).
-pub fn show_tree_view(app: &mut App, cmds: &mut Commands, view: docs_tree::View) {
+pub(in crate::core) fn show_tree_view(app: &mut App, cmds: &mut Commands, view: docs_tree::View) {
     tree(app, cmds, docs::Msg::tree_show_view(view));
 }
 
 /// Enter on a tree row: open the file, or open / close the folder.
-pub fn tree_activate(app: &mut App, cmds: &mut Commands, focus_note: bool) {
+pub(in crate::core) fn tree_activate(app: &mut App, cmds: &mut Commands, focus_note: bool) {
     let sent = Sent {
         key: None,
         focus_note,
@@ -227,7 +227,7 @@ pub(in crate::core) fn key_tree_find(app: &mut App, cmds: &mut Commands, k: KeyE
 }
 
 /// `[+]` or `[-]` in the head of the tree: open or close every folder (FILES-57).
-pub fn fold_all(app: &mut App, cmds: &mut Commands, open: bool) {
+pub(in crate::core) fn fold_all(app: &mut App, cmds: &mut Commands, open: bool) {
     app.focus = Focus::Tree;
     let (what, fold) = match open {
         true => ("expand_all", docs::Msg::tree_expand_all()),
