@@ -7,6 +7,7 @@ use super::{Docs, Msg, Out};
 use crate::core::shared::edit_mode::Mode;
 use crate::core::shared::large_doc::Step;
 use crate::core::shared::{AfterWrite, At};
+use ratatui::layout::Rect;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -75,6 +76,10 @@ pub enum Wish {
         path: String,
         own_tab: bool,
     },
+    /// The rect of the float over the note pane of the screen behind it, which the root gives at
+    /// each fit: the float takes it, and the group tells `FloatFits`; with no float, nothing
+    /// (FLOAT-8).
+    FloatRect(Rect),
     /// `esc` in the float, after its save: the float closes, and the group tells `FloatClosed` with
     /// when it opened, the file of its note and its text; with no float, nothing (FLOAT-3,
     /// FLOAT-19).
@@ -157,6 +162,7 @@ impl Docs {
             wish @ (Wish::Fit(_)
             | Wish::TabShown { .. }
             | Wish::TabThere(_)
+            | Wish::FloatRect(_)
             | Wish::CloseFloat
             | Wish::AskChanges { .. }
             | Wish::RecapReady(_)

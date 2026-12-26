@@ -699,6 +699,55 @@ async fn an_ended_selection_stays_ended_when_the_chat_opens() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// D-R1-2, PANES-44: `+` with a selection adds it to the chat. While the chat shows, as the copy of
+// the routing facts says, the focus stays in the note and the status bar names the chip; offline
+// the chat does not open, and the status bar says why, not that the chip is in the chat.
+#[tokio::test]
+async fn a_selection_added_to_the_chat_keeps_the_focus_while_the_chat_shows() {
+    let words: String = (0..80).map(|n| format!("w{n} ")).collect();
+    for offline in [false, true] {
+        let root = repo(
+            &format!("doc-text-add-chat-{offline}"),
+            &[(A, &format!("# A\n\n{}\n", words.trim_end()))],
+        );
+        let cfg = core_app::Config {
+            offline,
+            ..common::config(&root)
+        };
+        let mut a = Driver::new(cfg).unwrap();
+        a.send(Msg::Resize {
+            width: 90,
+            height: 40,
+        });
+        a.open_file(root.join(A));
+        a.focus_on(Focus::Note);
+        let at = |a: &Driver, word: &str| {
+            let row = rows(a)
+                .iter()
+                .position(|row| row.contains(&format!("{word} ")))
+                .unwrap();
+            (row, rows(a)[row].find(&format!("{word} ")).unwrap())
+        };
+        let (row, col) = at(&a, "w30");
+        a.reader(docs::Msg::read_place(row, col));
+        a.reader(docs::Msg::read_select());
+        let (row, col) = at(&a, "w42");
+        a.reader(docs::Msg::read_place(row, col));
+        key(&mut a, KeyCode::Char('+'));
+        let said = query::status(&a).view().said.unwrap_or_default();
+        assert_eq!(
+            said.ends_with("is in the chat"),
+            !offline,
+            "{offline}: {said}"
+        );
+        if !offline {
+            assert!(query::agent(&a).chat_shown(), "the chat shows");
+            assert_eq!(query::focus(&a), Focus::Note, "the focus stays");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
 // DOC-4, FILES-54: the place where the user left a document is a place in its text: the next
 // start in a terminal of another width puts the read cursor on the same word.
 #[tokio::test]

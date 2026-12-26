@@ -7793,7 +7793,6 @@ digraph app {
   "core::app::fit::fn" -> "core::app::overlays::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::app::read::large::fn" [label="uses"];
   "core::app::fit::fn" -> "core::app::rekey::fn" [label="uses"];
-  "core::app::fit::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::fit::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::fit::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::fit::fn" -> "core::app::tree::fn" [label="uses"];
@@ -7801,11 +7800,12 @@ digraph app {
   "core::app::fit::fn" -> "core::app::work::review::fn" [label="uses"];
   "core::app::fit::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::fit::fn" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::fit::fn" -> "core::docs::out::Out" [label="uses"];
+  "core::app::fit::fn" -> "core::docs::wish::Wish" [label="uses"];
   "core::app::fit::fn" -> "core::screen::rekey::msg::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::screen::side::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::fit::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
-  "core::app::fit::fn" -> "core::shared::shown::DocsShown" [label="reads"];
   "core::app::fit::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::fit::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::fit::fn" -> "core::shared::At" [label="uses"];
@@ -8817,9 +8817,7 @@ digraph app {
   "core::app::selection::fn" -> "core::screen::pointer::msg::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::shared::chip_text::fn" [label="uses"];
   "core::app::selection::fn" -> "core::shared::read_place::Pass" [label="uses"];
-  "core::app::selection::fn" -> "core::shared::shown::DocsShown" [label="reads"];
   "core::app::selection::fn" -> "core::shared::shown::AgentShown" [label="reads"];
-  "core::app::selection::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::selection::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::selection::fn" -> "keys::modifiers::KeyModifiers" [label="uses"];
   "core::app::selection::fn" -> "text::find_member::fn" [label="uses"];

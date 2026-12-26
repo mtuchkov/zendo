@@ -1,7 +1,7 @@
 //! The selection in read mode, and what it gives the chat.
 use super::{
-    App, Commands, Focus, KeyModifiers, Pass, Pointed, PointerContext, PointerMsg, Region,
-    Selection, chips,
+    App, Commands, KeyModifiers, Pass, Pointed, PointerContext, PointerMsg, Region, Selection,
+    chips,
 };
 use crate::core::app::code_nav::comments;
 use crate::core::app::code_nav::comments::ScreenCells;
@@ -175,11 +175,8 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection)
         Region::Panel => format!("Text from this chat:\n{quoted}"),
     };
     let label = chat::add_text_chip(app, cmds, chips::text_label(&text), ctx);
+    // The open of the chat moves the focus to its input, but not behind a float (FLOAT-3).
     chat::open_panel(app, cmds);
-    if app.shown.agent.chat && !app.shown.docs.float_open {
-        app.focus = Focus::Claude;
-        events::agent_msg(app, cmds, agent::Msg::view_focus(false));
-    }
     info::flash(
         app,
         format!(

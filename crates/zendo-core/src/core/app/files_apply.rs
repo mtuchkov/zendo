@@ -28,7 +28,7 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         docs::Out::Shown(_) => {}
         // The callers of the acts `Autosave`, `LargeStart`, `HoldsOp` and `CloseFloat` read these.
         docs::Out::Autosave(_) | docs::Out::LargeWrites | docs::Out::HeldBack(_) => {}
-        docs::Out::FloatClosed { .. } => {}
+        docs::Out::FloatClosed { .. } | docs::Out::FloatFits => {}
         docs::Out::Editor(out) => editor_said(app, cmds, out),
         docs::Out::FindList => find_said(app, cmds, Find::List),
         docs::Out::FindBack => find_said(app, cmds, Find::Back),

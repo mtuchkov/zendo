@@ -62,6 +62,9 @@ pub enum Out {
     /// The read of the text at the base with this ticket is old: a new one replaced it, or the
     /// pane closed (TICKET-6, TICKET-7).
     DeltaCancel(core_shared::Ticket),
+    /// The float took its rect over the note pane: the root fits the pass in front, the float
+    /// (FLOAT-8); the sender of `Wish::FloatRect` reads it.
+    FloatFits,
     /// The float that opened at `opened` closed, with the file of its note, none before its first
     /// save, and its text (FLOAT-3, FLOAT-19): the sender of `Wish::CloseFloat` reads it.
     FloatClosed {

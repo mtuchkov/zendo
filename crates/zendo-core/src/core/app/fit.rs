@@ -41,12 +41,12 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     work::lay_recaps(app, cmds);
     // The screen is corrected with the note pane as its editor, also behind a float (FLOAT-8).
     fit_screen(app, cmds, Pass::Screen);
-    // The float is a second editor that the fit corrects: the copy of the routing facts names it
-    // (D-R1-2).
-    if app.shown.docs.float_open {
-        // The float stands over the note pane of the screen behind it (FLOAT-8).
-        let rect = ui::float_rect(app, &ui::layout(app, Pass::Screen));
-        shown::docs(app, docs::Msg::editor_float_rect(rect));
+    // The float stands over the note pane of the screen behind it (FLOAT-8): the root gives its
+    // rect, and the docs group tells whether a float takes it, the second editor that the fit
+    // corrects.
+    let rect = ui::float_rect(app, &ui::layout(app, Pass::Screen));
+    let placed = shown::docs(app, docs::Msg::Wish(docs::Wish::FloatRect(rect)));
+    if placed.iter().any(|o| matches!(o, docs::Out::FloatFits)) {
         fit_write(app, cmds, Pass::Front, &ui::layout(app, Pass::Front));
     }
     // The button of a key follows the focus and the mode of the screen in front, also with a

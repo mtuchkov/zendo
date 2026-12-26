@@ -27,6 +27,12 @@ impl Docs {
                 let folder = self.tree_view().folder.clone();
                 self.route(Msg::library_confirm(yes, folder), at)
             }
+            Wish::FloatRect(_) if !self.float_open() => Vec::new(),
+            Wish::FloatRect(rect) => {
+                let mut outs = self.route(Msg::editor_float_rect(rect), at);
+                outs.push(Out::FloatFits);
+                outs
+            }
             Wish::CloseFloat => self.close_float(at),
             Wish::AskChanges { label, old, new } => {
                 let rel = self.library_view().current.map(|p| self.rel_of(p));

@@ -365,3 +365,43 @@ fn the_close_of_the_float_tells_its_facts() {
     assert!(outs.iter().any(told), "{outs:?}");
     assert!(!d.float_open(), "the float closed");
 }
+
+// FLOAT-8: the float takes the rect that the root gives at each fit, and the group tells it; with
+// no float, nothing happens.
+#[test]
+fn the_float_takes_its_rect_only_while_it_is_open() {
+    use crate::core::shared::read_place::Pass;
+    use ratatui::layout::Rect;
+    let rect = Rect::new(2, 1, 40, 20);
+    let mut d = group();
+    assert!(wish(&mut d, Wish::FloatRect(rect)).is_empty(), "no float");
+    d.update(Msg::editor_open_float(None), times::now());
+    let outs = wish(&mut d, Wish::FloatRect(rect));
+    assert!(outs.iter().any(|o| matches!(o, Out::FloatFits)), "{outs:?}");
+    assert_eq!(d.float_rect_in(Pass::Front), Some(rect));
+}
+
+// DOC-32, FILES-45: while a held key shows another version of the large document, write mode does
+// not start on it.
+#[test]
+fn write_mode_waits_while_a_key_shows_another_version() {
+    use crate::core::shared::Other;
+    let mut d = large_shown();
+    let outs = d.update(Msg::library_peek_hold(Other::Main), times::now());
+    let ticket = outs.into_iter().find_map(|o| match o {
+        Out::Library(LibraryOut::Peek { ticket, .. }) => Some(ticket),
+        _ => None,
+    });
+    let ticket = ticket.expect("the read of the other version");
+    let read = Msg::library_peek_read(ticket, Other::Main, Some("# old\n".into()));
+    d.update(read, times::now());
+    assert!(
+        d.library_view().peek.is_some(),
+        "a key holds the other version"
+    );
+    let outs = wish(&mut d, Wish::LargeStart { height: 10 });
+    assert!(
+        !outs.iter().any(|o| matches!(o, Out::LargeWrites)),
+        "{outs:?}"
+    );
+}
