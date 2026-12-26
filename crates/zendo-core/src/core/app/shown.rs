@@ -12,11 +12,6 @@ use crate::core::{agent, docs, media, screen::look};
 pub(in crate::core::app) mod kept;
 pub(in crate::core::app) use kept::Kept;
 
-/// The pillar `value`, kept by this module: only the start of the model builds one.
-pub(in crate::core::app) fn keep_pillar<T>(value: T) -> Kept<T> {
-    Kept::of(value)
-}
-
 /// The facts that the pillars told last.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::core::app) struct Shown {
