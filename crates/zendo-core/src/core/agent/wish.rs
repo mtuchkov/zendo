@@ -6,6 +6,7 @@ use crate::core::shared::At;
 use crate::core::shared::Item;
 use chrono::{DateTime, Local};
 use std::path::PathBuf;
+use std::time::Instant;
 
 /// An act that the root asks of the agent group.
 #[derive(Debug)]
@@ -26,6 +27,16 @@ pub enum Wish {
         path: PathBuf,
         text: String,
         offline: bool,
+    },
+    /// The terminal of the fork `0`: its own slot, else a free one, never the slot that waits for
+    /// the end of a turn, which the group holds; the group tells `ForkSlot` (FORK-20, HANDOFF-1).
+    ForkSlot(usize),
+    /// The background processes ask for the thread of each new group of a scan, `groups`, by the
+    /// process that it runs under and its start; `fallback` is the thread of the chat (BG-1,
+    /// COMP-9).
+    Place {
+        groups: Vec<(u32, Instant)>,
+        fallback: String,
     },
     /// Claude Code runs in the slot `slot` of the thread `key`: another question of its chat does
     /// not go, the thread says so with `words`, and the group tells `Told::CliBlocks` (SESSIONS-4).
@@ -62,6 +73,11 @@ impl Agent {
                 let quiet = offline || self.asks_title(opened);
                 self.route(Msg::title_closed(opened, path, text, quiet), at, out);
             }
+            Wish::ForkSlot(zid) => {
+                let held = self.hold().map(|h| h.n);
+                self.route(Msg::term_fork_slot(zid, held), at, out);
+            }
+            Wish::Place { groups, fallback } => self.place((groups, fallback), at, out),
             Wish::CliBlocks { slot, .. } if !self.slot_runs(slot) => {}
             Wish::CliBlocks { key, words, .. } => {
                 self.route(Msg::thread_item(key, Item::Info(words)), at, out);

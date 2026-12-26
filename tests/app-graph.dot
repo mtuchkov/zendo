@@ -561,6 +561,10 @@ digraph app {
     "core::agent::out::Told" [label="Told"];
     "core::agent::out::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::agent::place" {
+    label="core::agent::place";
+    "core::agent::place::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::agent::said" {
     label="core::agent::said";
     "core::agent::said::fn" [label="fn", shape=note];
@@ -6352,6 +6356,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::out::Out" [label="uses"];
   "core::agent::Agent" -> "core::agent::out::Told" [label="uses"];
   "core::agent::Agent" -> "core::agent::out::fn" [label="uses"];
+  "core::agent::Agent" -> "core::agent::place::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::said::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::sessions::out::Out" [label="uses"];
   "core::agent::Agent" -> "core::agent::sessions::Sessions" [label="has"];
@@ -6469,6 +6474,9 @@ digraph app {
   "core::agent::out::fn" -> "core::agent::out::Out" [label="uses"];
   "core::agent::out::fn" -> "core::shared::session::term_out::TermOut" [label="uses"];
   "core::agent::out::fn" -> "core::shared::session::term_out::TermSaid" [label="uses"];
+  "core::agent::place::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="reads"];
+  "core::agent::place::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="uses"];
+  "core::agent::place::fn" -> "core::shared::items::Items" [label="reads"];
   "core::agent::said::fn" -> "core::agent::asks::fn" [label="uses"];
   "core::agent::said::fn" -> "core::agent::background_work::Msg" [label="uses"];
   "core::agent::said::fn" -> "core::agent::cmd::Cmd" [label="uses"];
@@ -6710,12 +6718,10 @@ digraph app {
   "core::app::attention::fn" -> "core::shared::fn" [label="uses"];
   "core::app::attention::fn" -> "core::shared::At" [label="reads"];
   "core::app::attention::fn" -> "core::ui::cli::fn" [label="uses"];
-  "core::app::background::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="reads"];
-  "core::app::background::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="uses"];
-  "core::app::background::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::background::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::background::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::background::fn" -> "core::agent::out::Out" [label="uses"];
+  "core::app::background::fn" -> "core::agent::wish::Wish" [label="uses"];
   "core::app::background::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::background::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::background::fn" -> "core::app::events::said::fn" [label="uses"];
@@ -6724,10 +6730,7 @@ digraph app {
   "core::app::background::fn" -> "core::app::App" [label="uses"];
   "core::app::background::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::background::fn" -> "core::app::sub::Sub" [label="uses"];
-  "core::app::background::fn" -> "core::shared::agent::keys::fn" [label="uses"];
   "core::app::background::fn" -> "core::shared::agent::work_out::ProcessesOut" [label="uses"];
-  "core::app::background::fn" -> "core::shared::items::Items" [label="reads"];
-  "core::app::background::fn" -> "core::shared::fn" [label="uses"];
   "core::app::background::fn" -> "core::shared::At" [label="reads"];
   "core::app::base_pick::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::base_pick::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -7021,6 +7024,7 @@ digraph app {
   "core::app::cli::forks::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::cli::forks::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::cli::forks::fn" -> "core::agent::out::Out" [label="uses"];
+  "core::app::cli::forks::fn" -> "core::agent::wish::Wish" [label="uses"];
   "core::app::cli::forks::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::cli::forks::fn" -> "core::app::chat::asks::fn" [label="uses"];
   "core::app::cli::forks::fn" -> "core::app::cli::fn" [label="uses"];

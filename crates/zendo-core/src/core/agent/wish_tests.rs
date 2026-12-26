@@ -112,3 +112,14 @@ fn a_closed_float_asks_quietly_offline() {
     assert_eq!(waits(false), quiet(false), "online");
     assert_eq!(waits(true), quiet(true), "offline");
 }
+
+// FORK-20: the terminal of a fork is its own slot, else a free one, as the message of the slot of a
+// fork gives it with the slot that the group holds for the end of a turn: none here.
+#[test]
+fn a_fork_gets_a_slot_of_its_terminal() {
+    let (mut g, mut h) = (Agent::default(), Agent::default());
+    let said = format!("{:?}", wish(&mut g, Wish::ForkSlot(3)));
+    let slot = format!("{:?}", h.update(Msg::term_fork_slot(3, None), times::now()));
+    assert!(said.contains("ForkSlot(Some("), "{said}");
+    assert_eq!(said, slot);
+}

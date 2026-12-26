@@ -18,6 +18,7 @@ mod input;
 pub(in crate::core::agent) mod input_msgs;
 mod lift;
 mod out;
+mod place;
 mod processes;
 mod reads;
 mod said;
