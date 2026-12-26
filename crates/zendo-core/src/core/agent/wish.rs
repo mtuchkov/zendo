@@ -3,7 +3,9 @@
 //! the words of its status bar), and the group chooses what its terminals and its view do.
 use super::{Agent, Msg, Out, Told};
 use crate::core::shared::At;
-use crate::core::shared::Item;
+use crate::core::shared::agent::Cmd;
+use crate::core::shared::chip_text::text_label;
+use crate::core::shared::{CHAT_MARK, Item};
 use chrono::{DateTime, Local};
 use std::path::PathBuf;
 use std::time::Instant;
@@ -31,6 +33,20 @@ pub enum Wish {
     /// The terminal of the fork `0`: its own slot, else a free one, never the slot that waits for
     /// the end of a turn, which the group holds; the group tells `ForkSlot` (FORK-20, HANDOFF-1).
     ForkSlot(usize),
+    /// `a` on a step of the thread `key` with no selection: its title, its input and the end of
+    /// its output go into the chat input of the slot `slot` as a chip, and the group tells
+    /// `Told::StepAdded`; with the cursor on no step, nothing (INTER-10).
+    StepToChat { key: String, slot: usize },
+    /// The changes of a worktree that differ from those of its last recap came: the recap of the
+    /// worktree `rel` under the key `key`, of the changes with the hash `hash`, starts with the
+    /// prompt `prompt` while the agent has time for it; else the group tells `Told::RecapBusy`,
+    /// and the next check asks for the changes again (FILES-29, FILES-100).
+    WorktreeRecap {
+        key: String,
+        rel: String,
+        hash: String,
+        prompt: String,
+    },
     /// The background processes ask for the thread of each new group of a scan, `groups`, by the
     /// process that it runs under and its start; `fallback` is the thread of the chat (BG-1,
     /// COMP-9).
@@ -76,6 +92,33 @@ impl Agent {
             Wish::ForkSlot(zid) => {
                 let held = self.hold().map(|h| h.n);
                 self.route(Msg::term_fork_slot(zid, held), at, out);
+            }
+            Wish::StepToChat { key, slot } => {
+                let Some((title, ctx)) = self.step_chip(&key) else {
+                    return;
+                };
+                let base = format!("{CHAT_MARK} {}", text_label(&title));
+                self.route(Msg::input_chip(slot, base, Some(ctx), None, true), at, out);
+                out.push(Out::Told(Told::StepAdded));
+            }
+            Wish::WorktreeRecap { .. } if !self.takes_worktree_recap() => {
+                out.push(Out::Told(Told::RecapBusy));
+            }
+            Wish::WorktreeRecap {
+                key,
+                rel,
+                hash,
+                prompt,
+            } => {
+                let ask = Cmd::Prompt {
+                    key: key.clone(),
+                    known: None,
+                    text: prompt,
+                    attach: vec![],
+                    reads: vec![],
+                };
+                self.route(Msg::send(ask), at, out);
+                self.route(Msg::recap_job(key, rel, hash, String::new(), true), at, out);
             }
             Wish::Place { groups, fallback } => self.place((groups, fallback), at, out),
             Wish::CliBlocks { slot, .. } if !self.slot_runs(slot) => {}

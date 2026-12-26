@@ -123,3 +123,66 @@ fn a_fork_gets_a_slot_of_its_terminal() {
     assert!(said.contains("ForkSlot(Some("), "{said}");
     assert_eq!(said, slot);
 }
+
+// FORK-20, HANDOFF-1: with every slot of a fork taken by a fork whose terminal ended, a new fork
+// takes such a slot, but never the slot that the group holds for the end of a turn.
+#[test]
+fn a_fork_never_takes_the_slot_that_waits_for_the_end_of_a_turn() {
+    use crate::core::shared::SESSIONS;
+    use crate::core::shared::session::FORK_SLOTS;
+    let first = SESSIONS + TERMINALS;
+    let mut g = Agent::default();
+    (0..FORK_SLOTS).for_each(|zid| drop(wish(&mut g, Wish::ForkSlot(zid))));
+    g.update(Msg::hold_start(first, times::now().instant), times::now());
+    assert_eq!(
+        g.hold().map(|h| h.n),
+        Some(first),
+        "the group holds the slot"
+    );
+    let slot = wish(&mut g, Wish::ForkSlot(99))
+        .into_iter()
+        .find_map(|o| match o {
+            Out::ForkSlot(n) => Some(n),
+            _ => None,
+        });
+    assert_eq!(
+        slot,
+        Some(Some(first + 1)),
+        "the next slot whose fork ended"
+    );
+}
+
+// INTER-10: with the cursor of the transcript on no step, `a` puts no chip of a step into the chat
+// input, and the group tells no step.
+#[test]
+fn with_no_step_under_the_cursor_no_chip_goes() {
+    let mut g = Agent::default();
+    let outs = wish(
+        &mut g,
+        Wish::StepToChat {
+            key: "s0".into(),
+            slot: 0,
+        },
+    );
+    assert!(outs.is_empty(), "{outs:?}");
+    assert!(g.chip_labels(0).is_empty(), "no chip");
+}
+
+// FILES-29: while the agent has no time for it (here: no agent runs), the recap of a worktree does
+// not start, and the group tells it, so that the next check asks again.
+#[test]
+fn the_recap_of_a_worktree_waits_for_the_agent() {
+    let mut g = Agent::default();
+    assert!(!g.takes_worktree_recap());
+    let recap = Wish::WorktreeRecap {
+        key: "recap:.worktrees/1".into(),
+        rel: ".worktrees/1".into(),
+        hash: "h".into(),
+        prompt: "p".into(),
+    };
+    let outs = wish(&mut g, recap);
+    assert!(
+        matches!(&outs[..], [Out::Told(Told::RecapBusy)]),
+        "{outs:?}"
+    );
+}

@@ -31,12 +31,12 @@ pub fn open_float(app: &mut App, cmds: &mut Commands) {
 /// `esc`: save the note, ask the name model for its title, and give back the screen as it was.
 /// A note without text makes no file (FLOAT-3, FLOAT-12, FLOAT-13, FLOAT-19).
 pub fn close_float(app: &mut App, cmds: &mut Commands) {
-    // PROFILE-16: with the notes off, the float saves no note.
-    if notes_off(app) {
-        files_apply::docs_msg(app, cmds, docs::Msg::editor_close_float());
-        return files_open::place_when_open(app, cmds);
+    // PROFILE-16: with the notes off, the float saves no note, asks for no title and makes no
+    // recent file.
+    let off = notes_off(app);
+    if !off {
+        files::save(app, cmds);
     }
-    files::save(app, cmds);
     // The docs group closes the float that is open and tells its facts (the event of the close).
     let mut closed = None;
     for out in shown::docs(app, docs::Msg::Wish(docs::Wish::CloseFloat)) {
@@ -48,6 +48,7 @@ pub fn close_float(app: &mut App, cmds: &mut Commands) {
     let Some((opened, made, text)) = closed else {
         return;
     };
+    let made = made.filter(|_| !off);
     if let Some(p) = &made {
         work::title_on_close(app, cmds, (opened, p.clone(), text));
     }

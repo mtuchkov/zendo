@@ -6385,6 +6385,7 @@ digraph app {
   "core::agent::Agent" -> "core::shared::agent::Choice" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::Event" [label="uses"];
   "core::agent::Agent" -> "core::shared::board::session_info::SessionInfo" [label="uses"];
+  "core::agent::Agent" -> "core::shared::chip_text::fn" [label="uses"];
   "core::agent::Agent" -> "core::shared::history::SavedChip" [label="uses"];
   "core::agent::Agent" -> "core::shared::input_view::InputView" [label="uses"];
   "core::agent::Agent" -> "core::shared::input_view::Picks" [label="uses"];
@@ -9023,6 +9024,8 @@ digraph app {
   "core::app::steps::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::steps::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::steps::fn" -> "core::agent::out::Out" [label="uses"];
+  "core::app::steps::fn" -> "core::agent::out::Told" [label="uses"];
+  "core::app::steps::fn" -> "core::agent::wish::Wish" [label="uses"];
   "core::app::steps::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::steps::fn" -> "core::app::chat::inputs::fn" [label="uses"];
   "core::app::steps::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -9035,6 +9038,7 @@ digraph app {
   "core::app::steps::fn" -> "core::app::App" [label="uses"];
   "core::app::steps::fn" -> "core::app::overlays::fn" [label="uses"];
   "core::app::steps::fn" -> "core::app::overlays::Overlays" [label="reads"];
+  "core::app::steps::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::steps::fn" -> "core::app::steps::View" [label="uses"];
   "core::app::steps::fn" -> "core::app::steps::model::StepMsg" [label="uses"];
   "core::app::steps::fn" -> "core::app::steps::model::StepOut" [label="uses"];
@@ -9047,7 +9051,6 @@ digraph app {
   "core::app::steps::fn" -> "core::shared::place::Place" [label="uses"];
   "core::app::steps::fn" -> "core::shared::place::StepOutput" [label="uses"];
   "core::app::steps::fn" -> "core::shared::state::State" [label="reads"];
-  "core::app::steps::fn" -> "core::shared::fn" [label="uses"];
   "core::app::steps::View" -> "core::app::overlays::Overlay" [label="has"];
   "core::app::steps::View" -> "core::screen::side::Side" [label="has"];
   "core::app::steps::View" -> "core::shared::Focus" [label="has"];
@@ -9577,9 +9580,13 @@ digraph app {
   "core::app::worktree::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::worktree::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::worktree::fn" -> "core::agent::Msg" [label="uses"];
+  "core::app::worktree::fn" -> "core::agent::out::Out" [label="uses"];
+  "core::app::worktree::fn" -> "core::agent::out::Told" [label="uses"];
+  "core::app::worktree::fn" -> "core::agent::wish::Wish" [label="uses"];
   "core::app::worktree::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::worktree::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::worktree::fn" -> "core::app::events::fn" [label="uses"];
+  "core::app::worktree::fn" -> "core::app::events::said::fn" [label="uses"];
   "core::app::worktree::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::worktree::fn" -> "core::app::library::fn" [label="uses"];
   "core::app::worktree::fn" -> "core::app::App" [label="reads"];
@@ -9589,7 +9596,6 @@ digraph app {
   "core::app::worktree::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::worktree::fn" -> "core::docs::wish::Wish" [label="uses"];
   "core::app::worktree::fn" -> "core::shared::agent::keys::fn" [label="uses"];
-  "core::app::worktree::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "core::app::worktree::fn" -> "core::shared::session::State" [label="uses"];
   "core::app::worktree::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::worktree::fn" -> "core::shared::tree::View" [label="reads"];

@@ -212,13 +212,14 @@ impl Msg {
         Msg::Editing(editing::Msg::editor_open_float(error))
     }
 
-    /// The message `CloseFloat` of the editor.
+    /// The message `CloseFloat` of the editor. The root sends `Wish::CloseFloat`; this stays public
+    /// for the flow tests, which close a float of their own.
     pub fn editor_close_float() -> Msg {
         Msg::Editing(editing::Msg::editor_close_float())
     }
 
     /// The float stands over this area of the screen (FLOAT-8).
-    pub fn editor_float_rect(rect: Rect) -> Msg {
+    pub(in crate::core::docs) fn editor_float_rect(rect: Rect) -> Msg {
         Msg::Editing(editing::Msg::editor_float_rect(rect))
     }
 
