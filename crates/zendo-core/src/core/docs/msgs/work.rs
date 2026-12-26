@@ -90,8 +90,8 @@ impl Msg {
         Msg::Editing(editing::Msg::work_end_visit())
     }
 
-    /// The visit follows the note on screen, `here`: the same note keeps its visit; another one ends
-    /// it, which tells what counted, and starts a new one (WORK-1).
+    /// The visit follows the note on screen, `here`: the same note keeps its visit; another one
+    /// ends it, which tells what counted, and starts a new one (WORK-1).
     pub fn work_follow(path: Option<PathBuf>) -> Msg {
         Msg::Editing(editing::Msg::work_follow(path))
     }

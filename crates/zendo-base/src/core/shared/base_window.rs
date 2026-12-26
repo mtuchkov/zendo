@@ -1,6 +1,6 @@
-//! The plain data of the base window of the worktree changed view that the screen draws
-//! (FILES-92 to FILES-95, FILES-99): what the window does now, and what it shows, its field as plain
-//! text. The window of the docs group decides; no model lives here.
+//! The plain data of the base window of the worktree changed view that the screen draws (FILES-92
+//! to FILES-95, FILES-99): what the window does now, and what it shows, its field as plain text.
+//! The window of the docs group decides; no model lives here.
 use std::path::PathBuf;
 
 /// What the window does now.

@@ -2,6 +2,7 @@
 //! write-conflicts.md, WRITE-23 of file-writes.md): the runtime of the test on real files, each
 //! test in a repository of its own.
 use crate::common;
+use crate::common::docs_mode;
 use crate::common::file_act;
 use zendo::core::shared::writes_io;
 
@@ -44,7 +45,7 @@ fn writes_first_line(root: &Path) -> App {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     a.editor(docs::Msg::editor_cursor(0, 3));
     typ(&mut a, " mine");
     a

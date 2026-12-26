@@ -34,8 +34,6 @@ pub use msg::{Msg, News};
 // What the commands, the news, the out-messages, the facts and the views of the group carry
 // (PILLAR-4).
 pub use editing::Geometry;
-pub use navigation::tree::View as TreeView;
-pub use storage::conflicts::window as conflicts_window;
 pub use storage::logs::Msg as LogsMsg;
 
 mod cmd;
@@ -115,11 +113,10 @@ impl Docs {
 }
 
 mod backups;
-// The facts of the editor in front that only the tests read: the unit tests and the tests of the
-// crates above (the feature `testing`).
 mod editing_feed;
-#[cfg(any(test, feature = "testing"))]
 mod editor_doc_queries;
+#[cfg(any(test, feature = "testing"))]
+mod editor_doc_rows;
 mod editor_feed;
 mod editor_fit_queries;
 mod editor_map_queries;
@@ -144,8 +141,8 @@ mod views;
 mod work_queries;
 mod wrap;
 mod writes_queries;
-pub use editing::plain::{EditorPlain, WorkPlain};
-pub use navigation::plain::{FindPlain, LibraryPlain, TreePlain};
+pub use editing::{EditorPlain, WorkPlain};
+pub use navigation::{FindPlain, LibraryPlain, TreePlain};
 pub use plain::PlainMsg;
 
 #[cfg(test)]

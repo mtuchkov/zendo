@@ -7,8 +7,8 @@ use super::{
 };
 use crate::core::app::info;
 use crate::core::app::query;
-use crate::core::docs;
 use crate::core::shared::tree::{Row, View};
+use crate::core::shared::tree_view::TreeView;
 use crate::keys::Pane;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -162,7 +162,7 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
 }
 
 /// The text of the tree without rows, in its view.
-fn empty_text(app: &App, tree: &docs::TreeView) -> String {
+fn empty_text(app: &App, tree: &TreeView) -> String {
     match tree.view {
         // FILES-79: the walk of the text files runs on a thread.
         View::Text | View::Worktree if tree.walking => "Reading the files…".to_string(),
@@ -213,7 +213,7 @@ fn empty_text(app: &App, tree: &docs::TreeView) -> String {
 
 /// The file name filter in the head while it is on: its text and cursor, its spans, `[.*]` and
 /// whether the pattern is valid, and the count of the rows or the key that opens.
-fn head_filter(app: &App, tree: &docs::TreeView, t: &Theme, n: usize) -> Option<FilterOf> {
+fn head_filter(app: &App, tree: &TreeView, t: &Theme, n: usize) -> Option<FilterOf> {
     let q = tree.filter?;
     let count = if q.trim().is_empty() {
         format!("{}esc", app.keys.hint(Pane::List, "open", " open · "))
@@ -232,7 +232,7 @@ fn head_filter(app: &App, tree: &docs::TreeView, t: &Theme, n: usize) -> Option<
 }
 
 /// The names of the head: the project and the view, with the key of the next view.
-fn head_names(app: &App, tree: &docs::TreeView) -> HeadNames {
+fn head_names(app: &App, tree: &TreeView) -> HeadNames {
     let label = match tree.project {
         Some((name, main)) => format!("{} · {main}", name.to_uppercase()),
         None => format!("FILES · {}", tree.files.len()),
@@ -249,7 +249,7 @@ fn head_names(app: &App, tree: &docs::TreeView) -> HeadNames {
 
 /// The name of the view in the head of the tree; the worktree changed view names its base
 /// (FILES-96).
-fn view_name(tree: &docs::TreeView) -> String {
+fn view_name(tree: &TreeView) -> String {
     match tree.base.filter(|_| tree.view == View::WorktreeChanged) {
         Some(base) => format!("{} vs {base}", tree.label),
         None => tree.label.to_string(),
@@ -272,7 +272,7 @@ fn fold_buttons(f: &mut Frame, fr: &mut Cache, t: &Theme, area: Rect) {
 
 /// The letter of the change of the file `rel` of the worktree changed view, the place that its
 /// move leads to, and the text and the button of that move (FILES-83 to FILES-85).
-fn change_of(tree: &docs::TreeView, rel: &Path) -> Option<Change> {
+fn change_of(tree: &TreeView, rel: &Path) -> Option<Change> {
     let change = tree.changes.get(rel)?;
     let short = |p: &PathBuf| {
         tree.worktree

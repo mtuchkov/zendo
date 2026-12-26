@@ -1,6 +1,7 @@
 //! Seam 1 of the flows between the subsystems: the user asks the agent about the text in front of
 //! them with "say it here", and the answer of the mock agent comes back into the note.
 use crate::common;
+use crate::common::docs_mode;
 use common::{draw, key, key_of, repo, select_open_document, typ, until};
 use std::fs;
 use std::path::Path;
@@ -52,7 +53,7 @@ async fn say_with_a_selection_sends_the_text_around_and_takes_the_edit() {
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     a.editor(docs::Msg::editor_cursor(2, 4));
     let right = key_of(&a, Pane::Write, "select_right");
     (0..5).for_each(|_| a.on_key(right));
@@ -84,7 +85,7 @@ async fn say_with_a_selection_sends_the_text_around_and_takes_the_edit() {
         query::docs(a).edit_text().contains("- WHEN the mock agent")
     })
     .await;
-    assert_eq!(query::docs(&a).mode(), Mode::Write, "write mode");
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode");
     assert!(query::docs(&a).say_mark().is_none(), "the arrow goes");
     assert!(!query::docs(&a).asks_external(), "no question");
     let screen = draw(&mut a, 160, 40).join("\n");

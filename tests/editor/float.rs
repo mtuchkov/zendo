@@ -1,6 +1,7 @@
 //! The new note in a float (docs/zendo/float.md): alt-n from every pane, only the float on the
 //! screen, esc saves and gives the screen back.
 use crate::common;
+use crate::common::docs_mode;
 use crate::common::file_act;
 use common::claude::{MockClaude, mock_claude};
 use common::{app, config, ctrl, draw, key, on_branch, open_step, repo, saved, typ, until};
@@ -43,7 +44,7 @@ fn alt(a: &mut App, c: char) {
 
 fn in_float(a: &App) -> bool {
     query::docs(a).float_open()
-        && query::docs(a).mode() == Mode::Write
+        && docs_mode(query::docs(a)) == Mode::Write
         && query::docs(a).edit_text() == "# \n\n"
         && query::docs(a).edit_path().is_none()
 }
@@ -205,7 +206,7 @@ async fn esc_saves_the_float_and_restores_the_screen() {
     );
     assert_eq!(
         (
-            query::docs(&a).mode(),
+            docs_mode(query::docs(&a)),
             query::focus(&a),
             query::docs(&a).read_cursor().0,
             query::docs(&a).read_anchor(),
@@ -243,7 +244,10 @@ async fn the_float_saves_the_open_file_first() {
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(
-        (query::docs(&a).mode(), query::docs(&a).edit_file()),
+        (
+            docs_mode(query::docs(&a)),
+            query::docs(&a).edit_path().map(PathBuf::as_path)
+        ),
         (Mode::Write, Some(root.join(NOTE).as_path())),
         "write mode again"
     );
@@ -272,7 +276,7 @@ async fn n_opens_the_float() {
     key(&mut a, KeyCode::Enter);
     assert!(
         !query::docs(&a).float_open()
-            && query::docs(&a).mode() == Mode::Read
+            && docs_mode(query::docs(&a)) == Mode::Read
             && query::docs(&a).library_view().current.is_some(),
         "a note that is there opens in the note pane"
     );
@@ -481,7 +485,7 @@ async fn pane_keys_do_nothing_in_the_float() {
     alt(&mut a, ']');
     alt(&mut a, 'n');
     assert!(
-        query::docs(&a).float_open() && query::docs(&a).mode() == Mode::Write,
+        query::docs(&a).float_open() && docs_mode(query::docs(&a)) == Mode::Write,
         "still in the float"
     );
     assert_eq!(
@@ -527,7 +531,9 @@ async fn the_float_has_the_float_color_of_the_theme() {
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     let t = *info::theme(&a);
-    let r = query::docs(&a).float_rect().unwrap();
+    let r = query::docs(&a)
+        .float_rect_in(read_place::Pass::Front)
+        .unwrap();
     let border = (r.left()..r.right())
         .flat_map(|x| [(x, r.top()), (x, r.bottom() - 1)])
         .chain((r.top()..r.bottom()).flat_map(|y| [(r.left(), y), (r.right() - 1, y)]));
@@ -576,7 +582,9 @@ async fn the_rows_of_the_float_have_its_ink() {
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     let ink = info::theme(&a).on_float();
-    let r = query::docs(&a).float_rect().unwrap();
+    let r = query::docs(&a)
+        .float_rect_in(read_place::Pass::Front)
+        .unwrap();
     let cells = |y: u16| (r.left()..r.right()).map(move |x| (x, y));
     let leaf = (r.top() + 2..r.bottom())
         .flat_map(cells)
@@ -858,7 +866,7 @@ async fn a_click_on_a_key_of_the_help_in_the_float_makes_a_button() {
     assert!(
         query::docs(&a).float_open() && query::overlays(&a).has(overlays::Overlay::Help),
         "the help over the float: {:?}",
-        query::docs(&a).mode()
+        docs_mode(query::docs(&a))
     );
     draw(&mut a, 120, 40);
     let key_at = a
@@ -1067,7 +1075,7 @@ async fn the_chat_opens_beside_write_mode_and_behind_the_float() {
     draw(&mut a, 140, 40);
     key(&mut a, KeyCode::Char('i'));
     a.open_panel();
-    assert_eq!(query::docs(&a).mode(), Mode::Write, "write mode stays");
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode stays");
     assert_eq!(query::focus(&a), Focus::Claude, "the chat takes the keys");
     a.focus_on(Focus::Note);
     alt(&mut a, 'n');
@@ -1401,7 +1409,12 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
     );
     // The selection of the mouse is in the float: it shows there, and no cell of the screen
     // behind, the status row with its hints too, differs from the frame before the selection.
-    let (float, selected) = (query::docs(model).float_rect().unwrap(), frame(model));
+    let (float, selected) = (
+        query::docs(model)
+            .float_rect_in(read_place::Pass::Front)
+            .unwrap(),
+        frame(model),
+    );
     let differs = |inside: bool| {
         selected
             .area
@@ -1442,7 +1455,7 @@ fn model_stamp(app: &core_app::App) -> String {
     });
     let side = |pass| {
         (
-            d.mode_in(pass),
+            d.writes_in(pass),
             d.path_in(pass).cloned(),
             d.text_in(pass),
             d.cursor_in(pass),

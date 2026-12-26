@@ -1,5 +1,6 @@
 //! The active panel and its mode (docs/zendo/internals/active-panel-and-overlays.md).
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, draw, file_act, key, repo, typ};
 use std::fs;
 use std::path::Path;
@@ -45,7 +46,7 @@ async fn the_mode_belongs_to_its_panel() {
         "the tree handled the key"
     );
     assert_eq!(
-        (query::docs(&a).mode(), query::docs(&a).edit_text()),
+        (docs_mode(query::docs(&a)), query::docs(&a).edit_text()),
         (Mode::Write, text.clone()),
         "the editor did not"
     );
@@ -53,22 +54,26 @@ async fn the_mode_belongs_to_its_panel() {
     assert_eq!(
         (
             query::focus(&a),
-            query::docs(&a).mode(),
+            docs_mode(query::docs(&a)),
             query::docs(&a).edit_text()
         ),
         (Focus::Note, Mode::Write, text)
     );
     key(&mut a, KeyCode::Esc);
-    assert_eq!(query::docs(&a).mode(), Mode::Read, "done: the editor reads");
+    assert_eq!(
+        docs_mode(query::docs(&a)),
+        Mode::Read,
+        "done: the editor reads"
+    );
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     assert_eq!(
-        query::docs(&a).mode(),
+        docs_mode(query::docs(&a)),
         Mode::Write,
         "the float is an editor in write mode"
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(
-        (!query::docs(&a).float_open(), query::docs(&a).mode()),
+        (!query::docs(&a).float_open(), docs_mode(query::docs(&a))),
         (true, Mode::Read),
         "the note pane still reads"
     );
@@ -80,7 +85,7 @@ fn state(a: &Driver) -> String {
     format!(
         "{:?} {:?} {:?} {:?} {:?} {:?}",
         query::focus(a),
-        query::docs(a).mode(),
+        docs_mode(query::docs(a)),
         query::docs(a).edit_text(),
         query::docs(a).read_cursor(),
         query::docs(a).tree_view().sel,

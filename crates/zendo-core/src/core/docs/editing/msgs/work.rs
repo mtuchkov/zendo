@@ -95,8 +95,8 @@ impl Msg {
         Msg::Work(work::Msg::EndVisit)
     }
 
-    /// The visit follows the note on screen, `here`: the same note keeps its visit; another one ends
-    /// it, which tells what counted, and starts a new one (WORK-1).
+    /// The visit follows the note on screen, `here`: the same note keeps its visit; another one
+    /// ends it, which tells what counted, and starts a new one (WORK-1).
     pub(in crate::core::docs) fn work_follow(path: Option<PathBuf>) -> Msg {
         Msg::Work(work::Msg::Follow(path))
     }

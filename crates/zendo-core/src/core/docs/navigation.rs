@@ -20,10 +20,12 @@ mod library_feed;
 mod msg;
 mod msgs;
 mod picks;
-pub(in crate::core::docs) mod plain;
+mod plain;
 mod plain_library;
 mod tree_feed;
 pub(in crate::core::docs) use msg::{Cmd, Msg, Out};
+pub(in crate::core::docs) use plain::Plain;
+pub use plain::{FindPlain, LibraryPlain, TreePlain};
 
 /// The models of the navigation group.
 #[derive(Default)]
@@ -122,8 +124,8 @@ impl Navigation {
         self.library.view()
     }
 
-    /// A key or a paste in the field `field`: the query of the find panel, the filter of the tree or
-    /// the prompt of the library.
+    /// A key or a paste in the field `field`: the query of the find panel, the filter of the tree
+    /// or the prompt of the library.
     fn field(&mut self, field: FieldAt, msg: FieldMsg, at: At) -> Vec<Out> {
         match field {
             FieldAt::Find => self

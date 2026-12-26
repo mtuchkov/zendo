@@ -1,6 +1,7 @@
 //! Seam 5 of the flows between the subsystems: a question of the agent comes while the user types
 //! elsewhere. The question comes from the mock agent (`ask me`), the way of the program.
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, draw, key, repo, session_key, typ, until};
 use std::fs;
 use zendo::core::app::query;
@@ -60,7 +61,7 @@ async fn a_question_of_the_agent_leaves_the_keys_where_the_user_types() {
     key(&mut a, KeyCode::Esc);
     assert!(!query::overlays(&a).has(overlays::Overlay::Help));
     assert_eq!(
-        (query::focus(&a), query::docs(&a).mode()),
+        (query::focus(&a), docs_mode(query::docs(&a))),
         (Focus::Note, Mode::Write),
         "the esc closes the help only"
     );

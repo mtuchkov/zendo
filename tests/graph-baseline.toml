@@ -41,7 +41,7 @@ graph_cross_edges = 1189
 # a type that a model of the child holds, of a plain value that another method gives, or by any
 # other component counts (#254). A known limit: the graph does not expand a macro of the program
 # (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
-graph_core_cross_edges = 262
+graph_core_cross_edges = 250
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -93,7 +93,7 @@ graph_shared_models_and_decisions = 0
 
 # The components of src/core, but the root and `shared`, that the root (`core::app`, `core::ui` and
 # `core` itself) names by an edge of any kind (PILLAR-7). It only goes down.
-graph_root_fan_out = 24
+graph_root_fan_out = 22
 
 # The loose parts of the core part of each pillar, one key for each folder (PILLAR-7). The parts
 # are the nodes of the pillar, linked by each edge inside one component and by each delegation of a

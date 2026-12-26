@@ -1,5 +1,6 @@
 //! The messages of the core (docs/zendo/internals/messages.md).
 use crate::common;
+use crate::common::docs_mode;
 use crate::common::session_key;
 use zendo::core::agent;
 use zendo::core::app::query;
@@ -238,7 +239,7 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     );
     key(&mut app, KeyCode::Esc);
     assert_eq!(
-        query::docs(&app).mode(),
+        docs_mode(query::docs(&app)),
         Mode::Write,
         "esc waits for the paste"
     );
@@ -251,7 +252,7 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
         },
         app.now(),
     );
-    assert_eq!(query::docs(&app).mode(), Mode::Read);
+    assert_eq!(docs_mode(query::docs(&app)), Mode::Read);
     app.tick();
     assert!(
         fs::read_to_string(root.join(A)).unwrap().contains("PASTED"),

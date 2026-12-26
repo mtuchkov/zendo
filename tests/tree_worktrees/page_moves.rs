@@ -3,6 +3,7 @@
 //! on the line of the whole render.
 
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, draw, key, open_step, read_view_is, repo, typ};
 use std::ops::Range;
 use std::path::PathBuf;
@@ -401,7 +402,7 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
     draw(a, 120, 30);
     let scroll = query::docs(a).read_scroll();
     let lay = ui::layout(a, read_place::Pass::Front);
-    if query::docs(a).mode() == Mode::Write {
+    if docs_mode(query::docs(a)) == Mode::Write {
         let plan = ui::write_plan(
             a,
             read_place::Pass::Front,
@@ -454,7 +455,7 @@ fn up_is_continuous(a: &mut Driver, n: usize, when: &str) {
         key(a, KeyCode::Up);
         let (after, now) = text_on_screen(a);
         // Only write mode draws the row of the cursor as its source: read mode compares every row.
-        let writes = query::docs(a).mode() == Mode::Write;
+        let writes = docs_mode(query::docs(a)) == Mode::Write;
         let skip = if writes {
             (y, now)
         } else {
@@ -719,7 +720,7 @@ type Landed = (Vec<String>, usize, usize, Option<(usize, usize)>);
 
 fn landed(a: &mut Driver) -> Landed {
     let (rows, y) = text_on_screen(a);
-    let write = (query::docs(a).mode() == Mode::Write).then_some(query::docs(a).edit_cursor());
+    let write = (docs_mode(query::docs(a)) == Mode::Write).then_some(query::docs(a).edit_cursor());
     (rows, y, query::docs(a).read_cursor().1, write)
 }
 

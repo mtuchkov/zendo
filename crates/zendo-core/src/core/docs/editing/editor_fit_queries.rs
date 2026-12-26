@@ -1,7 +1,7 @@
-//! What the root asks of the docs group, which asks the editing group, for the fit of the screen (COMP-2, DOC-4, DOC-10, DOC-25,
-//! D22-1, D22-2, #290): plain answers about the documents of the editor, and the messages of the
-//! read view that the editor decides. The root makes the keys of the rows and sends the messages;
-//! the editor answers each from its own model.
+//! What the root asks of the docs group, which asks the editing group, for the fit of the screen
+//! (COMP-2, DOC-4, DOC-10, DOC-25, D22-1, D22-2, #290): plain answers about the documents of the
+//! editor, and the messages of the read view that the editor decides. The root makes the keys of
+//! the rows and sends the messages; the editor answers each from its own model.
 use super::editor::Pass;
 use super::{Editing, Msg};
 use std::path::Path;

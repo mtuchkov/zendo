@@ -130,7 +130,6 @@ impl Work {
     }
 
     /// The recaps that the model laid so far.
-    #[cfg(any(test, feature = "testing"))]
     pub fn recaps_laid(&self) -> usize {
         self.recaps_laid
     }

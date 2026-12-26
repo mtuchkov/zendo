@@ -273,7 +273,7 @@ fn a_page_down_reads_the_place_and_shows_loading_then_text() {
         );
         answer_all(&mut app, &text, reads);
         assert!(!loading(&mut app));
-        let top = app.docs.large_view().expect("the view").top();
+        let top = app.docs.large_place().expect("the view").0;
         assert!(shows(&mut app, top) && shows(&mut app, top + 25));
         return;
     }
@@ -365,10 +365,7 @@ fn the_wheel_moves_the_view() {
             .all(|cmd| !matches!(cmd, Cmd::Docs(docs::Cmd::Large(_)))),
         "the head holds the view"
     );
-    assert_eq!(
-        app.docs.large_view().map(|view| (view.top(), view.row())),
-        Some((5, 8))
-    );
+    assert_eq!(app.docs.large_place(), Some((5, 8)));
     assert!(shows(&mut app, 5) && !shows(&mut app, 4));
 }
 
@@ -424,7 +421,7 @@ fn a_view_of_long_lines_settles() {
                 answered.iter().all(|n| *n < 60),
                 "lines of {width} bytes: the asks of the opens and the keys {answered:?}"
             );
-            let view = app.docs.large_view().expect("the view").lines();
+            let view = app.docs.large_window().expect("the view");
             let rows = screen(&mut app);
             assert!(!loading(&mut app), "lines of {width} bytes: {rows:?}");
             assert!(
@@ -455,11 +452,7 @@ fn at(place: shared::Place) -> impl FnOnce(&mut App, &mut Commands, PathBuf) {
 
 /// The view of `app` has its top at `top` and its cursor at `row`, and the screen shows that line.
 fn shows_at(mut app: App, (top, row): (usize, usize), what: &str) {
-    assert_eq!(
-        app.docs.large_view().map(|view| (view.top(), view.row())),
-        Some((top, row)),
-        "{what}"
-    );
+    assert_eq!(app.docs.large_place(), Some((top, row)), "{what}");
     assert!(
         shows(&mut app, row) && !loading(&mut app),
         "{what}: {:?}",
@@ -520,7 +513,7 @@ fn a_line_past_the_end_of_a_large_document_says_so() {
     );
     let flash = app.status.view().said.unwrap_or_default();
     assert!(flash.contains("the file has no line 30001"), "{flash}");
-    let top = app.docs.large_view().expect("the view").top();
+    let top = app.docs.large_place().expect("the view").0;
     shows_at(app, (top, 19_999), "the last line");
 }
 
@@ -672,13 +665,9 @@ fn a_move_while_the_place_of_an_open_waits_drops_the_place() {
         later.extend(asks(&way(&mut app)));
         let writes = write_large::writes(&app);
         assert_eq!(writes, what.contains("write mode"), "{what}");
-        let put = app.docs.large_view().map(|view| (view.top(), view.row()));
+        let put = app.docs.large_place();
         answer_all(&mut app, &text, later);
-        assert_eq!(
-            app.docs.large_view().map(|view| (view.top(), view.row())),
-            put,
-            "{what}"
-        );
+        assert_eq!(app.docs.large_place(), put, "{what}");
     }
     let mut app = read_by(&text, files::open_file);
     run(&mut app, |app, cmds| {

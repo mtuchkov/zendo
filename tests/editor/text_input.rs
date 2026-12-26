@@ -1,6 +1,7 @@
 //! Text input: the rich editors (the note in write mode, the chat input) format and go on with
 //! lists and code blocks; every one-line field has the keys of a text box (TEXT-1 to TEXT-11).
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, ctrl, draw, key, repo, typ};
 use std::fs;
 use std::path::PathBuf;
@@ -37,7 +38,7 @@ fn writing(name: &str) -> (PathBuf, App) {
     draw(&mut a, 120, 30);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     a.editor(docs::Msg::editor_cursor(usize::MAX, usize::MAX));
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
@@ -427,6 +428,28 @@ fn slashes_open_the_date_selector_in_write_mode() {
     key(&mut a, KeyCode::Enter);
     typ(&mut a, " x");
     assert_eq!(line(&a), format!("due {} x", today()));
+    let _ = fs::remove_dir_all(&root);
+}
+
+// TEXT-15, TEXT-8, DOC-8: a new note has no file before its first save, and it is prose: `//`
+// puts the date of today, and a new line on a bullet item starts the next item.
+#[test]
+fn a_new_note_before_its_first_save_is_prose() {
+    let root = repo("text-new-note-prose", &files());
+    let mut a = app(&root);
+    a.editor(docs::Msg::editor_write_new());
+    a.focus_on(Focus::Note);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
+    assert_eq!(query::docs(&a).edit_path(), None, "no file before the save");
+    let line = |a: &App| query::docs(a).edit_lines()[query::docs(a).edit_cursor().0].clone();
+    typ(&mut a, "due //");
+    assert_eq!(line(&a), format!("due {}", today()), "the date of today");
+    key(&mut a, KeyCode::Enter);
+    key(&mut a, KeyCode::Enter);
+    typ(&mut a, "- a");
+    key(&mut a, KeyCode::Enter);
+    assert_eq!(line(&a), "- ", "the next item of the list");
+    assert_eq!(query::docs(&a).edit_path(), None, "still no file");
     let _ = fs::remove_dir_all(&root);
 }
 

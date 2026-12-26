@@ -1,11 +1,11 @@
-//! The messages of the find panel that the root and the runtime send, built here so that they name no
-//! message of a child of the group (COMP-5, step S6): each one calls the constructor of the
-//! navigation group, which builds the message of its child (COMP-2). Each one is written by
-//! hand: the graph of the app sees a function as an item, not one that a macro writes.
+//! The messages of the find panel that the root and the runtime send, built here so that they name
+//! no message of a child of the group (COMP-5, step S6): each one calls the constructor of the
+//! navigation group, which builds the message of its child (COMP-2). Each one is written by hand:
+//! the graph of the app sees a function as an item, not one that a macro writes.
 use crate::core::docs::Msg;
 use crate::core::docs::navigation;
-use crate::core::docs::navigation::find::FromCode;
 use crate::core::shared::agent_env::Sources;
+use crate::core::shared::find_io::FromCode;
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::lsp::client::Symbol;
 use std::path::PathBuf;

@@ -22,7 +22,7 @@ impl Writer {
 
     /// The mode of the active editor: write mode in the float, else the mode of the note pane
     /// (ACTIVE-2).
-    #[cfg(any(test, feature = "testing"))]
+    #[cfg(test)]
     pub fn mode(&self) -> Mode {
         self.seen(Pass::Front).mode()
     }
@@ -95,7 +95,6 @@ impl Writer {
 
     /// The live blocks that the documents of write mode rendered so far: a test counts the work of
     /// a key (DOC-7).
-    #[cfg(any(test, feature = "testing"))]
     pub fn live_renders(&self) -> usize {
         let float = self
             .float

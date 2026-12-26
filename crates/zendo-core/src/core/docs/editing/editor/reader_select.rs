@@ -30,7 +30,6 @@ impl Reader {
 
     /// The columns of the table of the selection, when it starts in a cell of a table with box
     /// borders (PANES-34).
-    #[cfg(any(test, feature = "testing"))]
     pub fn table_cols<T: Texts + ?Sized>(&self, text: &T) -> Option<Option<(usize, usize)>> {
         self.table(text).map(|t| t.cols)
     }

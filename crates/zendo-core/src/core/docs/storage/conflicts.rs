@@ -237,10 +237,9 @@ mod text;
 pub use text::{Lost, Row, rows};
 use text::{lost, name, no_text_failure, question};
 
-mod view;
-pub use view::window;
 mod explain;
 mod found;
+mod view;
 use explain::Explain;
 pub use explain::Light;
 

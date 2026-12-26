@@ -2,7 +2,7 @@
 use super::{Duration, Executor, Exit, Left, end, exit, last_words, leave, leaving, way_out};
 use crate::core::app::leaving_group;
 use crate::core::app::testing;
-use crate::core::app::{App, Cmd, Config, Mode, Msg, fit, overlays, query, step};
+use crate::core::app::{App, Cmd, Config, Msg, fit, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
 use crate::core::screen::status;
 use crate::core::shared::backup;
@@ -974,7 +974,7 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
         };
         step(&mut app, &executor, msg);
     }
-    assert_ne!(query::docs(&app).mode(), Mode::Write, "read mode");
+    assert!(!query::docs(&app).writing(), "read mode");
     assert_eq!(writes_of("fails-in-picker"), 1, "the write of `esc` failed");
     key(&mut app, &executor, KeyCode::Char('t'));
     assert!(query::look(&app).open(), "the theme picker is open");
@@ -1033,7 +1033,7 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
         step(&mut app, &executor, msg);
     }
     assert_eq!(writes_of("fails-in-read"), 1);
-    assert_ne!(query::docs(&app).mode(), Mode::Write, "read mode");
+    assert!(!query::docs(&app).writing(), "read mode");
     step(
         &mut app,
         &executor,

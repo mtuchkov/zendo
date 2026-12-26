@@ -151,7 +151,8 @@ impl Msg {
         Msg::Tree(tree::Msg::OwnMoves(path))
     }
 
-    /// The user chose the base `name` of the worktree changed view of the checkout `dir` (FILES-93).
+    /// The user chose the base `name` of the worktree changed view of the checkout `dir`
+    /// (FILES-93).
     pub(in crate::core::docs) fn tree_set_base(dir: PathBuf, name: String) -> Msg {
         Msg::Tree(tree::Msg::SetBase { dir, name })
     }

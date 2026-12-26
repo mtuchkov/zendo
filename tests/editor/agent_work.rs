@@ -2,6 +2,7 @@
 //! front matter after write mode (`work_meta`), while the user is back in write mode. The answer
 //! comes from the mock agent, the way of the program.
 use crate::common;
+use crate::common::docs_mode;
 use common::{draw, key, repo, typ, until};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -42,7 +43,7 @@ fn gated(name: &str) -> (PathBuf, PathBuf, App) {
 /// Write mode at the end of the text.
 fn write_at_end(a: &mut App) {
     key(a, KeyCode::Char('i'));
-    assert_eq!(query::docs(a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(a)), Mode::Write);
     a.editor(docs::Msg::editor_cursor(usize::MAX, usize::MAX));
 }
 
@@ -67,7 +68,7 @@ async fn the_title_of_the_agent_comes_while_the_user_writes_again() {
         text(a).contains("# Mock title of")
     })
     .await;
-    assert_eq!(query::docs(&a).mode(), Mode::Write, "write mode");
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode");
     let shown = text(&a);
     assert!(
         shown.starts_with("---\nstatus: draft\n") && shown.contains("\n# Mock title of 1 lines\n"),

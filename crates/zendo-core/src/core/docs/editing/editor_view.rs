@@ -1,7 +1,7 @@
-//! The view of the editor through the editing group and the docs group (COMP-1, COMP-5, VIEW-1, #290): the group draws
-//! read mode and write mode of the editor of a pass with the plain facts that the root lends, and relays the
-//! answers that the root needs from the window before the draw. The root names no type of the
-//! editor and reads no part of its model to draw it.
+//! The view of the editor through the editing group and the docs group (COMP-1, COMP-5, VIEW-1,
+//! #290): the group draws read mode and write mode of the editor of a pass with the plain facts
+//! that the root lends, and relays the answers that the root needs from the window before the draw.
+//! The root names no type of the editor and reads no part of its model to draw it.
 use super::Editing;
 use super::editor::Pass;
 use crate::core::shared::paint::{Mark, Styles};

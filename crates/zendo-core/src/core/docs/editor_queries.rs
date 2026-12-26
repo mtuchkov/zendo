@@ -197,6 +197,17 @@ impl Docs {
     }
 }
 
+/// What only the unit tests read of the editor in front (COMP-4): a plain answer of the editing
+/// group.
+#[cfg(test)]
+impl Docs {
+    /// The room in bytes that the editor in front still wants for the first save of a large
+    /// document; none once the room came (BUDGET-1).
+    pub(in crate::core::docs) fn spare_wanted(&self) -> Option<usize> {
+        self.editing.spare_wanted()
+    }
+}
+
 #[cfg(test)]
 #[path = "editor_queries_tests.rs"]
 mod tests;

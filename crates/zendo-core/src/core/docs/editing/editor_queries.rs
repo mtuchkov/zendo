@@ -1,7 +1,8 @@
-//! What the root asks of the docs group, which asks the editing group, about the editor in front, to decide: plain answers, so that
-//! the root reads no type of the editor and no reader of it (COMP-2, VIEW-1, #290). The editor
-//! answers each from its own model; the decisions are messages of the editor. Each answer that has a
-//! form for one pass is that form for the pass in front (`editor_pass_queries.rs`).
+//! What the root asks of the docs group, which asks the editing group, about the editor in front,
+//! to decide: plain answers, so that the root reads no type of the editor and no reader of it
+//! (COMP-2, VIEW-1, #290). The editor answers each from its own model; the decisions are messages
+//! of the editor. Each answer that has a form for one pass is that form for the pass in front
+//! (`editor_pass_queries.rs`).
 use super::Editing;
 use super::editor::Pass;
 use crate::core::shared::state::LastDoc;
@@ -214,5 +215,15 @@ impl Editing {
     /// `path`: what a change from outside meets (WRITE-18).
     pub(in crate::core::docs) fn unsaved_of(&self, path: &Path) -> Option<(String, String)> {
         self.writer.unsaved_of(path)
+    }
+}
+
+/// What only the unit tests of the docs group read of the editor in front (COMP-4).
+#[cfg(test)]
+impl Editing {
+    /// The room in bytes that the editor in front still wants for the first save of a large
+    /// document; none once the room came (BUDGET-1).
+    pub(in crate::core::docs) fn spare_wanted(&self) -> Option<usize> {
+        self.writer.editor().spare_wanted()
     }
 }

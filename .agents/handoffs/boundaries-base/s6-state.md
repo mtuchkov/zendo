@@ -148,7 +148,9 @@ On `boundaries/base` the squash of passes 12–13 sits on the documents squash. 
 Passes 1–7 are on `boundaries/base` as one squashed commit on `d9685477` (the user's decision of
 2026-12-25): one three-way merge of the chain (base `280f6ab7`, head `35847d5d`, 54 commits) onto
 the agent passes 1–11, checked only at its tip. The original commits stay in the clones and in
-the `wip/` branches. Each pass is stacked on the one before it.
+the `wip/` branches. Each pass is stacked on the one before it. The critic of the squash accepted
+it ([critic-s6-docs-squash.md](critics/critic-s6-docs-squash.md)); the squash was made again only
+for one word of its message, as `36bcd19a` (the same tree as `6fa8b766`).
 
 | Pass | Clone branch | Clone | Range (commits) | Head | Saved as | Critic report |
 |---|---|---|---|---|---|---|
@@ -158,23 +160,57 @@ the `wip/` branches. Each pass is stacked on the one before it.
 | 4 | `s6-docs4` | `docs4` | `1fef107a..d4e8cac6` (7) | `d4e8cac6` | `wip/s6-docs4` | [critic-s6-docs4.md](critics/critic-s6-docs4.md), accepted |
 | 5 | `s6-docs5` | `docs5` | `d4e8cac6..14b11806` (6) | `14b11806` | `wip/s6-docs5` | [critic-s6-docs5.md](critics/critic-s6-docs5.md), accepted |
 | 6 | `s6-docs6` | `docs6` | `14b11806..18eb7cb4` (7) | `18eb7cb4` | `wip/s6-docs6` | [critic-s6-docs6.md](critics/critic-s6-docs6.md), accepted |
-| 7 | `s6-docs7` | `docs7` | `18eb7cb4..35847d5d` (12) | `35847d5d` | `wip/s6-docs7` | none in the clone at the squash |
+| 7 | `s6-docs7` | `docs7` | `18eb7cb4..35847d5d` (12) | `35847d5d` | `wip/s6-docs7` | [critic-s6-docs7.md](critics/critic-s6-docs7.md), accepted |
+| 8 | `s6-docs8` | `docs8` | `36bcd19a..aecc1967` (10) | `aecc1967` | not pushed | [critic-s6-docs8.md](critics/critic-s6-docs8.md), accepted |
+| 9 | `s6-docs8` | `docs8` | `aecc1967..` (3, the last is this record) | this record | not pushed | under review |
 
-State after pass 7:
+State after pass 7, as the squash recorded it: 17 names in `docs/mod.rs`; the non-test code of
+the docs group names nothing below the groups but `TreeView`, `conflicts_window` and `LogsMsg`.
+That held for editing only: the docs group also named `navigation::find::FromCode`, the `plain`
+modules of two groups, `navigation::{find, library}` and `storage::logs` (critic of pass 7, I2;
+critic of the squash, F1).
 
-- 17 names in `docs/mod.rs`: 16 `pub use`, plus `Docs`; none under `cfg(test)`.
-- Three of three groups are landed: navigation, editing and storage. The non-test code of the
-  docs group names nothing below the groups, but `docs/mod.rs` still re-exports `TreeView`,
-  `conflicts_window` and `LogsMsg` from inside them.
+State after pass 8:
+
+- 15 names in `docs/mod.rs`: 14 `pub use`, plus `Docs`; none under `cfg(test)`. Gone:
+  `TreeView` (the view of the tree is base data, `tree_view::TreeView`) and `conflicts_window`
+  (`backup::window` in base).
+- The non-test code of the docs group names below the groups only `storage::logs` (for
+  `LogsMsg`) and `navigation::{find, library}` (the types of `library_view` and `find_view`).
+  Each group gives its plain messages as its own faces.
+- No test outside the editing group reads a model of its children; the accessors `writer`,
+  `work`, `large`, `large_shown` of `Editing` and `writer`, `work`, `large`, `large_view` of
+  `Docs` are gone.
+- The `testing` feature builds 20 places of the pillar (8 before pass 1, 25 at the squash); 7
+  after pass 9.
 - Left:
   - `LogsMsg`: a constructor would name `Loglets` in the messages of the docs and the storage
-    groups (+2 `graph_cross_edges`);
-  - `Geometry`: its column counts the rows that a split moves for the tests of the editor; in
-    base that count is a model cell or a cross edge to the counts;
-  - the `cfg(test)` accessors of `Editing` (`writer`, `work`, `large`, `large_shown`), which
-    moved down one level from `Docs`.
+    groups (+2 `graph_cross_edges`, a trade for the user);
+  - `Geometry`: its move puts the thread-local split counter of its tests in base (a model cell)
+    or adds an edge to the counts;
+  - `library::View` and `find::View`: they borrow the models and hold core types (`FilePrompt`,
+    `FindMode`), so they are no base data yet;
+  - 22 facts of the editor in front, `recaps_laid` and `with_large_margin` under `testing`: the
+    flow tests of the root and of the runtime read them, and no message, out or fact of the
+    program gives them. A plain fact raises `graph_cross_edges` only where it names `Kept` or
+    `Geometry` (critic of pass 8, D1).
 
-Baselines of the squash, against `d9685477`; no number rose:
+State after pass 9:
+
+- 18 facts of the editor in front and `recaps_laid` are plain pillar facts; the gates of the leaf
+  methods under them are gone.
+- The `testing` feature builds 7 places of the pillar: `with_large_margin` (4) and the modules
+  of `read_rows`, `document_rows`, `document_kept` and `written_kept_in` (3).
+- The core test of the group's routing of the room asserts again that the editor took it
+  (`cfg(test)` fact `spare_wanted`).
+- Left, a trade for the user: the four facts that name `Kept` or `Geometry` stay under
+  `testing`. As plain facts they add `Docs -> Kept`, `Docs -> Geometry`, `Editing -> Kept` and
+  `Editing -> Geometry` (+2 `graph_cross_edges`, +2 `graph_core_cross_edges`); plain answers in
+  their place change more than the paths of the flow tests, which read the blocks and the rows
+  whole.
+
+Baselines of the squash, against `d9685477`; no number rose (pass 8, against `36bcd19a`:
+`graph_core_cross_edges` 293 -> 281, `graph_root_fan_out` 28 -> 26):
 
 | Number | `d9685477` | Squash |
 |---|---|---|

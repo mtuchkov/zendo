@@ -161,7 +161,7 @@ fn the_group_opens_a_link_only_where_the_user_asked_it() {
 }
 
 fn work_moves(d: &Docs) -> u64 {
-    d.work().base_moves()
+    d.base_moves()
 }
 
 /// The user takes the branch `branch` as the base of the checkout `dir` in the base window: two

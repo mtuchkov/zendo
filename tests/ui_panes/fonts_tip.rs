@@ -1,6 +1,7 @@
 //! The font list of the theme picker (docs/zendo/fonts-tip.md): the list, the font that it sets by
 //! the recipe of the terminal, and the tip without a recipe.
 use crate::common;
+use crate::common::docs_mode;
 use common::{draw, key, repo};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -224,6 +225,6 @@ fn zendo_works_without_the_fonts() {
         "{s}"
     );
     key(&mut a, KeyCode::Enter);
-    assert_eq!(query::docs(&a).mode(), Mode::Read);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Read);
     let _ = fs::remove_dir_all(&root);
 }
