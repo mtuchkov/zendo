@@ -137,3 +137,18 @@ fn the_window_is_the_screen_with_a_screen_above_and_the_margin() {
     let d = group();
     assert_eq!(d.window_in(Pass::Front, 8, 2), 0..10);
 }
+
+// DOC-1, DOC-9: at the answer of an open the note pane holds the open document, but not in write
+// mode.
+#[test]
+fn an_open_holds_the_document_unless_write_mode_is_on() {
+    let mut d = with_note("# A\nbody\n");
+    d.update(Msg::editor_mode(Mode::Write), times::now());
+    assert!(d.writing(), "write mode");
+    assert!(fit(&mut d, Fit::HoldRead).is_empty());
+    assert_eq!(d.held_version(), None, "write mode holds nothing");
+    let mut d = with_note("# A\nbody\n");
+    fit(&mut d, Fit::HoldRead);
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    assert_eq!(d.held_version().map(|(p, _)| p), Some(path.as_path()));
+}

@@ -103,9 +103,7 @@ pub(in crate::core) fn shown(app: &mut App, cmds: &mut Commands, write: bool) {
     // top of the view and with no render of a window: the screen at the place of the open is the
     // one that the open rendered, and the loop of the UI renders no block (DOC-9).
     files_apply::docs_msg(app, cmds, docs::Msg::read_to_top());
-    if !app.docs.writing() {
-        fit::hold_document(app, cmds);
-    }
+    fit::hold_read(app, cmds);
     fit::read_model(app, cmds);
     after_open(app, cmds);
     if write {

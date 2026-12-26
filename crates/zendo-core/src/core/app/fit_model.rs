@@ -233,6 +233,12 @@ pub(in crate::core) fn hold_document(app: &mut App, cmds: &mut Commands) {
     fit_msg(app, cmds, docs::Fit::Hold);
 }
 
+/// The answer of an open came: the note pane holds the open document unless write mode is on; the
+/// docs group decides it (DOC-1, DOC-9).
+pub(in crate::core) fn hold_read(app: &mut App, cmds: &mut Commands) {
+    fit_msg(app, cmds, docs::Fit::HoldRead);
+}
+
 /// The size of a note past which it shows as plain rows: the budget of the windows of a document,
 /// where it stays whole while it is open (A6W-121).
 fn plain_past(app: &App) -> u64 {

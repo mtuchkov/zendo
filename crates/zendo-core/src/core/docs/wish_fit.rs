@@ -17,6 +17,9 @@ pub enum Fit {
     /// The note pane holds the open document of the library, not the version that the user peeks
     /// at, when it holds another one (DOC-1, FILES-45).
     Hold,
+    /// The answer of an open came: the note pane holds the open document as `Hold` does, unless
+    /// write mode is on (DOC-1, DOC-9).
+    HoldRead,
     /// Read mode: the rows `rows` of the document that shows, under the key `key` with the head
     /// rows `head`, for a column of `width`; `stamp` is the stamp of its text. A text that the
     /// rows have, or that the note pane holds, is not copied (D22-3, BUDGET-1).
@@ -60,6 +63,8 @@ impl Docs {
     pub(super) fn fit(&mut self, fit: Fit, at: At) -> Vec<Out> {
         match fit {
             Fit::Hold => self.hold_document(at),
+            Fit::HoldRead if self.writing() => Vec::new(),
+            Fit::HoldRead => self.hold_document(at),
             Fit::Read {
                 key,
                 head,

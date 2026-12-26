@@ -99,7 +99,7 @@ mod model;
 #[path = "fit_place.rs"]
 mod place;
 pub(in crate::core) use chat::{fit_shown, pane_height};
-pub(in crate::core) use model::hold_document;
+pub(in crate::core) use model::{hold_document, hold_read};
 use place::{keep_read_places, keep_text_place, read_places};
 
 /// Before a move of the cursor by `by` rows, the rows that it reaches are current, with half of the
