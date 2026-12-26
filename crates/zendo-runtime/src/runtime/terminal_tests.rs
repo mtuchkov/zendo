@@ -1227,9 +1227,9 @@ fn only_the_loop_writes_to_the_terminal() {
     // of the frames, which takes stdout from the loop (FRAME-1), or a terminal of its own whose
     // writes the way back stops (FAIL-8).
     let loop_files = [
-        "runtime/platform/event_loop.rs",
-        "runtime/platform/terminal_modes.rs",
-        "runtime/platform/tty.rs",
+        "runtime/platform/event_loop/mod.rs",
+        "runtime/platform/event_loop/terminal_modes.rs",
+        "runtime/platform/event_loop/tty.rs",
     ];
     let away = |path: &&PathBuf| {
         !loop_files.iter().any(|file| path.ends_with(file))

@@ -313,7 +313,7 @@ digraph app_top {
   "runtime" -> "core/pointer" [label="6"];
   "runtime" -> "core/rekey" [label="8"];
   "runtime" -> "core/root" [label="76"];
-  "runtime" -> "core/shared" [label="231"];
+  "runtime" -> "core/shared" [label="230"];
   "runtime" -> "core/status" [label="1"];
   "runtime" -> "core/syntax_ask" [label="4"];
   "runtime" -> "core/tips" [label="4"];

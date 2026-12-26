@@ -1,5 +1,5 @@
 use super::{Heard, drops, heard_of};
-use crate::runtime::platform::given_paths::Given;
+use crate::runtime::platform::files::given_paths::Given;
 use notify::event::{CreateKind, MetadataKind, ModifyKind, RemoveKind, RenameMode};
 use notify::{Event, EventKind};
 use std::fs;

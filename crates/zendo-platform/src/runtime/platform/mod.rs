@@ -1,24 +1,13 @@
-//! The platform of the runtime, which belongs to no pillar (ADR 0045): the event loop, the executor
-//! and the file layer. The handler of each pillar does its commands over it; the binding at the
-//! runtime root gives it the app (PILLAR-12).
-pub mod abort;
-pub mod budget;
-pub mod clipboard;
-pub mod clock;
-pub mod digest;
+//! The platform of the runtime, which belongs to no pillar (ADR 0045, PILLAR-18), in four groups:
+//! the event loop with its frames and its exit (`event_loop`), all that comes into the queue of
+//! the loop (`inbound`), all that leaves the core (`outbound`), and the shared mechanisms of the
+//! files (`files`). The handler of each pillar does its commands over it; the binding at the
+//! runtime root gives it the app (PILLAR-12). Each module keeps its path by name.
 pub mod event_loop;
-pub mod executor;
-pub mod exit;
-pub(super) mod folder_watch;
-pub mod frames;
-pub mod gate;
-pub(super) mod given_paths;
-pub(super) mod lane;
-pub mod outlet;
+pub mod files;
+pub mod inbound;
+pub mod outbound;
 pub mod program;
-pub mod route;
-pub mod sources;
-pub mod syntax_load;
 #[cfg(test)]
 mod test_program;
 #[cfg(test)]
@@ -27,13 +16,13 @@ mod test_route;
 mod test_sources;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
-pub mod tree_walk;
-pub mod tree_watch;
-#[cfg(any(test, feature = "testing"))]
-pub mod tree_watch_hooks;
-pub(crate) mod tree_watcher;
-pub(super) mod tree_watching;
-pub mod tty;
-pub mod writer;
 
-pub use executor::{EXIT_LIMIT, Executor};
+pub use event_loop::{budget, clock, digest, exit, frames, tty};
+pub(in crate::runtime) use files::folder_watch;
+#[cfg(any(test, feature = "testing"))]
+pub use files::tree_watch_hooks;
+pub(crate) use files::tree_watcher;
+pub use files::{syntax_load, tree_walk, tree_watch};
+pub use inbound::{outlet, sources, writer};
+pub use outbound::{EXIT_LIMIT, Executor};
+pub use outbound::{abort, clipboard, executor, gate, route};

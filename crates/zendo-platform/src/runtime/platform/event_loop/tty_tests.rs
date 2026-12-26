@@ -1,5 +1,5 @@
 //! The terminal of the writer of the frames on a pipe that nobody reads.
-use super::super::event_loop::Restore;
+use super::super::Restore;
 use super::{Arc, Duration, File, Given, Instant, Tty};
 use rustix::fs;
 use rustix::fs::OFlags;

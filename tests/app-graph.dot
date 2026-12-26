@@ -3441,49 +3441,45 @@ digraph app {
     label="runtime::perform::keys";
     "runtime::perform::keys::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_runtime::platform::abort" {
-    label="runtime::platform::abort";
-    "runtime::platform::abort::Aborts" [label="Aborts"];
-    "runtime::platform::abort::Handle" [label="Handle"];
-    "runtime::platform::abort::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::platform::budget" {
-    label="runtime::platform::budget";
-    "runtime::platform::budget::fn" [label="fn", shape=note];
-    "runtime::platform::budget::Calls" [label="Calls"];
-    "runtime::platform::budget::Budget" [label="Budget"];
-    "runtime::platform::budget::Edge" [label="Edge"];
-  }
-  subgraph "cluster_runtime::platform::clipboard" {
-    label="runtime::platform::clipboard";
-    "runtime::platform::clipboard::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::platform::clock" {
-    label="runtime::platform::clock";
-    "runtime::platform::clock::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::platform::digest" {
-    label="runtime::platform::digest";
-    "runtime::platform::digest::fn" [label="fn", shape=note];
-    "runtime::platform::digest::Digest" [label="Digest"];
-    "runtime::platform::digest::Minutes" [label="Minutes"];
-  }
   subgraph "cluster_runtime::platform::event_loop" {
     label="runtime::platform::event_loop";
     "runtime::platform::event_loop::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::platform::event_loop::budget" {
+    label="runtime::platform::event_loop::budget";
+    "runtime::platform::event_loop::budget::fn" [label="fn", shape=note];
+    "runtime::platform::event_loop::budget::Calls" [label="Calls"];
+    "runtime::platform::event_loop::budget::Budget" [label="Budget"];
+    "runtime::platform::event_loop::budget::Edge" [label="Edge"];
   }
   subgraph "cluster_runtime::platform::event_loop::caret" {
     label="runtime::platform::event_loop::caret";
     "runtime::platform::event_loop::caret::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_runtime::platform::event_loop::clock" {
+    label="runtime::platform::event_loop::clock";
+    "runtime::platform::event_loop::clock::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_runtime::platform::event_loop::crash" {
     label="runtime::platform::event_loop::crash";
     "runtime::platform::event_loop::crash::Crash" [label="Crash"];
+  }
+  subgraph "cluster_runtime::platform::event_loop::digest" {
+    label="runtime::platform::event_loop::digest";
+    "runtime::platform::event_loop::digest::fn" [label="fn", shape=note];
+    "runtime::platform::event_loop::digest::Digest" [label="Digest"];
+    "runtime::platform::event_loop::digest::Minutes" [label="Minutes"];
   }
   subgraph "cluster_runtime::platform::event_loop::effects" {
     label="runtime::platform::event_loop::effects";
     "runtime::platform::event_loop::effects::Effect" [label="Effect"];
     "runtime::platform::event_loop::effects::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::platform::event_loop::exit" {
+    label="runtime::platform::event_loop::exit";
+    "runtime::platform::event_loop::exit::Left" [label="Left"];
+    "runtime::platform::event_loop::exit::Exit" [label="Exit"];
+    "runtime::platform::event_loop::exit::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::platform::event_loop::frame" {
     label="runtime::platform::event_loop::frame";
@@ -3492,6 +3488,17 @@ digraph app {
     "runtime::platform::event_loop::frame::fn" [label="fn", shape=note];
     "runtime::platform::event_loop::frame::Writes" [label="Writes"];
     "runtime::platform::event_loop::frame::Shown" [label="Shown"];
+  }
+  subgraph "cluster_runtime::platform::event_loop::frames" {
+    label="runtime::platform::event_loop::frames";
+    "runtime::platform::event_loop::frames::Frame" [label="Frame"];
+    "runtime::platform::event_loop::frames::Written" [label="Written"];
+    "runtime::platform::event_loop::frames::Waits" [label="Waits"];
+    "runtime::platform::event_loop::frames::Slot" [label="Slot"];
+    "runtime::platform::event_loop::frames::Writer" [label="Writer"];
+    "runtime::platform::event_loop::frames::Bytes" [label="Bytes"];
+    "runtime::platform::event_loop::frames::fn" [label="fn", shape=note];
+    "runtime::platform::event_loop::frames::Drew" [label="Drew"];
   }
   subgraph "cluster_runtime::platform::event_loop::input" {
     label="runtime::platform::event_loop::input";
@@ -3507,137 +3514,130 @@ digraph app {
     "runtime::platform::event_loop::panic::fn" [label="fn", shape=note];
     "runtime::platform::event_loop::panic::Restore" [label="Restore"];
   }
-  subgraph "cluster_runtime::platform::executor" {
-    label="runtime::platform::executor";
-    "runtime::platform::executor::fn" [label="fn", shape=note];
-    "runtime::platform::executor::Executor" [label="Executor"];
+  subgraph "cluster_runtime::platform::event_loop::tty" {
+    label="runtime::platform::event_loop::tty";
+    "runtime::platform::event_loop::tty::Shared" [label="Shared"];
+    "runtime::platform::event_loop::tty::Hold" [label="Hold"];
+    "runtime::platform::event_loop::tty::Tty" [label="Tty"];
+    "runtime::platform::event_loop::tty::fn" [label="fn", shape=note];
+    "runtime::platform::event_loop::tty::Out" [label="Out"];
   }
-  subgraph "cluster_runtime::platform::executor::stop" {
-    label="runtime::platform::executor::stop";
-    "runtime::platform::executor::stop::fn" [label="fn", shape=note];
+  subgraph "cluster_runtime::platform::files::folder_watch" {
+    label="runtime::platform::files::folder_watch";
+    "runtime::platform::files::folder_watch::fn" [label="fn", shape=note];
+    "runtime::platform::files::folder_watch::Told" [label="Told"];
+    "runtime::platform::files::folder_watch::FolderWatch" [label="FolderWatch"];
+    "runtime::platform::files::folder_watch::Ended" [label="Ended"];
+    "runtime::platform::files::folder_watch::Heard" [label="Heard"];
+    "runtime::platform::files::folder_watch::Wake" [label="Wake"];
   }
-  subgraph "cluster_runtime::platform::exit" {
-    label="runtime::platform::exit";
-    "runtime::platform::exit::Left" [label="Left"];
-    "runtime::platform::exit::Exit" [label="Exit"];
-    "runtime::platform::exit::fn" [label="fn", shape=note];
+  subgraph "cluster_runtime::platform::files::given_paths" {
+    label="runtime::platform::files::given_paths";
+    "runtime::platform::files::given_paths::Root" [label="Root"];
+    "runtime::platform::files::given_paths::Given" [label="Given"];
   }
-  subgraph "cluster_runtime::platform::folder_watch" {
-    label="runtime::platform::folder_watch";
-    "runtime::platform::folder_watch::fn" [label="fn", shape=note];
-    "runtime::platform::folder_watch::Told" [label="Told"];
-    "runtime::platform::folder_watch::FolderWatch" [label="FolderWatch"];
-    "runtime::platform::folder_watch::Ended" [label="Ended"];
-    "runtime::platform::folder_watch::Heard" [label="Heard"];
-    "runtime::platform::folder_watch::Wake" [label="Wake"];
+  subgraph "cluster_runtime::platform::files::syntax_load" {
+    label="runtime::platform::files::syntax_load";
+    "runtime::platform::files::syntax_load::fn" [label="fn", shape=note];
+    "runtime::platform::files::syntax_load::Loader" [label="Loader"];
   }
-  subgraph "cluster_runtime::platform::frames" {
-    label="runtime::platform::frames";
-    "runtime::platform::frames::Frame" [label="Frame"];
-    "runtime::platform::frames::Written" [label="Written"];
-    "runtime::platform::frames::Waits" [label="Waits"];
-    "runtime::platform::frames::Slot" [label="Slot"];
-    "runtime::platform::frames::Writer" [label="Writer"];
-    "runtime::platform::frames::Bytes" [label="Bytes"];
-    "runtime::platform::frames::fn" [label="fn", shape=note];
-    "runtime::platform::frames::Drew" [label="Drew"];
+  subgraph "cluster_runtime::platform::files::tree_walk" {
+    label="runtime::platform::files::tree_walk";
+    "runtime::platform::files::tree_walk::Keep" [label="Keep"];
+    "runtime::platform::files::tree_walk::Walk" [label="Walk"];
+    "runtime::platform::files::tree_walk::Walked" [label="Walked"];
+    "runtime::platform::files::tree_walk::Id" [label="Id"];
+    "runtime::platform::files::tree_walk::Part" [label="Part"];
+    "runtime::platform::files::tree_walk::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_runtime::platform::gate" {
-    label="runtime::platform::gate";
-    "runtime::platform::gate::Let" [label="Let"];
-    "runtime::platform::gate::Gate" [label="Gate"];
+  subgraph "cluster_runtime::platform::files::tree_watch" {
+    label="runtime::platform::files::tree_watch";
+    "runtime::platform::files::tree_watch::fn" [label="fn", shape=note];
+    "runtime::platform::files::tree_watch::Sinks" [label="Sinks"];
+    "runtime::platform::files::tree_watch::Known" [label="Known"];
   }
-  subgraph "cluster_runtime::platform::given_paths" {
-    label="runtime::platform::given_paths";
-    "runtime::platform::given_paths::Root" [label="Root"];
-    "runtime::platform::given_paths::Given" [label="Given"];
+  subgraph "cluster_runtime::platform::files::tree_watcher" {
+    label="runtime::platform::files::tree_watcher";
+    "runtime::platform::files::tree_watcher::Heard" [label="Heard"];
+    "runtime::platform::files::tree_watcher::Refused" [label="Refused"];
+    "runtime::platform::files::tree_watcher::Watcher" [label="Watcher"];
+    "runtime::platform::files::tree_watcher::Backend" [label="Backend"];
+    "runtime::platform::files::tree_watcher::fn" [label="fn", shape=note];
+    "runtime::platform::files::tree_watcher::Notify" [label="Notify"];
   }
-  subgraph "cluster_runtime::platform::lane" {
-    label="runtime::platform::lane";
-    "runtime::platform::lane::fn" [label="fn", shape=note];
-    "runtime::platform::lane::State" [label="State"];
-    "runtime::platform::lane::Shared" [label="Shared"];
-    "runtime::platform::lane::Lane" [label="Lane"];
+  subgraph "cluster_runtime::platform::files::tree_watching" {
+    label="runtime::platform::files::tree_watching";
+    "runtime::platform::files::tree_watching::fn" [label="fn", shape=note];
+    "runtime::platform::files::tree_watching::Told" [label="Told"];
+    "runtime::platform::files::tree_watching::Woke" [label="Woke"];
+    "runtime::platform::files::tree_watching::Watching" [label="Watching"];
   }
-  subgraph "cluster_runtime::platform::outlet" {
-    label="runtime::platform::outlet";
-    "runtime::platform::outlet::Outlet" [label="Outlet"];
+  subgraph "cluster_runtime::platform::inbound::outlet" {
+    label="runtime::platform::inbound::outlet";
+    "runtime::platform::inbound::outlet::Outlet" [label="Outlet"];
+  }
+  subgraph "cluster_runtime::platform::inbound::sources" {
+    label="runtime::platform::inbound::sources";
+    "runtime::platform::inbound::sources::fn" [label="fn", shape=note];
+    "runtime::platform::inbound::sources::Ptys" [label="Ptys"];
+    "runtime::platform::inbound::sources::Own" [label="Own"];
+    "runtime::platform::inbound::sources::PtySubs" [label="PtySubs"];
+    "runtime::platform::inbound::sources::Knows" [label="Knows"];
+    "runtime::platform::inbound::sources::Sinks" [label="Sinks"];
+    "runtime::platform::inbound::sources::Start" [label="Start"];
+    "runtime::platform::inbound::sources::Asked" [label="Asked"];
+    "runtime::platform::inbound::sources::Sources" [label="Sources"];
+  }
+  subgraph "cluster_runtime::platform::inbound::writer" {
+    label="runtime::platform::inbound::writer";
+    "runtime::platform::inbound::writer::Keys" [label="Keys"];
+    "runtime::platform::inbound::writer::Told" [label="Told"];
+    "runtime::platform::inbound::writer::Queue" [label="Queue"];
+    "runtime::platform::inbound::writer::fn" [label="fn", shape=note];
+    "runtime::platform::inbound::writer::Shared" [label="Shared"];
+    "runtime::platform::inbound::writer::Writer" [label="Writer"];
+  }
+  subgraph "cluster_runtime::platform::outbound::abort" {
+    label="runtime::platform::outbound::abort";
+    "runtime::platform::outbound::abort::Aborts" [label="Aborts"];
+    "runtime::platform::outbound::abort::Handle" [label="Handle"];
+    "runtime::platform::outbound::abort::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::platform::outbound::clipboard" {
+    label="runtime::platform::outbound::clipboard";
+    "runtime::platform::outbound::clipboard::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::platform::outbound::executor" {
+    label="runtime::platform::outbound::executor";
+    "runtime::platform::outbound::executor::fn" [label="fn", shape=note];
+    "runtime::platform::outbound::executor::Executor" [label="Executor"];
+  }
+  subgraph "cluster_runtime::platform::outbound::executor::stop" {
+    label="runtime::platform::outbound::executor::stop";
+    "runtime::platform::outbound::executor::stop::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::platform::outbound::gate" {
+    label="runtime::platform::outbound::gate";
+    "runtime::platform::outbound::gate::Let" [label="Let"];
+    "runtime::platform::outbound::gate::Gate" [label="Gate"];
+  }
+  subgraph "cluster_runtime::platform::outbound::lane" {
+    label="runtime::platform::outbound::lane";
+    "runtime::platform::outbound::lane::fn" [label="fn", shape=note];
+    "runtime::platform::outbound::lane::State" [label="State"];
+    "runtime::platform::outbound::lane::Shared" [label="Shared"];
+    "runtime::platform::outbound::lane::Lane" [label="Lane"];
+  }
+  subgraph "cluster_runtime::platform::outbound::route" {
+    label="runtime::platform::outbound::route";
+    "runtime::platform::outbound::route::Route" [label="Route"];
+    "runtime::platform::outbound::route::Serve" [label="Serve"];
   }
   subgraph "cluster_runtime::platform::program" {
     label="runtime::platform::program";
     "runtime::platform::program::Told" [label="Told"];
     "runtime::platform::program::Cursor" [label="Cursor"];
     "runtime::platform::program::Program" [label="Program"];
-  }
-  subgraph "cluster_runtime::platform::route" {
-    label="runtime::platform::route";
-    "runtime::platform::route::Route" [label="Route"];
-    "runtime::platform::route::Serve" [label="Serve"];
-  }
-  subgraph "cluster_runtime::platform::sources" {
-    label="runtime::platform::sources";
-    "runtime::platform::sources::fn" [label="fn", shape=note];
-    "runtime::platform::sources::Ptys" [label="Ptys"];
-    "runtime::platform::sources::Own" [label="Own"];
-    "runtime::platform::sources::PtySubs" [label="PtySubs"];
-    "runtime::platform::sources::Knows" [label="Knows"];
-    "runtime::platform::sources::Sinks" [label="Sinks"];
-    "runtime::platform::sources::Start" [label="Start"];
-    "runtime::platform::sources::Asked" [label="Asked"];
-    "runtime::platform::sources::Sources" [label="Sources"];
-  }
-  subgraph "cluster_runtime::platform::syntax_load" {
-    label="runtime::platform::syntax_load";
-    "runtime::platform::syntax_load::fn" [label="fn", shape=note];
-    "runtime::platform::syntax_load::Loader" [label="Loader"];
-  }
-  subgraph "cluster_runtime::platform::tree_walk" {
-    label="runtime::platform::tree_walk";
-    "runtime::platform::tree_walk::Keep" [label="Keep"];
-    "runtime::platform::tree_walk::Walk" [label="Walk"];
-    "runtime::platform::tree_walk::Walked" [label="Walked"];
-    "runtime::platform::tree_walk::Id" [label="Id"];
-    "runtime::platform::tree_walk::Part" [label="Part"];
-    "runtime::platform::tree_walk::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::platform::tree_watch" {
-    label="runtime::platform::tree_watch";
-    "runtime::platform::tree_watch::fn" [label="fn", shape=note];
-    "runtime::platform::tree_watch::Sinks" [label="Sinks"];
-    "runtime::platform::tree_watch::Known" [label="Known"];
-  }
-  subgraph "cluster_runtime::platform::tree_watcher" {
-    label="runtime::platform::tree_watcher";
-    "runtime::platform::tree_watcher::Heard" [label="Heard"];
-    "runtime::platform::tree_watcher::Refused" [label="Refused"];
-    "runtime::platform::tree_watcher::Watcher" [label="Watcher"];
-    "runtime::platform::tree_watcher::Backend" [label="Backend"];
-    "runtime::platform::tree_watcher::fn" [label="fn", shape=note];
-    "runtime::platform::tree_watcher::Notify" [label="Notify"];
-  }
-  subgraph "cluster_runtime::platform::tree_watching" {
-    label="runtime::platform::tree_watching";
-    "runtime::platform::tree_watching::fn" [label="fn", shape=note];
-    "runtime::platform::tree_watching::Told" [label="Told"];
-    "runtime::platform::tree_watching::Woke" [label="Woke"];
-    "runtime::platform::tree_watching::Watching" [label="Watching"];
-  }
-  subgraph "cluster_runtime::platform::tty" {
-    label="runtime::platform::tty";
-    "runtime::platform::tty::Shared" [label="Shared"];
-    "runtime::platform::tty::Hold" [label="Hold"];
-    "runtime::platform::tty::Tty" [label="Tty"];
-    "runtime::platform::tty::fn" [label="fn", shape=note];
-    "runtime::platform::tty::Out" [label="Out"];
-  }
-  subgraph "cluster_runtime::platform::writer" {
-    label="runtime::platform::writer";
-    "runtime::platform::writer::Keys" [label="Keys"];
-    "runtime::platform::writer::Told" [label="Told"];
-    "runtime::platform::writer::Queue" [label="Queue"];
-    "runtime::platform::writer::fn" [label="fn", shape=note];
-    "runtime::platform::writer::Shared" [label="Shared"];
-    "runtime::platform::writer::Writer" [label="Writer"];
   }
   subgraph "cluster_runtime::route" {
     label="runtime::route";
@@ -5388,10 +5388,10 @@ digraph app {
   "bin::zendo-mock-lsp::script::Script" -> "bin::zendo-mock-lsp::script::Step" [label="has"];
   "bin::zendo-mock-lsp::script::Script" -> "bin::zendo-mock-lsp::script::FileTokens" [label="has"];
   "bin::zendo-mock-lsp::script::Script" -> "bin::zendo-mock-lsp::script::fn" [label="uses"];
-  "bin::zendo-mock-panic::main::fn" -> "runtime::platform::frames::Writer" [label="uses"];
+  "bin::zendo-mock-panic::main::fn" -> "runtime::platform::event_loop::frames::Writer" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "runtime::platform::event_loop::modes::fn" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "runtime::platform::event_loop::panic::Restore" [label="uses"];
-  "bin::zendo-mock-panic::main::fn" -> "runtime::platform::tty::fn" [label="uses"];
+  "bin::zendo-mock-panic::main::fn" -> "runtime::platform::event_loop::tty::fn" [label="uses"];
   "board::beats::Beat" -> "core::shared::board::session_info::SessionInfo" [label="has"];
   "board::journal::fn" -> "core::shared::board::events::Line" [label="uses"];
   "board::journal::Journal" -> "atomic::fn" [label="uses"];
@@ -13120,8 +13120,8 @@ digraph app {
   "main::fn" -> "mcp::fn" [label="uses"];
   "main::fn" -> "runtime::codenav::lsp_client::fn" [label="uses"];
   "main::fn" -> "runtime::engine::Engine" [label="uses"];
-  "main::fn" -> "runtime::platform::clock::fn" [label="uses"];
-  "main::fn" -> "runtime::platform::exit::fn" [label="uses"];
+  "main::fn" -> "runtime::platform::event_loop::clock::fn" [label="uses"];
+  "main::fn" -> "runtime::platform::event_loop::exit::fn" [label="uses"];
   "main::fn" -> "runtime::platform::event_loop::input::fn" [label="uses"];
   "main::fn" -> "runtime::platform::event_loop::modes::fn" [label="uses"];
   "main::fn" -> "runtime::platform::event_loop::panic::Restore" [label="uses"];
@@ -13166,7 +13166,7 @@ digraph app {
   "main::run::fn" -> "main::run::Run" [label="uses"];
   "main::run::fn" -> "repo::Limits" [label="uses"];
   "main::run::fn" -> "repo::fn" [label="uses"];
-  "main::run::fn" -> "runtime::platform::syntax_load::fn" [label="uses"];
+  "main::run::fn" -> "runtime::platform::files::syntax_load::fn" [label="uses"];
   "main::run::fn" -> "setup::answers::Answers" [label="uses"];
   "main::run::fn" -> "setup::config::agent_env::fn" [label="uses"];
   "main::run::fn" -> "setup::config::layers::Layered" [label="reads"];
@@ -13233,16 +13233,16 @@ digraph app {
   "runtime::agent::agent_gate::AgentGate" -> "core::shared::agent::Cmd" [label="uses"];
   "runtime::agent::agent_gate::AgentGate" -> "core::shared::agent::Event" [label="uses"];
   "runtime::agent::agent_gate::AgentGate" -> "runtime::agent::agent_gate::fn" [label="uses"];
-  "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::gate::Let" [label="uses"];
-  "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::gate::Gate" [label="implements"];
-  "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::writer::Writer" [label="has"];
-  "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::writer::Writer" [label="reads"];
-  "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::writer::Writer" [label="uses"];
+  "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::inbound::writer::Writer" [label="has"];
+  "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::inbound::writer::Writer" [label="reads"];
+  "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::inbound::writer::Writer" [label="uses"];
+  "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::outbound::gate::Let" [label="uses"];
+  "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::outbound::gate::Gate" [label="implements"];
   "runtime::agent::agent_gate::fn" -> "core::agent::cmd::Cmd" [label="reads"];
   "runtime::agent::agent_gate::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::agent::agent_gate::fn" -> "core::shared::agent::Cmd" [label="uses"];
-  "runtime::agent::agent_gate::fn" -> "runtime::platform::route::Route" [label="uses"];
-  "runtime::agent::agent_gate::fn" -> "runtime::platform::writer::Writer" [label="uses"];
+  "runtime::agent::agent_gate::fn" -> "runtime::platform::inbound::writer::Writer" [label="uses"];
+  "runtime::agent::agent_gate::fn" -> "runtime::platform::outbound::route::Route" [label="uses"];
   "runtime::agent::board_worker::JournalWorker" -> "core::shared::board::cmd::Cmd" [label="has"];
   "runtime::agent::board_worker::JournalWorker" -> "core::shared::board::cmd::Cmd" [label="uses"];
   "runtime::agent::board_worker::JournalWorker" -> "core::shared::board::news::BoardNews" [label="uses"];
@@ -13294,7 +13294,7 @@ digraph app {
   "runtime::agent::sources_polled::fn" -> "core::shared::board::watch::BoardWatch" [label="uses"];
   "runtime::agent::sources_polled::fn" -> "procs::fn" [label="uses"];
   "runtime::agent::sources_polled::fn" -> "runtime::agent::sources_polled::BoardEye" [label="uses"];
-  "runtime::agent::sources_polled::fn" -> "runtime::platform::sources::fn" [label="uses"];
+  "runtime::agent::sources_polled::fn" -> "runtime::platform::inbound::sources::fn" [label="uses"];
   "runtime::agent::sources_polled::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::agent::sources_polled::BoardEye" -> "board::beats::Beat" [label="uses"];
   "runtime::agent::sources_polled::BoardEye" -> "board::journal::Journal" [label="uses"];
@@ -13302,7 +13302,7 @@ digraph app {
   "runtime::agent::sources_polled::BoardEye" -> "core::shared::board::news::BoardNews" [label="uses"];
   "runtime::agent::sources_polled::BoardEye" -> "core::shared::board::watch::BoardWatch" [label="reads"];
   "runtime::agent::sources_polled::BoardEye" -> "core::shared::board::watch::BoardWatch" [label="uses"];
-  "runtime::agent::sources_polled::BoardEye" -> "runtime::platform::sources::fn" [label="uses"];
+  "runtime::agent::sources_polled::BoardEye" -> "runtime::platform::inbound::sources::fn" [label="uses"];
   "runtime::codenav::lsp_client::Server" -> "core::shared::lsp::client::Cmd" [label="has"];
   "runtime::codenav::lsp_client::Server" -> "core::shared::lsp::client::Cmd" [label="uses"];
   "runtime::codenav::lsp_client::fn" -> "core::shared::lsp::client::Event" [label="uses"];
@@ -13390,7 +13390,7 @@ digraph app {
   "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::Page" [label="uses"];
   "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::Place" [label="reads"];
   "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::Place" [label="uses"];
-  "runtime::docs::find::pages::Look" -> "runtime::platform::tree_walk::fn" [label="uses"];
+  "runtime::docs::find::pages::Look" -> "runtime::platform::files::tree_walk::fn" [label="uses"];
   "runtime::docs::find::pages::Look" -> "text::find_member::fn" [label="uses"];
   "runtime::docs::find::pages::Look" -> "text::find_member::PathQuery" [label="has"];
   "runtime::docs::find::read::Compiled" -> "core::shared::find_grep::Ask" [label="uses"];
@@ -13443,7 +13443,7 @@ digraph app {
   "runtime::docs::find::worker::State" -> "runtime::docs::find::pages::Pager" [label="has"];
   "runtime::docs::find::worker::State" -> "runtime::docs::find::worker::fn" [label="uses"];
   "runtime::docs::find::worker::State" -> "runtime::docs::find::worker::Settings" [label="uses"];
-  "runtime::docs::find::worker::State" -> "runtime::platform::syntax_load::fn" [label="uses"];
+  "runtime::docs::find::worker::State" -> "runtime::platform::files::syntax_load::fn" [label="uses"];
   "runtime::docs::find::worker::State" -> "text::code_kinds::CodeKinds" [label="reads"];
   "runtime::docs::find::worker::State" -> "text::code_kinds::CodeKinds" [label="uses"];
   "runtime::docs::find::worker::State" -> "text::find_member::fn" [label="uses"];
@@ -13527,8 +13527,8 @@ digraph app {
   "runtime::docs::perform_docs::fn" -> "runtime::docs::tree_git_base::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::docs::perform_docs::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::docs::perform_docs::fn" -> "runtime::platform::clipboard::fn" [label="uses"];
-  "runtime::docs::perform_docs::fn" -> "runtime::platform::tree_walk::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::platform::files::tree_walk::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::platform::outbound::clipboard::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "text::fnv::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "text::note_hash::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "text::shared::fn" [label="uses"];
@@ -13596,7 +13596,7 @@ digraph app {
   "runtime::docs::range_read::fn" -> "runtime::docs::block_sum::Sum" [label="uses"];
   "runtime::docs::range_read::fn" -> "runtime::docs::large_save::fn" [label="uses"];
   "runtime::docs::range_read::fn" -> "runtime::docs::range_scan::fn" [label="uses"];
-  "runtime::docs::range_read::fn" -> "runtime::platform::abort::fn" [label="uses"];
+  "runtime::docs::range_read::fn" -> "runtime::platform::outbound::abort::fn" [label="uses"];
   "runtime::docs::range_read::fn" -> "text::windows::Read" [label="reads"];
   "runtime::docs::range_scan::fn" -> "core::shared::large_read::Stamp" [label="reads"];
   "runtime::docs::range_scan::fn" -> "core::shared::large_read::Stamp" [label="uses"];
@@ -13608,7 +13608,7 @@ digraph app {
   "runtime::docs::range_scan::fn" -> "runtime::docs::range_scan::Going" [label="reads"];
   "runtime::docs::range_scan::fn" -> "runtime::docs::range_scan::Going" [label="uses"];
   "runtime::docs::range_scan::fn" -> "runtime::docs::range_scan::Found" [label="uses"];
-  "runtime::docs::range_scan::fn" -> "runtime::platform::abort::fn" [label="uses"];
+  "runtime::docs::range_scan::fn" -> "runtime::platform::outbound::abort::fn" [label="uses"];
   "runtime::docs::range_scan::fn" -> "text::windows::index::LineIndex" [label="reads"];
   "runtime::docs::range_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
   "runtime::docs::range_scan::Going" -> "core::shared::large_read::Stamp" [label="uses"];
@@ -13636,8 +13636,8 @@ digraph app {
   "runtime::docs::tree_git::fn" -> "core::shared::tree::worktree::Change" [label="uses"];
   "runtime::docs::tree_git::fn" -> "docs::tree::fn" [label="uses"];
   "runtime::docs::tree_git::fn" -> "runtime::docs::tree_git_submodule::Link" [label="uses"];
-  "runtime::docs::tree_git::fn" -> "runtime::platform::tree_walk::Walk" [label="uses"];
-  "runtime::docs::tree_git::fn" -> "runtime::platform::tree_walk::Walked" [label="uses"];
+  "runtime::docs::tree_git::fn" -> "runtime::platform::files::tree_walk::Walk" [label="uses"];
+  "runtime::docs::tree_git::fn" -> "runtime::platform::files::tree_walk::Walked" [label="uses"];
   "runtime::docs::tree_git::fn" -> "setup::sync::git::fn" [label="uses"];
   "runtime::docs::tree_git_base::fn" -> "core::shared::base_git::Cmd" [label="uses"];
   "runtime::docs::tree_git_base::fn" -> "core::shared::base_git::Answer" [label="uses"];
@@ -13736,9 +13736,9 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::perform::Context" [label="uses"];
   "runtime::driver::Driver" -> "runtime::perform::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::perform::keys::fn" [label="uses"];
-  "runtime::driver::Driver" -> "runtime::platform::clock::fn" [label="uses"];
+  "runtime::driver::Driver" -> "runtime::platform::event_loop::clock::fn" [label="uses"];
+  "runtime::driver::Driver" -> "runtime::platform::files::syntax_load::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::program::Told" [label="uses"];
-  "runtime::driver::Driver" -> "runtime::platform::syntax_load::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::screen::pointer::Mouse" [label="reads"];
   "runtime::driver::Driver" -> "runtime::services::Services" [label="has"];
   "runtime::driver::Driver" -> "runtime::services::Services" [label="reads"];
@@ -13787,11 +13787,11 @@ digraph app {
   "runtime::engine::Engine" -> "runtime::exit_words::fn" [label="uses"];
   "runtime::engine::Engine" -> "runtime::media::terminal_sound::fn" [label="uses"];
   "runtime::engine::Engine" -> "runtime::perform::keys::fn" [label="uses"];
-  "runtime::engine::Engine" -> "runtime::platform::executor::Executor" [label="uses"];
+  "runtime::engine::Engine" -> "runtime::platform::event_loop::effects::Effect" [label="uses"];
+  "runtime::engine::Engine" -> "runtime::platform::outbound::executor::Executor" [label="uses"];
   "runtime::engine::Engine" -> "runtime::platform::program::Told" [label="uses"];
   "runtime::engine::Engine" -> "runtime::platform::program::Cursor" [label="uses"];
   "runtime::engine::Engine" -> "runtime::platform::program::Program" [label="implements"];
-  "runtime::engine::Engine" -> "runtime::platform::event_loop::effects::Effect" [label="uses"];
   "runtime::engine::Engine" -> "runtime::route::Router" [label="uses"];
   "runtime::engine::Engine" -> "runtime::screen::pointer::Mouse" [label="has"];
   "runtime::engine::Engine" -> "runtime::screen::pointer::Mouse" [label="reads"];
@@ -13800,8 +13800,8 @@ digraph app {
   "runtime::engine::Engine" -> "text::decor::Decor" [label="uses"];
   "runtime::engine::fn" -> "core::app::leaving_group::Msg" [label="uses"];
   "runtime::engine::fn" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::engine::fn" -> "runtime::platform::program::Told" [label="uses"];
   "runtime::engine::fn" -> "runtime::platform::event_loop::input::fn" [label="uses"];
+  "runtime::engine::fn" -> "runtime::platform::program::Told" [label="uses"];
   "runtime::engine::fn" -> "runtime::screen::pointer::Mouse" [label="uses"];
   "runtime::exit_words::fn" -> "core::app::App" [label="uses"];
   "runtime::exit_words::fn" -> "core::app::query::fn" [label="uses"];
@@ -13832,7 +13832,7 @@ digraph app {
   "runtime::machine::perform_settings::fn" -> "runtime::machine::uncovered::fn" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::machine::perform_settings::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::machine::perform_settings::fn" -> "runtime::platform::syntax_load::fn" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "runtime::platform::files::syntax_load::fn" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "setup::config::file_choice::fn" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "setup::config::keys_write::fn" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "setup::config::layers::Layered" [label="reads"];
@@ -13841,13 +13841,13 @@ digraph app {
   "runtime::machine::perform_settings::fn" -> "setup::config::UserConfig" [label="reads"];
   "runtime::machine::perform_settings::fn" -> "setup::config::UserConfig" [label="uses"];
   "runtime::machine::syntax_watch::fn" -> "core::machine::syntax_ask::Msg" [label="uses"];
-  "runtime::machine::syntax_watch::fn" -> "runtime::platform::sources::fn" [label="uses"];
-  "runtime::machine::syntax_watch::fn" -> "runtime::platform::syntax_load::fn" [label="uses"];
+  "runtime::machine::syntax_watch::fn" -> "runtime::platform::files::syntax_load::fn" [label="uses"];
+  "runtime::machine::syntax_watch::fn" -> "runtime::platform::inbound::sources::fn" [label="uses"];
   "runtime::machine::syntax_watch::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::machine::uncovered::fn" -> "docs::disk::fn" [label="uses"];
   "runtime::machine::uncovered::fn" -> "repo::fn" [label="uses"];
   "runtime::machine::uncovered::fn" -> "runtime::machine::uncovered::Seen" [label="uses"];
-  "runtime::machine::uncovered::fn" -> "runtime::platform::tree_walk::fn" [label="uses"];
+  "runtime::machine::uncovered::fn" -> "runtime::platform::files::tree_walk::fn" [label="uses"];
   "runtime::machine::uncovered::fn" -> "text::highlight::fn" [label="uses"];
   "runtime::media::music::fn" -> "runtime::media::music::Control" [label="uses"];
   "runtime::media::music::fn" -> "runtime::media::music::output::fn" [label="uses"];
@@ -13991,7 +13991,7 @@ digraph app {
   "runtime::media::perform_music::fn" -> "runtime::media::music::Speaker" [label="uses"];
   "runtime::perform::Context" -> "runtime::docs::placed::Placed" [label="has"];
   "runtime::perform::Context" -> "runtime::perform::fn" [label="uses"];
-  "runtime::perform::Context" -> "runtime::platform::clipboard::fn" [label="uses"];
+  "runtime::perform::Context" -> "runtime::platform::outbound::clipboard::fn" [label="uses"];
   "runtime::perform::Context" -> "text::decor::Decor" [label="has"];
   "runtime::perform::Context" -> "text::windows::fn" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -14019,7 +14019,7 @@ digraph app {
   "runtime::perform::fn" -> "runtime::machine::perform_settings::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::perform::fn" -> "runtime::platform::clipboard::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::platform::outbound::clipboard::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::screen::perform_fonts::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::config::paths::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::logs::fn" [label="uses"];
@@ -14047,38 +14047,61 @@ digraph app {
   "runtime::perform::keys::fn" -> "runtime::agent::agent_gate::AgentGate" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::agent::agent_gate::fn" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::engine::Engine" [label="uses"];
-  "runtime::perform::keys::fn" -> "runtime::platform::executor::Executor" [label="uses"];
-  "runtime::perform::keys::fn" -> "runtime::platform::gate::Gate" [label="uses"];
-  "runtime::perform::keys::fn" -> "runtime::platform::sources::Asked" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::event_loop::effects::Effect" [label="uses"];
-  "runtime::perform::keys::fn" -> "runtime::platform::writer::Keys" [label="uses"];
-  "runtime::perform::keys::fn" -> "runtime::platform::writer::Writer" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::platform::inbound::sources::Asked" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::platform::inbound::writer::Keys" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::platform::inbound::writer::Writer" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::platform::outbound::executor::Executor" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::platform::outbound::gate::Gate" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::route::Router" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::perform::keys::fn" -> "text::osc52::fn" [label="uses"];
-  "runtime::platform::abort::Aborts" -> "runtime::platform::abort::Handle" [label="uses"];
-  "runtime::platform::abort::Handle" -> "runtime::platform::abort::Aborts" [label="has"];
-  "runtime::platform::abort::Handle" -> "runtime::platform::abort::Aborts" [label="reads"];
-  "runtime::platform::abort::fn" -> "runtime::platform::abort::Aborts" [label="uses"];
-  "runtime::platform::abort::fn" -> "runtime::platform::abort::Handle" [label="uses"];
-  "runtime::platform::budget::fn" -> "runtime::platform::budget::Edge" [label="uses"];
-  "runtime::platform::budget::Budget" -> "runtime::platform::budget::fn" [label="uses"];
-  "runtime::platform::budget::Budget" -> "runtime::platform::budget::Calls" [label="has"];
-  "runtime::platform::clock::fn" -> "core::shared::At" [label="uses"];
-  "runtime::platform::digest::Digest" -> "runtime::platform::digest::fn" [label="uses"];
-  "runtime::platform::digest::Minutes" -> "runtime::platform::digest::Digest" [label="has"];
-  "runtime::platform::digest::Minutes" -> "runtime::platform::digest::Digest" [label="reads"];
+  "runtime::platform::event_loop::budget::fn" -> "runtime::platform::event_loop::budget::Edge" [label="uses"];
+  "runtime::platform::event_loop::budget::Budget" -> "runtime::platform::event_loop::budget::fn" [label="uses"];
+  "runtime::platform::event_loop::budget::Budget" -> "runtime::platform::event_loop::budget::Calls" [label="has"];
+  "runtime::platform::event_loop::clock::fn" -> "core::shared::At" [label="uses"];
+  "runtime::platform::event_loop::digest::Digest" -> "runtime::platform::event_loop::digest::fn" [label="uses"];
+  "runtime::platform::event_loop::digest::Minutes" -> "runtime::platform::event_loop::digest::Digest" [label="has"];
+  "runtime::platform::event_loop::digest::Minutes" -> "runtime::platform::event_loop::digest::Digest" [label="reads"];
+  "runtime::platform::event_loop::exit::fn" -> "runtime::platform::event_loop::clock::fn" [label="uses"];
+  "runtime::platform::event_loop::exit::fn" -> "runtime::platform::event_loop::exit::Left" [label="uses"];
+  "runtime::platform::event_loop::exit::fn" -> "runtime::platform::event_loop::exit::Exit" [label="uses"];
+  "runtime::platform::event_loop::exit::fn" -> "runtime::platform::outbound::executor::fn" [label="uses"];
+  "runtime::platform::event_loop::exit::fn" -> "runtime::platform::outbound::executor::Executor" [label="uses"];
+  "runtime::platform::event_loop::exit::fn" -> "runtime::platform::outbound::route::Route" [label="uses"];
+  "runtime::platform::event_loop::exit::fn" -> "runtime::platform::program::Told" [label="uses"];
+  "runtime::platform::event_loop::exit::fn" -> "runtime::platform::program::Program" [label="uses"];
+  "runtime::platform::event_loop::frames::Waits" -> "runtime::platform::event_loop::frames::Frame" [label="has"];
+  "runtime::platform::event_loop::frames::Slot" -> "runtime::platform::event_loop::frames::Frame" [label="reads"];
+  "runtime::platform::event_loop::frames::Slot" -> "runtime::platform::event_loop::frames::Frame" [label="uses"];
+  "runtime::platform::event_loop::frames::Slot" -> "runtime::platform::event_loop::frames::Written" [label="uses"];
+  "runtime::platform::event_loop::frames::Slot" -> "runtime::platform::event_loop::frames::Waits" [label="has"];
+  "runtime::platform::event_loop::frames::Slot" -> "runtime::platform::event_loop::frames::Waits" [label="uses"];
+  "runtime::platform::event_loop::frames::Slot" -> "runtime::platform::event_loop::frames::fn" [label="uses"];
+  "runtime::platform::event_loop::frames::Slot" -> "runtime::platform::event_loop::frames::Drew" [label="uses"];
+  "runtime::platform::event_loop::frames::Writer" -> "runtime::platform::event_loop::frames::Frame" [label="uses"];
+  "runtime::platform::event_loop::frames::Writer" -> "runtime::platform::event_loop::frames::Written" [label="uses"];
+  "runtime::platform::event_loop::frames::Writer" -> "runtime::platform::event_loop::frames::Slot" [label="has"];
+  "runtime::platform::event_loop::frames::Writer" -> "runtime::platform::event_loop::frames::Slot" [label="reads"];
+  "runtime::platform::event_loop::frames::Writer" -> "runtime::platform::event_loop::frames::Slot" [label="uses"];
+  "runtime::platform::event_loop::frames::Writer" -> "runtime::platform::event_loop::frames::Bytes" [label="uses"];
+  "runtime::platform::event_loop::frames::Writer" -> "runtime::platform::event_loop::frames::fn" [label="uses"];
+  "runtime::platform::event_loop::frames::Writer" -> "runtime::platform::event_loop::tty::Shared" [label="uses"];
+  "runtime::platform::event_loop::frames::Writer" -> "runtime::platform::event_loop::tty::Hold" [label="uses"];
+  "runtime::platform::event_loop::frames::Bytes" -> "runtime::platform::event_loop::frames::Slot" [label="has"];
+  "runtime::platform::event_loop::frames::Bytes" -> "runtime::platform::event_loop::frames::Slot" [label="reads"];
+  "runtime::platform::event_loop::frames::fn" -> "runtime::platform::event_loop::frames::Written" [label="uses"];
+  "runtime::platform::event_loop::frames::fn" -> "runtime::platform::event_loop::frames::Slot" [label="uses"];
+  "runtime::platform::event_loop::frames::fn" -> "runtime::platform::event_loop::frames::Drew" [label="uses"];
+  "runtime::platform::event_loop::frames::fn" -> "runtime::platform::event_loop::tty::Shared" [label="uses"];
+  "runtime::platform::event_loop::frames::fn" -> "runtime::platform::event_loop::tty::Hold" [label="uses"];
+  "runtime::platform::event_loop::frames::Drew" -> "runtime::platform::event_loop::frames::Written" [label="has"];
   "runtime::platform::event_loop::fn" -> "core::shared::At" [label="uses"];
-  "runtime::platform::event_loop::fn" -> "runtime::platform::budget::fn" [label="uses"];
-  "runtime::platform::event_loop::fn" -> "runtime::platform::clock::fn" [label="uses"];
-  "runtime::platform::event_loop::fn" -> "runtime::platform::executor::fn" [label="uses"];
-  "runtime::platform::event_loop::fn" -> "runtime::platform::executor::Executor" [label="uses"];
-  "runtime::platform::event_loop::fn" -> "runtime::platform::exit::Exit" [label="uses"];
-  "runtime::platform::event_loop::fn" -> "runtime::platform::exit::fn" [label="uses"];
-  "runtime::platform::event_loop::fn" -> "runtime::platform::frames::Written" [label="uses"];
-  "runtime::platform::event_loop::fn" -> "runtime::platform::program::Told" [label="uses"];
-  "runtime::platform::event_loop::fn" -> "runtime::platform::program::Program" [label="uses"];
-  "runtime::platform::event_loop::fn" -> "runtime::platform::route::Route" [label="uses"];
+  "runtime::platform::event_loop::fn" -> "runtime::platform::event_loop::budget::fn" [label="uses"];
+  "runtime::platform::event_loop::fn" -> "runtime::platform::event_loop::clock::fn" [label="uses"];
+  "runtime::platform::event_loop::fn" -> "runtime::platform::event_loop::exit::Exit" [label="uses"];
+  "runtime::platform::event_loop::fn" -> "runtime::platform::event_loop::exit::fn" [label="uses"];
+  "runtime::platform::event_loop::fn" -> "runtime::platform::event_loop::frames::Written" [label="uses"];
   "runtime::platform::event_loop::fn" -> "runtime::platform::event_loop::frame::Redraw" [label="uses"];
   "runtime::platform::event_loop::fn" -> "runtime::platform::event_loop::frame::Screen" [label="reads"];
   "runtime::platform::event_loop::fn" -> "runtime::platform::event_loop::frame::Screen" [label="uses"];
@@ -14088,202 +14111,42 @@ digraph app {
   "runtime::platform::event_loop::fn" -> "runtime::platform::event_loop::input::Input" [label="reads"];
   "runtime::platform::event_loop::fn" -> "runtime::platform::event_loop::input::Input" [label="uses"];
   "runtime::platform::event_loop::fn" -> "runtime::platform::event_loop::modes::fn" [label="uses"];
-  "runtime::platform::event_loop::fn" -> "runtime::platform::tty::Hold" [label="uses"];
-  "runtime::platform::executor::Executor" -> "atomic::stop::fn" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::abort::Aborts" [label="has"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::abort::Aborts" [label="reads"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::abort::Aborts" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::abort::fn" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::budget::Budget" [label="has"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::budget::Budget" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::digest::fn" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::digest::Minutes" [label="has"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::executor::fn" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::executor::stop::fn" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::gate::Let" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::gate::Gate" [label="has"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="has"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="reads"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::route::Route" [label="has"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::route::Route" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::route::Serve" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::sources::Sources" [label="has"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="has"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="reads"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="uses"];
-  "runtime::platform::executor::stop::fn" -> "runtime::platform::route::Route" [label="uses"];
-  "runtime::platform::exit::fn" -> "runtime::platform::clock::fn" [label="uses"];
-  "runtime::platform::exit::fn" -> "runtime::platform::executor::fn" [label="uses"];
-  "runtime::platform::exit::fn" -> "runtime::platform::executor::Executor" [label="uses"];
-  "runtime::platform::exit::fn" -> "runtime::platform::exit::Left" [label="uses"];
-  "runtime::platform::exit::fn" -> "runtime::platform::exit::Exit" [label="uses"];
-  "runtime::platform::exit::fn" -> "runtime::platform::program::Told" [label="uses"];
-  "runtime::platform::exit::fn" -> "runtime::platform::program::Program" [label="uses"];
-  "runtime::platform::exit::fn" -> "runtime::platform::route::Route" [label="uses"];
-  "runtime::platform::folder_watch::fn" -> "atomic::in_place::fn" [label="uses"];
-  "runtime::platform::folder_watch::fn" -> "runtime::platform::folder_watch::Told" [label="uses"];
-  "runtime::platform::folder_watch::fn" -> "runtime::platform::folder_watch::Heard" [label="uses"];
-  "runtime::platform::folder_watch::fn" -> "runtime::platform::folder_watch::Wake" [label="reads"];
-  "runtime::platform::folder_watch::fn" -> "runtime::platform::folder_watch::Wake" [label="uses"];
-  "runtime::platform::folder_watch::fn" -> "runtime::platform::given_paths::Given" [label="uses"];
-  "runtime::platform::folder_watch::FolderWatch" -> "runtime::platform::folder_watch::fn" [label="uses"];
-  "runtime::platform::folder_watch::FolderWatch" -> "runtime::platform::folder_watch::Told" [label="has"];
-  "runtime::platform::folder_watch::FolderWatch" -> "runtime::platform::folder_watch::Told" [label="uses"];
-  "runtime::platform::folder_watch::FolderWatch" -> "runtime::platform::folder_watch::Wake" [label="reads"];
-  "runtime::platform::folder_watch::FolderWatch" -> "runtime::platform::folder_watch::Wake" [label="uses"];
-  "runtime::platform::folder_watch::FolderWatch" -> "runtime::platform::given_paths::Given" [label="has"];
-  "runtime::platform::folder_watch::FolderWatch" -> "runtime::platform::given_paths::Given" [label="reads"];
-  "runtime::platform::folder_watch::Heard" -> "runtime::platform::folder_watch::Told" [label="uses"];
-  "runtime::platform::folder_watch::Heard" -> "runtime::platform::folder_watch::Ended" [label="uses"];
-  "runtime::platform::folder_watch::Wake" -> "runtime::platform::folder_watch::Told" [label="has"];
-  "runtime::platform::frames::Waits" -> "runtime::platform::frames::Frame" [label="has"];
-  "runtime::platform::frames::Slot" -> "runtime::platform::frames::Frame" [label="reads"];
-  "runtime::platform::frames::Slot" -> "runtime::platform::frames::Frame" [label="uses"];
-  "runtime::platform::frames::Slot" -> "runtime::platform::frames::Written" [label="uses"];
-  "runtime::platform::frames::Slot" -> "runtime::platform::frames::Waits" [label="has"];
-  "runtime::platform::frames::Slot" -> "runtime::platform::frames::Waits" [label="uses"];
-  "runtime::platform::frames::Slot" -> "runtime::platform::frames::fn" [label="uses"];
-  "runtime::platform::frames::Slot" -> "runtime::platform::frames::Drew" [label="uses"];
-  "runtime::platform::frames::Writer" -> "runtime::platform::frames::Frame" [label="uses"];
-  "runtime::platform::frames::Writer" -> "runtime::platform::frames::Written" [label="uses"];
-  "runtime::platform::frames::Writer" -> "runtime::platform::frames::Slot" [label="has"];
-  "runtime::platform::frames::Writer" -> "runtime::platform::frames::Slot" [label="reads"];
-  "runtime::platform::frames::Writer" -> "runtime::platform::frames::Slot" [label="uses"];
-  "runtime::platform::frames::Writer" -> "runtime::platform::frames::Bytes" [label="uses"];
-  "runtime::platform::frames::Writer" -> "runtime::platform::frames::fn" [label="uses"];
-  "runtime::platform::frames::Writer" -> "runtime::platform::tty::Shared" [label="uses"];
-  "runtime::platform::frames::Writer" -> "runtime::platform::tty::Hold" [label="uses"];
-  "runtime::platform::frames::Bytes" -> "runtime::platform::frames::Slot" [label="has"];
-  "runtime::platform::frames::Bytes" -> "runtime::platform::frames::Slot" [label="reads"];
-  "runtime::platform::frames::fn" -> "runtime::platform::frames::Written" [label="uses"];
-  "runtime::platform::frames::fn" -> "runtime::platform::frames::Slot" [label="uses"];
-  "runtime::platform::frames::fn" -> "runtime::platform::frames::Drew" [label="uses"];
-  "runtime::platform::frames::fn" -> "runtime::platform::tty::Shared" [label="uses"];
-  "runtime::platform::frames::fn" -> "runtime::platform::tty::Hold" [label="uses"];
-  "runtime::platform::frames::Drew" -> "runtime::platform::frames::Written" [label="has"];
-  "runtime::platform::gate::Gate" -> "runtime::platform::gate::Let" [label="uses"];
-  "runtime::platform::given_paths::Given" -> "runtime::platform::given_paths::Root" [label="has"];
-  "runtime::platform::given_paths::Given" -> "runtime::platform::given_paths::Root" [label="uses"];
-  "runtime::platform::lane::Shared" -> "runtime::platform::lane::State" [label="has"];
-  "runtime::platform::lane::Shared" -> "runtime::platform::lane::State" [label="uses"];
-  "runtime::platform::lane::Lane" -> "runtime::platform::lane::fn" [label="uses"];
-  "runtime::platform::lane::Lane" -> "runtime::platform::lane::State" [label="uses"];
-  "runtime::platform::lane::Lane" -> "runtime::platform::lane::Shared" [label="has"];
-  "runtime::platform::lane::Lane" -> "runtime::platform::lane::Shared" [label="reads"];
-  "runtime::platform::lane::Lane" -> "runtime::platform::lane::Shared" [label="uses"];
-  "runtime::platform::program::Program" -> "core::shared::At" [label="uses"];
-  "runtime::platform::program::Program" -> "runtime::platform::executor::Executor" [label="uses"];
-  "runtime::platform::program::Program" -> "runtime::platform::program::Told" [label="uses"];
-  "runtime::platform::program::Program" -> "runtime::platform::program::Cursor" [label="uses"];
-  "runtime::platform::program::Program" -> "runtime::platform::route::Route" [label="uses"];
-  "runtime::platform::program::Program" -> "runtime::platform::event_loop::effects::Effect" [label="uses"];
-  "runtime::platform::route::Route" -> "runtime::platform::gate::Gate" [label="uses"];
-  "runtime::platform::route::Route" -> "runtime::platform::sources::Asked" [label="uses"];
-  "runtime::platform::route::Route" -> "runtime::platform::sources::Sources" [label="uses"];
-  "runtime::platform::route::Route" -> "runtime::platform::writer::Told" [label="uses"];
-  "runtime::platform::route::Route" -> "runtime::platform::writer::Writer" [label="uses"];
-  "runtime::platform::sources::fn" -> "core::shared::disk::Look" [label="uses"];
-  "runtime::platform::sources::fn" -> "core::shared::disk::Seen" [label="uses"];
-  "runtime::platform::sources::fn" -> "core::shared::library_io::News" [label="uses"];
-  "runtime::platform::sources::fn" -> "core::shared::tree::scan::Scan" [label="uses"];
-  "runtime::platform::sources::fn" -> "core::shared::tree::scan::Scanned" [label="uses"];
-  "runtime::platform::sources::fn" -> "core::shared::tree_io::News" [label="uses"];
-  "runtime::platform::sources::fn" -> "core::shared::watches::WatchFailed" [label="uses"];
-  "runtime::platform::sources::fn" -> "runtime::platform::folder_watch::fn" [label="uses"];
-  "runtime::platform::sources::fn" -> "runtime::platform::folder_watch::FolderWatch" [label="uses"];
-  "runtime::platform::sources::fn" -> "runtime::platform::outlet::Outlet" [label="uses"];
-  "runtime::platform::sources::fn" -> "runtime::platform::tree_walk::Walk" [label="uses"];
-  "runtime::platform::sources::fn" -> "runtime::platform::tree_walk::Walked" [label="uses"];
-  "runtime::platform::sources::Own" -> "core::shared::disk::Look" [label="has"];
-  "runtime::platform::sources::Own" -> "core::shared::tree::scan::Scan" [label="has"];
-  "runtime::platform::sources::PtySubs" -> "runtime::platform::sources::Ptys" [label="uses"];
-  "runtime::platform::sources::Knows" -> "core::shared::disk::Look" [label="has"];
-  "runtime::platform::sources::Knows" -> "core::shared::disk::Seen" [label="has"];
-  "runtime::platform::sources::Knows" -> "core::shared::tree::scan::Scan" [label="has"];
-  "runtime::platform::sources::Knows" -> "core::shared::tree::scan::Scanned" [label="has"];
-  "runtime::platform::sources::Knows" -> "runtime::platform::tree_walk::Walk" [label="has"];
-  "runtime::platform::sources::Knows" -> "runtime::platform::tree_walk::Walked" [label="has"];
-  "runtime::platform::sources::Sinks" -> "core::shared::library_io::News" [label="has"];
-  "runtime::platform::sources::Sinks" -> "core::shared::watches::WatchFailed" [label="has"];
-  "runtime::platform::sources::Sinks" -> "runtime::platform::outlet::Outlet" [label="has"];
-  "runtime::platform::sources::Sinks" -> "runtime::platform::tree_watch::Sinks" [label="has"];
-  "runtime::platform::sources::Asked" -> "core::shared::disk::Look" [label="has"];
-  "runtime::platform::sources::Asked" -> "core::shared::tree::scan::Scan" [label="has"];
-  "runtime::platform::sources::Sources" -> "core::shared::disk::Look" [label="has"];
-  "runtime::platform::sources::Sources" -> "core::shared::disk::Look" [label="reads"];
-  "runtime::platform::sources::Sources" -> "core::shared::disk::Look" [label="uses"];
-  "runtime::platform::sources::Sources" -> "core::shared::disk::Seen" [label="has"];
-  "runtime::platform::sources::Sources" -> "core::shared::disk::Seen" [label="uses"];
-  "runtime::platform::sources::Sources" -> "core::shared::tree::scan::Scan" [label="has"];
-  "runtime::platform::sources::Sources" -> "core::shared::tree::scan::Scan" [label="uses"];
-  "runtime::platform::sources::Sources" -> "core::shared::tree::scan::Scanned" [label="has"];
-  "runtime::platform::sources::Sources" -> "core::shared::tree::scan::Scanned" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::fn" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Ptys" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Own" [label="has"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Own" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::PtySubs" [label="has"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::PtySubs" [label="reads"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::PtySubs" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Knows" [label="has"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Knows" [label="reads"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Knows" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Sinks" [label="has"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Sinks" [label="reads"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Sinks" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Start" [label="has"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Start" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Asked" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::tree_watch::fn" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::tree_watch::Sinks" [label="reads"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::tree_watcher::Backend" [label="has"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::tree_watcher::Backend" [label="uses"];
-  "runtime::platform::syntax_load::fn" -> "runtime::platform::syntax_load::Loader" [label="uses"];
-  "runtime::platform::syntax_load::fn" -> "text::highlight::Config" [label="uses"];
-  "runtime::platform::syntax_load::fn" -> "text::syntaxes::Engine" [label="reads"];
-  "runtime::platform::syntax_load::fn" -> "text::syntaxes::Engine" [label="uses"];
-  "runtime::platform::syntax_load::fn" -> "text::syntaxes::fn" [label="uses"];
-  "runtime::platform::syntax_load::Loader" -> "runtime::platform::syntax_load::fn" [label="uses"];
-  "runtime::platform::syntax_load::Loader" -> "text::highlight::Config" [label="has"];
-  "runtime::platform::syntax_load::Loader" -> "text::highlight::Config" [label="uses"];
-  "runtime::platform::syntax_load::Loader" -> "text::syntaxes::Syntaxes" [label="has"];
-  "runtime::platform::syntax_load::Loader" -> "text::syntaxes::Syntaxes" [label="reads"];
-  "runtime::platform::syntax_load::Loader" -> "text::syntaxes::Syntaxes" [label="uses"];
+  "runtime::platform::event_loop::fn" -> "runtime::platform::event_loop::tty::Hold" [label="uses"];
+  "runtime::platform::event_loop::fn" -> "runtime::platform::outbound::executor::fn" [label="uses"];
+  "runtime::platform::event_loop::fn" -> "runtime::platform::outbound::executor::Executor" [label="uses"];
+  "runtime::platform::event_loop::fn" -> "runtime::platform::outbound::route::Route" [label="uses"];
+  "runtime::platform::event_loop::fn" -> "runtime::platform::program::Told" [label="uses"];
+  "runtime::platform::event_loop::fn" -> "runtime::platform::program::Program" [label="uses"];
   "runtime::platform::event_loop::caret::fn" -> "runtime::platform::program::Cursor" [label="reads"];
   "runtime::platform::event_loop::caret::fn" -> "runtime::platform::program::Cursor" [label="uses"];
-  "runtime::platform::event_loop::effects::Effect" -> "runtime::platform::executor::Executor" [label="has"];
+  "runtime::platform::event_loop::effects::Effect" -> "runtime::platform::outbound::executor::Executor" [label="has"];
+  "runtime::platform::event_loop::effects::Effect" -> "runtime::platform::outbound::route::Route" [label="has"];
   "runtime::platform::event_loop::effects::Effect" -> "runtime::platform::program::Program" [label="has"];
-  "runtime::platform::event_loop::effects::Effect" -> "runtime::platform::route::Route" [label="has"];
-  "runtime::platform::event_loop::effects::fn" -> "runtime::platform::executor::Executor" [label="uses"];
-  "runtime::platform::event_loop::effects::fn" -> "runtime::platform::frames::Bytes" [label="uses"];
-  "runtime::platform::event_loop::effects::fn" -> "runtime::platform::program::Program" [label="uses"];
-  "runtime::platform::event_loop::effects::fn" -> "runtime::platform::route::Route" [label="uses"];
+  "runtime::platform::event_loop::effects::fn" -> "runtime::platform::event_loop::frames::Bytes" [label="uses"];
   "runtime::platform::event_loop::effects::fn" -> "runtime::platform::event_loop::effects::Effect" [label="uses"];
   "runtime::platform::event_loop::effects::fn" -> "runtime::platform::event_loop::frame::fn" [label="uses"];
-  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::executor::Executor" [label="uses"];
-  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::frames::Written" [label="has"];
-  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::frames::Writer" [label="has"];
-  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::frames::Writer" [label="reads"];
-  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::frames::Writer" [label="uses"];
-  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::frames::Bytes" [label="uses"];
-  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::program::Program" [label="uses"];
+  "runtime::platform::event_loop::effects::fn" -> "runtime::platform::outbound::executor::Executor" [label="uses"];
+  "runtime::platform::event_loop::effects::fn" -> "runtime::platform::outbound::route::Route" [label="uses"];
+  "runtime::platform::event_loop::effects::fn" -> "runtime::platform::program::Program" [label="uses"];
+  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::event_loop::frames::Written" [label="has"];
+  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::event_loop::frames::Writer" [label="has"];
+  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::event_loop::frames::Writer" [label="reads"];
+  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::event_loop::frames::Writer" [label="uses"];
+  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::event_loop::frames::Bytes" [label="uses"];
   "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::event_loop::frame::fn" [label="uses"];
   "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::event_loop::frame::Writes" [label="has"];
   "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::event_loop::frame::Writes" [label="uses"];
   "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::event_loop::panic::Restore" [label="uses"];
-  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::tty::Hold" [label="uses"];
-  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::budget::fn" [label="uses"];
-  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::clock::fn" [label="uses"];
-  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::digest::fn" [label="uses"];
+  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::event_loop::tty::Hold" [label="uses"];
+  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::outbound::executor::Executor" [label="uses"];
+  "runtime::platform::event_loop::frame::Screen" -> "runtime::platform::program::Program" [label="uses"];
+  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::event_loop::budget::fn" [label="uses"];
+  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::event_loop::clock::fn" [label="uses"];
+  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::event_loop::digest::fn" [label="uses"];
+  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::event_loop::frames::Written" [label="reads"];
+  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::event_loop::frames::Written" [label="uses"];
+  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::event_loop::frames::Writer" [label="reads"];
   "runtime::platform::event_loop::frame::fn" -> "runtime::platform::event_loop::fn" [label="uses"];
-  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::executor::Executor" [label="uses"];
-  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::frames::Written" [label="reads"];
-  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::frames::Written" [label="uses"];
-  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::frames::Writer" [label="reads"];
-  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::program::Told" [label="uses"];
-  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::program::Program" [label="uses"];
-  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::route::Route" [label="uses"];
   "runtime::platform::event_loop::frame::fn" -> "runtime::platform::event_loop::effects::fn" [label="uses"];
   "runtime::platform::event_loop::frame::fn" -> "runtime::platform::event_loop::frame::Redraw" [label="uses"];
   "runtime::platform::event_loop::frame::fn" -> "runtime::platform::event_loop::frame::Screen" [label="reads"];
@@ -14292,7 +14155,11 @@ digraph app {
   "runtime::platform::event_loop::frame::fn" -> "runtime::platform::event_loop::frame::Writes" [label="uses"];
   "runtime::platform::event_loop::frame::fn" -> "runtime::platform::event_loop::frame::Shown" [label="uses"];
   "runtime::platform::event_loop::frame::fn" -> "runtime::platform::event_loop::modes::fn" [label="uses"];
-  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::tty::Hold" [label="uses"];
+  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::event_loop::tty::Hold" [label="uses"];
+  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::outbound::executor::Executor" [label="uses"];
+  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::outbound::route::Route" [label="uses"];
+  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::program::Told" [label="uses"];
+  "runtime::platform::event_loop::frame::fn" -> "runtime::platform::program::Program" [label="uses"];
   "runtime::platform::event_loop::frame::Writes" -> "runtime::platform::program::Told" [label="uses"];
   "runtime::platform::event_loop::input::fn" -> "keys::event::KeyCode" [label="uses"];
   "runtime::platform::event_loop::input::fn" -> "keys::event::MediaKeyCode" [label="uses"];
@@ -14304,119 +14171,219 @@ digraph app {
   "runtime::platform::event_loop::input::fn" -> "keys::mouse::MouseEventKind" [label="uses"];
   "runtime::platform::event_loop::input::fn" -> "keys::mouse::MouseButton" [label="uses"];
   "runtime::platform::event_loop::input::fn" -> "runtime::platform::event_loop::input::Input" [label="uses"];
-  "runtime::platform::event_loop::modes::fn" -> "runtime::platform::program::Cursor" [label="uses"];
   "runtime::platform::event_loop::modes::fn" -> "runtime::platform::event_loop::caret::fn" [label="uses"];
+  "runtime::platform::event_loop::modes::fn" -> "runtime::platform::program::Cursor" [label="uses"];
   "runtime::platform::event_loop::panic::fn" -> "atomic::fn" [label="uses"];
   "runtime::platform::event_loop::panic::fn" -> "runtime::platform::event_loop::crash::Crash" [label="reads"];
   "runtime::platform::event_loop::panic::fn" -> "runtime::platform::event_loop::crash::Crash" [label="uses"];
   "runtime::platform::event_loop::panic::fn" -> "runtime::platform::event_loop::modes::fn" [label="uses"];
   "runtime::platform::event_loop::panic::fn" -> "runtime::platform::event_loop::panic::Restore" [label="uses"];
-  "runtime::platform::event_loop::panic::fn" -> "runtime::platform::tty::Shared" [label="uses"];
+  "runtime::platform::event_loop::panic::fn" -> "runtime::platform::event_loop::tty::Shared" [label="uses"];
   "runtime::platform::event_loop::panic::Restore" -> "runtime::platform::event_loop::modes::fn" [label="uses"];
   "runtime::platform::event_loop::panic::Restore" -> "runtime::platform::event_loop::panic::fn" [label="uses"];
-  "runtime::platform::event_loop::panic::Restore" -> "runtime::platform::tty::Shared" [label="uses"];
-  "runtime::platform::tree_walk::Walk" -> "atomic::in_place::fn" [label="uses"];
-  "runtime::platform::tree_walk::Walk" -> "core::shared::tree::scan::Scan" [label="reads"];
-  "runtime::platform::tree_walk::Walk" -> "core::shared::tree::scan::Scan" [label="uses"];
-  "runtime::platform::tree_walk::Walk" -> "core::shared::tree::scan::Want" [label="uses"];
-  "runtime::platform::tree_walk::Walk" -> "runtime::platform::tree_walk::Keep" [label="has"];
-  "runtime::platform::tree_walk::Walk" -> "runtime::platform::tree_walk::Keep" [label="uses"];
-  "runtime::platform::tree_walk::Walk" -> "runtime::platform::tree_walk::Walked" [label="reads"];
-  "runtime::platform::tree_walk::Walk" -> "runtime::platform::tree_walk::Walked" [label="uses"];
-  "runtime::platform::tree_walk::Walk" -> "runtime::platform::tree_walk::Id" [label="uses"];
-  "runtime::platform::tree_walk::Walk" -> "runtime::platform::tree_walk::Part" [label="reads"];
-  "runtime::platform::tree_walk::Walk" -> "runtime::platform::tree_walk::Part" [label="uses"];
-  "runtime::platform::tree_walk::Walk" -> "runtime::platform::tree_walk::fn" [label="uses"];
-  "runtime::platform::tree_walk::Walked" -> "runtime::platform::tree_walk::Id" [label="has"];
-  "runtime::platform::tree_walk::Walked" -> "runtime::platform::tree_walk::Part" [label="reads"];
-  "runtime::platform::tree_walk::Walked" -> "runtime::platform::tree_walk::Part" [label="uses"];
-  "runtime::platform::tree_walk::Walked" -> "runtime::platform::tree_walk::fn" [label="uses"];
-  "runtime::platform::tree_walk::Part" -> "runtime::platform::tree_walk::Walked" [label="has"];
-  "runtime::platform::tree_watch::fn" -> "core::shared::tree::scan::Scan" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "core::shared::tree::scan::Want" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "core::shared::tree::scan::Scanned" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "core::shared::tree_io::News" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "runtime::platform::outlet::Outlet" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "runtime::platform::sources::fn" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "runtime::platform::sources::Knows" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_walk::Walked" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_watch::Sinks" [label="reads"];
-  "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_watch::Sinks" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_watch::Known" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_watcher::Backend" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_watching::Woke" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_watching::Watching" [label="uses"];
-  "runtime::platform::tree_watch::Sinks" -> "core::shared::tree_io::News" [label="has"];
-  "runtime::platform::tree_watch::Sinks" -> "core::shared::watches::WatchStop" [label="has"];
-  "runtime::platform::tree_watch::Sinks" -> "core::shared::watches::WatchFailed" [label="has"];
-  "runtime::platform::tree_watch::Sinks" -> "runtime::platform::outlet::Outlet" [label="has"];
-  "runtime::platform::tree_watch::Sinks" -> "runtime::platform::tree_watching::Told" [label="uses"];
-  "runtime::platform::tree_watch::Known" -> "core::shared::tree::scan::Scan" [label="has"];
-  "runtime::platform::tree_watch::Known" -> "core::shared::tree::scan::Scan" [label="reads"];
-  "runtime::platform::tree_watch::Known" -> "core::shared::tree::scan::Want" [label="uses"];
-  "runtime::platform::tree_watch::Known" -> "core::shared::tree::scan::Scanned" [label="uses"];
-  "runtime::platform::tree_watch::Known" -> "core::shared::tree_io::News" [label="uses"];
-  "runtime::platform::tree_watch::Known" -> "runtime::platform::outlet::Outlet" [label="uses"];
-  "runtime::platform::tree_watch::Known" -> "runtime::platform::sources::fn" [label="uses"];
-  "runtime::platform::tree_watch::Known" -> "runtime::platform::sources::Knows" [label="has"];
-  "runtime::platform::tree_watch::Known" -> "runtime::platform::sources::Knows" [label="reads"];
-  "runtime::platform::tree_watch::Known" -> "runtime::platform::tree_walk::Walk" [label="has"];
-  "runtime::platform::tree_watch::Known" -> "runtime::platform::tree_walk::Walked" [label="has"];
-  "runtime::platform::tree_watch::Known" -> "runtime::platform::tree_walk::Walked" [label="reads"];
-  "runtime::platform::tree_watch::Known" -> "runtime::platform::tree_watch::fn" [label="uses"];
-  "runtime::platform::tree_watcher::Watcher" -> "runtime::platform::tree_watcher::Refused" [label="uses"];
-  "runtime::platform::tree_watcher::Backend" -> "runtime::platform::tree_watcher::Heard" [label="has"];
-  "runtime::platform::tree_watcher::Backend" -> "runtime::platform::tree_watcher::Watcher" [label="has"];
-  "runtime::platform::tree_watcher::Backend" -> "runtime::platform::tree_watcher::fn" [label="uses"];
-  "runtime::platform::tree_watcher::fn" -> "runtime::platform::given_paths::Given" [label="uses"];
-  "runtime::platform::tree_watcher::fn" -> "runtime::platform::tree_watcher::Heard" [label="uses"];
-  "runtime::platform::tree_watcher::fn" -> "runtime::platform::tree_watcher::Refused" [label="uses"];
-  "runtime::platform::tree_watcher::fn" -> "runtime::platform::tree_watcher::Watcher" [label="uses"];
-  "runtime::platform::tree_watcher::fn" -> "runtime::platform::tree_watcher::Notify" [label="uses"];
-  "runtime::platform::tree_watcher::Notify" -> "runtime::platform::given_paths::Given" [label="has"];
-  "runtime::platform::tree_watcher::Notify" -> "runtime::platform::given_paths::Given" [label="reads"];
-  "runtime::platform::tree_watcher::Notify" -> "runtime::platform::tree_watcher::Refused" [label="uses"];
-  "runtime::platform::tree_watcher::Notify" -> "runtime::platform::tree_watcher::Watcher" [label="implements"];
-  "runtime::platform::tree_watcher::Notify" -> "runtime::platform::tree_watcher::fn" [label="uses"];
-  "runtime::platform::tree_watching::Told" -> "core::shared::watches::WatchStop" [label="has"];
-  "runtime::platform::tree_watching::Told" -> "core::shared::watches::WatchFailed" [label="has"];
-  "runtime::platform::tree_watching::Watching" -> "core::shared::watches::WatchStop" [label="uses"];
-  "runtime::platform::tree_watching::Watching" -> "core::shared::watches::WatchFailed" [label="uses"];
-  "runtime::platform::tree_watching::Watching" -> "runtime::platform::tree_watcher::Heard" [label="has"];
-  "runtime::platform::tree_watching::Watching" -> "runtime::platform::tree_watcher::Heard" [label="uses"];
-  "runtime::platform::tree_watching::Watching" -> "runtime::platform::tree_watcher::Refused" [label="uses"];
-  "runtime::platform::tree_watching::Watching" -> "runtime::platform::tree_watcher::Watcher" [label="has"];
-  "runtime::platform::tree_watching::Watching" -> "runtime::platform::tree_watcher::Backend" [label="has"];
-  "runtime::platform::tree_watching::Watching" -> "runtime::platform::tree_watcher::Backend" [label="reads"];
-  "runtime::platform::tree_watching::Watching" -> "runtime::platform::tree_watcher::Backend" [label="uses"];
-  "runtime::platform::tree_watching::Watching" -> "runtime::platform::tree_watching::fn" [label="uses"];
-  "runtime::platform::tree_watching::Watching" -> "runtime::platform::tree_watching::Told" [label="uses"];
-  "runtime::platform::tree_watching::Watching" -> "runtime::platform::tree_watching::Woke" [label="uses"];
-  "runtime::platform::tty::Tty" -> "runtime::platform::tty::Shared" [label="has"];
-  "runtime::platform::tty::Tty" -> "runtime::platform::tty::Shared" [label="reads"];
-  "runtime::platform::tty::Tty" -> "runtime::platform::tty::Shared" [label="uses"];
-  "runtime::platform::tty::Tty" -> "runtime::platform::tty::fn" [label="uses"];
-  "runtime::platform::tty::fn" -> "runtime::platform::tty::Shared" [label="uses"];
-  "runtime::platform::tty::fn" -> "runtime::platform::tty::Hold" [label="uses"];
-  "runtime::platform::tty::fn" -> "runtime::platform::tty::Tty" [label="uses"];
-  "runtime::platform::tty::fn" -> "runtime::platform::tty::Out" [label="uses"];
-  "runtime::platform::tty::Out" -> "runtime::platform::tty::Tty" [label="has"];
-  "runtime::platform::tty::Out" -> "runtime::platform::tty::Tty" [label="reads"];
-  "runtime::platform::writer::Shared" -> "core::shared::writes_io::News" [label="uses"];
-  "runtime::platform::writer::Shared" -> "runtime::platform::route::Route" [label="has"];
-  "runtime::platform::writer::Shared" -> "runtime::platform::writer::Keys" [label="has"];
-  "runtime::platform::writer::Shared" -> "runtime::platform::writer::Keys" [label="reads"];
-  "runtime::platform::writer::Shared" -> "runtime::platform::writer::Told" [label="has"];
-  "runtime::platform::writer::Shared" -> "runtime::platform::writer::Queue" [label="has"];
-  "runtime::platform::writer::Shared" -> "runtime::platform::writer::Queue" [label="uses"];
-  "runtime::platform::writer::Shared" -> "runtime::platform::writer::fn" [label="uses"];
-  "runtime::platform::writer::Writer" -> "runtime::platform::route::Route" [label="uses"];
-  "runtime::platform::writer::Writer" -> "runtime::platform::writer::Keys" [label="reads"];
-  "runtime::platform::writer::Writer" -> "runtime::platform::writer::Keys" [label="uses"];
-  "runtime::platform::writer::Writer" -> "runtime::platform::writer::Told" [label="uses"];
-  "runtime::platform::writer::Writer" -> "runtime::platform::writer::Shared" [label="has"];
-  "runtime::platform::writer::Writer" -> "runtime::platform::writer::Shared" [label="reads"];
-  "runtime::platform::writer::Writer" -> "runtime::platform::writer::Shared" [label="uses"];
+  "runtime::platform::event_loop::panic::Restore" -> "runtime::platform::event_loop::tty::Shared" [label="uses"];
+  "runtime::platform::event_loop::tty::Tty" -> "runtime::platform::event_loop::tty::Shared" [label="has"];
+  "runtime::platform::event_loop::tty::Tty" -> "runtime::platform::event_loop::tty::Shared" [label="reads"];
+  "runtime::platform::event_loop::tty::Tty" -> "runtime::platform::event_loop::tty::Shared" [label="uses"];
+  "runtime::platform::event_loop::tty::Tty" -> "runtime::platform::event_loop::tty::fn" [label="uses"];
+  "runtime::platform::event_loop::tty::fn" -> "runtime::platform::event_loop::tty::Shared" [label="uses"];
+  "runtime::platform::event_loop::tty::fn" -> "runtime::platform::event_loop::tty::Hold" [label="uses"];
+  "runtime::platform::event_loop::tty::fn" -> "runtime::platform::event_loop::tty::Tty" [label="uses"];
+  "runtime::platform::event_loop::tty::fn" -> "runtime::platform::event_loop::tty::Out" [label="uses"];
+  "runtime::platform::event_loop::tty::Out" -> "runtime::platform::event_loop::tty::Tty" [label="has"];
+  "runtime::platform::event_loop::tty::Out" -> "runtime::platform::event_loop::tty::Tty" [label="reads"];
+  "runtime::platform::files::folder_watch::fn" -> "atomic::in_place::fn" [label="uses"];
+  "runtime::platform::files::folder_watch::fn" -> "runtime::platform::files::folder_watch::Told" [label="uses"];
+  "runtime::platform::files::folder_watch::fn" -> "runtime::platform::files::folder_watch::Heard" [label="uses"];
+  "runtime::platform::files::folder_watch::fn" -> "runtime::platform::files::folder_watch::Wake" [label="reads"];
+  "runtime::platform::files::folder_watch::fn" -> "runtime::platform::files::folder_watch::Wake" [label="uses"];
+  "runtime::platform::files::folder_watch::fn" -> "runtime::platform::files::given_paths::Given" [label="uses"];
+  "runtime::platform::files::folder_watch::FolderWatch" -> "runtime::platform::files::folder_watch::fn" [label="uses"];
+  "runtime::platform::files::folder_watch::FolderWatch" -> "runtime::platform::files::folder_watch::Told" [label="has"];
+  "runtime::platform::files::folder_watch::FolderWatch" -> "runtime::platform::files::folder_watch::Told" [label="uses"];
+  "runtime::platform::files::folder_watch::FolderWatch" -> "runtime::platform::files::folder_watch::Wake" [label="reads"];
+  "runtime::platform::files::folder_watch::FolderWatch" -> "runtime::platform::files::folder_watch::Wake" [label="uses"];
+  "runtime::platform::files::folder_watch::FolderWatch" -> "runtime::platform::files::given_paths::Given" [label="has"];
+  "runtime::platform::files::folder_watch::FolderWatch" -> "runtime::platform::files::given_paths::Given" [label="reads"];
+  "runtime::platform::files::folder_watch::Heard" -> "runtime::platform::files::folder_watch::Told" [label="uses"];
+  "runtime::platform::files::folder_watch::Heard" -> "runtime::platform::files::folder_watch::Ended" [label="uses"];
+  "runtime::platform::files::folder_watch::Wake" -> "runtime::platform::files::folder_watch::Told" [label="has"];
+  "runtime::platform::files::given_paths::Given" -> "runtime::platform::files::given_paths::Root" [label="has"];
+  "runtime::platform::files::given_paths::Given" -> "runtime::platform::files::given_paths::Root" [label="uses"];
+  "runtime::platform::files::syntax_load::fn" -> "runtime::platform::files::syntax_load::Loader" [label="uses"];
+  "runtime::platform::files::syntax_load::fn" -> "text::highlight::Config" [label="uses"];
+  "runtime::platform::files::syntax_load::fn" -> "text::syntaxes::Engine" [label="reads"];
+  "runtime::platform::files::syntax_load::fn" -> "text::syntaxes::Engine" [label="uses"];
+  "runtime::platform::files::syntax_load::fn" -> "text::syntaxes::fn" [label="uses"];
+  "runtime::platform::files::syntax_load::Loader" -> "runtime::platform::files::syntax_load::fn" [label="uses"];
+  "runtime::platform::files::syntax_load::Loader" -> "text::highlight::Config" [label="has"];
+  "runtime::platform::files::syntax_load::Loader" -> "text::highlight::Config" [label="uses"];
+  "runtime::platform::files::syntax_load::Loader" -> "text::syntaxes::Syntaxes" [label="has"];
+  "runtime::platform::files::syntax_load::Loader" -> "text::syntaxes::Syntaxes" [label="reads"];
+  "runtime::platform::files::syntax_load::Loader" -> "text::syntaxes::Syntaxes" [label="uses"];
+  "runtime::platform::files::tree_walk::Walk" -> "atomic::in_place::fn" [label="uses"];
+  "runtime::platform::files::tree_walk::Walk" -> "core::shared::tree::scan::Scan" [label="reads"];
+  "runtime::platform::files::tree_walk::Walk" -> "core::shared::tree::scan::Scan" [label="uses"];
+  "runtime::platform::files::tree_walk::Walk" -> "core::shared::tree::scan::Want" [label="uses"];
+  "runtime::platform::files::tree_walk::Walk" -> "runtime::platform::files::tree_walk::Keep" [label="has"];
+  "runtime::platform::files::tree_walk::Walk" -> "runtime::platform::files::tree_walk::Keep" [label="uses"];
+  "runtime::platform::files::tree_walk::Walk" -> "runtime::platform::files::tree_walk::Walked" [label="reads"];
+  "runtime::platform::files::tree_walk::Walk" -> "runtime::platform::files::tree_walk::Walked" [label="uses"];
+  "runtime::platform::files::tree_walk::Walk" -> "runtime::platform::files::tree_walk::Id" [label="uses"];
+  "runtime::platform::files::tree_walk::Walk" -> "runtime::platform::files::tree_walk::Part" [label="reads"];
+  "runtime::platform::files::tree_walk::Walk" -> "runtime::platform::files::tree_walk::Part" [label="uses"];
+  "runtime::platform::files::tree_walk::Walk" -> "runtime::platform::files::tree_walk::fn" [label="uses"];
+  "runtime::platform::files::tree_walk::Walked" -> "runtime::platform::files::tree_walk::Id" [label="has"];
+  "runtime::platform::files::tree_walk::Walked" -> "runtime::platform::files::tree_walk::Part" [label="reads"];
+  "runtime::platform::files::tree_walk::Walked" -> "runtime::platform::files::tree_walk::Part" [label="uses"];
+  "runtime::platform::files::tree_walk::Walked" -> "runtime::platform::files::tree_walk::fn" [label="uses"];
+  "runtime::platform::files::tree_walk::Part" -> "runtime::platform::files::tree_walk::Walked" [label="has"];
+  "runtime::platform::files::tree_watch::fn" -> "core::shared::tree::scan::Scan" [label="uses"];
+  "runtime::platform::files::tree_watch::fn" -> "core::shared::tree::scan::Want" [label="uses"];
+  "runtime::platform::files::tree_watch::fn" -> "core::shared::tree_io::News" [label="uses"];
+  "runtime::platform::files::tree_watch::fn" -> "runtime::platform::files::tree_walk::Walked" [label="uses"];
+  "runtime::platform::files::tree_watch::fn" -> "runtime::platform::files::tree_watch::Sinks" [label="reads"];
+  "runtime::platform::files::tree_watch::fn" -> "runtime::platform::files::tree_watch::Sinks" [label="uses"];
+  "runtime::platform::files::tree_watch::fn" -> "runtime::platform::files::tree_watch::Known" [label="uses"];
+  "runtime::platform::files::tree_watch::fn" -> "runtime::platform::files::tree_watcher::Backend" [label="uses"];
+  "runtime::platform::files::tree_watch::fn" -> "runtime::platform::files::tree_watching::Woke" [label="uses"];
+  "runtime::platform::files::tree_watch::fn" -> "runtime::platform::files::tree_watching::Watching" [label="uses"];
+  "runtime::platform::files::tree_watch::Sinks" -> "core::shared::tree_io::News" [label="has"];
+  "runtime::platform::files::tree_watch::Sinks" -> "core::shared::watches::WatchStop" [label="has"];
+  "runtime::platform::files::tree_watch::Sinks" -> "core::shared::watches::WatchFailed" [label="has"];
+  "runtime::platform::files::tree_watch::Sinks" -> "runtime::platform::files::tree_watching::Told" [label="uses"];
+  "runtime::platform::files::tree_watch::Known" -> "core::shared::tree::scan::Scan" [label="has"];
+  "runtime::platform::files::tree_watch::Known" -> "core::shared::tree::scan::Scan" [label="reads"];
+  "runtime::platform::files::tree_watch::Known" -> "core::shared::tree::scan::Want" [label="uses"];
+  "runtime::platform::files::tree_watch::Known" -> "core::shared::tree::scan::Scanned" [label="uses"];
+  "runtime::platform::files::tree_watch::Known" -> "core::shared::tree_io::News" [label="uses"];
+  "runtime::platform::files::tree_watch::Known" -> "runtime::platform::files::tree_walk::Walk" [label="has"];
+  "runtime::platform::files::tree_watch::Known" -> "runtime::platform::files::tree_walk::Walked" [label="has"];
+  "runtime::platform::files::tree_watch::Known" -> "runtime::platform::files::tree_walk::Walked" [label="reads"];
+  "runtime::platform::files::tree_watch::Known" -> "runtime::platform::files::tree_watch::fn" [label="uses"];
+  "runtime::platform::files::tree_watcher::Watcher" -> "runtime::platform::files::tree_watcher::Refused" [label="uses"];
+  "runtime::platform::files::tree_watcher::Backend" -> "runtime::platform::files::tree_watcher::Heard" [label="has"];
+  "runtime::platform::files::tree_watcher::Backend" -> "runtime::platform::files::tree_watcher::Watcher" [label="has"];
+  "runtime::platform::files::tree_watcher::Backend" -> "runtime::platform::files::tree_watcher::fn" [label="uses"];
+  "runtime::platform::files::tree_watcher::fn" -> "runtime::platform::files::given_paths::Given" [label="uses"];
+  "runtime::platform::files::tree_watcher::fn" -> "runtime::platform::files::tree_watcher::Heard" [label="uses"];
+  "runtime::platform::files::tree_watcher::fn" -> "runtime::platform::files::tree_watcher::Refused" [label="uses"];
+  "runtime::platform::files::tree_watcher::fn" -> "runtime::platform::files::tree_watcher::Watcher" [label="uses"];
+  "runtime::platform::files::tree_watcher::fn" -> "runtime::platform::files::tree_watcher::Notify" [label="uses"];
+  "runtime::platform::files::tree_watcher::Notify" -> "runtime::platform::files::given_paths::Given" [label="has"];
+  "runtime::platform::files::tree_watcher::Notify" -> "runtime::platform::files::given_paths::Given" [label="reads"];
+  "runtime::platform::files::tree_watcher::Notify" -> "runtime::platform::files::tree_watcher::Refused" [label="uses"];
+  "runtime::platform::files::tree_watcher::Notify" -> "runtime::platform::files::tree_watcher::Watcher" [label="implements"];
+  "runtime::platform::files::tree_watcher::Notify" -> "runtime::platform::files::tree_watcher::fn" [label="uses"];
+  "runtime::platform::files::tree_watching::Told" -> "core::shared::watches::WatchStop" [label="has"];
+  "runtime::platform::files::tree_watching::Told" -> "core::shared::watches::WatchFailed" [label="has"];
+  "runtime::platform::files::tree_watching::Watching" -> "core::shared::watches::WatchStop" [label="uses"];
+  "runtime::platform::files::tree_watching::Watching" -> "core::shared::watches::WatchFailed" [label="uses"];
+  "runtime::platform::files::tree_watching::Watching" -> "runtime::platform::files::tree_watcher::Heard" [label="has"];
+  "runtime::platform::files::tree_watching::Watching" -> "runtime::platform::files::tree_watcher::Heard" [label="uses"];
+  "runtime::platform::files::tree_watching::Watching" -> "runtime::platform::files::tree_watcher::Refused" [label="uses"];
+  "runtime::platform::files::tree_watching::Watching" -> "runtime::platform::files::tree_watcher::Watcher" [label="has"];
+  "runtime::platform::files::tree_watching::Watching" -> "runtime::platform::files::tree_watcher::Backend" [label="has"];
+  "runtime::platform::files::tree_watching::Watching" -> "runtime::platform::files::tree_watcher::Backend" [label="reads"];
+  "runtime::platform::files::tree_watching::Watching" -> "runtime::platform::files::tree_watcher::Backend" [label="uses"];
+  "runtime::platform::files::tree_watching::Watching" -> "runtime::platform::files::tree_watching::fn" [label="uses"];
+  "runtime::platform::files::tree_watching::Watching" -> "runtime::platform::files::tree_watching::Told" [label="uses"];
+  "runtime::platform::files::tree_watching::Watching" -> "runtime::platform::files::tree_watching::Woke" [label="uses"];
+  "runtime::platform::inbound::sources::fn" -> "core::shared::disk::Look" [label="uses"];
+  "runtime::platform::inbound::sources::fn" -> "core::shared::disk::Seen" [label="uses"];
+  "runtime::platform::inbound::sources::fn" -> "core::shared::library_io::News" [label="uses"];
+  "runtime::platform::inbound::sources::fn" -> "core::shared::tree::scan::Scan" [label="uses"];
+  "runtime::platform::inbound::sources::fn" -> "core::shared::tree::scan::Scanned" [label="uses"];
+  "runtime::platform::inbound::sources::fn" -> "core::shared::tree_io::News" [label="uses"];
+  "runtime::platform::inbound::sources::fn" -> "core::shared::watches::WatchFailed" [label="uses"];
+  "runtime::platform::inbound::sources::fn" -> "runtime::platform::inbound::outlet::Outlet" [label="uses"];
+  "runtime::platform::inbound::sources::Own" -> "core::shared::disk::Look" [label="has"];
+  "runtime::platform::inbound::sources::Own" -> "core::shared::tree::scan::Scan" [label="has"];
+  "runtime::platform::inbound::sources::PtySubs" -> "runtime::platform::inbound::sources::Ptys" [label="uses"];
+  "runtime::platform::inbound::sources::Knows" -> "core::shared::disk::Look" [label="has"];
+  "runtime::platform::inbound::sources::Knows" -> "core::shared::disk::Seen" [label="has"];
+  "runtime::platform::inbound::sources::Knows" -> "core::shared::tree::scan::Scan" [label="has"];
+  "runtime::platform::inbound::sources::Knows" -> "core::shared::tree::scan::Scanned" [label="has"];
+  "runtime::platform::inbound::sources::Sinks" -> "core::shared::library_io::News" [label="has"];
+  "runtime::platform::inbound::sources::Sinks" -> "core::shared::watches::WatchFailed" [label="has"];
+  "runtime::platform::inbound::sources::Sinks" -> "runtime::platform::inbound::outlet::Outlet" [label="has"];
+  "runtime::platform::inbound::sources::Asked" -> "core::shared::disk::Look" [label="has"];
+  "runtime::platform::inbound::sources::Asked" -> "core::shared::tree::scan::Scan" [label="has"];
+  "runtime::platform::inbound::sources::Sources" -> "core::shared::disk::Look" [label="has"];
+  "runtime::platform::inbound::sources::Sources" -> "core::shared::disk::Look" [label="reads"];
+  "runtime::platform::inbound::sources::Sources" -> "core::shared::disk::Look" [label="uses"];
+  "runtime::platform::inbound::sources::Sources" -> "core::shared::disk::Seen" [label="has"];
+  "runtime::platform::inbound::sources::Sources" -> "core::shared::disk::Seen" [label="uses"];
+  "runtime::platform::inbound::sources::Sources" -> "core::shared::tree::scan::Scan" [label="has"];
+  "runtime::platform::inbound::sources::Sources" -> "core::shared::tree::scan::Scan" [label="uses"];
+  "runtime::platform::inbound::sources::Sources" -> "core::shared::tree::scan::Scanned" [label="has"];
+  "runtime::platform::inbound::sources::Sources" -> "core::shared::tree::scan::Scanned" [label="uses"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::fn" [label="uses"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::Ptys" [label="uses"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::Own" [label="has"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::Own" [label="uses"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::PtySubs" [label="has"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::PtySubs" [label="reads"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::PtySubs" [label="uses"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::Knows" [label="has"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::Knows" [label="reads"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::Knows" [label="uses"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::Sinks" [label="has"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::Sinks" [label="reads"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::Sinks" [label="uses"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::Start" [label="has"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::Start" [label="uses"];
+  "runtime::platform::inbound::sources::Sources" -> "runtime::platform::inbound::sources::Asked" [label="uses"];
+  "runtime::platform::inbound::writer::Shared" -> "core::shared::writes_io::News" [label="uses"];
+  "runtime::platform::inbound::writer::Shared" -> "runtime::platform::inbound::writer::Keys" [label="has"];
+  "runtime::platform::inbound::writer::Shared" -> "runtime::platform::inbound::writer::Keys" [label="reads"];
+  "runtime::platform::inbound::writer::Shared" -> "runtime::platform::inbound::writer::Told" [label="has"];
+  "runtime::platform::inbound::writer::Shared" -> "runtime::platform::inbound::writer::Queue" [label="has"];
+  "runtime::platform::inbound::writer::Shared" -> "runtime::platform::inbound::writer::Queue" [label="uses"];
+  "runtime::platform::inbound::writer::Shared" -> "runtime::platform::inbound::writer::fn" [label="uses"];
+  "runtime::platform::inbound::writer::Writer" -> "runtime::platform::inbound::writer::Keys" [label="reads"];
+  "runtime::platform::inbound::writer::Writer" -> "runtime::platform::inbound::writer::Keys" [label="uses"];
+  "runtime::platform::inbound::writer::Writer" -> "runtime::platform::inbound::writer::Told" [label="uses"];
+  "runtime::platform::inbound::writer::Writer" -> "runtime::platform::inbound::writer::Shared" [label="has"];
+  "runtime::platform::inbound::writer::Writer" -> "runtime::platform::inbound::writer::Shared" [label="reads"];
+  "runtime::platform::inbound::writer::Writer" -> "runtime::platform::inbound::writer::Shared" [label="uses"];
+  "runtime::platform::outbound::abort::Aborts" -> "runtime::platform::outbound::abort::Handle" [label="uses"];
+  "runtime::platform::outbound::abort::Handle" -> "runtime::platform::outbound::abort::Aborts" [label="has"];
+  "runtime::platform::outbound::abort::Handle" -> "runtime::platform::outbound::abort::Aborts" [label="reads"];
+  "runtime::platform::outbound::abort::fn" -> "runtime::platform::outbound::abort::Aborts" [label="uses"];
+  "runtime::platform::outbound::abort::fn" -> "runtime::platform::outbound::abort::Handle" [label="uses"];
+  "runtime::platform::outbound::executor::Executor" -> "atomic::stop::fn" [label="uses"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::event_loop::digest::fn" [label="uses"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::outbound::abort::Aborts" [label="has"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::outbound::abort::Aborts" [label="reads"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::outbound::abort::Aborts" [label="uses"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::outbound::abort::fn" [label="uses"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::outbound::executor::fn" [label="uses"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::outbound::executor::stop::fn" [label="uses"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::outbound::gate::Let" [label="uses"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::outbound::gate::Gate" [label="has"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::outbound::lane::Lane" [label="has"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::outbound::lane::Lane" [label="reads"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::outbound::lane::Lane" [label="uses"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::outbound::route::Route" [label="has"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::outbound::route::Route" [label="uses"];
+  "runtime::platform::outbound::executor::Executor" -> "runtime::platform::outbound::route::Serve" [label="uses"];
+  "runtime::platform::outbound::executor::stop::fn" -> "runtime::platform::outbound::route::Route" [label="uses"];
+  "runtime::platform::outbound::gate::Gate" -> "runtime::platform::outbound::gate::Let" [label="uses"];
+  "runtime::platform::outbound::lane::Shared" -> "runtime::platform::outbound::lane::State" [label="has"];
+  "runtime::platform::outbound::lane::Shared" -> "runtime::platform::outbound::lane::State" [label="uses"];
+  "runtime::platform::outbound::lane::Lane" -> "runtime::platform::outbound::lane::fn" [label="uses"];
+  "runtime::platform::outbound::lane::Lane" -> "runtime::platform::outbound::lane::State" [label="uses"];
+  "runtime::platform::outbound::lane::Lane" -> "runtime::platform::outbound::lane::Shared" [label="has"];
+  "runtime::platform::outbound::lane::Lane" -> "runtime::platform::outbound::lane::Shared" [label="reads"];
+  "runtime::platform::outbound::lane::Lane" -> "runtime::platform::outbound::lane::Shared" [label="uses"];
+  "runtime::platform::outbound::route::Route" -> "runtime::platform::outbound::gate::Gate" [label="uses"];
+  "runtime::platform::program::Program" -> "core::shared::At" [label="uses"];
+  "runtime::platform::program::Program" -> "runtime::platform::event_loop::effects::Effect" [label="uses"];
+  "runtime::platform::program::Program" -> "runtime::platform::outbound::executor::Executor" [label="uses"];
+  "runtime::platform::program::Program" -> "runtime::platform::outbound::route::Route" [label="uses"];
+  "runtime::platform::program::Program" -> "runtime::platform::program::Told" [label="uses"];
+  "runtime::platform::program::Program" -> "runtime::platform::program::Cursor" [label="uses"];
   "runtime::route::Router" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::route::Router" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::route::Router" -> "core::app::msg::Msg" [label="uses"];
@@ -14429,13 +14396,13 @@ digraph app {
   "runtime::route::Router" -> "runtime::perform::Context" [label="uses"];
   "runtime::route::Router" -> "runtime::perform::fn" [label="uses"];
   "runtime::route::Router" -> "runtime::perform::keys::fn" [label="uses"];
-  "runtime::route::Router" -> "runtime::platform::gate::Gate" [label="uses"];
-  "runtime::route::Router" -> "runtime::platform::route::Route" [label="implements"];
-  "runtime::route::Router" -> "runtime::platform::sources::Asked" [label="uses"];
-  "runtime::route::Router" -> "runtime::platform::sources::Sources" [label="uses"];
-  "runtime::route::Router" -> "runtime::platform::writer::Keys" [label="uses"];
-  "runtime::route::Router" -> "runtime::platform::writer::Told" [label="uses"];
-  "runtime::route::Router" -> "runtime::platform::writer::Writer" [label="uses"];
+  "runtime::route::Router" -> "runtime::platform::inbound::sources::Asked" [label="uses"];
+  "runtime::route::Router" -> "runtime::platform::inbound::sources::Sources" [label="uses"];
+  "runtime::route::Router" -> "runtime::platform::inbound::writer::Keys" [label="uses"];
+  "runtime::route::Router" -> "runtime::platform::inbound::writer::Told" [label="uses"];
+  "runtime::route::Router" -> "runtime::platform::inbound::writer::Writer" [label="uses"];
+  "runtime::route::Router" -> "runtime::platform::outbound::gate::Gate" [label="uses"];
+  "runtime::route::Router" -> "runtime::platform::outbound::route::Route" [label="implements"];
   "runtime::route::Router" -> "runtime::services::Services" [label="uses"];
   "runtime::route::Router" -> "runtime::sink::Sink" [label="uses"];
   "runtime::route::Router" -> "runtime::starter::fn" [label="uses"];
@@ -14509,8 +14476,8 @@ digraph app {
   "runtime::services::Services" -> "runtime::media::music::Speaker" [label="has"];
   "runtime::services::Services" -> "runtime::media::music::Speaker" [label="uses"];
   "runtime::services::Services" -> "runtime::media::perform_music::fn" [label="uses"];
-  "runtime::services::Services" -> "runtime::platform::route::Serve" [label="implements"];
-  "runtime::services::Services" -> "runtime::platform::sources::Ptys" [label="implements"];
+  "runtime::services::Services" -> "runtime::platform::inbound::sources::Ptys" [label="implements"];
+  "runtime::services::Services" -> "runtime::platform::outbound::route::Serve" [label="implements"];
   "runtime::services::Services" -> "runtime::screen::copy_worker::Copying" [label="has"];
   "runtime::services::Services" -> "runtime::screen::copy_worker::Copying" [label="reads"];
   "runtime::services::Services" -> "runtime::screen::copy_worker::Copying" [label="uses"];
@@ -14525,9 +14492,9 @@ digraph app {
   "runtime::sink::Owned" -> "core::app::msg::Msg" [label="uses"];
   "runtime::sink::Sink" -> "core::app::msg::Msg" [label="has"];
   "runtime::sink::Sink" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::sink::Sink" -> "runtime::platform::outlet::Outlet" [label="implements"];
-  "runtime::sink::Sink" -> "runtime::platform::outlet::Outlet" [label="uses"];
-  "runtime::sink::Sink" -> "runtime::platform::writer::Told" [label="implements"];
+  "runtime::sink::Sink" -> "runtime::platform::inbound::outlet::Outlet" [label="implements"];
+  "runtime::sink::Sink" -> "runtime::platform::inbound::outlet::Outlet" [label="uses"];
+  "runtime::sink::Sink" -> "runtime::platform::inbound::writer::Told" [label="implements"];
   "runtime::starter::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::starter::fn" -> "core::app::sub::Sub" [label="uses"];
   "runtime::starter::fn" -> "core::shared::disk::Look" [label="reads"];
@@ -14535,17 +14502,17 @@ digraph app {
   "runtime::starter::fn" -> "docs::tree::fn" [label="uses"];
   "runtime::starter::fn" -> "runtime::docs::disk_look::fn" [label="uses"];
   "runtime::starter::fn" -> "runtime::docs::tree_git::fn" [label="uses"];
-  "runtime::starter::fn" -> "runtime::platform::sources::Own" [label="uses"];
-  "runtime::starter::fn" -> "runtime::platform::sources::Knows" [label="uses"];
-  "runtime::starter::fn" -> "runtime::platform::sources::Sinks" [label="uses"];
-  "runtime::starter::fn" -> "runtime::platform::sources::Sources" [label="uses"];
-  "runtime::starter::fn" -> "runtime::platform::tree_watch::Sinks" [label="uses"];
+  "runtime::starter::fn" -> "runtime::platform::files::tree_watch::Sinks" [label="uses"];
+  "runtime::starter::fn" -> "runtime::platform::inbound::sources::Own" [label="uses"];
+  "runtime::starter::fn" -> "runtime::platform::inbound::sources::Knows" [label="uses"];
+  "runtime::starter::fn" -> "runtime::platform::inbound::sources::Sinks" [label="uses"];
+  "runtime::starter::fn" -> "runtime::platform::inbound::sources::Sources" [label="uses"];
   "runtime::starter::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::starter::fn" -> "runtime::starter::Starter" [label="uses"];
   "runtime::starter::PtySubs" -> "core::app::sub::Sub" [label="uses"];
-  "runtime::starter::PtySubs" -> "runtime::platform::sources::Ptys" [label="uses"];
-  "runtime::starter::PtySubs" -> "runtime::platform::sources::PtySubs" [label="has"];
-  "runtime::starter::PtySubs" -> "runtime::platform::sources::PtySubs" [label="reads"];
+  "runtime::starter::PtySubs" -> "runtime::platform::inbound::sources::Ptys" [label="uses"];
+  "runtime::starter::PtySubs" -> "runtime::platform::inbound::sources::PtySubs" [label="has"];
+  "runtime::starter::PtySubs" -> "runtime::platform::inbound::sources::PtySubs" [label="reads"];
   "runtime::starter::Starter" -> "core::agent::answers::Scan" [label="has"];
   "runtime::starter::Starter" -> "core::agent::board::Sub" [label="uses"];
   "runtime::starter::Starter" -> "core::app::msg::Msg" [label="uses"];
@@ -14556,18 +14523,18 @@ digraph app {
   "runtime::starter::Starter" -> "core::shared::board::watch::BoardWatch" [label="reads"];
   "runtime::starter::Starter" -> "runtime::agent::sources_polled::fn" [label="uses"];
   "runtime::starter::Starter" -> "runtime::machine::syntax_watch::fn" [label="uses"];
-  "runtime::starter::Starter" -> "runtime::platform::sources::fn" [label="uses"];
-  "runtime::starter::Starter" -> "runtime::platform::sources::Start" [label="implements"];
+  "runtime::starter::Starter" -> "runtime::platform::inbound::sources::fn" [label="uses"];
+  "runtime::starter::Starter" -> "runtime::platform::inbound::sources::Start" [label="implements"];
   "runtime::starter::Starter" -> "runtime::sink::Sink" [label="has"];
   "runtime::starter::Starter" -> "runtime::sink::Sink" [label="uses"];
   "runtime::terminal::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::terminal::fn" -> "runtime::engine::Engine" [label="uses"];
   "runtime::terminal::fn" -> "runtime::platform::event_loop::fn" [label="uses"];
-  "runtime::terminal::fn" -> "runtime::platform::executor::Executor" [label="uses"];
   "runtime::terminal::fn" -> "runtime::platform::event_loop::input::Input" [label="uses"];
   "runtime::terminal::fn" -> "runtime::platform::event_loop::panic::Restore" [label="uses"];
-  "runtime::terminal::fn" -> "runtime::platform::tty::Hold" [label="uses"];
-  "runtime::terminal::fn" -> "runtime::platform::tty::fn" [label="uses"];
+  "runtime::terminal::fn" -> "runtime::platform::event_loop::tty::Hold" [label="uses"];
+  "runtime::terminal::fn" -> "runtime::platform::event_loop::tty::fn" [label="uses"];
+  "runtime::terminal::fn" -> "runtime::platform::outbound::executor::Executor" [label="uses"];
   "runtime::terminal::fn" -> "runtime::route::Router" [label="uses"];
   "runtime::terminal::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::terminal::fn" -> "runtime::terminal::start::Start" [label="reads"];
@@ -14587,7 +14554,7 @@ digraph app {
   "runtime::terminal::start::fn" -> "core::shared::library_io::News" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::engine::Engine" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::terminal::start::fn" -> "runtime::platform::executor::Executor" [label="uses"];
+  "runtime::terminal::start::fn" -> "runtime::platform::outbound::executor::Executor" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::route::Router" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::terminal::start::Start" [label="reads"];
@@ -15045,7 +15012,7 @@ digraph app {
   "setup::doctor::checks::fn" -> "lsp::programs::System" [label="uses"];
   "setup::doctor::checks::fn" -> "repo::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "runtime::media::music::fn" [label="uses"];
-  "setup::doctor::checks::fn" -> "runtime::platform::syntax_load::fn" [label="uses"];
+  "setup::doctor::checks::fn" -> "runtime::platform::files::syntax_load::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::config::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::config::UserConfig" [label="reads"];
   "setup::doctor::checks::fn" -> "setup::config::UserConfig" [label="uses"];

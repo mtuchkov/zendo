@@ -69,7 +69,7 @@ lock for each frame, as the first writer did.
 
 ## Consequences
 
-- `crates/zendo-platform/src/runtime/platform/tty.rs` holds the shared terminal (`Shared`, `Given`), the open file of the
+- `crates/zendo-platform/src/runtime/platform/event_loop/tty.rs` holds the shared terminal (`Shared`, `Given`), the open file of the
   writer (`Tty`), the output (`Out`) and the choice of the two holds (`Hold::EachWrite` for the
   terminal of its own, `Hold::EachFrame` for the fallback).
 - The bytes of the loop between frames (the clipboard, the bell, the shape of the cursor) go
@@ -83,11 +83,11 @@ lock for each frame, as the first writer did.
 
 ## Verification
 
-- `runtime::platform::tty::tests::a_terminal_that_does_not_read_does_not_hold_the_way_back`: on a
+- `runtime::platform::event_loop::tty::tests::a_terminal_that_does_not_read_does_not_hold_the_way_back`: on a
   pipe that nobody reads, the way back gets the lock at once, and no byte goes after it.
 - `program_terminal::no_frame_comes_after_the_terminal_went_back`: a terminal that stops reading
   while the writer is in a frame, and a panic of the loop; after the leave of the alternate screen
   comes only the failure, and the way back has the modes off and the cursor shown.
 - `program_terminal::the_writer_writes_through_a_terminal_of_its_own`: on a terminal, the writer
   holds the lock for each write, its output does not block, and stdout still blocks.
-- `runtime::platform::frames::tests::the_end_of_a_writer_whose_terminal_went_back_writes_nothing`.
+- `runtime::platform::event_loop::frames::tests::the_end_of_a_writer_whose_terminal_went_back_writes_nothing`.

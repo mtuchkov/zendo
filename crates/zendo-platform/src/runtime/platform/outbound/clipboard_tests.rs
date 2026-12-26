@@ -10,11 +10,12 @@ use zendo_test_support::testing::waits;
 
 /// The test that `a_tool_that_does_not_end_fails_after_its_bound` runs as its tool.
 const READS_ITS_INPUT: &str =
-    "runtime::platform::clipboard::tests::a_tool_reads_its_input_to_its_end";
+    "runtime::platform::outbound::clipboard::tests::a_tool_reads_its_input_to_its_end";
 
 /// The test that `a_large_text_to_a_tool_that_reads_no_more_fails_after_its_bound` runs as its
 /// tool.
-const READS_ONE_BYTE: &str = "runtime::platform::clipboard::tests::a_tool_reads_one_byte_and_waits";
+const READS_ONE_BYTE: &str =
+    "runtime::platform::outbound::clipboard::tests::a_tool_reads_one_byte_and_waits";
 
 // FAIL-1, COMMAND-8: a tool of the clipboard that does not end counts as failed after its bound,
 // and is stopped, so the next tool and the next copy do not wait for it. The tool is the program

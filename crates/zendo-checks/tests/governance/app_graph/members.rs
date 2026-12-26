@@ -235,10 +235,10 @@ fn a_path_into_base_is_a_path_of_the_root() {
 // pillars of the runtime are still its folders with a `mod.rs`: the platform is none.
 #[test]
 fn a_file_of_the_platform_is_a_file_of_the_root() {
-    let lane = Path::new("crates/zendo-platform/src/runtime/platform/lane.rs");
+    let lane = Path::new("crates/zendo-platform/src/runtime/platform/outbound/lane.rs");
     assert_eq!(
         zendo_checks::in_app_src(lane),
-        Path::new("src/runtime/platform/lane.rs")
+        Path::new("src/runtime/platform/outbound/lane.rs")
     );
     assert_eq!(
         member_of(lane).map(|member| member.name),

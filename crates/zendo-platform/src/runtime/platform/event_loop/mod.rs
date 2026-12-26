@@ -2,6 +2,17 @@
 //! input, the output of the Claude Code sessions, and the terminal modes. It runs a `Program`; the
 //! binding at the runtime root gives it the app (`runtime::terminal`, PILLAR-12).
 
+pub mod budget;
+pub mod clock;
+pub mod digest;
+pub mod exit;
+pub mod frames;
+pub mod tty;
+
+use super::{program, route};
+#[cfg(test)]
+use super::{test_program, test_route};
+
 #[path = "terminal_caret.rs"]
 mod caret;
 #[path = "terminal_crash.rs"]
@@ -27,7 +38,7 @@ pub use panic::Restore;
 use crate::core::shared::At;
 use crate::runtime::platform::program::{MsgOf, Program, Told};
 use crate::runtime::platform::route::Route;
-use crate::runtime::platform::{EXIT_LIMIT, Executor, budget, clock, exit, frames};
+use crate::runtime::platform::{EXIT_LIMIT, Executor};
 use anyhow::Result;
 use ratatui::backend::Backend;
 use ratatui::crossterm::event::Event;
