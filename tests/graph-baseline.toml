@@ -15,7 +15,7 @@
 # seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
 # into `core::app::query` while each of its functions is a query of `&App` and the module has no
 # constant and no static: the door through which the runtime reads the model.
-graph_cross_edges = 1168
+graph_cross_edges = 1167
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by which
 # a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
@@ -148,9 +148,9 @@ tea_components_without_alone_test = 3
 
 # Distinct paths of a program file of src/runtime into src/core other than the messages, the
 # commands and the subscriptions with what they carry, the seam of the root (`app::new::init`,
-# `app::step::update`, the view `ui::draw` and `fit::draw`, `app::sub::subscriptions`), and the
-# queries, free functions that read a model (a parameter `&Model`), change nothing that they get
-# and give a value (CORE-3), with the types of the signatures of these functions and what they
+# `app::step::update`, the view `ui::draw` and `ui::draw_screen`, `app::sub::subscriptions`), and
+# the queries, free functions that read a model (a parameter `&Model`), change nothing that they
+# get and give a value (CORE-3), with the types of the signatures of these functions and what they
 # carry. So the model `App`, which the runtime holds to call `update` and the view, and the
 # arguments of `init` (CORE-6) count not; a model is named whole, and a part of it counts. Another
 # `update` of a child or of a part of the root counts: the runtime gives each message to the root.
@@ -191,7 +191,7 @@ tea_edges_through_the_root = 48
 # no exception itself, and it only goes down: an exception that the user approves raises it in the
 # same pull request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each
 # exception.
-governance_exceptions = 82
+governance_exceptions = 81
 
 # Each number above 0, with its reason and its end (issue #229,
 # crates/zendo-checks/tests/governance/exceptions.rs).

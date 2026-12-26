@@ -72,7 +72,13 @@ pub fn waits(app: &App) -> Option<Kind> {
 /// request that waits ends first (NAV-7). The server has the text of the note pane first (LSP-17).
 /// While the server is in its first indexing, the flash line says that the place opens when it
 /// answers (NAV-24). False when no server runs for the file.
-pub fn ask(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: usize) -> bool {
+pub(in crate::core) fn ask(
+    app: &mut App,
+    cmds: &mut Commands,
+    kind: Kind,
+    line: usize,
+    column: usize,
+) -> bool {
     cancel(app, cmds);
     let name = name_at(app, line, column);
     lsp::follow(app, cmds);

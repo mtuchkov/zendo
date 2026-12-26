@@ -1,7 +1,7 @@
 //! The checks of `core_source.rs` that see code which `rustfmt` wraps onto several lines (ADR 0040,
-//! plan of issue #189, PR 4.1): a draw function that takes `&mut App`, found in the syntax tree; a
-//! new name for `testing::waits`, matched across lines; and a read of the frame in a method chain,
-//! with each line that starts with `.` joined to the line before it.
+//! plan of issue #189, PR 4.1): a draw function that takes `&mut App`, found in the syntax tree,
+//! and a read of the frame in a method chain, with each line that starts with `.` joined to the
+//! line before it.
 
 use syn::visit;
 use syn::visit::Visit;
@@ -52,13 +52,6 @@ impl<'ast> Visit<'ast> for MutApp {
     }
 }
 
-/// The `use` forms that give `waits` a new name (CORE-4): `::waits as`, `{waits as` and
-/// `, waits as`, with any white space and line breaks between their words.
-pub fn waits_renamed(text: &str) -> usize {
-    let renamed = regex::Regex::new(r"(::|\{|,)\s*waits\s+as\b").unwrap();
-    renamed.find_iter(text).count()
-}
-
 /// `text` with each line that starts with `.` (a link of a method chain, not a range) joined to the
 /// line before it.
 pub fn chains_joined(text: &str) -> String {
@@ -85,28 +78,6 @@ fn a_wrapped_signature_of_a_draw_function_takes_mut_app() {
         draws_with_mut_app(reads),
         0,
         "a draw function that reads the app, and functions that are no draw function"
-    );
-}
-
-#[test]
-fn a_wrapped_use_names_waits_with_a_new_name() {
-    // CORE-4: rustfmt puts each name of a long `use` group on a line of its own.
-    let wrapped = "use zendo_test_support::testing::{\n    other,\n    waits as w,\n};\n";
-    assert_eq!(waits_renamed(wrapped), 1);
-    assert_eq!(
-        waits_renamed("use zendo_test_support::testing::{\n    waits\n        as w,\n};\n"),
-        1
-    );
-    assert_eq!(
-        waits_renamed(
-            "use zendo_test_support::testing::{other, waits as w};\nuse zendo_test_support::testing::waits as v;\n"
-        ),
-        2
-    );
-    assert_eq!(
-        waits_renamed("let text = \"it waits as it is\";\n"),
-        0,
-        "a text such as \"waits as it is\" is no mark"
     );
 }
 

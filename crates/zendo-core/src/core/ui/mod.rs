@@ -101,7 +101,7 @@ pub(in crate::core) use write::write_key;
 pub use write::{WritePlan, write_columns, write_plan};
 
 use crate::core::app::{
-    ALL_KEY, App, DEFAULT_WORDS, Focus, cli as app_cli, info, overlays as app_overlays,
+    ALL_KEY, App, DEFAULT_WORDS, Focus, Target, cli as app_cli, info, overlays as app_overlays,
     selection as app_selection, wake,
 };
 use crate::core::shared::note::Facts;
@@ -121,6 +121,25 @@ use unicode_width::UnicodeWidthStr;
 
 /// The width of the text column when the config sets none.
 pub const COLUMN: u16 = 76;
+
+/// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8),
+/// with the cache of the view `decor`, which the runtime fills (DOC-3). The result names the
+/// elements of the frame for the mouse: the runtime keeps them, and the model holds no place of a
+/// frame (MOUSE-2). A frame of another size than the model has stays empty: the message with the
+/// new size is on its way (LAYOUT-4).
+pub fn draw_screen(f: &mut Frame, app: &App, at: app::At, decor: &Decor) -> Vec<(Rect, Target)> {
+    if f.area().as_size() != query::screen(app) {
+        return Vec::new();
+    }
+    // The screen: its editor is the note pane. With a float open it is the screen behind the
+    // float, without the float and its mouse selection, and the float is the pass in front. The
+    // view changes nothing: each pass reads the editor that it draws (VIEW-1, FLOAT-8).
+    let screen = draw(f, app, at, Pass::Screen, decor);
+    if !query::docs(app).float_open() {
+        return screen.hits();
+    }
+    draw_over(f, app, screen).hits()
+}
 
 /// Draw the screen of the model (VIEW-1, VIEW-3): the view reads the model and the cache of the
 /// view `decor`, changes nothing, and builds the whole frame. The result names the elements of

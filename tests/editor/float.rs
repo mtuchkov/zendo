@@ -12,11 +12,12 @@ use ratatui::style::Color;
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
-use zendo::core::app::{At, Focus, Mode, NEW_KEY, fit, info, input, overlays};
+use zendo::core::app::{At, Focus, Mode, NEW_KEY, info, input, overlays};
 use zendo::core::docs;
 use zendo::core::media::music;
 use zendo::core::shared::read_place;
 use zendo::core::shared::tree;
+use zendo::core::ui;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
@@ -1436,7 +1437,7 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
 /// A frame of 160 x 40 cells of the model `app` at `at`.
 fn frame_at(app: &core_app::App, at: At) -> Buffer {
     let mut term = ratatui::Terminal::new(TestBackend::new(160, 40)).unwrap();
-    term.draw(|f| drop(fit::draw(app, f, at, Decor::none())))
+    term.draw(|f| drop(ui::draw_screen(f, app, at, Decor::none())))
         .unwrap();
     term.backend().buffer().clone()
 }

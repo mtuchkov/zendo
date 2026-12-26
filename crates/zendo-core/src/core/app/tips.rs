@@ -5,7 +5,7 @@ use crate::core::screen::tips::{Msg as TipsMsg, Out as TipsOut};
 pub use crate::core::screen::tips::{TIPS, Tips};
 
 /// A message of the tips: its out-messages become commands.
-pub fn tips_msg(app: &mut App, cmds: &mut Commands, msg: TipsMsg) {
+pub(in crate::core) fn tips_msg(app: &mut App, cmds: &mut Commands, msg: TipsMsg) {
     for out in app.tips.update(msg) {
         cmds.push(match out {
             TipsOut::Ask(ask) => Cmd::Tips {

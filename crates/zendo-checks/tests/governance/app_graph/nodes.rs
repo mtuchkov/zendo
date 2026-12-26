@@ -7,7 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use syn::visit::Visit;
 
 use super::edges::Paths;
-use crate::core_update::{cells, of_tests};
+use super::rust_files::of_tests;
+use super::uses;
 
 /// A source file: its path, its module from `crate` (with no `crate`), and its syntax tree.
 pub struct Source {
@@ -133,21 +134,38 @@ impl<'ast> Visit<'ast> for InnerUses {
     }
 }
 
-/// The segments of the outer path of a type, behind references and `Box`, `Rc` and `Arc`.
+/// The holders that give their value through `Deref`: a type behind one of them is the type held.
+const BOXES: [&str; 3] = ["Box", "Rc", "Arc"];
+
+/// The segments of the outer path of a type, behind references and `Box`, `Rc` and `Arc`, and
+/// `Kept`, the holder of a pillar of the root (`core/app/shown.rs`), which gives its value through
+/// `Deref` as `Box` does: a field of `App` that keeps a pillar holds the pillar, and a read through
+/// it is a read of the pillar (D-R1-2).
 pub fn inner_path(ty: &syn::Type) -> Option<Vec<String>> {
+    held_path(ty, &[&BOXES[..], &["Kept"]].concat())
+}
+
+/// The segments of the path of the type of an `impl` block, behind references and `Box`, `Rc` and
+/// `Arc`: the methods of `Kept` are its own, not those of the pillar that it keeps.
+pub fn self_path(ty: &syn::Type) -> Option<Vec<String>> {
+    held_path(ty, &BOXES)
+}
+
+/// The segments of the outer path of `ty`, behind references and the holders `holders`.
+fn held_path(ty: &syn::Type, holders: &[&str]) -> Option<Vec<String>> {
     match ty {
-        syn::Type::Reference(r) => inner_path(&r.elem),
-        syn::Type::Paren(p) => inner_path(&p.elem),
-        syn::Type::Group(g) => inner_path(&g.elem),
+        syn::Type::Reference(r) => held_path(&r.elem, holders),
+        syn::Type::Paren(p) => held_path(&p.elem, holders),
+        syn::Type::Group(g) => held_path(&g.elem, holders),
         syn::Type::Path(p) => {
             let last = p.path.segments.last()?;
-            let boxed = ["Box", "Rc", "Arc"].contains(&last.ident.to_string().as_str());
+            let boxed = holders.contains(&last.ident.to_string().as_str());
             let held = match &last.arguments {
                 syn::PathArguments::AngleBracketed(args) if boxed => args.args.first(),
                 _ => None,
             };
             match held {
-                Some(syn::GenericArgument::Type(t)) => inner_path(t),
+                Some(syn::GenericArgument::Type(t)) => held_path(t, holders),
                 _ => Some(
                     p.path
                         .segments
@@ -194,7 +212,7 @@ impl Index {
                     .iter()
                     .map(|item| index.rooted(item.clone(), &module, known))
                     .collect();
-                cells::uses_of(
+                uses::uses_of(
                     &syn::File {
                         shebang: None,
                         attrs: Vec::new(),

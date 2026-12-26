@@ -8,6 +8,7 @@ use zendo::core::shared::library_io;
 use zendo::core::shared::session::TermNews;
 use zendo::core::shared::tree_io;
 use zendo::core::shared::writes_io;
+use zendo::core::ui;
 
 use common::waits::wait_for;
 use common::{app, draw, key, repo, typ};
@@ -20,7 +21,7 @@ use std::time::{Duration, SystemTime};
 use std::{env, fs, slice};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
-use zendo::core::app::{Msg, Refusal, fit, info, new, step, sub, wake};
+use zendo::core::app::{Msg, Refusal, info, new, step, sub, wake};
 use zendo::core::docs::{LibraryPlain, PlainMsg};
 use zendo::core::screen::status;
 use zendo::core::shared::agent as zendo_agent;
@@ -396,7 +397,7 @@ fn frame_text(core: &mut core_app::App, at: core_app::At) -> String {
         },
         at,
     );
-    term.draw(|f| drop(fit::draw(core, f, at, Decor::none())))
+    term.draw(|f| drop(ui::draw_screen(f, core, at, Decor::none())))
         .unwrap();
     term.backend()
         .buffer()
@@ -418,7 +419,7 @@ fn the_agent_does_not_answer_after_its_time_limit(core: &mut core_app::App, at: 
     );
     // FAIL-4: the failure of the agent is a warning, in the color of a warning.
     let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
-    term.draw(|f| drop(fit::draw(core, f, late, Decor::none())))
+    term.draw(|f| drop(ui::draw_screen(f, core, late, Decor::none())))
         .unwrap();
     let (_, color) = status_text(term.backend().buffer(), "this agent does not answer");
     assert_eq!(
@@ -612,7 +613,7 @@ fn a_replayed_log_gives_the_same_state() {
             },
             end,
         );
-        term.draw(|f| drop(fit::draw(core, f, end, Decor::none())))
+        term.draw(|f| drop(ui::draw_screen(f, core, end, Decor::none())))
             .unwrap();
         (commands, term.backend().buffer().clone())
     };

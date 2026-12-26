@@ -8,8 +8,8 @@ use syn::visit::Visit;
 use super::edges::Paths;
 use super::nodes::{Index, Kind, Source};
 use super::tea::{children, components};
+use super::uses;
 use super::{Graph, Item, component};
-use crate::core_update::cells;
 
 /// The node that a path of the unit test `test` names: through a `use` of the test, from the
 /// module of the test for `crate`, `super` and `self`, else from the module that the test is in.
@@ -48,7 +48,7 @@ fn foreign(
 ) -> BTreeMap<String, String> {
     let mut found: BTreeMap<String, String> = BTreeMap::new();
     for test in tests {
-        let uses = cells::uses_of(&test.tree, &test.module);
+        let uses = uses::uses_of(&test.tree, &test.module);
         let mut paths = Paths::default();
         paths.visit_file(&test.tree);
         for (path, line) in paths.0 {

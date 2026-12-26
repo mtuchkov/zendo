@@ -22,7 +22,7 @@ pub(in crate::core) use names::{name_at, named, names_said};
 pub(in crate::core) use recap::{
     agent_settle, keep_recap, recap_asked, recap_at, recap_auto, start_recap, title_job_answered,
 };
-pub use review::{drop_old_review, review_key, review_of};
+pub use review::review_of;
 pub(in crate::core) use review::{review_hint, review_now, review_text, start_review};
 pub(in crate::core) use title::{title_answered, title_on_close, titles_said};
 
@@ -52,19 +52,19 @@ pub fn note_text(app: &App, pass: app::Pass) -> Option<String> {
 // ----- visits ------------------------------------------------------------
 
 /// Count scrolls and clicks on the note on screen.
-pub fn interact(app: &mut App, cmds: &mut Commands, n: u32) {
+pub(in crate::core) fn interact(app: &mut App, cmds: &mut Commands, n: u32) {
     sync_visit(app, cmds);
     work_msg(app, cmds, docs::Msg::work_interact(n));
 }
 
-pub fn mark_edited(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn mark_edited(app: &mut App, cmds: &mut Commands) {
     sync_visit(app, cmds);
     work_msg(app, cmds, docs::Msg::work_edited());
 }
 
 /// Ask the work which document its visit that counts is of: it answers with `Out::CountedVisit`
 /// (WORK-1).
-pub fn ask_counted_visit(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn ask_counted_visit(app: &mut App, cmds: &mut Commands) {
     work_msg(app, cmds, docs::Msg::work_counted_visit());
 }
 
@@ -73,7 +73,7 @@ pub fn visit_counts(app: &App) -> bool {
 }
 
 /// Start a visit for the note on screen; end the visit of the note we left.
-pub fn sync_visit(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn sync_visit(app: &mut App, cmds: &mut Commands) {
     // The find panel stands over the note: no visit counts while it is open, unless a float
     // stands over it.
     use crate::core::app::overlays::Overlay;
@@ -86,12 +86,12 @@ pub fn sync_visit(app: &mut App, cmds: &mut Commands) {
 }
 
 /// A visit that counted moves the delta base to the text you just worked on.
-pub fn end_visit(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn end_visit(app: &mut App, cmds: &mut Commands) {
     work_msg(app, cmds, docs::Msg::work_end_visit());
 }
 
 /// Δ marks for the tree: files whose text differs from the last visit that counted.
-pub fn mark_tree(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn mark_tree(app: &mut App, cmds: &mut Commands) {
     let known: Vec<(String, String)> = app
         .state
         .files
@@ -183,12 +183,12 @@ pub(in crate::core) fn ask_head_of(app: &mut App, cmds: &mut Commands, rel: Stri
     );
 }
 
-pub fn toggle_delta(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn toggle_delta(app: &mut App, cmds: &mut Commands) {
     work_msg(app, cmds, docs::Msg::work_toggle());
 }
 
 /// Open the chat with the delta attached to the next question.
-pub fn ask_about_delta(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn ask_about_delta(app: &mut App, cmds: &mut Commands) {
     let Some(new) = note_text(app, app::Pass::Front) else {
         return;
     };

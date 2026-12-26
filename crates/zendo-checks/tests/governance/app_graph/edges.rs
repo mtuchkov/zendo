@@ -10,12 +10,12 @@ use syn::visit::Visit;
 use super::decision_parts::{Function, Site};
 use super::lcom::Method;
 use super::macros;
-use super::nodes::{Index, Kind, Source, inner_path, walk};
+use super::nodes::{Index, Kind, Source, inner_path, self_path, walk};
 use super::origins::{Method as Origin, Read, Values};
 use super::reads::Reads;
 use super::returns::Returns;
+use super::rust_files::of_tests;
 use super::shapes::Shapes;
-use crate::core_update::of_tests;
 use syn::visit;
 
 /// What an edge says.
@@ -302,7 +302,7 @@ impl Builder<'_> {
         block: &'a syn::ItemImpl,
     ) -> Vec<Body<'a>> {
         let Some(from) =
-            inner_path(&block.self_ty).and_then(|path| self.index.resolve(module, &path, None))
+            self_path(&block.self_ty).and_then(|path| self.index.resolve(module, &path, None))
         else {
             return Vec::new();
         };

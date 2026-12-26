@@ -1054,6 +1054,11 @@ digraph app {
     "core::app::shown::Shown" [label="Shown"];
     "core::app::shown::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::app::shown::kept" {
+    label="core::app::shown::kept";
+    "core::app::shown::kept::Kept" [label="Kept"];
+    "core::app::shown::kept::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::app::side_chat" {
     label="core::app::side_chat";
     "core::app::side_chat::fn" [label="fn", shape=note];
@@ -7840,7 +7845,6 @@ digraph app {
   "core::app::fit::fn" -> "core::app::read::large::fn" [label="uses"];
   "core::app::fit::fn" -> "core::app::rekey::fn" [label="uses"];
   "core::app::fit::fn" -> "core::app::shown::fn" [label="uses"];
-  "core::app::fit::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::fit::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::fit::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::fit::fn" -> "core::app::work::review::fn" [label="uses"];
@@ -7854,13 +7858,10 @@ digraph app {
   "core::app::fit::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::app::fit::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::fit::fn" -> "core::shared::Focus" [label="uses"];
-  "core::app::fit::fn" -> "core::shared::At" [label="uses"];
   "core::app::fit::fn" -> "core::ui::chat_plan::ChatPlaces" [label="reads"];
   "core::app::fit::fn" -> "core::ui::chat_plan::fn" [label="uses"];
   "core::app::fit::fn" -> "core::ui::delta_pane::fn" [label="uses"];
   "core::app::fit::fn" -> "core::ui::float::fn" [label="uses"];
-  "core::app::fit::fn" -> "core::ui::frame::Frame" [label="reads"];
-  "core::app::fit::fn" -> "core::ui::fn" [label="uses"];
   "core::app::fit::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::fit::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
   "core::app::fit::fn" -> "core::ui::screen::ScreenLayout" [label="uses"];
@@ -7869,7 +7870,6 @@ digraph app {
   "core::app::fit::fn" -> "core::ui::write::fn" [label="uses"];
   "core::app::fit::fn" -> "core::ui::write::WritePlan" [label="reads"];
   "core::app::fit::fn" -> "core::ui::write::WritePlan" [label="uses"];
-  "core::app::fit::fn" -> "text::decor::Decor" [label="uses"];
   "core::app::fit::chat::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::fit::chat::fn" -> "core::app::after::fn" [label="uses"];
   "core::app::fit::chat::fn" -> "core::app::fit::chat::Shows" [label="uses"];
@@ -8328,6 +8328,7 @@ digraph app {
   "core::app::App" -> "core::app::overlays::Overlay" [label="has"];
   "core::app::App" -> "core::app::overlays::Overlays" [label="has"];
   "core::app::App" -> "core::app::shown::Shown" [label="has"];
+  "core::app::App" -> "core::app::shown::kept::Kept" [label="has"];
   "core::app::App" -> "core::app::steps::model::StepWait" [label="has"];
   "core::app::App" -> "core::app::tab::model::TabRun" [label="has"];
   "core::app::App" -> "core::app::wake::Wakes" [label="has"];
@@ -8527,6 +8528,7 @@ digraph app {
   "core::app::new::fn" -> "core::app::new::Machine" [label="reads"];
   "core::app::new::fn" -> "core::app::new::Machine" [label="uses"];
   "core::app::new::fn" -> "core::app::rekey::fn" [label="uses"];
+  "core::app::new::fn" -> "core::app::shown::kept::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::step::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::syntax_question::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::terminal::fn" [label="uses"];
@@ -8910,6 +8912,16 @@ digraph app {
   "core::app::shown::fn" -> "core::media::Out" [label="uses"];
   "core::app::shown::fn" -> "core::screen::look::Msg" [label="uses"];
   "core::app::shown::fn" -> "core::screen::look::Out" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::agent::Msg" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::agent::out::Out" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::docs::out::Out" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::media::Msg" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::media::Out" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::screen::look::Msg" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::screen::look::Out" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::shared::At" [label="uses"];
+  "core::app::shown::kept::fn" -> "core::app::shown::kept::Kept" [label="uses"];
   "core::app::side_chat::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::side_chat::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::side_chat::fn" -> "core::agent::Msg" [label="uses"];
@@ -12552,6 +12564,7 @@ digraph app {
   "core::ui::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::ui::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::fn" -> "core::app::selection::fn" [label="uses"];
+  "core::ui::fn" -> "core::app::target::Target" [label="uses"];
   "core::ui::fn" -> "core::app::wake::fn" [label="uses"];
   "core::ui::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::fn" -> "core::screen::pointer::Pointer" [label="reads"];
@@ -13823,7 +13836,6 @@ digraph app {
   "runtime::driver::Driver" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::driver::Driver" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::driver::Driver" -> "core::app::cmd::SafeCmd" [label="uses"];
-  "runtime::driver::Driver" -> "core::app::fit::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::leaving_group::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::app::lsp::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::App" [label="has"];
@@ -13864,6 +13876,7 @@ digraph app {
   "runtime::driver::Driver" -> "core::shared::At" [label="has"];
   "runtime::driver::Driver" -> "core::shared::At" [label="reads"];
   "runtime::driver::Driver" -> "core::shared::At" [label="uses"];
+  "runtime::driver::Driver" -> "core::ui::fn" [label="uses"];
   "runtime::driver::Driver" -> "keys::event::KeyEvent" [label="uses"];
   "runtime::driver::Driver" -> "keys::mouse::MouseEvent" [label="uses"];
   "runtime::driver::Driver" -> "runtime::agent::perform_board::Cursor" [label="has"];
@@ -13913,7 +13926,6 @@ digraph app {
   "runtime::driver::steps::Terminal" -> "runtime::screen::pointer::Mouse" [label="has"];
   "runtime::driver::steps::Terminal" -> "runtime::screen::pointer::fn" [label="uses"];
   "runtime::engine::Engine" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::engine::Engine" -> "core::app::fit::fn" [label="uses"];
   "runtime::engine::Engine" -> "core::app::App" [label="has"];
   "runtime::engine::Engine" -> "core::app::App" [label="uses"];
   "runtime::engine::Engine" -> "core::app::msg::Msg" [label="uses"];
@@ -13928,6 +13940,7 @@ digraph app {
   "runtime::engine::Engine" -> "core::shared::At" [label="uses"];
   "runtime::engine::Engine" -> "core::ui::caret::Caret" [label="reads"];
   "runtime::engine::Engine" -> "core::ui::caret::fn" [label="uses"];
+  "runtime::engine::Engine" -> "core::ui::fn" [label="uses"];
   "runtime::engine::Engine" -> "runtime::engine::fn" [label="uses"];
   "runtime::engine::Engine" -> "runtime::exit_words::fn" [label="uses"];
   "runtime::engine::Engine" -> "runtime::media::terminal_sound::fn" [label="uses"];

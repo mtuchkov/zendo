@@ -62,10 +62,12 @@ and `docs/zendo/internals/core-and-runtime.md`, and checks each changed file of 
   core but `esc`: keys come from the actions of the keymap.
 - COMP-4: a test of a component gives its model and a message, and checks its model, its commands
   and its out-messages, with no other component.
-- `crates/zendo-checks/tests/governance/core_source.rs`, `crates/zendo-checks/tests/governance/core_update.rs` and
-  `crates/zendo-checks/tests/governance/app_graph.rs` pass; the numbers of `tests/core-baseline.toml` and
-  `tests/graph-baseline.toml` do not go up (`.githooks/baseline-check.sh --base <merge base>`),
-  and a change that removes an old pattern lowers its number in the same commit.
+- The compiler holds the rules of the core where it can (ADR 0050): clippy and the type pins of the
+  core pass, a change adds no text check of a rule of the core and keeps each compiler form (a
+  private field, a restricted visibility, a pin, a ban of a clippy file), and a new known limit is
+  in ADR 0050. `crates/zendo-checks/tests/governance/app_graph.rs` passes; the numbers of `tests/graph-baseline.toml` do not go up
+  (`.githooks/baseline-check.sh --base <merge base>`), and a change that removes an old pattern
+  lowers its number in the same commit.
 
 Code of the pull requests merged since the core and the runtime came (issue #160) gets the same
 review line by line, also where the change only touches it. IF a finding of part I cannot be fixed

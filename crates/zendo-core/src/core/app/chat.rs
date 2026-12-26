@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 
 /// The agent starts when it does not run: each call goes through `update`, also while it runs, and
 /// the link drops the start then (ZENDO-2).
-pub fn ensure_agent(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn ensure_agent(app: &mut App, cmds: &mut Commands) {
     start_with(app, cmds, agent::Msg::start_agent);
 }
 
@@ -50,7 +50,7 @@ fn start_with(app: &mut App, cmds: &mut Commands, start: StartMsg) {
     );
 }
 
-pub fn open_panel(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn open_panel(app: &mut App, cmds: &mut Commands) {
     if app.cfg.offline {
         return info::say_offline(app);
     }
@@ -77,7 +77,7 @@ pub fn open_panel(app: &mut App, cmds: &mut Commands) {
 
 /// F6 to F10, alt-] and alt-[: the chat goes to agent session `n`, after the last one the first. The
 /// chat opens on it.
-pub fn switch_session(app: &mut App, cmds: &mut Commands, n: usize) {
+pub(in crate::core) fn switch_session(app: &mut App, cmds: &mut Commands, n: usize) {
     // The place in the document of the session that the user leaves (FILES-54).
     find::track_recent(app, cmds);
     events::agent_msg(app, cmds, agent::Msg::term_pane(None));
@@ -140,7 +140,7 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
 }
 
 /// `c` and `[ chat ]`: open the chat, or close it when it is open.
-pub fn toggle_chat(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn toggle_chat(app: &mut App, cmds: &mut Commands) {
     if app.agent.chat_shown() {
         steps::drop_step_read(app, cmds);
         events::agent_msg(app, cmds, agent::Msg::view_hide());
@@ -192,7 +192,7 @@ fn without_session(app: &App, key: &str) -> bool {
 
 #[path = "chat_asks.rs"]
 mod asks;
-pub use asks::ask;
+pub(in crate::core) use asks::ask;
 pub(in crate::core) use asks::{ask_about, ask_question, dispatch, open_session, send_now};
 
 #[path = "chat_inputs.rs"]
@@ -202,7 +202,7 @@ pub(in crate::core) use inputs::{
     paste_into_chat, pasted_into_chat, save_drafts, selected, slash_key, take_attach, take_context,
     take_message, take_question, take_text,
 };
-pub use inputs::{attach, attach_pasted_image};
+pub(in crate::core) use inputs::{attach, attach_pasted_image};
 
 #[path = "chat_prompt.rs"]
 mod prompt;

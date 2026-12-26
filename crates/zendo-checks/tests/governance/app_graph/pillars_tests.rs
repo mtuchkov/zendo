@@ -1,13 +1,11 @@
-//! The tests of the pillars as the checks of the components see them.
-use super::{
-    children, component_in, declared, hidden_components, module_in, module_of, of_the_core,
-};
+//! The tests of the pillars as the graph of the app sees them.
+use super::{children, component_in, declared, module_in, module_of, of_the_core};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 use zendo_test_support::test_folder;
 
-// COMP-1: the checks name a child of a pillar by its module alone, so no two components of the
+// COMP-1: the graph names a child of a pillar by its module alone, so no two components of the
 // core have one name: no child of a pillar is named as a module of `src/core` or as a child of
 // another pillar.
 #[test]
@@ -43,21 +41,6 @@ fn a_visible_module_of_a_pillar_is_a_component() {
     assert_eq!(found, want);
 }
 
-// COMP-1, COMP-2: the `mod.rs` of a pillar declares each child component
-// `pub(in crate::core::<pillar>)` or wider: a module with no visibility or with `pub(self)` that
-// defines a model would be a part of the group, and no check would see it as a component.
-#[test]
-fn a_pillar_declares_each_component_visibly() {
-    let hidden = hidden_components(Path::new("src/core"));
-    assert!(
-        hidden.is_empty(),
-        "these modules of a pillar define a model and have no visibility or `pub(self)`, so the \
-         checks take them as a part of the group of the pillar: declare each \
-         `pub(in crate::core::<pillar>) mod`, or wider where code outside the pillar names it \
-         (crates/zendo-checks/tests/governance/pillars.rs):\n{hidden:#?}"
-    );
-}
-
 // COMP-1: the media pillar has its two children (the move of #363 keeps them components).
 #[test]
 fn the_media_pillar_has_the_attention_and_the_music() {
@@ -66,8 +49,7 @@ fn the_media_pillar_has_the_attention_and_the_music() {
 }
 
 // COMP-1 (#363): each of the four questions of the Machine setup pillar is a child of the pillar, a
-// component of its own (`the_questions_of_the_machine_pillar_are_components_of_their_own` of
-// `core_update.rs` checks that the pillar has no group).
+// component of its own.
 #[test]
 fn the_machine_pillar_has_its_four_questions() {
     let want: BTreeSet<String> = ["codex_trust", "syntax_ask", "version", "watch_limit"]
@@ -75,103 +57,6 @@ fn the_machine_pillar_has_its_four_questions() {
         .into();
     assert_eq!(children().get("machine"), Some(&want));
     assert_eq!(module_of("version"), ["machine", "version"]);
-}
-
-// COMP-1: the guard of the convention finds a private module of a pillar that defines a model, and
-// passes a private part of the group that only changes the model of the group, and the model of
-// the group in a private part that the main file re-exports.
-#[test]
-fn a_private_module_with_a_model_fails_the_guard() {
-    let core = test_folder::own(
-        env::temp_dir().join(format!("zendo-pillars-hidden-{}", test_folder::tag())),
-    );
-    let _ = fs::remove_dir_all(&core);
-    let pillar = core.join("p");
-    fs::create_dir_all(&pillar).unwrap();
-    let files = [
-        (
-            "mod.rs",
-            "mod hid2;\nmod hidden;\nmod own;\nmod part;\nmod sib;\nmod sib_msg;\n\
-             pub(super) mod shown;\npub use own::Own;\n\
-             impl hid2::H2 { pub fn update(&mut self) {} }\n",
-        ),
-        (
-            "own.rs",
-            "pub struct Own;\nimpl Own { pub fn update(&mut self) {} }\n",
-        ),
-        (
-            "hidden.rs",
-            "pub struct H;\nimpl H { pub fn update(&mut self) {} }\n",
-        ),
-        ("part.rs", "pub(super) fn update(group: &mut super::G) {}\n"),
-        ("hid2.rs", "pub struct H2;\n"),
-        ("sib.rs", "pub struct Sib;\n"),
-        (
-            "sib_msg.rs",
-            "impl super::sib::Sib { pub fn update(&mut self) {} }\n",
-        ),
-        (
-            "shown.rs",
-            "pub struct S;\nimpl S { pub fn update(&mut self) {} }\n",
-        ),
-    ];
-    for (name, text) in files {
-        fs::write(pillar.join(name), text).unwrap();
-    }
-    let found = hidden_components(&core);
-    let _ = fs::remove_dir_all(&core);
-    let main = pillar.join("mod.rs");
-    assert_eq!(
-        found,
-        [
-            format!("{}: mod hid2", main.display()),
-            format!("{}: mod hidden", main.display()),
-            format!("{}: mod sib", main.display())
-        ]
-    );
-}
-
-// COMP-1 (#363): the main file of a group may re-export one model of its private parts, its own;
-// a second re-exported model, or one beside a model of the main file, fails the guard.
-#[test]
-fn a_second_re_exported_model_fails_the_guard() {
-    let core = fixture_core("re-exported");
-    let own = |name: &str| {
-        format!("pub struct {name};\nimpl {name} {{ pub fn update(&mut self) {{}} }}\n")
-    };
-    write_all(
-        &core,
-        &[
-            ("p/mod.rs", "mod own;\npub use own::Own;\n"),
-            ("p/own.rs", &own("Own")),
-        ],
-    );
-    let one = hidden_components(&core);
-    write_all(
-        &core,
-        &[
-            (
-                "p/mod.rs",
-                "mod own;\nmod own2;\npub use own::Own;\npub use own2::Own2;\n",
-            ),
-            ("p/own2.rs", &own("Own2")),
-        ],
-    );
-    let two = hidden_components(&core);
-    write_all(
-        &core,
-        &[(
-            "p/mod.rs",
-            &format!("mod own;\npub use own::Own;\n{}", own("G")),
-        )],
-    );
-    let beside = hidden_components(&core);
-    let _ = fs::remove_dir_all(&core);
-    let main = core.join("p").join("mod.rs");
-    let line = |m: &str| format!("{}: mod {m}", main.display());
-    assert!(one.is_empty(), "{one:?}");
-    assert_eq!(two, [line("own"), line("own2")]);
-    assert_eq!(beside, [line("own")]);
 }
 
 // COMP-1 (#363): a child of a pillar with a folder that has a `mod.rs` is a group too: the look
@@ -220,33 +105,6 @@ fn a_child_of_a_group_in_a_pillar_is_its_component() {
     assert_eq!(module_in(&groups, "k"), ["p", "g", "k"]);
     assert_eq!(module_in(&groups, "c"), ["p", "c"]);
     assert_eq!(module_in(&groups, "p"), ["p"]);
-}
-
-// COMP-1: the guard of the convention also reads the `mod.rs` of a group in a pillar.
-#[test]
-fn a_private_module_with_a_model_in_a_group_of_a_pillar_fails_the_guard() {
-    let core = test_folder::own(
-        env::temp_dir().join(format!("zendo-pillars-nested-{}", test_folder::tag())),
-    );
-    let _ = fs::remove_dir_all(&core);
-    let group = core.join("p").join("g");
-    fs::create_dir_all(&group).unwrap();
-    let model = "pub struct H;\nimpl H { pub fn update(&mut self) {} }\n";
-    let files = [
-        ("p/mod.rs", "pub(super) mod g;\n"),
-        ("p/g/mod.rs", "mod hidden;\npub(super) mod shown;\n"),
-        ("p/g/hidden.rs", model),
-        ("p/g/shown.rs", model),
-    ];
-    for (name, text) in files {
-        fs::write(core.join(name), text).unwrap();
-    }
-    let found = hidden_components(&core);
-    let _ = fs::remove_dir_all(&core);
-    assert_eq!(
-        found,
-        [format!("{}: mod hidden", group.join("mod.rs").display())]
-    );
 }
 
 /// A folder of its own for a fixture core of the test `name`, empty.
@@ -308,8 +166,8 @@ fn a_child_in_the_flat_layout_with_models_is_a_group() {
 
 // COMP-1 (#363): in either layout, a visible module of a group that defines a model is a child
 // component, also one whose `update` sits in another file of the group; a visible module with no
-// model is a part, and a private module with a model fails the guard. A child with a folder is a
-// group only when it has children of its own.
+// model is a part, and so is a private module with a model. A child with a folder is a group only
+// when it has children of its own.
 #[test]
 fn the_group_rule_is_the_same_in_both_layouts() {
     let core = fixture_core("flat");
@@ -348,7 +206,6 @@ fn the_group_rule_is_the_same_in_both_layouts() {
         ],
     );
     let groups = of_the_core(&core);
-    let hidden = hidden_components(&core);
     let _ = fs::remove_dir_all(&core);
     let set = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<BTreeSet<_>>();
     let want = BTreeMap::from([
@@ -357,8 +214,6 @@ fn the_group_rule_is_the_same_in_both_layouts() {
         ("p".to_string(), set(&["f", "g", "lone"])),
     ]);
     assert_eq!(groups, Ok(want));
-    let f = core.join("p").join("f.rs");
-    assert_eq!(hidden, [format!("{}: mod part", f.display())]);
 }
 
 // COMP-1: the groups are named by their module alone, so two groups with one name, or a child with

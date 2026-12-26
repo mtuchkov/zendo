@@ -5,6 +5,7 @@ use crate::core::app::query;
 use crate::core::shared::agent::api::Light;
 use crate::core::shared::backup_io;
 use crate::core::shared::find_io;
+use crate::core::ui;
 use std::collections::{HashMap, VecDeque};
 use std::ops::Deref;
 use std::path::PathBuf;
@@ -13,7 +14,7 @@ use crate::keys::{KeyEvent, MouseEvent};
 
 use super::perform::{Context, perform};
 use super::platform::clock;
-use crate::core::app::{App, At, Cmd, Config, Msg, SafeCmd, fit, lsp, new, step, sub};
+use crate::core::app::{App, At, Cmd, Config, Msg, SafeCmd, lsp, new, step, sub};
 use crate::core::screen::{pointer, rekey};
 use crate::core::shared::agent::Event;
 use crate::core::{agent, app, docs};
@@ -268,7 +269,7 @@ impl Driver {
             self.sent = false;
         }
         let decor = self.context.decor.lock().unwrap();
-        let hits = fit::draw(&self.app, frame, at, &decor);
+        let hits = ui::draw_screen(frame, &self.app, at, &decor);
         drop(decor);
         self.terminal.mouse.show(hits);
         self.terminal.frame = Some(frame.buffer_mut().clone());

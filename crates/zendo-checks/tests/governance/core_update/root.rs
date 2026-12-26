@@ -1,12 +1,16 @@
-//! The models of the root (MODEL-3, COMP-11): `src/core/app` holds models that are no component
-//! with a file of their own in `src/core` (the chat view, the transcript, the files, the pointer,
-//! the overlays). The root functions around them are code outside
-//! them: a function of such a model that a root function can call, other than its `update`,
-//! changes the model past its message.
+//! The models of the root, the files of a child of a group, and the tickets of a type, which only
+//! the counting checks of `core_update.rs` read; they retire with it (12a.3). `src/core/app` holds
+//! models that are no component with a file of their own in `src/core` (the chat view, the
+//! transcript, the files, the pointer, the overlays). The root functions around them are code
+//! outside them: a function of such a model that a root function can call, other than its
+//! `update`, changes the model past its message.
 
 use std::path::{Path, PathBuf};
 
+use crate::app_graph::rust_files::{parse, sources, type_name};
 use std::{fs, iter};
+use syn::ext::IdentExt;
+use syn::visit;
 use syn::visit::Visit;
 
 /// The folders of the root.
@@ -14,10 +18,10 @@ const ROOT: [&str; 1] = ["src/core/app"];
 
 /// Types of the root with a `&mut self` function that are no model: `App` is the root itself (its
 /// functions are the free functions of the root, COMP-1), and `Commands` holds the commands of
-/// one step, which the model does not keep (`the_model_holds_no_command`).
+/// one step, which the model does not keep (MODEL-2).
 const NOT_MODELS: [&str; 2] = ["App", "Commands"];
 
-fn files() -> Vec<PathBuf> {
+pub(crate) fn files() -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = ROOT
         .iter()
         .flat_map(|dir| {
@@ -36,7 +40,7 @@ fn files() -> Vec<PathBuf> {
 }
 
 /// The files that `file` includes with `#[path]`, and the ones that they include.
-fn included(file: &Path) -> Vec<PathBuf> {
+pub(crate) fn included(file: &Path) -> Vec<PathBuf> {
     let text = fs::read_to_string(zendo_checks::at(file)).unwrap();
     let names = text
         .lines()
@@ -50,37 +54,6 @@ fn included(file: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Each module of the root with its files, the file of the module first: a file that another
-/// includes with `#[path]` is a part of that module. The module is its path from `crate`.
-pub fn modules() -> Vec<(Vec<String>, Vec<PathBuf>)> {
-    let all = files();
-    let parts: Vec<PathBuf> = all.iter().flat_map(|file| included(file)).collect();
-    let home = |file: &Path| {
-        let folder = file
-            .parent()
-            .unwrap()
-            .file_name()
-            .unwrap()
-            .to_string_lossy()
-            .into_owned();
-        let stem = file.file_stem().unwrap().to_string_lossy().into_owned();
-        ["crate", "core", &folder]
-            .iter()
-            .map(ToString::to_string)
-            .chain((stem != "mod").then_some(stem))
-            .collect::<Vec<_>>()
-    };
-    all.iter()
-        .filter(|file| !parts.contains(file))
-        .map(|file| {
-            (
-                home(file),
-                iter::once(file.clone()).chain(included(file)).collect(),
-            )
-        })
-        .collect()
-}
-
 /// The types with a function of their own that takes `&mut self`.
 #[derive(Default)]
 struct Changed(Vec<String>);
@@ -88,7 +61,7 @@ struct Changed(Vec<String>);
 impl<'ast> Visit<'ast> for Changed {
     fn visit_item_impl(&mut self, item: &'ast syn::ItemImpl) {
         let changes = |inner: &syn::ImplItem| matches!(inner, syn::ImplItem::Fn(function) if function.sig.receiver().is_some_and(|receiver| receiver.mutability.is_some() && receiver.reference.is_some()));
-        let name = super::type_name(&item.self_ty).filter(|name| {
+        let name = type_name(&item.self_ty).filter(|name| {
             item.trait_.is_none()
                 && item.items.iter().any(changes)
                 && !NOT_MODELS.contains(&name.as_str())
@@ -108,22 +81,8 @@ pub fn changed_in(files: &[PathBuf]) -> Vec<String> {
     let mut changed = Changed::default();
     files
         .iter()
-        .for_each(|file| changed.visit_file(&super::parse(file)));
+        .for_each(|file| changed.visit_file(&parse(file)));
     changed.0
-}
-
-/// The types that a file declares.
-#[derive(Default)]
-struct Declared(Vec<String>);
-
-impl<'ast> Visit<'ast> for Declared {
-    fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
-        self.0.push(item.ident.to_string());
-    }
-
-    fn visit_item_enum(&mut self, item: &'ast syn::ItemEnum) {
-        self.0.push(item.ident.to_string());
-    }
 }
 
 /// The free functions of a file that take `&mut App`: the functions of the root.
@@ -133,7 +92,7 @@ struct RootFunctions(Vec<String>);
 impl<'ast> Visit<'ast> for RootFunctions {
     fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
         let app = ["App".to_string()];
-        let mut to_app = super::ToAModel {
+        let mut to_app = ToAModel {
             models: &app,
             self_is_a_model: false,
             behind_mut: 0,
@@ -156,37 +115,95 @@ pub fn root_functions(text: &str) -> Vec<String> {
     found.0
 }
 
-/// The models of the root that `text` declares.
-fn declared(text: &str, models: &[String]) -> Vec<String> {
-    let mut found = Declared::default();
-    found.visit_file(&syn::parse_file(text).unwrap());
-    found
-        .0
-        .into_iter()
-        .filter(|name| models.contains(name))
+/// True if a type gives a `&mut` to a model, alone or inside a different type: `&mut Board`,
+/// `Option<&mut Board>`, `&mut [Tile]`.
+struct ToAModel<'m> {
+    models: &'m [String],
+    /// `Self` is a model in the `impl` of a model, and can be one in a trait.
+    self_is_a_model: bool,
+    behind_mut: usize,
+    found: bool,
+}
+
+impl<'ast> Visit<'ast> for ToAModel<'_> {
+    fn visit_type_reference(&mut self, reference: &'ast syn::TypeReference) {
+        let mutable = usize::from(reference.mutability.is_some());
+        self.behind_mut += mutable;
+        visit::visit_type_reference(self, reference);
+        self.behind_mut -= mutable;
+    }
+
+    fn visit_path(&mut self, path: &'ast syn::Path) {
+        let name = path
+            .segments
+            .last()
+            .map(|segment| segment.ident.unraw().to_string())
+            .unwrap_or_default();
+        let is_a_model = self.models.contains(&name) || (name == "Self" && self.self_is_a_model);
+        self.found |= self.behind_mut > 0 && is_a_model;
+        visit::visit_path(self, path);
+    }
+}
+
+/// The child `c` of the group of the module `group` in `folder`: its module, and its file or the
+/// `mod.rs` of its folder first, then the files that it includes with `#[path]` beside it (`at.rs`
+/// of `composer`), then the files of its folder.
+pub(crate) fn child(group: &[String], folder: &Path, c: &str) -> (Vec<String>, Vec<PathBuf>) {
+    let inner = folder.join(c);
+    let file = folder.join(format!("{c}.rs"));
+    let main = if zendo_checks::at(&file).is_file() {
+        file
+    } else {
+        inner.join("mod.rs")
+    };
+    let mut inside = Vec::new();
+    if zendo_checks::at(&inner).is_dir() {
+        sources(&inner, &mut inside);
+    }
+    inside.retain(|f| f != &main);
+    let module = group.iter().cloned().chain([c.to_string()]).collect();
+    (
+        module,
+        [vec![main.clone()], included_beside(&main), inside].concat(),
+    )
+}
+
+/// The files that `file` includes with `#[path = "…"]` from its folder, and the files that these
+/// include, but the unit tests (`*_tests.rs`).
+fn included_beside(file: &Path) -> Vec<PathBuf> {
+    let text = fs::read_to_string(zendo_checks::at(file)).unwrap_or_default();
+    let dir = file.parent().unwrap_or(Path::new("."));
+    let named = text
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("#[path = \""))
+        .filter_map(|rest| rest.split_once('"').map(|(name, _)| dir.join(name)))
+        .filter(|path| {
+            zendo_checks::at(path).is_file() && !path.to_string_lossy().ends_with("_tests.rs")
+        });
+    named
+        .flat_map(|path| iter::once(path.clone()).chain(included_beside(&path)))
         .collect()
 }
 
-/// The root functions that can reach the private fields of a model of the root: those of the
-/// file that declares it, and of the files that this file includes with `#[path]`.
-pub fn beside_a_model() -> Vec<String> {
-    let models = models();
-    let read = |file: &Path| fs::read_to_string(zendo_checks::at(file)).unwrap();
-    let of_a_model = |file: &PathBuf| {
-        let names = declared(&read(file), &models);
-        let inside: Vec<PathBuf> = iter::once(file.clone()).chain(included(file)).collect();
-        let found = move |inner: PathBuf| {
-            root_functions(&read(&inner))
-                .into_iter()
-                .map(move |name| format!("{}: fn {name}", inner.display()))
-        };
-        inside
-            .into_iter()
-            .filter(move |_| !names.is_empty())
-            .flat_map(found)
-            .collect::<Vec<_>>()
-    };
-    files().iter().flat_map(of_a_model).collect()
+/// Finds a `Ticket` in a type.
+struct TicketIn(bool);
+
+impl<'ast> Visit<'ast> for TicketIn {
+    fn visit_path_segment(&mut self, segment: &'ast syn::PathSegment) {
+        // A `Latest<…>` holds its own ticket: the type inside it does not count.
+        if segment.ident == "Latest" {
+            return;
+        }
+        self.0 |= segment.ident == "Ticket";
+        visit::visit_path_segment(self, segment);
+    }
+}
+
+/// Whether the type `ty` names a `Ticket` itself, outside a `Latest`.
+pub(crate) fn names_a_ticket(ty: &syn::Type) -> bool {
+    let mut found = TicketIn(false);
+    found.visit_type(ty);
+    found.0
 }
 
 #[test]
@@ -199,5 +216,4 @@ fn a_function_with_mut_app_is_a_root_function() {
         fn m3_cmds(cmds: &mut Commands, app: &mut crate::core::app::App) {}
         pub fn reads(app: &App) -> bool { app.pointer.grab.is_some() }";
     assert_eq!(root_functions(code), ["m3_root", "m3_cmds"]);
-    assert_eq!(declared(code, &["Pointer".to_string()]), ["Pointer"]);
 }

@@ -42,7 +42,8 @@ fn background_changes_go_to_the_input_of_their_session() {
     let mut a = tests::app();
     let mut cmds = Commands::default();
     // A turn runs, so the next question waits in the queue.
-    drop(a.agent.update(
+    let now = a.now;
+    drop(tests::agent_in(&mut a).update(
         agent::Msg::thread_send(
             session_key(0),
             Outgoing {
@@ -57,9 +58,9 @@ fn background_changes_go_to_the_input_of_their_session() {
             },
             None,
         ),
-        a.now,
+        now,
     ));
-    drop(a.agent.update(
+    drop(tests::agent_in(&mut a).update(
         agent::Msg::thread_ask(
             session_key(0),
             Outgoing {
@@ -73,7 +74,7 @@ fn background_changes_go_to_the_input_of_their_session() {
                 fresh: false,
             },
         ),
-        a.now,
+        now,
     ));
     a.state.session = 1;
     chat_keys::queue_to_input(&mut a, &mut cmds, &session_key(0));

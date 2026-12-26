@@ -11,7 +11,7 @@ use crate::core::shared::agent::{is_side, is_tab, session_of};
 use crate::core::{agent as core_agent, docs};
 
 /// A message of the agent group: the root does what the group cannot do alone (COMP-3).
-pub fn agent_msg(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) {
+pub(in crate::core) fn agent_msg(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) {
     let outs = agent_update(app, cmds, msg);
     agent_said(app, cmds, outs);
 }

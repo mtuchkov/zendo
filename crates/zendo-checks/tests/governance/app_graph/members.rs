@@ -7,7 +7,7 @@
 //! modules of IO) stands for the root itself: its module is empty, and `<crate>::x` is
 //! `crate::x`.
 
-use crate::pillars;
+use super::pillars;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 

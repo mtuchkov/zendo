@@ -84,7 +84,12 @@ impl Default for Context {
 }
 
 /// Does one command: one arm for each command, to the function of its owner; the compiler
-/// refuses a command without an arm.
+/// refuses a command without an arm, and the forbid refuses an arm that takes the rest (`_ =>`,
+/// `other =>`), so that a new command gets its own arm (issue #186, ADR 0050).
+#[forbid(
+    clippy::wildcard_enum_match_arm,
+    clippy::match_wildcard_for_single_variants
+)]
 pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
     match command {
         // The commands that change a file: of zendo itself, a document, the config.

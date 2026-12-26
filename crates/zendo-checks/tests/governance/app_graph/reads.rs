@@ -9,7 +9,7 @@ use syn::visit::{self, Visit};
 
 use super::bindings::{Bound, Name, Patterns, Value};
 use super::macros;
-use super::nodes::{Index, inner_path};
+use super::nodes::{Index, self_path};
 use super::origins::{Method, Read, Values, compound};
 use super::returns::Returns;
 use super::shapes::Shapes;
@@ -145,7 +145,7 @@ impl<'ast> Visit<'ast> for Reads<'_> {
     }
 
     fn visit_item_impl(&mut self, block: &'ast syn::ItemImpl) {
-        let path = inner_path(&block.self_ty);
+        let path = self_path(&block.self_ty);
         let this = path.and_then(|p| self.index.resolve(self.module, &p, None));
         for item in &block.items {
             if let syn::ImplItem::Fn(f) = item {

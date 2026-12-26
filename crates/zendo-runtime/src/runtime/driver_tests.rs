@@ -5,13 +5,14 @@ use crate::atomic;
 use crate::core::agent;
 use crate::core::app;
 use crate::core::app::SafeCmd;
+use crate::core::app::Task;
 use crate::core::app::query;
 use crate::core::app::testing;
-use crate::core::app::{Task, fit};
 use crate::core::docs;
 use crate::core::screen::pointer as core_pointer;
 use crate::core::screen::{status, tips};
 use crate::core::shared::writes_io;
+use crate::core::ui;
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use crate::setup::config;
 use crate::setup::state;
@@ -161,7 +162,7 @@ fn a_cancel_in_the_driver_does_nothing_and_does_not_reach_perform() {
     let at = d.now();
     let shown = |d: &Driver| {
         let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
-        term.draw(|f| drop(fit::draw(d, f, at, &d.decor().lock().unwrap())))
+        term.draw(|f| drop(ui::draw_screen(f, d, at, &d.decor().lock().unwrap())))
             .unwrap();
         let screen: String = term
             .backend()

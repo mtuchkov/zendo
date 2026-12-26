@@ -16,12 +16,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use syn::visit::{self, Visit};
 
-use crate::core_update::of_tests;
+use super::rust_files::of_tests;
 
 use super::Graph;
 use super::edges::{Edge, EdgeKind};
 use super::facts::Facts;
-use super::nodes::{Index, Source, inner_path, walk};
+use super::nodes::{Index, Source, self_path, walk};
 use super::queries::{methods, queries};
 use super::returns::Returns;
 use super::tea::{enum_of, is_view, owner, parents};
@@ -100,7 +100,7 @@ fn parameters(
     for source in sources {
         walk(&source.tree.items, &source.module, &mut |item, module| {
             let syn::Item::Impl(block) = item else { return };
-            let resolved = inner_path(&block.self_ty).and_then(|p| index.resolve(module, &p, None));
+            let resolved = self_path(&block.self_ty).and_then(|p| index.resolve(module, &p, None));
             let Some(model) = resolved.filter(|m| graph.models.contains(m)) else {
                 return;
             };

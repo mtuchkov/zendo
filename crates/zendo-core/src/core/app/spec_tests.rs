@@ -45,16 +45,16 @@ fn a_session_with_a_question_is_not_free() {
     let mut app = tests::app();
     let now = app.now;
     assert_eq!(free_session(&app), Some(0));
-    drop(app.agent.update(
+    drop(tests::agent_in(&mut app).update(
         core_agent::Msg::thread_item(session_key(0), Item::Info("a line".into())),
         now,
     ));
     assert_eq!(free_session(&app), Some(0), "no question yet");
-    drop(app.agent.update(
+    drop(tests::agent_in(&mut app).update(
         core_agent::Msg::thread_item(session_key(0), Item::User("a question".into())),
         now,
     ));
-    drop(app.agent.update(
+    drop(tests::agent_in(&mut app).update(
         core_agent::Msg::thread_item(session_key(0), Item::Agent("an answer".into())),
         now,
     ));

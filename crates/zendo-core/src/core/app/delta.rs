@@ -11,7 +11,7 @@ use crate::keys::DeltaAct;
 use std::path::PathBuf;
 
 /// The next base of the delta (WORK-6).
-pub fn switch_base(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn switch_base(app: &mut App, cmds: &mut Commands) {
     app_work::work_msg(app, cmds, docs::Msg::work_switch_base());
 }
 

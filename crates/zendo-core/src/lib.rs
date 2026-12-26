@@ -6,8 +6,10 @@
 //! `core::app::testing`, which only the feature `testing` of a dev-dependency compiles.
 // ADR 0049 (The standard library): no call that clippy.toml bans and no standard stream, also
 // through a macro; clippy.toml lets a test print. A forbid, not a deny: no `allow` or `expect`
-// turns a ban off (E0453).
+// turns a ban off (E0453). No unsafe code either: a pointer cast would reach a pillar that the
+// root keeps (`app::shown::Kept`) past its parent (D-R1-2).
 #![forbid(
+    unsafe_code,
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::print_stdout,

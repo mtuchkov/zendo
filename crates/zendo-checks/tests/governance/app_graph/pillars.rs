@@ -1,5 +1,5 @@
-//! The pillars of the core (ADR 0045, docs/zendo/internals/pillars.md) as the checks of the
-//! components see them. A pillar is a folder of `src/core` with a `mod.rs`, but the root (`app`,
+//! The pillars of the core (ADR 0045, docs/zendo/internals/pillars.md) as the graph of the app
+//! sees them. A pillar is a folder of `src/core` with a `mod.rs`, but the root (`app`,
 //! `ui`) and `shared`. Each module that the `mod.rs` of a pillar declares with `pub` or a
 //! restricted visibility other than `self` (`pub(in crate::core::media) mod music;`,
 //! `pub(super)`, `pub(crate)`, `pub`) and that defines a model (a type with an `update` in any file
@@ -15,14 +15,14 @@
 //! The convention: the `mod.rs` of a pillar declares each child component
 //! `pub(in crate::core::<pillar>) mod x;`, what the term "Visible outside a pillar" of the
 //! specification asks for an item that only the pillar uses, or wider where code outside the
-//! pillar names it. rustc takes `pub(in crate::core::<pillar>)` there as private; the checks keep
-//! it a component on purpose, as the mark of a child. `a_pillar_declares_each_component_visibly`
-//! fails on a module with no visibility or with `pub(self)` that defines a model. A child sits
-//! under the module of the group, so Rust lets it see the private items and fields of the group;
-//! only the path check of COMP-2 (`component_neighbors` of `core_source`, where a path into the
-//! pillar outside a child names the group, a parent) stops a child from using them.
+//! pillar names it. rustc takes `pub(in crate::core::<pillar>)` there as private; the graph keeps
+//! it a component on purpose, as the mark of a child. A module with no visibility or with
+//! `pub(self)` that defines a model is a part of the group for the graph: no check holds the
+//! convention (a known limit of ADR 0050). A child sits under the module of the group, so Rust lets
+//! it see the private items and fields of the group; review holds that a child does not use them
+//! (COMP-2, ADR 0050).
 
-use crate::core_update::{Models, of_tests, sources};
+use super::rust_files::{Models, of_tests, sources};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -90,11 +90,6 @@ pub fn in_platform(module: &[String]) -> bool {
     matches!(module, [layer, folder, ..] if layer == "runtime" && folder == "platform")
 }
 
-/// True when `child` is a component of its own in the group `pillar`.
-pub fn is_child(pillar: &str, child: &str) -> bool {
-    children().get(pillar).is_some_and(|c| c.contains(child))
-}
-
 /// The component of a module of the core, given by its names after `core`: a child of a pillar
 /// (`media`, `music`, `model` gives `music`) or of a group in it (`screen`, `look`, `fonts` gives
 /// `fonts`), else its first name.
@@ -134,7 +129,7 @@ pub fn module_in(pillars: &BTreeMap<String, BTreeSet<String>>, c: &str) -> Vec<S
     above.into_iter().chain([c.to_string()]).collect()
 }
 
-/// The groups of the folder `core` and the components that each declares. The checks name a group
+/// The groups of the folder `core` and the components that each declares. The graph names a group
 /// and a child by its module alone, so an error names two groups with one name, a name that is a
 /// child of more than one group, the name of a group that is a child outside the folder of its
 /// parent (also a child named as its own group or as a group above it), and a child named as a
@@ -173,7 +168,7 @@ fn of_the_core(core: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, String
 }
 
 /// An error for a child in `kids`, a group too, with the name of a module that the `mod.rs` of
-/// `core` declares (`app`, `ui`, `ending`): the checks would take the one for the other. A child
+/// `core` declares (`app`, `ui`, `ending`): the graph would take the one for the other. A child
 /// named as a pillar fails `groups_in_place` before.
 fn no_root_names(core: &Path, kids: &[(&String, &PathBuf)]) -> Result<(), String> {
     let root = fs::read_to_string(zendo_checks::at(core.join("mod.rs"))).unwrap_or_default();
@@ -289,12 +284,6 @@ pub fn only_declares(tree: &syn::File) -> bool {
     tree.items.iter().all(declares)
 }
 
-/// The parsed main file of the group in the folder `dir` (`main_file`).
-fn main_tree(dir: &Path) -> syn::File {
-    let text = fs::read_to_string(zendo_checks::at(main_file(dir))).unwrap();
-    syn::parse_file(&text).unwrap()
-}
-
 /// The modules that `file` declares as child components (`outside`), but a module of the unit
 /// tests.
 pub fn declared(file: &syn::File) -> BTreeSet<String> {
@@ -328,78 +317,6 @@ fn outside(vis: &syn::Visibility) -> bool {
         syn::Visibility::Restricted(r) => !r.path.is_ident("self"),
         syn::Visibility::Public(_) => true,
     }
-}
-
-/// The modules of each group of a pillar with no visibility or `pub(self)` that define a model (a
-/// type with an `update`, MODEL-1, in the main file of the group or in any of its private
-/// modules), with the main file that declares them. The model of the group itself may sit in a
-/// private module that the main file re-exports (`pub use pane::ChatPane;` of `chat_input`): one
-/// model, when the main file defines none; a second re-exported model fails.
-fn hidden_components(core: &Path) -> Vec<String> {
-    groups(core)
-        .into_iter()
-        .flat_map(|(_, dir)| {
-            let main = main_file(&dir);
-            let tree = main_tree(&dir);
-            let own = re_exported(&tree);
-            let private = parts(&tree);
-            let files = private.iter().flat_map(|m| module_files(&dir, m));
-            let all: Vec<PathBuf> = iter::once(main.clone()).chain(files).collect();
-            let models = models_of(&trees(&all));
-            let of = |m: &String| -> Vec<String> {
-                let files = trees(&module_files(&dir, m));
-                defined(&files).filter(|t| models.contains(t)).collect()
-            };
-            // One model of a part may be the group's own: the main file defines none, and it
-            // re-exports exactly one model of its private parts.
-            let shown: Vec<(String, String)> = private
-                .iter()
-                .flat_map(|m| of(m).into_iter().map(move |t| (m.clone(), t)))
-                .filter(|pair| own.contains(pair))
-                .collect();
-            let main_models = defined(&trees(slice::from_ref(&main))).any(|t| models.contains(&t));
-            let exempt = (shown.len() == 1 && !main_models).then(|| shown[0].clone());
-            let hides = |m: &String| {
-                let own = |t: &String| exempt.as_ref() == Some(&(m.clone(), t.clone()));
-                of(m).iter().any(|t| !own(t))
-            };
-            private
-                .into_iter()
-                .filter(hides)
-                .map(|m| format!("{}: mod {m}", main.display()))
-                .collect::<Vec<_>>()
-        })
-        .collect()
-}
-
-/// Each name that a visible `use` of `tree` re-exports from one of its modules: `pub use
-/// pane::{ChatPane, Msg};` gives (`pane`, `ChatPane`) and (`pane`, `Msg`).
-fn re_exported(tree: &syn::File) -> BTreeSet<(String, String)> {
-    fn names(tree: &syn::UseTree, out: &mut Vec<String>) {
-        match tree {
-            syn::UseTree::Name(n) => out.push(n.ident.to_string()),
-            syn::UseTree::Rename(r) => out.push(r.ident.to_string()),
-            syn::UseTree::Group(g) => g.items.iter().for_each(|t| names(t, out)),
-            syn::UseTree::Path(_) | syn::UseTree::Glob(_) => {}
-        }
-    }
-    let visible = tree.items.iter().filter_map(|item| match item {
-        syn::Item::Use(u) if outside(&u.vis) => Some(&u.tree),
-        _ => None,
-    });
-    let pairs = visible.filter_map(|tree| match tree {
-        syn::UseTree::Path(p) => {
-            let mut out = Vec::new();
-            names(&p.tree, &mut out);
-            Some(
-                out.into_iter()
-                    .map(|n| (p.ident.to_string(), n))
-                    .collect::<Vec<_>>(),
-            )
-        }
-        _ => None,
-    });
-    pairs.flatten().collect()
 }
 
 /// The files of the module `m` of the folder `dir`: `m.rs` and the files of `m/`.

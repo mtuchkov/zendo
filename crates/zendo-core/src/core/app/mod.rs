@@ -170,7 +170,7 @@ pub struct App {
     side: SidePanels,
     /// The look group: the theme picker and the theme that shows (PANES-15), and the font list
     /// of the theme picker (FONT-34 to FONT-38).
-    look: Look,
+    look: shown::Kept<Look>,
     state: State,
     /// The check for a newer zendo, and the upgrade at the quit.
     update: Update,
@@ -179,9 +179,9 @@ pub struct App {
 
     focus: Focus,
     /// The docs group: the documents, the editors, the writes, the undo history, the delta (COMP-8).
-    docs: docs::Docs,
+    docs: shown::Kept<docs::Docs>,
     /// The agent group: the link, the threads, the terminals, the chat inputs, the board (COMP-8).
-    agent: Agent,
+    agent: shown::Kept<Agent>,
     /// The facts that choose a receiver, as the pillars told them last (D-R1-2).
     shown: shown::Shown,
     /// The keymap of every pane, and what is wrong in `[keys]` of the config.
@@ -210,7 +210,7 @@ pub struct App {
     /// The sound group: the bell and the blinking buttons when a turn ends, the sound button
     /// (ATTN-1 to ATTN-13), and the lofi music with its button and the question at the first
     /// start (LOFI-8 to LOFI-15).
-    sound: Sound,
+    sound: shown::Kept<Sound>,
     /// The copies to the clipboard of the system, and whether one went only to the terminal
     /// (PANES-13, COMMAND-8).
     copies: copies::Copies,
@@ -257,3 +257,7 @@ pub const SPLIT_PROMPT: &str = include_str!(concat!(
 ));
 
 pub use crate::core::shared::DELTA_QUESTION;
+
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod tests;

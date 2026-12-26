@@ -8,6 +8,10 @@ use super::App;
 use crate::core::shared::shown::{AgentShown, DocsShown, LookShown, SoundShown};
 use crate::core::{agent, docs, media, screen::look};
 
+#[path = "shown_kept.rs"]
+pub(in crate::core::app) mod kept;
+pub(in crate::core::app) use kept::Kept;
+
 /// The facts that the pillars told last.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::core::app) struct Shown {

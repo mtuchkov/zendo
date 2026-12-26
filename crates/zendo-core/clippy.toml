@@ -137,6 +137,18 @@ disallowed-methods = [
     { path = "crossterm::style::available_color_count", reason = "the core does no IO (ADR 0049): the runtime reads the environment" },
     { path = "crossterm::style::Colored::ansi_color_disabled", reason = "the core does no IO (ADR 0049): the runtime reads the environment" },
     { path = "crossterm::style::Colored::ansi_color_disabled_memoized", reason = "the core does no IO (ADR 0049): the runtime reads the environment" },
+    # ADR 0050: the waits of a test for another thread or process (CORE-4), which only the
+    # dev-dependency zendo-test-support has (so the paths are unknown to the lib: `allow-invalid`),
+    # and the JSON text of a call item (MODEL-2).
+    { path = "zendo_test_support::testing::waits::wait_until", reason = "the tests of the core wait for nothing (CORE-4, ADR 0050)", allow-invalid = true },
+    { path = "zendo_test_support::testing::waits::wait_until_telling", reason = "the tests of the core wait for nothing (CORE-4, ADR 0050)", allow-invalid = true },
+    { path = "zendo_test_support::testing::waits::never_answers", reason = "the tests of the core wait for nothing (CORE-4, ADR 0050)", allow-invalid = true },
+    { path = "zendo_test_support::testing::waits::on_pause", reason = "the tests of the core wait for nothing (CORE-4, ADR 0050)", allow-invalid = true },
+    { path = "zendo_test_support::testing::waits::paused_by_test", reason = "the tests of the core wait for nothing (CORE-4, ADR 0050)", allow-invalid = true },
+    { path = "zendo_test_support::testing::waits::stepped", reason = "the tests of the core wait for nothing (CORE-4, ADR 0050)", allow-invalid = true },
+    { path = "zendo_test_support::testing::waits::fifo", reason = "the tests of the core wait for nothing (CORE-4, ADR 0050)", allow-invalid = true },
+    { path = "zendo_base::core::shared::lsp::values::CallItem::new", reason = "the core keeps the item of a call whole (MODEL-2, ADR 0050): `lsp::symbols` makes and reads it" },
+    { path = "zendo_base::core::shared::lsp::values::CallItem::json_text", reason = "the core keeps the item of a call whole (MODEL-2, ADR 0050): `lsp::symbols` makes and reads it" },
 ]
 disallowed-types = [
     { path = "ratatui::Terminal", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
@@ -147,6 +159,14 @@ disallowed-types = [
     { path = "std::process::Command", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::net::TcpStream", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::thread::JoinHandle", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    # ADR 0050: the handles that are `Sync`, so that the pin of the model (`the_model_holds_no_handle`)
+    # does not refuse them (MODEL-2), and the waits of a test (CORE-4).
+    { path = "std::sync::mpsc::Sender", reason = "the model is data only (MODEL-2, ADR 0050)" },
+    { path = "std::sync::mpsc::SyncSender", reason = "the model is data only (MODEL-2, ADR 0050)" },
+    { path = "std::sync::mpsc::Receiver", reason = "the model is data only (MODEL-2, ADR 0050)" },
+    { path = "std::process::Child", reason = "the model is data only (MODEL-2, ADR 0050)" },
+    { path = "zendo_test_support::testing::waits::Signal", reason = "the tests of the core wait for nothing (CORE-4, ADR 0050)", allow-invalid = true },
+    { path = "zendo_test_support::testing::waits::Stepped", reason = "the tests of the core wait for nothing (CORE-4, ADR 0050)", allow-invalid = true },
 ]
 
 # ADR 0049 (The standard library): no standard stream, also through `print!`, `println!`,

@@ -15,7 +15,7 @@ pub const GIT_CHANGES: &str = "--- changes against git HEAD, not committed ---";
 pub const LAST_COMMIT: &str = "--- no changes against git HEAD; the last commit of the file ---";
 /// The last commit goes to the agent up to this many chars.
 /// Recap the note on screen now.
-pub fn recap_now(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn recap_now(app: &mut App, cmds: &mut Commands) {
     let Some(path) = app.docs.library_view().current.cloned() else {
         return;
     };
