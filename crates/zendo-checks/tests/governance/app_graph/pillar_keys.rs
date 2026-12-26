@@ -41,7 +41,7 @@ use super::decisions::{decisions, path};
 use super::edges::{Edge, EdgeKind};
 use super::nodes::Kind;
 use super::{Graph, Item, Node, component, pairs, top};
-use crate::pillars::{in_platform, pillar_of, pillars};
+use crate::tea_rules::pillars::{in_platform, pillar_of, pillars};
 
 /// The start of the name of the key of the LCOM4 of a pillar (information).
 pub const LCOM4: &str = "graph_pillar_lcom4_";

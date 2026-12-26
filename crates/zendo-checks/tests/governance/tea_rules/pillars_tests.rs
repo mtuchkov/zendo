@@ -67,7 +67,7 @@ fn the_media_pillar_has_the_attention_and_the_music() {
 
 // COMP-1 (#363): each of the four questions of the Machine setup pillar is a child of the pillar, a
 // component of its own (`the_questions_of_the_machine_pillar_are_components_of_their_own` of
-// `core_update.rs` checks that the pillar has no group).
+// `changers.rs` checks that the pillar has no group).
 #[test]
 fn the_machine_pillar_has_its_four_questions() {
     let want: BTreeSet<String> = ["codex_trust", "syntax_ask", "version", "watch_limit"]

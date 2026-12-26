@@ -17,7 +17,7 @@ const ROOT: [&str; 1] = ["src/core/app"];
 /// one step, which the model does not keep (`the_model_holds_no_command`).
 const NOT_MODELS: [&str; 2] = ["App", "Commands"];
 
-fn files() -> Vec<PathBuf> {
+pub(crate) fn files() -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = ROOT
         .iter()
         .flat_map(|dir| {
@@ -36,7 +36,7 @@ fn files() -> Vec<PathBuf> {
 }
 
 /// The files that `file` includes with `#[path]`, and the ones that they include.
-fn included(file: &Path) -> Vec<PathBuf> {
+pub(crate) fn included(file: &Path) -> Vec<PathBuf> {
     let text = fs::read_to_string(zendo_checks::at(file)).unwrap();
     let names = text
         .lines()
@@ -112,20 +112,6 @@ pub fn changed_in(files: &[PathBuf]) -> Vec<String> {
     changed.0
 }
 
-/// The types that a file declares.
-#[derive(Default)]
-struct Declared(Vec<String>);
-
-impl<'ast> Visit<'ast> for Declared {
-    fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
-        self.0.push(item.ident.to_string());
-    }
-
-    fn visit_item_enum(&mut self, item: &'ast syn::ItemEnum) {
-        self.0.push(item.ident.to_string());
-    }
-}
-
 /// The free functions of a file that take `&mut App`: the functions of the root.
 #[derive(Default)]
 struct RootFunctions(Vec<String>);
@@ -133,7 +119,7 @@ struct RootFunctions(Vec<String>);
 impl<'ast> Visit<'ast> for RootFunctions {
     fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
         let app = ["App".to_string()];
-        let mut to_app = super::ToAModel {
+        let mut to_app = super::changers::ToAModel {
             models: &app,
             self_is_a_model: false,
             behind_mut: 0,
@@ -156,39 +142,6 @@ pub fn root_functions(text: &str) -> Vec<String> {
     found.0
 }
 
-/// The models of the root that `text` declares.
-fn declared(text: &str, models: &[String]) -> Vec<String> {
-    let mut found = Declared::default();
-    found.visit_file(&syn::parse_file(text).unwrap());
-    found
-        .0
-        .into_iter()
-        .filter(|name| models.contains(name))
-        .collect()
-}
-
-/// The root functions that can reach the private fields of a model of the root: those of the
-/// file that declares it, and of the files that this file includes with `#[path]`.
-pub fn beside_a_model() -> Vec<String> {
-    let models = models();
-    let read = |file: &Path| fs::read_to_string(zendo_checks::at(file)).unwrap();
-    let of_a_model = |file: &PathBuf| {
-        let names = declared(&read(file), &models);
-        let inside: Vec<PathBuf> = iter::once(file.clone()).chain(included(file)).collect();
-        let found = move |inner: PathBuf| {
-            root_functions(&read(&inner))
-                .into_iter()
-                .map(move |name| format!("{}: fn {name}", inner.display()))
-        };
-        inside
-            .into_iter()
-            .filter(move |_| !names.is_empty())
-            .flat_map(found)
-            .collect::<Vec<_>>()
-    };
-    files().iter().flat_map(of_a_model).collect()
-}
-
 #[test]
 fn a_function_with_mut_app_is_a_root_function() {
     // S13B-3: the mutation of the review, `m3_root`, is seen; a reader and a function of the
@@ -199,5 +152,4 @@ fn a_function_with_mut_app_is_a_root_function() {
         fn m3_cmds(cmds: &mut Commands, app: &mut crate::core::app::App) {}
         pub fn reads(app: &App) -> bool { app.pointer.grab.is_some() }";
     assert_eq!(root_functions(code), ["m3_root", "m3_cmds"]);
-    assert_eq!(declared(code, &["Pointer".to_string()]), ["Pointer"]);
 }

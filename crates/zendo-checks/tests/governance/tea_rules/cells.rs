@@ -630,3 +630,16 @@ fn a_path_through_a_glob_counts() {
         ["src/text/markdown/kept.rs: Live.probe"]
     );
 }
+
+// MODEL-3 (S13B-4): a `Cell` or a `RefCell` in a model changes through `&self`, where no counter of
+// `&mut` sees it, and a lock or an atomic is a handle (MODEL-2). Strict: the key "model_cells"
+// stays at 0 (ADR 0050).
+#[test]
+fn the_models_of_the_core_hold_no_cell() {
+    let found = of_the_core();
+    assert!(
+        found.is_empty(),
+        "`model_cells`: a cell in the core outside the view:\n{}",
+        found.join("\n")
+    );
+}
