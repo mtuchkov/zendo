@@ -1,11 +1,11 @@
 //! The starter of the sources of the pillars, alone.
-use super::{KNOWS, PtySubs, Starter, disk_look, tree, tree_git};
+use super::{KNOWS, PtySubs, Starter, disk_look, own, tree, tree_git};
 use crate::core::agent;
 use crate::core::app::Sub;
 use crate::core::shared::board::BoardWatch;
 use crate::core::shared::disk::Look;
 use crate::core::shared::tree::{Scan, Want};
-use crate::runtime::platform::sources::{Ptys, Start};
+use crate::runtime::platform::sources::{Own, Ptys, Start};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::{fs, slice};
@@ -154,4 +154,23 @@ fn the_sources_of_the_program_ask_the_documents_their_own_questions() {
         walk.is_some(),
         "the scan gives the walk that the watch follows"
     );
+}
+
+// SUB-2: a source of the platform follows the screens, the disk and the tree; each other
+// subscription belongs to a pillar or to a service.
+#[test]
+fn the_platform_follows_the_screens_the_disk_and_the_tree() {
+    let (scan, look) = notes_and_named();
+    let rows = [
+        (Sub::Pty(3), Some(Own::Pty(3))),
+        (Sub::Disk(look.clone()), Some(Own::Disk(look))),
+        (Sub::Tree(scan.clone()), Some(Own::Tree(scan))),
+        (Sub::Procs(vec![7]), None),
+        (Sub::Syntaxes(syntaxes()), None),
+        (Sub::Agent(agent::Sub::Board(watch())), None),
+    ];
+    rows.into_iter().for_each(|(sub, want)| {
+        let debug = |own: Option<Own>| own.map(|own| format!("{own:?}"));
+        assert_eq!(debug(own(&sub)), debug(want), "{sub:?}");
+    });
 }
