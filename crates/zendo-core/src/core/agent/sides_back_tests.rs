@@ -142,3 +142,58 @@ fn the_side_chats_forget_their_forks_when_the_agent_stops() {
     let thread = g.threads().get(&key);
     assert!(thread.is_none_or(|t| t.session.is_none()));
 }
+
+fn side_refork(g: &mut Agent, key: &str) -> Option<String> {
+    let outs = g.update(Msg::side_take_refork(key.to_string()), now());
+    outs.into_iter().find_map(|o| match o {
+        Out::SideRefork(from) => Some(from),
+        _ => None,
+    })
+}
+
+// ASIDE-2, ASIDE-24: the next question of a side chat after the stop of the agent forks the
+// session that its thread had.
+#[test]
+fn a_side_chat_forks_its_old_session_after_the_agent_stops() {
+    let (mut g, key, _) = with_side();
+    g.update(Msg::thread_session(key.clone(), "abc".into(), false), now());
+    g.update(Msg::Wish(Wish::ReopenSides), now());
+    assert_eq!(side_refork(&mut g, &key).as_deref(), Some("abc"));
+}
+
+// FORK-13, ASIDE-24: a fork whose first question waited for the end of the turn of its thread
+// waits no more when the agent stops: the end of a later turn sends it nothing.
+#[test]
+fn a_fork_waits_no_more_when_the_agent_stops() {
+    use crate::text::session_ids as ids;
+    let (mut g, _, _) = with_side();
+    g.update(Msg::side_open_fork(0, ids::fork(0, 1), false), now());
+    let fork = g
+        .side_tabs(0)
+        .into_iter()
+        .find(|t| t.fork.is_some())
+        .expect("the fork");
+    g.update(Msg::side_waits(fork.key.clone(), true), now());
+    g.update(Msg::Wish(Wish::ReopenSides), now());
+    let outs = g.update(Msg::side_turn_ended(0), now());
+    let goes = outs
+        .iter()
+        .any(|o| matches!(o, Out::SidesGo(keys) if keys.contains(&fork.key)));
+    assert!(!goes, "{outs:?}");
+}
+
+// ASIDE-18, ASIDE-24: a first question that waited for the fork of its tab goes back into the
+// input of the tab when the agent stops.
+#[test]
+fn the_first_question_of_a_side_chat_goes_back_when_the_agent_stops() {
+    let (mut g, key, input) = with_side();
+    g.update(Msg::thread_hold(key.clone(), question("first")), now());
+    let forking = Msg::side_forking(key.clone(), Box::new(question("first")), false);
+    g.update(forking, now());
+    g.update(Msg::Wish(Wish::ReopenSides), now());
+    assert!(
+        g.input_text(input).contains("first"),
+        "{}",
+        g.input_text(input)
+    );
+}

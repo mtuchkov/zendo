@@ -230,3 +230,37 @@ fn the_result_of_a_terminal_goes_into_the_input() {
         "{text}"
     );
 }
+
+// SESSIONS-4, SPEC-10: while Claude Code runs in the slot, no task goes into the input: the thread
+// says so with the words of the root, and the group tells the root.
+#[test]
+fn the_task_of_a_spec_waits_while_claude_code_runs() {
+    use crate::core::shared::session::{Fact, News, SLOTS, State, TermNews};
+    let mut g = Agent::default();
+    g.update(Msg::view_show(), times::now());
+    let mut facts = vec![None; SLOTS];
+    facts[0] = Some(Fact {
+        state: State::Waits,
+        pid: Some(7),
+        busy: false,
+        pending: None,
+        result: None,
+    });
+    let news = News {
+        facts,
+        ..News::default()
+    };
+    g.update(Msg::from(TermNews::Terms(Box::new(news))), times::now());
+    let blocks = Some((0, app::session_key(0), "open in Claude Code".into()));
+    let outs = wish(&mut g, task(blocks));
+    assert!(outs.iter().any(|o| matches!(o, Out::Told(Told::CliBlocks))));
+    assert_eq!(flash(&outs), None);
+    assert!(g.input_empty(0), "no task in the input");
+    let thread = g.threads().get(&app::session_key(0)).expect("the thread");
+    assert!(
+        thread
+            .items
+            .iter()
+            .any(|i| matches!(i, app::Item::Info(t) if t == "open in Claude Code"))
+    );
+}
