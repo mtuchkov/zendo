@@ -223,13 +223,13 @@ WHERE a decision needs the state of several components, the agent shall use a pa
   core shall name no key but `esc`: keys come from the actions of the keymap (KEYMAP-5).
 - A test of a component shall give its model and a message, and check its model, its commands and
   its out-messages, with no other component (COMP-4).
-- `crates/zendo-checks/tests/governance/tea_rules.rs` and its children check a part of these rules
-  as strict checks: each asserts that it finds no item. The compiler, the graph of the app and
-  review hold the rest
-  ([ADR 0050](docs/architecture/decisions/0050-the-compiler-and-strict-checks-hold-the-rules-of-the-core.md)).
-  The agent shall check a new rule of the core that the compiler cannot hold with a strict check
-  there, not with a baseline of numbers. Each named exception follows the rule of the exceptions
-  of section Code.
+- The compiler holds these rules where it can: visibility, the crates, the clippy files and the type
+  pins of the core
+  ([ADR 0050](docs/architecture/decisions/0050-the-compiler-holds-the-rules-of-the-core.md)). The
+  graph of the app, while it lives, and review hold the rest; ADR 0050 names each known limit. The
+  agent shall write no text check of a rule of the core: it shall hold a new rule with a compiler
+  form where one exists, and shall record the rest as a known limit in ADR 0050. Each named
+  exception follows the rule of the exceptions of section Code.
 - `crates/zendo-checks/tests/governance/app_graph.rs` builds the graph of the types of `src/` and
   checks its numbers in `tests/graph-baseline.toml` (ADR 0040). The agent shall not raise a number
   of the baseline, and shall lower it in the same commit WHEN it removes an old pattern. The keys
