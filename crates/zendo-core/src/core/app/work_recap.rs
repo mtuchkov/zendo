@@ -1,8 +1,8 @@
 //! Recaps: when they run, and what they keep.
 use super::{App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, names, title};
-use crate::core::agent;
-use crate::core::app::{Commands, chat, cmd, events, info, work};
+use crate::core::app::{Commands, chat, cmd, events, files_apply, info, work};
 use crate::core::shared::TitleJob;
+use crate::core::{agent, docs};
 use crate::text::fnv;
 use std::path::{Path, PathBuf};
 
@@ -16,10 +16,10 @@ pub const LAST_COMMIT: &str = "--- no changes against git HEAD; the last commit 
 /// The last commit goes to the agent up to this many chars.
 /// Recap the note on screen now.
 pub fn recap_now(app: &mut App, cmds: &mut Commands) {
-    let Some(path) = app.docs.library_view().current.cloned() else {
+    // The docs group names the note on screen; none with no open document (D-R1-1).
+    let Some(docs::Asked::Recap(rel)) = work::ask_docs(app, cmds, docs::Ask::Recap) else {
         return;
     };
-    let rel = info::rel(app, &path);
     events::agent_msg(app, cmds, agent::Msg::recap_ask(rel, app.cfg.offline));
 }
 
@@ -92,14 +92,13 @@ pub(in crate::core) fn recap_at(app: &App) -> Option<Instant> {
 /// starts the next job of the agent and ticks its board, with what the root knows: the open float,
 /// the agent sessions with no name, and whether zendo is offline (WORK-2, WORK-9, NAMES-1).
 pub(in crate::core) fn agent_settle(app: &mut App, cmds: &mut Commands) {
-    if title::wants_title(app) {
+    // The open float as the docs group gives it (D-R1-1).
+    let float = title::float(app, cmds);
+    if title::wants_title(app, float.as_ref()) {
         chat::ensure_agent_for_titles(app, cmds);
     }
     let settle = agent::Settle {
-        float: app
-            .docs
-            .float_opened()
-            .map(|opened| (opened, app.docs.edit_text())),
+        float,
         unnamed: names::unnamed(app),
         offline: app.cfg.offline,
     };
@@ -159,13 +158,9 @@ pub(in crate::core) fn keep_recap(
         auto,
     });
     cmd::save_state(app, cmds);
-    let title = app
-        .docs
-        .titles()
-        .into_iter()
-        .find(|(path, _)| info::rel(app, path) == rel)
-        .map_or(rel, |(_, title)| title);
-    info::flash(app, format!("recap ready: {title}"));
+    // The docs group names the file by the title of its document.
+    let ready = docs::Msg::Wish(docs::Wish::RecapReady(rel));
+    files_apply::docs_msg(app, cmds, ready);
 }
 
 /// The title of the float that a job asked for came, `answer`, or the error `failed` of its turn

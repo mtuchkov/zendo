@@ -3,7 +3,7 @@
 //! writes do, by write mode, the float, the document of the editor in front and the large document
 //! that shows. Each act tells what the messages of the children that it gives tell.
 use super::wish_fit::Fit;
-use super::{Docs, Msg, Out};
+use super::{Ask, Docs, Msg, Out};
 use crate::core::app::Mode;
 use crate::core::shared::large_doc::Step;
 use crate::core::shared::{AfterWrite, At};
@@ -75,6 +75,19 @@ pub enum Wish {
         path: String,
         own_tab: bool,
     },
+    /// An ask of the jobs of the agent that needs the documents: the group tells what it gets in
+    /// `Out::Asked` (D-R1-1).
+    Ask(Ask),
+    /// The delta asks about the changes of the note against `label`: from the text `old` to the
+    /// text `new` of the open document (WORK-8).
+    AskChanges {
+        label: String,
+        old: String,
+        new: String,
+    },
+    /// The recap of the file `0` is ready: the group names it by the title of its document
+    /// (WORK-12).
+    RecapReady(String),
     /// The runtime found the file `0` of the tab that the user chose: a file that the last look
     /// found missing is read again (TABS-4).
     TabThere(PathBuf),
@@ -133,6 +146,18 @@ impl Docs {
                 path,
                 own_tab,
             } => self.route(Msg::tab_shown(session, path, own_tab), at),
+            Wish::Ask(ask) => self.asked(ask),
+            Wish::AskChanges { label, old, new } => {
+                let rel = self.library_view().current.map(|p| self.rel_of(p));
+                let rel = rel.unwrap_or_default();
+                self.route(Msg::work_ask_changes(label, rel, old, new), at)
+            }
+            Wish::RecapReady(rel) => {
+                let mut titles = self.titles().into_iter();
+                let title = titles.find(|(path, _)| self.rel_of(path) == rel);
+                let title = title.map_or(rel, |(_, title)| title);
+                vec![Out::Flash(format!("recap ready: {title}"))]
+            }
             Wish::TabThere(path) if self.is_there(&path) => Vec::new(),
             Wish::TabThere(_) => self.route(Msg::library_reload(), at),
             Wish::LargeRefused(act) => {

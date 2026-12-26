@@ -46,8 +46,8 @@ pub(in crate::core) enum Work {
     /// The read of the text at the base with this ticket is old (TICKET-6, TICKET-7).
     Cancel(Ticket),
     /// A visit of the path that counted as work ended, with its scrolls and clicks and whether it
-    /// edited the document (WORK-1, WORK-4).
-    Ended(PathBuf, u32, bool),
+    /// edited the document, and the text of the document now (WORK-1, WORK-4).
+    Ended(PathBuf, u32, bool, Option<String>),
     /// The changes of the note against the label came (WORK-8).
     Changes(String, String),
     /// The note has no changes to ask about.

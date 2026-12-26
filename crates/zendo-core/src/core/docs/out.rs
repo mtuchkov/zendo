@@ -14,7 +14,7 @@ use crate::core::shared::tree_io::Out as TreeOut;
 use crate::core::shared::work_io::{Cmd as WorkCmd, Out as WorkOut};
 use crate::core::{app, shared as core_shared};
 use crate::text::field::Typed;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 /// What the docs group tells the root.
@@ -68,7 +68,13 @@ pub enum Out {
         path: PathBuf,
         interactions: u32,
         edited: bool,
+        /// The text of the document as the group has it now: the file has it, or gets it with a
+        /// write that waits; none for a document that is gone, as after a delete.
+        text: Option<String>,
     },
+    /// What the group gives an ask of the jobs of the agent (D-R1-1): the sender of the ask reads
+    /// it.
+    Asked(super::Asked),
     /// The changes of the note against `label` came: the chat asks about them (WORK-8).
     DeltaChanges { label: String, diff: String },
     /// The note has no changes to ask about.
@@ -204,7 +210,7 @@ pub(super) fn editor_said(out: EditorOut) -> Out {
 
 /// What the delta and the visit tell, as the outs of the group: a command goes on as a command of
 /// the group.
-pub(super) fn work_said(out: WorkOut) -> Out {
+pub(super) fn work_said(out: WorkOut, text_of: impl FnOnce(&Path) -> Option<String>) -> Out {
     match out {
         WorkOut::Open(open) => Out::DeltaOpen(open),
         WorkOut::Do(ask) => Out::DeltaDo(ask),
@@ -214,6 +220,7 @@ pub(super) fn work_said(out: WorkOut) -> Out {
             interactions,
             edited,
         } => Out::VisitEnded {
+            text: text_of(&path),
             path,
             interactions,
             edited,

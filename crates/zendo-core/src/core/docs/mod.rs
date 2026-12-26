@@ -134,6 +134,7 @@ impl Docs {
     }
 }
 
+mod asks;
 mod backups;
 mod editing_feed;
 mod editor_doc_queries;
@@ -165,6 +166,7 @@ mod wish_fit;
 mod work_queries;
 mod wrap;
 mod writes_queries;
+pub use asks::{Ask, Asked};
 pub use editing::{EditorPlain, WorkPlain};
 pub use navigation::{FindPlain, LibraryPlain, TreePlain};
 pub use plain::PlainMsg;

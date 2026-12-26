@@ -3,7 +3,8 @@
 //! (COMP-3, COMP-7). The jobs decide what the file lacks, ask and read the answer.
 use super::App;
 use crate::core::agent::{self, Agent};
-use crate::core::app::{Commands, events, files, info};
+use crate::core::app::{Commands, events, files, info, work};
+use crate::core::docs;
 
 /// Write `text`, which the agent gave, into the file `rel`: `what` went in. The model has the
 /// text at once; a write that fails says so by itself (WRITE-3).
@@ -41,19 +42,18 @@ pub(in crate::core) fn ask_for_meta(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The agent can take the question of the file `rel`: the jobs get its text, and whether it is a
-/// note.
+/// note, as the docs group gives them.
 pub(in crate::core) fn ask_meta(app: &mut App, cmds: &mut Commands, rel: String) {
-    let path = app.cfg.root.join(&rel);
-    let text = app.docs.body_of(&path).map(str::to_string);
-    let note = path.starts_with(app.docs.library_view().notes_dir);
-    events::agent_msg(app, cmds, agent::Msg::meta_start(rel, text, note));
+    let ask = docs::Ask::MetaStart(rel);
+    if let Some(docs::Asked::MetaStart { rel, text, note }) = work::ask_docs(app, cmds, ask) {
+        events::agent_msg(app, cmds, agent::Msg::meta_start(rel, text, note));
+    }
 }
 
 /// The answer for the file `rel` came: the jobs get the text of the file now.
 pub(in crate::core) fn meta_done(app: &mut App, cmds: &mut Commands, rel: String) {
-    let now = app
-        .docs
-        .body_of(&app.cfg.root.join(&rel))
-        .map(str::to_string);
-    events::agent_msg(app, cmds, agent::Msg::meta_done(rel, now));
+    let ask = docs::Ask::MetaDone(rel);
+    if let Some(docs::Asked::MetaDone { rel, text }) = work::ask_docs(app, cmds, ask) {
+        events::agent_msg(app, cmds, agent::Msg::meta_done(rel, text));
+    }
 }
