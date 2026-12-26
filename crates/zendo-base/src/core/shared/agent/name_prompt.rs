@@ -18,7 +18,7 @@ Answer with three such words on one line, the best first, and nothing else.\n\n-
 pub fn name_prompt(taken: &[String], items: &Items) -> String {
     NAME_PROMPT
         .replace("{{TAKEN}}", &taken.join(", "))
-        .replace("{{MESSAGES}}", &conversation(items))
+        .replace("{{MESSAGES}}", &conversation(items).0)
 }
 
 /// The kind and the text of an item for the question for a name: a message, or the titles of the
@@ -39,20 +39,24 @@ fn content(i: &Item) -> Option<(&'static str, String)> {
 }
 
 /// The first message of the conversation and the last ones, for the question for a name: a walk of
-/// the first items to the first message, and of the last items to the last messages.
-pub fn conversation(items: &Items) -> String {
+/// the first items to the first message, and of the last items to the last messages. With it, the
+/// items that the walk visited (BUDGET-1).
+pub fn conversation(items: &Items) -> (String, usize) {
+    let mut walked = 0;
     let from = items.name_from();
     let Some(first) = items
         .iter_from(from)
+        .inspect(|_| walked += 1)
         .position(|i| content(i).is_some())
         .map(|k| from + k)
     else {
-        return String::new();
+        return (String::new(), walked);
     };
     let tail: Vec<_> = items
         .iter()
         .enumerate()
         .rev()
+        .inspect(|_| walked += 1)
         .take_while(|(k, _)| *k > first)
         .filter_map(|(_, i)| content(i))
         .take(MESSAGES - 1)
@@ -63,10 +67,12 @@ pub fn conversation(items: &Items) -> String {
         .collect();
     all.iter_mut()
         .for_each(|(_, s)| *s = s.chars().take(MESSAGE_CHARS).collect());
-    all.iter()
+    let text = all
+        .iter()
         .map(|(k, s)| format!("{k}: {s}"))
         .collect::<Vec<_>>()
-        .join("\n\n")
+        .join("\n\n");
+    (text, walked)
 }
 
 #[cfg(test)]

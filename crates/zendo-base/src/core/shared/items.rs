@@ -13,9 +13,8 @@ use std::time::Instant;
 
 #[path = "items_index.rs"]
 mod index;
-pub use index::items_walked;
 pub use index::told_size;
-use index::{Facts, Index, walked};
+use index::{Facts, Index};
 
 /// The changes that the log keeps; a stamp older than them gets all items as changed.
 pub const CHANGES: usize = 1024;
@@ -39,6 +38,9 @@ pub struct Items {
     /// The stamp of the newest change that left the log.
     dropped: u64,
     index: Index,
+    /// The items that the changes of the list walked: an item that goes between two others moves
+    /// the items after it (BUDGET-1). A walk of a read gives its own count.
+    walked: usize,
 }
 
 /// What the conversation from its first item tells the names (NAMES-1): a question of the user, a
@@ -85,17 +87,20 @@ impl Items {
         self.list.back().map(|it| &**it)
     }
 
-    /// The items, the first first: a walk, which a test counts (BUDGET-1).
+    /// The items, the first first: a walk of all items.
     pub fn iter(&self) -> impl DoubleEndedIterator<Item = &Item> + ExactSizeIterator {
-        self.list.iter().map(|it| &**it).inspect(|_| walked(1))
+        self.list.iter().map(|it| &**it)
     }
 
     /// The items from the item `from`.
     pub fn iter_from(&self, from: usize) -> impl Iterator<Item = &Item> {
-        self.list
-            .range(from.min(self.list.len())..)
-            .map(|it| &**it)
-            .inspect(|_| walked(1))
+        self.list.range(from.min(self.list.len())..).map(|it| &**it)
+    }
+
+    /// The items that the changes of the list walked since it began: a test counts the work of
+    /// an event of the agent with it (BUDGET-1).
+    pub fn walked(&self) -> usize {
+        self.walked
     }
 
     /// A copy of the items, for a test.
@@ -157,7 +162,7 @@ impl Items {
             return self.sizes.push_front(facts.size);
         }
         let (place, stamp) = (self.place(i), self.changed(i));
-        walked(self.list.len() - i);
+        self.walked += self.list.len() - i;
         for k in (i..self.list.len()).rev() {
             self.index.moved(
                 self.place(k),

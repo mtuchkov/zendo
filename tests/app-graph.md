@@ -36,7 +36,7 @@ Written by `crates/zendo-checks/tests/governance/app_graph.rs` with `ZENDO_UPDAT
 | `tea_runtime_past_update` | 0 |
 | `tea_tests_past_update` | 0 |
 | `tea_edges_through_the_root` | 48 |
-| `governance_exceptions` | 84 |
+| `governance_exceptions` | 83 |
 <!-- end of summary -->
 
 ## Top modules of `src/`
@@ -2778,7 +2778,7 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 22.
 - `core::screen::tips::Tips` (LCOM4 4: {config, off, open, update} {picked} {status, tip} {with_config})
 - `core::shared::agent_env::AgentEnv` (LCOM4 2: {agents_error, sources} {shell_vars})
 - `core::shared::find_rules::FindRules` (LCOM4 3: {excluded, included, verdicts} {order} {page, rank_by_path, rank_by_text})
-- `core::shared::items::Items` (LCOM4 2: {append, at, change, change_last, change_sized, changed, changed_since, changes_since, command_before, fronts, get, index, insert, is_empty, iter, iter_from, last, last_change, last_question, last_user, len, name_from, new_conversation, open_tools, place, push, running_run, shared, stamp, stamps, to_vec, told, tool} {number})
+- `core::shared::items::Items` (LCOM4 2: {append, at, change, change_last, change_sized, changed, changed_since, changes_since, command_before, fronts, get, index, insert, is_empty, iter, iter_from, last, last_change, last_question, last_user, len, name_from, new_conversation, open_tools, place, push, running_run, shared, stamp, stamps, to_vec, told, tool, walked} {number})
 - `core::shared::large_draft::Base` (LCOM4 3: {block} {stamp} {sums})
 - `core::shared::state::State` (LCOM4 3: {file} {forget_note, move_note, session, set_session, take_session} {text})
 - `core::shared::tree::listing::Node` (LCOM4 2: {at} {flatten, rows})
@@ -3887,7 +3887,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 22.
 ### `governance_exceptions`
 
 - `numbers.frame_reads` (issue 160)
-- `numbers.model_cells` (issue 160)
 - `numbers.parent_doors` (by design 2026-12-16)
 - `numbers.graph_component_cycle_cut` (issue 187)
 - `numbers.graph_core_cross_edges` (issue 187)
