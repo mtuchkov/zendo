@@ -1,6 +1,6 @@
 use super::{Duration, Instant, Msg, Occ, Occurrence, Out, PathBuf, REST, Seen};
 use crate::core::shared::lsp::client::Access;
-use crate::core::shared::nav::{At, Mark};
+use crate::core::shared::nav::{At, Mark, OccView};
 use std::path::Path;
 use zendo_test_support::testing;
 
@@ -79,7 +79,7 @@ fn a_rest_of_300_ms_asks_once_and_shows_the_other_occurrences() {
         occ(0, 22, Access::Read),
     ]));
     assert_eq!(
-        o.marks(text(1)),
+        o.view(text(1)).marks,
         [mark(0, 11, true), mark(0, 22, false)],
         "a write has its own background"
     );
@@ -93,7 +93,7 @@ fn a_move_or_an_edit_takes_the_occurrences_away() {
     cursor(&mut o, Some(at(0, 4)), t0, true);
     cursor(&mut o, Some(at(0, 4)), t0 + REST, true);
     o.update(Msg::Answer(vec![occ(0, 11, Access::Read)]));
-    assert!(!o.marks(text(1)).is_empty());
+    assert!(!o.view(text(1)).marks.is_empty());
     assert_eq!(
         cursor(
             &mut o,
@@ -107,7 +107,7 @@ fn a_move_or_an_edit_takes_the_occurrences_away() {
         Out::Done,
         "an edit: the answer came already"
     );
-    assert!(o.marks(text(1)).is_empty());
+    assert!(o.view(text(1)).marks.is_empty());
     cursor(&mut o, Some(at(0, 4)), t0 + REST * 4, true);
     assert_eq!(
         cursor(&mut o, Some(at(0, 4)), t0 + REST * 5, true),
@@ -118,12 +118,12 @@ fn a_move_or_an_edit_takes_the_occurrences_away() {
         Out::Cancelled,
         "the cursor left the name while the request waited"
     );
-    assert!(o.marks(text(1)).is_empty() && o.due_at().is_none());
+    assert!(o.view(text(1)).marks.is_empty() && o.due_at().is_none());
     cursor(&mut o, Some(at(1, 0)), t0, true);
     cursor(&mut o, Some(at(1, 0)), t0 + REST, true);
     o.update(Msg::Answer(vec![occ(1, 0, Access::Read)]));
     assert!(
-        o.marks(text(1)).is_empty(),
+        o.view(text(1)).marks.is_empty(),
         "only the name under the cursor"
     );
 }
@@ -141,7 +141,7 @@ fn nothing_shows_while_the_server_reads_the_code() {
     );
     o.update(Msg::Answer(vec![occ(0, 11, Access::Read)]));
     assert!(
-        o.marks(text(1)).is_empty(),
+        o.view(text(1)).marks.is_empty(),
         "no request went: the answer is not wanted"
     );
     assert_eq!(
@@ -149,10 +149,10 @@ fn nothing_shows_while_the_server_reads_the_code() {
         Out::Ask(at(0, 4))
     );
     o.update(Msg::Answer(vec![occ(0, 11, Access::Read)]));
-    assert!(!o.marks(text(1)).is_empty());
+    assert!(!o.view(text(1)).marks.is_empty());
     cursor(&mut o, Some(at(0, 4)), t0 + REST * 3, false);
     assert!(
-        o.marks(text(1)).is_empty(),
+        o.view(text(1)).marks.is_empty(),
         "the server reads the code again"
     );
     assert_eq!(
@@ -220,11 +220,35 @@ fn the_marks_show_only_in_the_text_that_they_came_for() {
     cursor(&mut o, Some(at(0, 4)), t0, true);
     cursor(&mut o, Some(at(0, 4)), t0 + REST, true);
     o.update(Msg::Answer(vec![occ(0, 11, Access::Read)]));
-    assert_eq!(o.marks(text(1)), [mark(0, 11, false)]);
-    assert!(o.marks(text(2)).is_empty(), "another version of the text");
+    assert_eq!(o.view(text(1)).marks, [mark(0, 11, false)]);
     assert!(
-        o.marks(Some((Path::new("/r/src/lib.rs"), 1))).is_empty(),
+        o.view(text(2)).marks.is_empty(),
+        "another version of the text"
+    );
+    assert!(
+        o.view(Some((Path::new("/r/src/lib.rs"), 1)))
+            .marks
+            .is_empty(),
         "another document"
     );
-    assert!(o.marks(None).is_empty(), "no document");
+    assert!(o.view(None).marks.is_empty(), "no document");
+}
+
+// NAV-28, NAV-31, VIEW-1: the view of the occurrences gives the marks that show in the text of the
+// note pane, and none in another text or another version.
+#[test]
+fn the_view_gives_the_marks_of_the_text_of_the_note_pane() {
+    let (mut o, t0) = (Occ::default(), testing::now());
+    assert_eq!(o.view(text(1)), OccView { marks: &[] });
+    cursor(&mut o, Some(at(0, 4)), t0, true);
+    cursor(&mut o, Some(at(0, 4)), t0 + REST, true);
+    o.update(Msg::Answer(vec![occ(0, 11, Access::Read)]));
+    assert_eq!(
+        o.view(text(1)),
+        OccView {
+            marks: &[mark(0, 11, false)]
+        }
+    );
+    assert_eq!(o.view(text(2)).marks, [], "another version");
+    assert_eq!(o.view(None).marks, [], "no text");
 }

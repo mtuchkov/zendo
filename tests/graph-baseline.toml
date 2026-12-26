@@ -41,7 +41,7 @@ graph_cross_edges = 1189
 # a type that a model of the child holds, of a plain value that another method gives, or by any
 # other component counts (#254). A known limit: the graph does not expand a macro of the program
 # (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
-graph_core_cross_edges = 250
+graph_core_cross_edges = 248
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -134,7 +134,7 @@ graph_top_cycle_cut = 23
 # function or a view of their own (COMP-1). A view is a `view` or a `draw` that draws into a
 # `&mut Frame`, or that reads its model and gives a value that is no reference, no option, no
 # number and no text: a getter named `view` is none.
-tea_components_without_shape = 22
+tea_components_without_shape = 20
 
 # Retired by ADR 0048: a message of a group of its own is fine (rule 3), so no check counts the
 # variants of a parent that wrap no message of a child. A key leaves a baseline at 0

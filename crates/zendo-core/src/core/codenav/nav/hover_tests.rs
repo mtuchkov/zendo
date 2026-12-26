@@ -1,6 +1,6 @@
 use super::{Duration, Here, Hover, Instant, Laid, Msg, Name, Out, PAUSE, Row};
 use crate::core::shared::Focus;
-use crate::core::shared::nav::Spot;
+use crate::core::shared::nav::{HoverView, Spot};
 use std::path::PathBuf;
 use zendo_test_support::testing;
 
@@ -61,7 +61,7 @@ fn shown(h: &mut Hover, n: &Name, t0: Instant) {
         at: here("a.rs"),
     });
     h.update(Msg::Answer(laid(10), here("a.rs")));
-    assert!(h.shown().is_some());
+    assert!(h.view().shown.is_some());
 }
 
 // NAV-11: a pause of the pointer on a name asks its hover once the pause is over, and only once;
@@ -119,7 +119,7 @@ fn an_answer_after_the_pointer_left_shows_nothing() {
         Out::Cancelled
     );
     h.update(Msg::Answer(laid(10), here("a.rs")));
-    assert_eq!(h.shown(), None);
+    assert_eq!(h.view().shown, None);
     assert_eq!(
         h.due_at(),
         Some(t0 + PAUSE * 2),
@@ -134,7 +134,8 @@ fn the_hover_stays_while_the_pointer_is_on_the_name_or_on_the_hover() {
     let store = name(4, 12, 17);
     shown(&mut h, &store, t0);
     assert_eq!(
-        h.shown()
+        h.view()
+            .shown
             .map(|s| (s.row, s.x, s.width, s.rows.len(), s.scroll)),
         Some((4, 12, 10, 10, 0)),
         "under its name, from its first row"
@@ -145,16 +146,20 @@ fn the_hover_stays_while_the_pointer_is_on_the_name_or_on_the_hover() {
         now: t0 + PAUSE,
         at: here("a.rs"),
     });
-    assert!(h.shown().is_some(), "the pointer is on the hover");
+    assert!(h.view().shown.is_some(), "the pointer is on the hover");
     moved(&mut h, Some(store.clone()), t0 + PAUSE);
-    assert!(h.shown().is_some(), "the pointer is back on the name");
+    assert!(h.view().shown.is_some(), "the pointer is back on the name");
     assert_eq!(
         h.update(Msg::Due(t0 + PAUSE * 3)),
         Out::Done,
         "the hover of the name is not asked again"
     );
     moved(&mut h, None, t0 + PAUSE * 3);
-    assert_eq!(h.shown(), None, "the pointer left the name and the hover");
+    assert_eq!(
+        h.view().shown,
+        None,
+        "the pointer left the name and the hover"
+    );
 }
 
 // NAV-14: a key, a click or the wheel over the code closes the hover, ends the request that
@@ -169,7 +174,7 @@ fn a_key_closes_the_hover_and_spends_the_pause() {
         Out::Closed { cancelled: false },
         "the hover that showed went"
     );
-    assert_eq!((h.shown(), h.busy()), (None, false));
+    assert_eq!((h.view().shown, h.busy()), (None, false));
     assert_eq!(h.update(Msg::Due(t0 + PAUSE * 4)), Out::Done);
     h.update(Msg::Asked {
         name: store.clone(),
@@ -182,7 +187,7 @@ fn a_key_closes_the_hover_and_spends_the_pause() {
         "the request that waits ends"
     );
     h.update(Msg::Answer(laid(10), here("a.rs")));
-    assert_eq!(h.shown(), None);
+    assert_eq!(h.view().shown, None);
     assert_eq!(h.update(Msg::Close), Out::Done, "nothing to close");
     shown(&mut h, &name(5, 0, 3), t0 + PAUSE * 5);
     h.update(Msg::Asked {
@@ -211,16 +216,16 @@ fn the_hover_of_the_cursor_goes_with_its_place() {
     h.update(Msg::Answer(laid(10), here("a.rs")));
     moved(&mut h, None, testing::now());
     assert!(
-        h.shown().is_some(),
+        h.view().shown.is_some(),
         "a move of the pointer keeps the hover of the cursor"
     );
     assert_eq!(h.update(Msg::Follow(here("a.rs"))), Out::Done);
-    assert!(h.shown().is_some());
+    assert!(h.view().shown.is_some());
     h.update(Msg::Follow(Here {
         scroll: 1,
         ..here("a.rs")
     }));
-    assert_eq!(h.shown(), None, "a scroll");
+    assert_eq!(h.view().shown, None, "a scroll");
     h.update(Msg::Asked {
         name: store,
         pointer: false,
@@ -234,7 +239,11 @@ fn the_hover_of_the_cursor_goes_with_its_place() {
     let mut write = here("a.rs");
     write.spot.writes = true;
     h.update(Msg::Answer(laid(10), write));
-    assert_eq!(h.shown(), None, "an answer for another place shows nothing");
+    assert_eq!(
+        h.view().shown,
+        None,
+        "an answer for another place shows nothing"
+    );
 }
 
 // NAV-15: an answer with nothing to show shows nothing.
@@ -248,7 +257,7 @@ fn an_empty_answer_shows_nothing() {
             at: here("a.rs"),
         });
         h.update(Msg::Answer(rows, here("a.rs")));
-        assert_eq!((h.shown(), h.busy()), (None, false));
+        assert_eq!((h.view().shown, h.busy()), (None, false));
     }
 }
 
@@ -267,16 +276,16 @@ fn the_wheel_scrolls_the_hover_within_its_rows() {
         Out::Scrolled,
         "the hover takes the wheel"
     );
-    assert_eq!(h.shown().map(|s| s.scroll), Some(0));
+    assert_eq!(h.view().shown.map(|s| s.scroll), Some(0));
     h.update(Msg::Scroll(3, 5));
     h.update(Msg::Scroll(3, 5));
     assert_eq!(
-        h.shown().map(|s| s.scroll),
+        h.view().shown.map(|s| s.scroll),
         Some(5),
         "at most the last first row"
     );
     h.update(Msg::Scroll(-2, 5));
-    assert_eq!(h.shown().map(|s| s.scroll), Some(3));
+    assert_eq!(h.view().shown.map(|s| s.scroll), Some(3));
 }
 
 // NAV-14: a key before the end of a pause spends it: no timer waits, and the pause asks nothing.
@@ -404,7 +413,7 @@ fn each_path_that_drops_a_hover_tells_it() {
         Out::Closed { cancelled: false },
         "a move where the hover does not apply"
     );
-    assert_eq!(h.shown(), None);
+    assert_eq!(h.view().shown, None);
     shown(&mut h, &store, t0);
     assert_eq!(
         h.update(Msg::Follow(Here {
@@ -430,4 +439,19 @@ fn each_path_that_drops_a_hover_tells_it() {
         Out::Done,
         "nothing was left"
     );
+}
+
+// NAV-11, NAV-13, VIEW-1: the view of the hover gives what the screen draws of it: the hover that
+// shows, with its rows and its scroll, and none once it closes.
+#[test]
+fn the_view_gives_the_hover_that_shows() {
+    let (mut h, t0) = (Hover::default(), testing::now());
+    assert_eq!(h.view(), HoverView { shown: None });
+    let n = name(2, 4, 9);
+    shown(&mut h, &n, t0);
+    let view = h.view();
+    let drawn = view.shown.expect("the hover shows");
+    assert_eq!((drawn.rows.len(), drawn.width, drawn.scroll), (10, 10, 0));
+    h.update(Msg::Close);
+    assert_eq!(h.view(), HoverView { shown: None });
 }

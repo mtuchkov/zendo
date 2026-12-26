@@ -156,7 +156,7 @@ digraph app_top {
   "core/find" -> "text" [label="9"];
   "core/help" -> "keys" [label="2"];
   "core/hold" -> "core/shared" [label="1"];
-  "core/hover" -> "core/shared" [label="14"];
+  "core/hover" -> "core/shared" [label="15"];
   "core/hover" -> "text" [label="2"];
   "core/images" -> "core/shared" [label="1"];
   "core/jobs" -> "core/meta" [label="6"];
@@ -185,7 +185,7 @@ digraph app_top {
   "core/nav" -> "core/comments" [label="3"];
   "core/nav" -> "core/hover" [label="3"];
   "core/nav" -> "core/occ" [label="3"];
-  "core/nav" -> "core/shared" [label="10"];
+  "core/nav" -> "core/shared" [label="12"];
   "core/navigation" -> "core/base_pick" [label="5"];
   "core/navigation" -> "core/find" [label="5"];
   "core/navigation" -> "core/library" [label="6"];
@@ -193,7 +193,7 @@ digraph app_top {
   "core/navigation" -> "core/shared" [label="49"];
   "core/navigation" -> "core/tree" [label="7"];
   "core/navigation" -> "text" [label="3"];
-  "core/occ" -> "core/shared" [label="8"];
+  "core/occ" -> "core/shared" [label="9"];
   "core/peek" -> "core/shared" [label="7"];
   "core/pointer" -> "core/shared" [label="4"];
   "core/pointer" -> "keys" [label="3"];
