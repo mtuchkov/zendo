@@ -38,6 +38,8 @@ mod source;
 pub(crate) mod tickets;
 #[path = "tea_rules/use_paths.rs"]
 mod use_paths;
+#[path = "tea_rules/view.rs"]
+mod view;
 
 /// The code that becomes the core, with the shared types of base, which the core re-exports
 /// (ADR 0049): each check of the core reads them as before.
