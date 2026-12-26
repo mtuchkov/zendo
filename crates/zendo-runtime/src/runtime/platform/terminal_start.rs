@@ -5,12 +5,13 @@ use super::effects::run as executor_run;
 use super::frame::Screen;
 use super::send;
 use crate::core::app;
-use crate::core::app::{App, Msg, query};
+use crate::core::app::Msg;
 use crate::core::machine::version;
 use crate::core::media::music as core_music;
 use crate::core::screen::tips as core_tips;
 use crate::core::shared::library_io;
 use crate::runtime::perform::Context;
+use crate::runtime::platform::program::Program;
 use crate::runtime::platform::{Executor, frames};
 use crate::runtime::sink::Sink;
 use crate::setup::sync::Syncer;
@@ -83,21 +84,25 @@ pub struct Start {
 /// The start plays the music (LOFI-11) and starts the tip menu, each with a message to `update`
 /// once the executor ran the first commands of the core: the music opens its output `music` here,
 /// not in `init`, so tests of the core play nothing (CORE-3).
-pub(super) fn started(app: &mut App, executor: &Executor, music: core_music::Output) {
+pub(super) fn started<P: Program>(app: &mut P, executor: &Executor, music: core_music::Output) {
     send(app, executor, Msg::sound(core_music::Msg::Start(music)));
     send(app, executor, Msg::Tips(core_tips::Msg::Start));
 }
 
 /// The executor of the program with its services, and what the start hands over to it.
-pub(super) fn begin(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
-    begin_with(app, start, results, services)
+pub(super) fn begin<P: Program>(
+    app: &P,
+    start: &mut Start,
+    results: mpsc::UnboundedSender<Msg>,
+) -> Executor {
+    begin_with(app, start, results, services::<P>)
 }
 
 /// The executor of the program, with the services on the disk.
-fn services(app: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn services<P: Program>(app: &P, results: mpsc::UnboundedSender<Msg>) -> Executor {
     // The lock files of the documents are of the user: two zendo of two folders that write one
     // file wait for each other (WRITE-17).
-    let mut context = Context::new(query::root(app).to_path_buf());
+    let mut context = Context::new(app.root().to_path_buf());
     context.locks = atomic::user_locks();
     Executor::start(context, results)
 }
@@ -105,11 +110,11 @@ fn services(app: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
 /// The executor that `build` makes, and what the start of the program hands over to it: the
 /// first commands of the core start, and the answer of the update check comes as a message. A
 /// test gives its own `build`, with fake services, and runs the rest as the program does.
-pub(super) fn begin_with(
-    app: &App,
+pub(super) fn begin_with<P: Program>(
+    app: &P,
     start: &mut Start,
     results: mpsc::UnboundedSender<Msg>,
-    build: fn(&App, mpsc::UnboundedSender<Msg>) -> Executor,
+    build: fn(&P, mpsc::UnboundedSender<Msg>) -> Executor,
 ) -> Executor {
     let executor = build(app, results.clone());
     executor.set_version(start.version);
@@ -135,7 +140,7 @@ pub(super) fn tell_the_update(update: Receiver<Option<String>>, sink: Sink<versi
 
 /// The first size of the terminal, each later one comes as an event (LAYOUT-4); then its keyboard
 /// protocol, so that the first fit has that size.
-pub(super) fn told_the_terminal(app: &mut App, executor: &Executor, size: Option<Size>) {
+pub(super) fn told_the_terminal<P: Program>(app: &mut P, executor: &Executor, size: Option<Size>) {
     if let Some(size) = size {
         send(
             app,

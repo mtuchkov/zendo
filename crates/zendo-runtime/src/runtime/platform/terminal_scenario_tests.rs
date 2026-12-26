@@ -7,7 +7,7 @@ use super::tests::{
     music_answered, plays_nothing, quit_key, reload_msg, sent, two_notes, wait_until,
     wait_until_telling, waited_at_step, waits_settled, waits_so_far, waits_with_no_timer,
 };
-use super::{App, Begin, Duration, Event, Executor, Input, Instant, Msg, Start, mpsc, run_on};
+use super::{Begin, Duration, Event, Executor, Input, Instant, Msg, Start, mpsc, run_on};
 use crate::core::app::query;
 use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, fit, info};
 use crate::core::docs::PlainMsg;
@@ -16,6 +16,7 @@ use crate::core::shared::disk::{Look, Seen};
 use crate::core::shared::library_io;
 use crate::core::shared::state::State;
 use crate::core::{agent as core_agent, docs};
+use crate::runtime::Engine;
 use crate::runtime::perform::Context;
 use crate::runtime::platform::frames::Hold;
 use crate::runtime::platform::sources::HeldLooks;
@@ -26,6 +27,7 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::style::Color;
+use std::any::Any;
 use std::collections::BTreeSet;
 use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
@@ -96,7 +98,7 @@ fn texts(commands: &[Cmd]) -> Vec<String> {
 }
 
 /// `update` ran; `seen` is its message and the state before it, while a test records.
-pub(super) fn updated(app: &App, seen: Option<(String, Vec<String>)>, kind: &'static str) {
+pub(super) fn updated(app: &dyn Any, seen: Option<(String, Vec<String>)>, kind: &'static str) {
     if let Some((msg, before)) = seen {
         record(|| Did::Update {
             kind,
@@ -115,7 +117,10 @@ pub(super) fn asked(commands: &[Cmd]) {
 /// What the check "only `update` changes the model" compares: the screen of the model at its
 /// size and its time, with no cache, and the parts of the model that a screen may not show: the
 /// focus, the overlays, the saved state, the size and the quit.
-pub(super) fn state_of(app: &App) -> Vec<String> {
+pub(super) fn state_of(app: &dyn Any) -> Vec<String> {
+    let app: &Engine = app
+        .downcast_ref()
+        .expect("the loop of a test runs the engine of the app");
     let (width, height) = (
         query::screen(app).width.max(1),
         query::screen(app).height.max(1),
@@ -157,9 +162,9 @@ fn asked_of(did: &[Did]) -> Vec<&String> {
 /// `script` sends the inputs; the quit key after it ends the loop. What the loop did, and what the
 /// script saw.
 async fn recorded<T: Send + 'static>(
-    app: &mut App,
+    app: &mut Engine,
     start: &mut Start,
-    (begin, flushes): (Begin, &Flushes),
+    (begin, flushes): (Begin<Engine>, &Flushes),
     script: impl FnOnce(&mpsc::UnboundedSender<Input>) -> T + Send + 'static,
 ) -> (Vec<Did>, T) {
     // The first commands that the test gave are of the core: they are in the record before the
@@ -257,14 +262,18 @@ fn walk(roots: &[PathBuf]) -> Vec<PathBuf> {
 }
 
 /// The executor of a test with the fake services that record.
-fn recording_services(_: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn recording_services(_: &Engine, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(answers, Context::default(), results);
     executor.slow_services(look, walk);
     executor
 }
 
 /// The start of the program with the fake services that record (A12R-20).
-fn begin_recorded(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn begin_recorded(
+    app: &Engine,
+    start: &mut Start,
+    results: mpsc::UnboundedSender<Msg>,
+) -> Executor {
     super::start::begin_with(app, start, results, recording_services)
 }
 
@@ -277,7 +286,7 @@ fn input(event: Event) -> Input {
 }
 
 /// The start of a model that loads its notes.
-fn loading(mut app: App) -> (App, Start) {
+fn loading(mut app: Engine) -> (Engine, Start) {
     let first = sent(&mut app, [reload_msg()]);
     (
         app,
@@ -300,7 +309,7 @@ async fn each_event_becomes_one_message() {
     lock(&CALLS).clear();
     forget_the_waits();
     // The question of the music at the first start was answered: the inputs go to the panes.
-    let mut app = test_app::app();
+    let mut app = Engine::new(test_app::app());
     let _ = sent(&mut app, [music_answered()]);
     let (mut app, mut start) = loading(app);
     let began = Instant::now();
@@ -676,7 +685,11 @@ static HELD_LOOKS: Mutex<Option<Arc<HeldLooks>>> = Mutex::new(None);
 
 /// The executor of `begin_never`, whose looks of the core wait until the script opens their hold.
 /// The first commands of its test ask for no look.
-fn begin_held_looks(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn begin_held_looks(
+    app: &Engine,
+    start: &mut Start,
+    results: mpsc::UnboundedSender<Msg>,
+) -> Executor {
     let executor = begin_never(app, start, results);
     *lock(&HELD_LOOKS) = Some(executor.hold_looks());
     executor
@@ -741,8 +754,8 @@ async fn the_start_tells_a_fact_of_the_disk_once_whoever_looks_first() {
 
 /// A model with the chat open, which has the keys; the question of the music at the first start
 /// was answered.
-fn chat() -> App {
-    let mut app = test_app::app();
+fn chat() -> Engine {
+    let mut app = Engine::new(test_app::app());
     let open = Msg::agent(core_agent::Msg::view_open());
     let _ = sent(&mut app, [open, music_answered()]);
     let _ = sent(&mut app, [Msg::Mouse(PointerMsg::Focus(Focus::Claude))]);
@@ -751,7 +764,7 @@ fn chat() -> App {
 
 /// The executor of a test whose fake agent sent 50 parts of a text before the loop takes its
 /// first message.
-fn begin_burst(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn begin_burst(app: &Engine, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let key = info::key(app);
     (0..50).for_each(|i| {
         drop(results.send(Msg::agent(agent::Event::Text {
@@ -966,7 +979,7 @@ fn slow_delete(command: Cmd, _: &Context) -> Vec<Msg> {
 
 /// The start of the program with a disk whose delete of a file is slow; the tree scans the disk.
 fn begin_slow_delete(
-    app: &App,
+    app: &Engine,
     start: &mut Start,
     results: mpsc::UnboundedSender<Msg>,
 ) -> Executor {
@@ -1019,7 +1032,7 @@ async fn a_key_is_handled_while_a_command_runs() {
         notes_dir: root.join("docs"),
         ..Config::default()
     };
-    let mut app = test_app::app_of(cfg);
+    let mut app = Engine::new(test_app::app_of(cfg));
     // The tree was open at the last run: the saved state says so.
     let tree = State {
         tree: true,

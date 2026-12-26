@@ -31,8 +31,8 @@ pub use start::{Input, Start, spawn_input};
 use start::{begin, open_screen, started, tell_the_sync, told_the_terminal};
 
 use crate::core::app;
-use crate::core::app::leaving_group;
-use crate::core::app::{App, Msg, query, step, sub, wake};
+use crate::core::app::Msg;
+use crate::runtime::platform::program::{Program, Told};
 use crate::runtime::platform::{EXIT_LIMIT, Executor, budget, clock, exit, frames, tty};
 use crate::runtime::screen::pointer::Mouse;
 use crate::runtime::sink::Sink;
@@ -47,14 +47,14 @@ use tokio::sync::mpsc;
 use tokio::time;
 
 /// The way the loop gets its executor: the one of the program, or one of a test.
-pub(in crate::runtime) type Begin = fn(&App, &mut Start, mpsc::UnboundedSender<Msg>) -> Executor;
+pub(in crate::runtime) type Begin<P> = fn(&P, &mut Start, mpsc::UnboundedSender<Msg>) -> Executor;
 
 /// The loop of the program on the terminal `term`, which a writer of the frames takes over
 /// (FRAME-1) through a terminal of its own (FAIL-8, S81-1): the terminal of ratatui writes
 /// nothing more.
-pub async fn run(
+pub async fn run<P: Program>(
     term: ratatui::DefaultTerminal,
-    app: &mut App,
+    app: &mut P,
     keys: &mut mpsc::UnboundedReceiver<Input>,
     start: &mut Start,
 ) -> Result<()> {
@@ -71,16 +71,16 @@ pub async fn run(
 
 /// The loop on the terminal `term`, whose other bytes go to `out`, which the writer holds as
 /// `hold` says, with the executor of `begin`.
-pub(in crate::runtime) async fn run_on<B: Backend<Error: 'static> + Send + 'static>(
+pub(in crate::runtime) async fn run_on<B: Backend<Error: 'static> + Send + 'static, P: Program>(
     (term, out, hold): (
         ratatui::Terminal<B>,
         impl Write + Send + 'static,
         frames::Hold,
     ),
-    app: &mut App,
+    app: &mut P,
     keys: &mut mpsc::UnboundedReceiver<Input>,
     start: &mut Start,
-    begin: Begin,
+    begin: Begin<P>,
 ) -> Result<()> {
     let (results_tx, mut results) = mpsc::unbounded_channel();
     tell_the_sync(start, Sink::new(&results_tx));
@@ -110,7 +110,7 @@ pub(in crate::runtime) async fn run_on<B: Backend<Error: 'static> + Send + 'stat
             };
             let drawn = draw(&mut screen, app, &executor, why);
             exit::way_out(drawn, app, &mut executor, &mut results, &mut start.given_up)?;
-            frame_at = wake::frame_wait(app).map(|wait| time::Instant::now() + wait);
+            frame_at = app.frame_wait().map(|wait| time::Instant::now() + wait);
         }
         let quit = (&mut start.given_up, &mut exit_deadline);
         if leaves(&mut screen, app, &mut executor, &mut results, quit).await {
@@ -123,8 +123,9 @@ pub(in crate::runtime) async fn run_on<B: Backend<Error: 'static> + Send + 'stat
         subscribe(app, &executor);
         // The time of the next timed change of the model; two timer messages are never closer
         // than `TIMER_GAP`.
-        let wake =
-            wake::next_wake(app).map(|at| time::Instant::from_std(at).max(ticked + TIMER_GAP));
+        let wake = app
+            .next_wake()
+            .map(|at| time::Instant::from_std(at).max(ticked + TIMER_GAP));
         let due = executor
             .due()
             .map(|at| time::Instant::from_std(at).max(kept + TIMER_GAP));
@@ -151,7 +152,7 @@ pub(in crate::runtime) async fn run_on<B: Backend<Error: 'static> + Send + 'stat
             // The model waits for this time: one timer message (VIEW-11, KEYMAP-9).
             _ = time::sleep_until(wake.unwrap_or(ticked)), if wake.is_some() => {
                 ticked = time::Instant::now();
-                dirty = send_all(app, &executor, [Msg::Tick]);
+                dirty = send_all(app, &executor, [P::message(Told::Tick)]);
             },
             // Something on the screen moves with the time: one more frame, with no message
             // (VIEW-9, SUB-9).
@@ -166,8 +167,8 @@ pub(in crate::runtime) async fn run_on<B: Backend<Error: 'static> + Send + 'stat
 }
 
 /// The sources follow the subscriptions of the model as it is now (SUB-2).
-fn subscribe(app: &App, executor: &Executor) {
-    let subs = sub::subscriptions(app);
+fn subscribe<P: Program>(app: &P, executor: &Executor) {
+    let subs = app.subscriptions();
     #[cfg(test)]
     scenario::record(|| scenario::Did::Subs(subs.iter().map(|sub| format!("{sub:?}")).collect()));
     executor.subscribe(&subs);
@@ -175,8 +176,8 @@ fn subscribe(app: &App, executor: &Executor) {
 
 /// The writer wrote a frame: no new frame for it (FRAME-6, FRAME-7). A writer that is gone ends
 /// the loop at the next draw, now (S81-12). True when the loop draws.
-fn reported(
-    app: &mut App,
+fn reported<P: Program>(
+    app: &mut P,
     executor: &Executor,
     writes: &mut frame::Writes,
     report: Option<frames::Written>,
@@ -200,7 +201,11 @@ const SCREEN_GAP: Duration = Duration::from_millis(30);
 const TIMER_GAP: Duration = Duration::from_millis(20);
 
 /// Each message goes to the core. True when there was one: the screen draws again.
-fn send_all(app: &mut App, executor: &Executor, messages: impl IntoIterator<Item = Msg>) -> bool {
+fn send_all<P: Program>(
+    app: &mut P,
+    executor: &Executor,
+    messages: impl IntoIterator<Item = Msg>,
+) -> bool {
     messages
         .into_iter()
         .map(|msg| send(app, executor, msg))
@@ -210,8 +215,8 @@ fn send_all(app: &mut App, executor: &Executor, messages: impl IntoIterator<Item
 
 /// One result, and what else is here, so that the text that the agent streams draws in one
 /// frame.
-fn on_results(
-    app: &mut App,
+fn on_results<P: Program>(
+    app: &mut P,
     executor: &Executor,
     first: Msg,
     results: &mut mpsc::UnboundedReceiver<Msg>,
@@ -228,15 +233,15 @@ fn on_results(
 
 /// One input event, and the ones that are here within 12 ms: a trackpad sends a burst of scroll
 /// events, and the screen draws once for them.
-fn on_inputs(
-    app: &mut App,
+fn on_inputs<P: Program>(
+    app: &mut P,
     executor: &Executor,
     first: Input,
     keys: &mut mpsc::UnboundedReceiver<Input>,
 ) -> bool {
     on_input(app, executor, first);
     let until = Instant::now() + Duration::from_millis(12);
-    while !query::quit(app) && Instant::now() < until {
+    while !app.quit() && Instant::now() < until {
         match keys.try_recv() {
             Ok(e) => on_input(app, executor, e),
             Err(_) => break,
@@ -247,7 +252,7 @@ fn on_inputs(
 
 /// An input event becomes a message with the time at which the input thread read it: the time
 /// of its actions starts there (RESP-1, MSG-3).
-fn on_input(app: &mut App, executor: &Executor, input: Input) {
+fn on_input<P: Program>(app: &mut P, executor: &Executor, input: Input) {
     let msg = message(input.event, &mut shown().mouse);
     send_at(app, executor, msg, clock::at(input.read));
 }
@@ -268,17 +273,17 @@ pub fn message(event: Event, mouse: &mut Mouse) -> Msg {
 }
 
 /// A message of the runtime itself, with the time of now.
-fn send(app: &mut App, executor: &Executor, msg: Msg) {
+fn send<P: Program>(app: &mut P, executor: &Executor, msg: Msg) {
     send_at(app, executor, msg, clock::now());
 }
 
 /// A message with its time: each `update` of the loop goes through here, the one place that
 /// measures it (BUDGET-2).
-fn send_at(app: &mut App, executor: &Executor, msg: Msg, at: app::At) {
+fn send_at<P: Program>(app: &mut P, executor: &Executor, msg: Msg, at: app::At) {
     #[cfg(test)]
     let seen = scenario::recording().then(|| (format!("{msg:?}"), scenario::state_of(app)));
     let (kind, started) = (msg.kind(), budget::start());
-    let commands = of_core(step::update(app, msg, at));
+    let commands = of_core(app.update(msg, at));
     #[cfg(test)]
     scenario::updated(app, seen, kind);
     executor.updated(kind, (started, budget::end()));
@@ -301,19 +306,19 @@ const RESULTS_AT_ONCE: usize = 256;
 /// for and the query `quits` answers (CORE-3), then the rest of the commands in order (WRITE-7). A
 /// write that fails keeps zendo open. True when the program ends; `given_up` gets what the exit
 /// gave up, for the terminal after it (S76-5).
-async fn leaves(
+async fn leaves<P: Program>(
     screen: &mut Screen,
-    app: &mut App,
+    app: &mut P,
     executor: &mut Executor,
     results: &mut mpsc::UnboundedReceiver<Msg>,
     (given_up, deadline): (&mut Option<String>, &mut Option<Instant>),
 ) -> bool {
-    let step = |app: &mut App, executor: &Executor, msg: Msg| send(app, executor, msg);
+    let step = |app: &mut P, executor: &Executor, msg: Msg| send(app, executor, msg);
     let until = deadline.unwrap_or_else(|| Instant::now() + EXIT_LIMIT);
     let screen = RefCell::new(screen);
-    let settle = |app: &mut App, executor: &Executor| {
-        send(app, executor, Msg::leaving(leaving_group::Msg::settle()));
-        let quits = query::quits(app);
+    let settle = |app: &mut P, executor: &Executor| {
+        send(app, executor, P::message(Told::Settle));
+        let quits = app.quits();
         // The program ends: the last frame is written within the limit, and its write is in the
         // telemetry before the telemetry ends (FRAME-8).
         if quits {
@@ -325,7 +330,7 @@ async fn leaves(
         }
         quits
     };
-    let paint = |app: &mut App, executor: &Executor| {
+    let paint = |app: &mut P, executor: &Executor| {
         drop(draw(
             &mut screen.borrow_mut(),
             app,

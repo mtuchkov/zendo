@@ -3,8 +3,9 @@
 //! (FRAME-1, FRAME-3).
 use super::modes::cursor_shape;
 use super::send;
-use crate::core::app::{App, Msg, Target, fit, query};
+use crate::core::app::Target;
 use crate::runtime::platform::frames::{Writer, Written};
+use crate::runtime::platform::program::{Program, Told};
 use crate::runtime::platform::{Executor, budget, clock, digest, frames};
 use crate::runtime::screen::pointer::Mouse;
 use anyhow::Result;
@@ -75,7 +76,7 @@ impl Screen {
     /// The program ends: the writer writes the last frame within `wait`, and the loop hears of
     /// each write before the telemetry ends; a write that still runs then and is slow is a
     /// record too (FRAME-8), and the digest of the last minute goes out (FRAME-9).
-    pub(super) fn finish(&mut self, app: &mut App, executor: &Executor, wait: Duration) {
+    pub(super) fn finish<P: Program>(&mut self, app: &mut P, executor: &Executor, wait: Duration) {
         let running = self.writer.finish_within(wait);
         while let Ok(frame) = self.reports.try_recv() {
             written(app, executor, &mut self.writes, frame, chrono::Utc::now());
@@ -87,9 +88,9 @@ impl Screen {
 }
 
 /// One frame. The loop keeps its cells: the text of a mouse selection is read from them.
-pub(super) fn draw(
+pub(super) fn draw<P: Program>(
     screen: &mut Screen,
-    app: &mut App,
+    app: &mut P,
     executor: &Executor,
     why: Redraw,
 ) -> Result<()> {
@@ -100,11 +101,9 @@ pub(super) fn draw(
         "the writer of the frames stopped"
     );
     let (frame, cursor, hits) = frame(&mut screen.canvas, app, executor, why)?;
-    let (number, replaced) = screen
-        .writer
-        .show(frame.clone(), cursor, query::frames(app));
+    let (number, replaced) = screen.writer.show(frame.clone(), cursor, app.frames());
     screen.writes.built(number, replaced, (frame, hits));
-    cursor_shape(app, &mut screen.bytes());
+    cursor_shape(app.caret(), &mut screen.bytes());
     Ok(())
 }
 
@@ -115,28 +114,28 @@ type Filled = (Buffer, Option<Position>, Vec<(Rect, Target)>);
 type Cells = (Buffer, Vec<(Rect, Target)>);
 
 /// The messages before a frame, and the frame.
-fn frame(
+fn frame<P: Program>(
     canvas: &mut Terminal<TestBackend>,
-    app: &mut App,
+    app: &mut P,
     executor: &Executor,
     why: Redraw,
 ) -> Result<Filled> {
     // The frame has the size that the model knows: each new size comes as a message (LAYOUT-4).
-    let size = query::screen(app);
+    let size = app.screen();
     if canvas.backend().buffer().area.as_size() != size {
         canvas.backend_mut().resize(size.width, size.height);
     }
     // After messages, the core lays the rows that the frame shows (MSG-8); a frame of an
     // animation sends no message (VIEW-10).
     if why == Redraw::Messages {
-        send(app, executor, Msg::Frame);
+        send(app, executor, P::message(Told::Frame));
     }
     let mut hits = Vec::new();
     let decor = executor.decor().lock().unwrap();
     // The view fills the buffer of the frame: the cycle ends there (BUDGET-2).
     let started = budget::start();
     let frame = canvas
-        .draw(|f| hits = fit::draw(app, f, clock::now(), &decor))?
+        .draw(|f| hits = app.view(f, clock::now(), &decor))?
         .buffer
         .clone();
     executor.viewed((started, budget::end()));
@@ -187,13 +186,13 @@ impl Writes {
         !self.on_way.is_empty()
     }
 
-    /// The message of a write that shows the frame after messages `shows`: the core hears once
-    /// of each newer one (FRAME-7); a frame of an animation shows nothing newer and calls no
+    /// What a write that shows the frame after messages `shows` tells the program: the core hears
+    /// once of each newer one (FRAME-7); a frame of an animation shows nothing newer and calls no
     /// `update` (VIEW-10).
-    pub(super) fn drawn(&mut self, shows: u64) -> Option<Msg> {
+    pub(super) fn drawn(&mut self, shows: u64) -> Option<Told> {
         (shows > self.drawn).then(|| {
             self.drawn = shows;
-            Msg::Drawn { frame: shows }
+            Told::Drawn(shows)
         })
     }
 }
@@ -202,8 +201,8 @@ impl Writes {
 /// (MOUSE-1, MOUSE-2); the core hears that a result shows (FRAME-7), and a slow write is a record
 /// in the telemetry, apart from the budget (FRAME-5, FRAME-8). The write goes into the digest of the
 /// minute of `utc`, the clock of the loop (FRAME-9, S81-16).
-pub(super) fn written(
-    app: &mut App,
+pub(super) fn written<P: Program>(
+    app: &mut P,
     executor: &Executor,
     writes: &mut Writes,
     written: Written,
@@ -214,8 +213,8 @@ pub(super) fn written(
         shown.frame = Some(frame);
         shown.mouse.show(hits);
     }
-    if let Some(msg) = writes.drawn(written.shows) {
-        send(app, executor, msg);
+    if let Some(told) = writes.drawn(written.shows) {
+        send(app, executor, P::message(told));
     }
     // Each write is in the digest of its minute; the digest of the minute before goes to the
     // telemetry (FRAME-5, FRAME-9).

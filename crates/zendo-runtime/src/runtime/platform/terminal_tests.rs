@@ -2,7 +2,7 @@
 //! error, as the program runs them (R2C-8). Each loop writes the frame of the mouse of the process:
 //! the tests are serial with the test that reads it.
 use super::{
-    App, Begin, Duration, EXIT_LIMIT, Event, Executor, Input, Instant, Msg, Restore, Result, Start,
+    Begin, Duration, EXIT_LIMIT, Event, Executor, Input, Instant, Msg, Restore, Result, Start,
     executor_run, mpsc, run_on,
 };
 use crate::core::app::query;
@@ -17,6 +17,7 @@ use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
 use crate::core::shared::writes_io;
 use crate::core::{agent, docs};
+use crate::runtime::Engine;
 use crate::runtime::perform::Context;
 use crate::runtime::platform::budget;
 use crate::runtime::platform::budget::Budget;
@@ -61,7 +62,7 @@ fn never(command: Cmd, _: &Context) -> Vec<Msg> {
 
 /// The executor of a test: the disk `never`, and the first commands of the start.
 pub(super) fn begin_never(
-    _: &App,
+    _: &Engine,
     start: &mut Start,
     results: mpsc::UnboundedSender<Msg>,
 ) -> Executor {
@@ -72,12 +73,12 @@ pub(super) fn begin_never(
 
 /// The commands of `msgs`, each a message of a test at the time of now, one after the other: the
 /// tests drive the core with messages (CORE-3).
-pub(super) fn sent(app: &mut App, msgs: impl IntoIterator<Item = Msg>) -> Vec<Cmd> {
+pub(super) fn sent(app: &mut Engine, msgs: impl IntoIterator<Item = Msg>) -> Vec<Cmd> {
     sent_at(app, msgs, clock::now())
 }
 
 /// `sent` at the time `at`.
-fn sent_at(app: &mut App, msgs: impl IntoIterator<Item = Msg>, at: At) -> Vec<Cmd> {
+fn sent_at(app: &mut Engine, msgs: impl IntoIterator<Item = Msg>, at: At) -> Vec<Cmd> {
     msgs.into_iter()
         .flat_map(|msg| step::update(app, msg, at))
         .collect()
@@ -94,8 +95,8 @@ pub(super) fn music_answered() -> Msg {
 }
 
 /// An app with a write of a document that runs at the start, and the start that holds it.
-fn writing() -> (App, Start) {
-    let mut app = test_app::app();
+fn writing() -> (Engine, Start) {
+    let mut app = Engine::new(test_app::app());
     let path = PathBuf::from("/loop/a.md");
     let cmds = testing::write(&mut app, path, "a\n", false, clock::now());
     (
@@ -137,9 +138,9 @@ pub(super) fn plays_nothing(start: &mut Start) {
 /// A run of the loop of `app` with `begin` until it ends: the result and the time it took.
 async fn timed<B: Backend<Error: 'static> + Send + 'static>(
     term: ratatui::Terminal<B>,
-    app: &mut App,
+    app: &mut Engine,
     (keys, start): (&mut mpsc::UnboundedReceiver<Input>, &mut Start),
-    begin: Begin,
+    begin: Begin<Engine>,
 ) -> (Result<()>, Duration) {
     let begun = Instant::now();
     plays_nothing(start);
@@ -427,7 +428,7 @@ async fn a_frame_on_its_way_keeps_the_loop_from_settling() {
 #[serial_test::serial(shown)]
 async fn the_end_of_the_writer_wakes_the_loop() {
     forget_the_waits();
-    let mut app = test_app::app();
+    let mut app = Engine::new(test_app::app());
     let mut start = Start::default();
     let (_keys_tx, mut keys) = mpsc::unbounded_channel::<Input>();
     let (takes, _begins, gate) = held();
@@ -474,7 +475,7 @@ fn stats() -> PathBuf {
 }
 
 /// The executor of a test with the telemetry on, in `stats()`.
-fn begin_stats(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn begin_stats(app: &Engine, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = begin_never(app, start, results);
     executor.set_telemetry(telemetry::Telemetry::start(&stats(), 7));
     executor
@@ -489,7 +490,7 @@ fn begin_stats(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>
 async fn the_last_slow_write_is_in_the_telemetry() {
     within_three_runs(|| async {
         let _ = fs::remove_dir_all(stats());
-        let mut app = test_app::app();
+        let mut app = Engine::new(test_app::app());
         let mut start = Start::default();
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
         let (takes, begins, gate) = held();
@@ -552,7 +553,7 @@ pub(super) fn key_of(code: KeyCode, modifiers: KeyModifiers) -> Input {
 #[serial_test::serial(shown)]
 async fn a_blocked_terminal_does_not_stop_the_loop() {
     within_three_runs(|| async {
-        let mut app = test_app::app();
+        let mut app = Engine::new(test_app::app());
         let tree = query::state(&app).tree;
         let mut start = Start::default();
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
@@ -592,7 +593,11 @@ async fn a_blocked_terminal_does_not_stop_the_loop() {
 
 /// The executor of a test with the telemetry on, in `stats()`, and a budget of zero: each cycle and
 /// each `update` gets a record with its time.
-fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn begin_measured(
+    app: &Engine,
+    start: &mut Start,
+    results: mpsc::UnboundedSender<Msg>,
+) -> Executor {
     let executor = begin_stats(app, start, results);
     executor.set_budget(Budget::each_cycle());
     executor
@@ -810,7 +815,7 @@ fn slow(_: Cmd, _: &Context) -> Vec<Msg> {
 
 /// The executor of a test whose services are `slow`, with a budget of zero: each cycle gets a
 /// record with its time.
-fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn begin_slow(_: &Engine, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(slow, Context::default(), results);
     // The look at the disk and the walk of the find panel never answer either (S81-31).
     let look = |_: &Look| {
@@ -846,14 +851,14 @@ const B_TEXT: &str = "# B\n\nbeta\n";
 
 /// An app on the notes a and b of the folder of the loop test `name` (`notes_folder`), with b open
 /// before a, and a open.
-pub(super) fn two_notes(name: &str) -> App {
+pub(super) fn two_notes(name: &str) -> Engine {
     let root = notes_folder(name);
     let notes = root.join("docs/notes");
-    let mut app = test_app::app_of(Config {
+    let mut app = Engine::new(test_app::app_of(Config {
         root: root.clone(),
         notes_dir: notes.clone(),
         ..Config::default()
-    });
+    }));
     // The steps of the setup are a minute before the loop starts: its first step settles the
     // model, as after a start with no steps before it (SUB-3).
     let before = Instant::now().checked_sub(Duration::from_secs(60));
@@ -970,7 +975,7 @@ const LOG_EVERY: Duration = Duration::from_millis(300);
 
 /// The executor of a test with the telemetry on, in `idle_stats()`, which writes `LOG_EVERY`
 /// after a record; each cycle is a record (a budget of zero).
-fn begin_idle(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn begin_idle(app: &Engine, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = begin_never(app, start, results);
     executor.set_telemetry(telemetry::Telemetry::start(&idle_stats(), 11).every(LOG_EVERY));
     executor.set_budget(Budget::each_cycle());
@@ -991,9 +996,9 @@ fn plain() -> Odd {
 /// after a script that failed; what `script` saw. The script gets the keys and the frames of the
 /// terminal.
 async fn scripted<T: Send + 'static>(
-    app: &mut App,
+    app: &mut Engine,
     start: &mut Start,
-    begin: Begin,
+    begin: Begin<Engine>,
     terminal: Odd,
     script: impl FnOnce(&mpsc::UnboundedSender<Input>, &Flushes) -> T + Send + 'static,
 ) -> T {
@@ -1111,7 +1116,7 @@ static LOG_HANGS: Mutex<Option<(Sender<()>, Receiver<()>)>> = Mutex::new(None);
 /// The executor of a test whose log writes `LOG_EVERY` after a record, and whose write hangs as
 /// `LOG_HANGS` holds it; each cycle is a record.
 fn begin_hanging_log(
-    app: &App,
+    app: &Engine,
     start: &mut Start,
     results: mpsc::UnboundedSender<Msg>,
 ) -> Executor {

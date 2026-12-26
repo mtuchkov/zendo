@@ -277,12 +277,12 @@ digraph app_top {
   "lsp" -> "procs" [label="2"];
   "main" -> "atomic" [label="1"];
   "main" -> "board" [label="4"];
-  "main" -> "core/root" [label="8"];
+  "main" -> "core/root" [label="7"];
   "main" -> "core/shared" [label="5"];
   "main" -> "keys" [label="1"];
   "main" -> "mcp" [label="1"];
   "main" -> "repo" [label="2"];
-  "main" -> "runtime" [label="10"];
+  "main" -> "runtime" [label="11"];
   "main" -> "setup" [label="37"];
   "main" -> "tea_demo" [label="1"];
   "main" -> "telemetry" [label="1"];
@@ -313,8 +313,8 @@ digraph app_top {
   "runtime" -> "core/navigation" [label="2"];
   "runtime" -> "core/pointer" [label="4"];
   "runtime" -> "core/rekey" [label="8"];
-  "runtime" -> "core/root" [label="113"];
-  "runtime" -> "core/shared" [label="222"];
+  "runtime" -> "core/root" [label="110"];
+  "runtime" -> "core/shared" [label="224"];
   "runtime" -> "core/status" [label="1"];
   "runtime" -> "core/syntax_ask" [label="4"];
   "runtime" -> "core/tips" [label="4"];
@@ -327,7 +327,7 @@ digraph app_top {
   "runtime" -> "session" [label="2"];
   "runtime" -> "setup" [label="32"];
   "runtime" -> "telemetry" [label="4"];
-  "runtime" -> "text" [label="53"];
+  "runtime" -> "text" [label="55"];
   "session" -> "core/shared" [label="21"];
   "session" -> "mcp" [label="1"];
   "session" -> "setup" [label="1"];

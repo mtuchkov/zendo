@@ -8,10 +8,9 @@ use std::time::Duration;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::Executor;
-use super::exit_words::{given_up, moves_of, way_out_words};
+use super::program::{Program, Told};
 use crate::core::app;
-use crate::core::app::leaving_group;
-use crate::core::app::{App, Msg, query, step};
+use crate::core::app::Msg;
 use crate::runtime::perform::keys;
 use crate::runtime::platform::clock;
 use std::path::PathBuf;
@@ -41,16 +40,16 @@ pub enum Exit {
 /// (S76-6); then `settle`, the steps of the quit, which can keep zendo open too; then the commands
 /// in order get the rest of the one limit (S76-2). `step` gives a message to the core and does its
 /// commands.
-pub async fn exit(
-    app: &mut App,
+pub async fn exit<P: Program>(
+    app: &mut P,
     executor: &mut Executor,
     results: &mut UnboundedReceiver<Msg>,
     deadline: std_time::Instant,
     (mut step, mut settle): (
-        impl FnMut(&mut App, &Executor, Msg),
-        impl FnMut(&mut App, &Executor) -> bool,
+        impl FnMut(&mut P, &Executor, Msg),
+        impl FnMut(&mut P, &Executor) -> bool,
     ),
-    mut draw: impl FnMut(&mut App, &Executor),
+    mut draw: impl FnMut(&mut P, &Executor),
 ) -> Exit {
     let limit = deadline.saturating_duration_since(std_time::Instant::now());
     let started = std_time::Instant::now();
@@ -59,8 +58,8 @@ pub async fn exit(
         app,
         results,
         limit,
-        |app: &mut App, msg: Msg| step(app, shared, msg),
-        |app: &mut App| draw(app, shared),
+        |app: &mut P, msg: Msg| step(app, shared, msg),
+        |app: &mut P| draw(app, shared),
     )
     .await;
     if left == Left::Stays || !settle(app, executor) {
@@ -77,18 +76,18 @@ pub async fn exit(
 /// The exit as the loop calls it after each step (WRITE-7): none while no quit is asked. The
 /// deadline of the first call of a quit holds across the calls of the loop while the quit stays
 /// asked; a call with no quit clears it, so the next quit has a limit of its own (S76-2).
-pub async fn leaving(
-    app: &mut App,
+pub async fn leaving<P: Program>(
+    app: &mut P,
     executor: &mut Executor,
     results: &mut UnboundedReceiver<Msg>,
     (deadline, limit): (&mut Option<std_time::Instant>, Duration),
     steps: (
-        impl FnMut(&mut App, &Executor, Msg),
-        impl FnMut(&mut App, &Executor) -> bool,
+        impl FnMut(&mut P, &Executor, Msg),
+        impl FnMut(&mut P, &Executor) -> bool,
     ),
-    draw: impl FnMut(&mut App, &Executor),
+    draw: impl FnMut(&mut P, &Executor),
 ) -> Option<Exit> {
-    if !query::quit(app) {
+    if !app.quit() {
         *deadline = None;
         return None;
     }
@@ -98,21 +97,21 @@ pub async fn leaving(
 
 /// Waits for the writes of the exit, with the limit `limit`: `step` gives a message to the core
 /// and does its commands, `draw` draws the screen, which shows "saving…".
-pub async fn leave(
-    app: &mut App,
+pub async fn leave<P: Program>(
+    app: &mut P,
     results: &mut UnboundedReceiver<Msg>,
     limit: Duration,
-    mut step: impl FnMut(&mut App, Msg),
-    mut draw: impl FnMut(&mut App),
+    mut step: impl FnMut(&mut P, Msg),
+    mut draw: impl FnMut(&mut P),
 ) -> Left {
     let end = tokio_time::Instant::now() + limit;
     draw(app);
-    while !query::writes_done(app) {
+    while !app.writes_done() {
         match tokio_time::timeout_at(end, results.recv()).await {
             Ok(Some(msg)) => step(app, msg),
             _ => break,
         }
-        if !query::quit(app) {
+        if !app.quit() {
             draw(app);
             return Left::Stays;
         }
@@ -124,11 +123,11 @@ pub async fn leave(
 /// The end of the executor, with the limit `limit`: a command in order that still runs then is
 /// given up. The message names the documents whose writes did not end and the moves that had no
 /// answer, for the screen and for the terminal after the exit (FAIL-6, S76-5, S76-38).
-pub fn end(
-    app: &mut App,
+pub fn end<P: Program>(
+    app: &mut P,
     executor: &mut Executor,
     limit: Duration,
-    draw: impl FnMut(&mut App, &Executor),
+    draw: impl FnMut(&mut P, &Executor),
 ) -> Option<String> {
     let change = executor.finish(limit);
     ended(app, executor, change, draw)
@@ -136,31 +135,31 @@ pub fn end(
 
 /// The end after the executor finished with `change` that did not end: the message of what the
 /// exit gave up, also on the screen.
-fn ended(
-    app: &mut App,
+fn ended<P: Program>(
+    app: &mut P,
     executor: &mut Executor,
     change: Option<&'static str>,
-    draw: impl FnMut(&mut App, &Executor),
+    draw: impl FnMut(&mut P, &Executor),
 ) -> Option<String> {
-    let moves = moves_of(app, change);
+    let moves = app.moves(change);
     // The writes that the lane held behind a command that did not end never ran (B4B-173).
     let unsent = executor.writes_not_sent();
-    told(app, executor, given_up(app, change, moves, &unsent), draw)
+    told(app, executor, app.given_up(change, moves, &unsent), draw)
 }
 
 /// The message `why` of what the exit gave up, also on the screen; the executor gives up what
 /// still runs.
-fn told(
-    app: &mut App,
+fn told<P: Program>(
+    app: &mut P,
     executor: &mut Executor,
     why: Option<String>,
-    mut draw: impl FnMut(&mut App, &Executor),
+    mut draw: impl FnMut(&mut P, &Executor),
 ) -> Option<String> {
     let why = why?;
     // The words go to the status bar as a message, in a full step of the core: with a quit asked
     // earlier the step asks for what follows the state too, and these commands have no executor
     // to go to: it ends.
-    let _late = step::update(app, Msg::say(why.clone()), clock::now());
+    let _late = app.update(P::message(Told::Say(why.clone())), clock::now());
     // The telemetry ended in `finish`: this draw has no measurement by design. On the quit the
     // writer of the frames ended before, so the draw stops before its view (S81-19).
     draw(app, executor);
@@ -175,9 +174,9 @@ fn told(
 /// up, with the moves that waited and the texts whose write failed, and the last sync of the notes
 /// waits for the next start only then (WRITE-7, FAIL-2, S76-10, B4B-20, B4B-40, B4B-41). A result with no error changes nothing. A panic does no step of the model, which the
 /// panic can have left half changed: the executor does the writes that were asked before it.
-pub fn way_out<T, E>(
+pub fn way_out<T, E, P: Program>(
     result: Result<T, E>,
-    app: &mut App,
+    app: &mut P,
     executor: &mut Executor,
     results: &mut UnboundedReceiver<Msg>,
     given_up: &mut Option<String>,
@@ -186,11 +185,7 @@ pub fn way_out<T, E>(
         // The core quits unless the quit asked for its writes already (B4B-21). The message is a
         // full step of the core: also with a quit asked earlier, its commands are those of a step,
         // the asks that follow the state, which go to the executor before it ends.
-        let saves = step::update(
-            app,
-            Msg::leaving(leaving_group::Msg::way_out()),
-            clock::now(),
-        );
+        let saves = app.update(P::message(Told::WayOut), clock::now());
         saves.into_iter().for_each(|command| executor.run(command));
         let end = std_time::Instant::now() + super::EXIT_LIMIT;
         let change = executor.finish(super::EXIT_LIMIT);
@@ -199,7 +194,7 @@ pub fn way_out<T, E>(
         // (B4B-41). Each answer goes to the model, also of a new note on its free name and of a
         // backup that stops a write (B4B-60). The held moves before the answers; after the
         // answers, the sent moves that still wait, when a command did not end (B4B-80).
-        let held = moves_of(app, None);
+        let held = app.moves(None);
         let late = drained(app, results);
         // A save that an answer released goes to the writer now, within the one limit (B4B-120).
         let mut unsent = late_writes(app, executor, results, late, end);
@@ -207,27 +202,27 @@ pub fn way_out<T, E>(
         unsent.extend(executor.writes_not_sent());
         // A held move that went back with a refusal waits no more: the words after the exit name
         // the refusal (B4B-95).
-        let waiting = moves_of(app, Some("a command"));
+        let waiting = app.moves(Some("a command"));
         let mut moves: Vec<String> = held
             .into_iter()
             .filter(|move_| waiting.contains(move_))
             .collect();
         moves.extend(
-            moves_of(app, change)
+            app.moves(change)
                 .into_iter()
                 .filter(|still| !moves.contains(still))
                 .collect::<Vec<_>>(),
         );
-        let why = way_out_words(app, change, moves, &unsent);
+        let why = app.way_out_words(change, moves, &unsent);
         *given_up = told(app, executor, why, |_, _| {});
     }
     result
 }
 
 /// The answers that wait go to the model; the commands of their steps.
-fn drained(app: &mut App, results: &mut UnboundedReceiver<Msg>) -> Vec<app::Cmd> {
+fn drained<P: Program>(app: &mut P, results: &mut UnboundedReceiver<Msg>) -> Vec<app::Cmd> {
     iter::from_fn(|| results.try_recv().ok())
-        .flat_map(|msg| step::update(app, msg, clock::now()))
+        .flat_map(|msg| app.update(msg, clock::now()))
         .collect()
 }
 
@@ -237,8 +232,8 @@ fn drained(app: &mut App, results: &mut UnboundedReceiver<Msg>) -> Vec<app::Cmd>
 /// `end`, and their answers go to the model, round after round, so that a chain of moves ends
 /// when there is time; the other commands have no executor to go to. The paths of the writes
 /// that did not go.
-fn late_writes(
-    app: &mut App,
+fn late_writes<P: Program>(
+    app: &mut P,
     executor: &Executor,
     results: &mut UnboundedReceiver<Msg>,
     mut late: Vec<app::Cmd>,

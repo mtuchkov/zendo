@@ -232,7 +232,7 @@ fn actions_hold_no_measurement_code() {
     assert_eq!(
         (
             step.matches("count::input_read(app)").count(),
-            tui.matches("Msg::Drawn").count()
+            tui.matches("Told::Drawn").count()
         ),
         (1, 1),
         "the step of the core marks each input once, and the loop each draw once"

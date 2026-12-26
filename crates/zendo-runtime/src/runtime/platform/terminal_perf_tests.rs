@@ -27,7 +27,8 @@
 use super::start::begin_with;
 use super::{Start, run_on, tests};
 use crate::core::app;
-use crate::core::app::{App, Msg, info, new, query, step};
+use crate::core::app::{Msg, info, new, query, step};
+use crate::runtime::Engine;
 use crate::runtime::perform::Context;
 use crate::runtime::platform::budget::{BUDGET, Budget};
 use crate::runtime::platform::frames::Hold;
@@ -81,7 +82,7 @@ static RESULTS: Mutex<Option<mpsc::UnboundedSender<Msg>>> = Mutex::new(None);
 
 /// The executor of the program on the disk, with the telemetry in `DATA` and a budget of zero: each
 /// cycle and each `update` is a record with its time.
-fn begin_perf(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn begin_perf(app: &Engine, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     *RESULTS.lock().unwrap() = Some(results.clone());
     let executor = begin_with(app, start, results, |app, results| {
         Executor::start(Context::new(query::root(app).to_path_buf()), results)
@@ -112,7 +113,7 @@ fn root(name: &str) -> PathBuf {
 
 /// The app of the program in `root`, with the agent `/bin/false` or `offline`, and its first
 /// commands, with the size of the terminal.
-fn app_at(root: &Path, offline: bool) -> (App, Vec<app::Cmd>) {
+fn app_at(root: &Path, offline: bool) -> (Engine, Vec<app::Cmd>) {
     let user_config = root.join("zendo-config.toml");
     let config = app::Config {
         root: root.to_path_buf(),
@@ -147,13 +148,13 @@ fn app_at(root: &Path, offline: bool) -> (App, Vec<app::Cmd>) {
         },
         clock::now(),
     );
-    (app, first.into_iter().chain(sized).collect())
+    (Engine::new(app), first.into_iter().chain(sized).collect())
 }
 
 /// The loop of `app` from the commands `first`, with the user of `script`, until the script ends
 /// and quits: the steps of the script, and the records of the telemetry in `root`.
 async fn drive(
-    app: &mut App,
+    app: &mut Engine,
     first: Vec<app::Cmd>,
     root: &Path,
     script: impl FnOnce(&mut User) + Send + 'static,

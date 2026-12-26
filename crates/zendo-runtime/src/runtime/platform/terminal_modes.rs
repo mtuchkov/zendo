@@ -1,8 +1,6 @@
 //! The modes of the terminal of zendo: paste, mouse, focus, the kitty keyboard protocol, and the
 //! shape of the cursor.
 use super::caret;
-use crate::core::app::App;
-use crate::core::ui::caret as ui_caret;
 use crate::core::ui::caret::Caret;
 use ratatui::crossterm::event::{
     DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
@@ -77,10 +75,9 @@ pub fn kitty() -> bool {
 static KITTY: AtomicBool = AtomicBool::new(false);
 static SHAPE: Mutex<Option<Caret>> = Mutex::new(None);
 
-/// The cursor: its shape and color for the pane with the keys and the float (FLOAT-16); written
-/// to `out`, the bytes of the loop for the terminal, only when it changes.
-pub(super) fn cursor_shape(app: &App, out: &mut impl io::Write) {
-    let want = ui_caret::caret(app);
+/// The cursor `want`: its shape and color for the pane with the keys and the float (FLOAT-16);
+/// written to `out`, the bytes of the loop for the terminal, only when it changes.
+pub(super) fn cursor_shape(want: Caret, out: &mut impl io::Write) {
     let mut last = SHAPE.lock().unwrap();
     if last.replace(want) != Some(want) {
         let _ = out

@@ -1,14 +1,16 @@
 //! What the end of a draw tells the core.
 use super::super::tests::{Flushes, Odd, WITHIN, held};
 use super::{
-    Duration, Executor, Msg, Redraw, Screen, Terminal, TestBackend, Writes, clock, draw, frame,
-    shown, written,
+    Duration, Executor, Redraw, Screen, Terminal, TestBackend, Writes, clock, draw, frame, shown,
+    written,
 };
 use crate::core::agent as core_agent;
-use crate::core::app::{info, query, step};
+use crate::core::app::{Msg, info, query, step};
 use crate::core::shared::agent;
+use crate::runtime::Engine;
 use crate::runtime::perform;
 use crate::runtime::platform::frames;
+use crate::runtime::platform::program::Program;
 use crate::runtime::platform::test_app;
 use crate::telemetry;
 use ratatui::buffer::Buffer;
@@ -23,7 +25,11 @@ use zendo_test_support::test_folder;
 #[test]
 fn a_write_tells_the_core_once_of_each_newer_frame() {
     let mut writes = Writes::default();
-    let told = |writes: &mut Writes, shows| writes.drawn(shows).map(|msg| format!("{msg:?}"));
+    let told = |writes: &mut Writes, shows| {
+        writes
+            .drawn(shows)
+            .map(|told| format!("{:?}", Engine::message(told)))
+    };
     assert_eq!(told(&mut writes, 0), None, "no frame after messages yet");
     assert_eq!(told(&mut writes, 1), Some("Drawn { frame: 1 }".into()));
     assert_eq!(
@@ -64,7 +70,7 @@ fn text(buf: &Buffer) -> String {
 // sends no message, so the item has no rows yet and shows empty.
 #[tokio::test]
 async fn the_frame_after_messages_lays_its_rows_first() {
-    let mut app = test_app::app();
+    let mut app = Engine::new(test_app::app());
     let at = clock::now();
     step::update(
         &mut app,
@@ -112,7 +118,7 @@ async fn a_slow_write_of_a_frame_is_a_record() {
     let dir =
         test_folder::own(env::temp_dir().join(format!("zendo-slow-frames-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&dir);
-    let mut app = test_app::app();
+    let mut app = Engine::new(test_app::app());
     let (results, _answers) = mpsc::unbounded_channel();
     let mut executor =
         Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
@@ -158,7 +164,7 @@ async fn a_slow_write_of_a_frame_is_a_record() {
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_written_frame_is_the_frame_of_the_mouse() {
-    let mut app = test_app::app();
+    let mut app = Engine::new(test_app::app());
     let (results, _answers) = mpsc::unbounded_channel();
     let executor = Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
     let mut writes = Writes::default();
@@ -191,7 +197,7 @@ async fn a_slow_write_at_the_exit_is_a_record() {
     let dir =
         test_folder::own(env::temp_dir().join(format!("zendo-exit-frames-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&dir);
-    let mut app = test_app::app();
+    let mut app = Engine::new(test_app::app());
     step::update(
         &mut app,
         Msg::Resize {
@@ -247,7 +253,7 @@ async fn a_slow_write_at_the_exit_is_a_record() {
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn the_frame_shows_the_frame_message_of_its_draw() {
-    let mut app = test_app::app();
+    let mut app = Engine::new(test_app::app());
     step::update(
         &mut app,
         Msg::Resize {
@@ -287,7 +293,7 @@ async fn the_writes_of_one_minute_are_one_digest_of_their_times() {
         env::temp_dir().join(format!("zendo-frame-minutes-{}", test_folder::tag())),
     );
     let _ = fs::remove_dir_all(&dir);
-    let mut app = test_app::app();
+    let mut app = Engine::new(test_app::app());
     let (results, _answers) = mpsc::unbounded_channel();
     let mut executor =
         Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);

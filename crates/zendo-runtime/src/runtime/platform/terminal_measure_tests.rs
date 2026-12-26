@@ -7,15 +7,14 @@
 //! `music = false` and the telemetry folder, and removes that folder at its end: the folder of the
 //! given file and the file stay as they are (A6W-181).
 use super::start::begin_with;
-use super::{
-    App, Duration, Event, Executor, Input, Instant, Msg, Result, Start, clock, mpsc, run_on,
-};
+use super::{Duration, Event, Executor, Input, Instant, Msg, Result, Start, clock, mpsc, run_on};
 use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{Focus, new, step};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::screen::pointer;
 use crate::core::shared::FileRequest;
+use crate::runtime::Engine;
 use crate::runtime::perform::Context;
 use crate::runtime::platform::budget::Budget;
 use crate::runtime::platform::frames::Hold;
@@ -96,11 +95,15 @@ impl Backend for Watched {
 
 static DATA: OnceLock<PathBuf> = OnceLock::new();
 
-fn services(app: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn services(app: &Engine, results: mpsc::UnboundedSender<Msg>) -> Executor {
     Executor::start(Context::new(query::root(app).to_path_buf()), results)
 }
 
-fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn begin_measured(
+    app: &Engine,
+    start: &mut Start,
+    results: mpsc::UnboundedSender<Msg>,
+) -> Executor {
     let executor = begin_with(app, start, results, services);
     executor.set_telemetry(telemetry::Telemetry::start(
         DATA.get().unwrap(),
@@ -509,7 +512,7 @@ async fn measure_large_document() {
 
 /// The app of the measurement on its copy at `root`, started as the program starts it, at the size
 /// of the test terminal: the app and the commands that its start asks for.
-fn started(root: &Path) -> (App, Vec<app::Cmd>) {
+fn started(root: &Path) -> (Engine, Vec<app::Cmd>) {
     let user_config = root.join("zendo-config.toml");
     let config = app::Config {
         root: root.to_path_buf(),
@@ -544,7 +547,7 @@ fn started(root: &Path) -> (App, Vec<app::Cmd>) {
         },
         clock::now(),
     );
-    (app, first.into_iter().chain(sized).collect())
+    (Engine::new(app), first.into_iter().chain(sized).collect())
 }
 
 // A6W-181, TEST rules of AGENTS.md: the measurement works in a folder of its own: the folder of

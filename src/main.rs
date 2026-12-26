@@ -5,7 +5,7 @@ use std::{env, fs, io, process};
 use tokio::sync::{mpsc, oneshot};
 use zendo::board::{Journal, watch};
 use zendo::core::app;
-use zendo::core::app::{App, Config, info, new, query};
+use zendo::core::app::{Config, info, new, query};
 use zendo::runtime::codenav::lsp_client;
 use zendo::runtime::platform::{clock, exit, terminal};
 use zendo::setup::answers::Answers;
@@ -149,7 +149,7 @@ async fn main() -> Result<()> {
 /// The first model with the notes repo and the update check, and what the runtime takes over.
 /// The screen opens with no wait for the agent: its start is one of the first commands, and the
 /// status bar shows when it does not answer (ZENDO-2, CORE-6, CORE-7).
-async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
+async fn open_app(cfg: Config) -> Result<(runtime::Engine, terminal::Start)> {
     // Ask GitHub for a newer zendo; the answer arrives in the app as a message.
     let (update_tx, update_rx) = oneshot::channel();
     tokio::spawn(async move {
@@ -183,8 +183,9 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
     // PROFILE-19: the strict settings with an error, in red, first.
     info::flash_red(&mut app, red);
     info::flash_each(&mut app, said);
+    // The loop runs the app through the engine, which owns the model (ADR 0028).
     Ok((
-        app,
+        runtime::Engine::new(app),
         terminal::Start {
             first,
             update: Some(update_rx),
