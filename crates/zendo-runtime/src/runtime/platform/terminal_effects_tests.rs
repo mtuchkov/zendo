@@ -1,181 +1,89 @@
-//! The commands of the loop, with a buffer in the place of the terminal.
-use tokio::sync::mpsc::unbounded_channel;
-
+//! The commands of the loop, with a buffer in the place of the terminal, on the test program
+//! (`test_program`) (ADR 0049).
 use super::run_to;
-use crate::core::app::{Cmd, Msg, Own, SafeCmd};
-use crate::core::media::{self, attention};
-use crate::core::screen::look::fonts;
-use crate::core::screen::{copies, look, pointer};
-use crate::runtime::Engine;
-use crate::runtime::Executor;
-use crate::runtime::perform::Context;
-use crate::runtime::test_app;
-use crate::text::select::{Region, Selection};
-use ratatui::layout::Rect;
-use std::fs;
-use std::path::{Path, PathBuf};
+use crate::runtime::platform::Executor;
+use crate::runtime::platform::test_program::TestProgram;
+use crate::runtime::platform::test_route::{Cmd, Msg, TestRoute};
+use tokio::sync::mpsc::unbounded_channel;
 use tokio::time;
-use zendo_test_support::testing::waits;
+use zendo_test_support::testing::waits::WITHIN;
 
 /// Answers with the command that came to a thread of the executor.
-fn names(command: Cmd, _: &Context) -> Vec<Msg> {
-    vec![Msg::Wrote {
-        file: Own::State,
-        failure: Some(format!("{command:?}")),
-    }]
-}
-
-/// The one tool of the clipboard of a test: no such program, so the copy answers its failure.
-const NO_TOOLS: [(&str, &[&str]); 1] = [("zendo-no-such-copy-tool", &[])];
-
-/// The context of a test: no tool of the clipboard of the system takes a copy.
-fn context() -> Context {
-    Context {
-        copy_tools: &NO_TOOLS,
-        ..Context::default()
-    }
+fn names(command: Cmd, _: &()) -> Vec<Msg> {
+    vec![Msg::Did(format!("{command:?}"))]
 }
 
 fn silent() -> bool {
     false
 }
 
-// ASYNC-2: the loop is the one writer of the terminal. The sequence of a copy, an escape
-// sequence and the bell are written when the loop gives the commands of a step, before its
-// next frame; only the tool of the system for the copy runs away from it, on the worker of the
-// copies.
+// ASYNC-2: the loop is the one writer of the terminal. The bytes of a copy, an escape sequence and
+// the bell are written when the loop gives the commands of a step, before its next frame; only the
+// copy goes on to a service, away from the loop. Where the program plays the sound itself, no bell
+// goes to the terminal (ATTN-12).
 #[tokio::test]
 async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
     let (results, mut answers) = unbounded_channel();
-    let executor = Executor::start_with(names, context(), results);
+    let executor = Executor::<TestRoute>::start_with(names, (), results);
     let mut terminal: Vec<u8> = Vec::new();
+    let commands = vec![
+        Cmd::Bytes("\x1b[1m".into()),
+        Cmd::Copy("hello".into()),
+        Cmd::Ring,
+    ];
     run_to(
-        &Engine::new(test_app::app()),
+        &TestProgram::default(),
         &executor,
-        vec![
-            Cmd::Safe(SafeCmd::Look(look::SafeCmd::Fonts(fonts::SafeCmd::Escape(
-                "\x1b[1m".into(),
-            )))),
-            Cmd::Copies(copies::Cmd::Copy("hello world".into())),
-            Cmd::Safe(SafeCmd::Sound(media::SafeCmd::Attention(
-                attention::SafeCmd::Ring,
-            ))),
-        ],
+        commands,
         &mut terminal,
         silent,
     );
     assert_eq!(
         String::from_utf8_lossy(&terminal),
-        "\x1b[1m\x1b]52;c;aGVsbG8gd29ybGQ=\x07\x07",
+        "\x1b[1mcopy:hello\x07",
         "written before `run_to` returns"
     );
-    let answer = time::timeout(waits::WITHIN, answers.recv()).await;
-    assert!(
-        matches!(&answer, Ok(Some(Msg::Copies(copies::Msg::Failed { tools }))) if *tools == ["zendo-no-such-copy-tool"]),
-        "the worker of the copies gets the copy: {answer:?}"
-    );
+    let taken = executor.services_mut().taken.lock().unwrap().clone();
+    assert_eq!(taken, ["hello"], "a service takes the copy");
     drop(executor);
     assert!(
         answers.try_recv().is_err(),
-        "no other command went to the executor"
+        "no command went to a thread of the executor"
     );
-    // Where zendo plays the sound itself, no bell goes to the terminal (ATTN-12).
     let (results, _answers) = unbounded_channel();
-    let executor = Executor::start_with(names, context(), results);
+    let executor = Executor::<TestRoute>::start_with(names, (), results);
     let mut terminal: Vec<u8> = Vec::new();
     run_to(
-        &Engine::new(test_app::app()),
+        &TestProgram::default(),
         &executor,
-        vec![Cmd::Safe(SafeCmd::Sound(media::SafeCmd::Attention(
-            attention::SafeCmd::Ring,
-        )))],
+        vec![Cmd::Ring],
         &mut terminal,
         || true,
     );
     assert!(terminal.is_empty());
 }
 
-// MOUSE-2, COMP-6, ADR 0043: the loop reads the text of a mouse selection in the cells of its
-// last frame, and the answer reaches the queue once, as the message of the pointer in the message
-// of the root. The text depends on the last frame of the process, so only the shape is checked.
+// MOUSE-2, COMP-6, ADR 0043: the loop reads the last frame for a read of the screen, and the
+// answer reaches the queue of the executor once, as the program builds it.
 #[tokio::test]
 async fn the_read_of_the_screen_answers_the_pointer() {
     let (results, mut answers) = unbounded_channel();
-    let executor = Executor::start_with(names, context(), results);
-    let mut selection = Selection::start(Region::Note, Rect::default(), 0, 0);
-    selection.chat = true;
+    let executor = Executor::<TestRoute>::start_with(names, (), results);
     run_to(
-        &Engine::new(test_app::app()),
+        &TestProgram::default(),
         &executor,
-        vec![Cmd::Pointer(pointer::Cmd::ReadScreen(selection))],
+        vec![Cmd::ReadScreen],
         &mut Vec::new(),
         silent,
     );
-    let answer = time::timeout(waits::WITHIN, answers.recv()).await;
+    let answer = time::timeout(WITHIN, answers.recv()).await;
     assert!(
-        matches!(
-            &answer,
-            Ok(Some(Msg::Mouse(pointer::Msg::ScreenText {
-                chat: true,
-                ..
-            })))
-        ),
-        "the text of the selection: {answer:?}"
+        matches!(&answer, Ok(Some(Msg::Did(read))) if read.starts_with("read:")),
+        "the answer of the read: {answer:?}"
     );
     drop(executor);
     assert!(
         answers.try_recv().is_err(),
         "one answer, and no command went to the executor"
-    );
-}
-
-// ASYNC-2: no command thread and no helper of the text writes to the terminal: a sequence from
-// another thread lands inside the sequences of a frame that the loop draws.
-#[test]
-fn only_the_loop_writes_to_the_terminal() {
-    fn files(dir: &Path, out: &mut Vec<PathBuf>) {
-        for entry in fs::read_dir(dir).unwrap().flatten() {
-            let path = entry.path();
-            match path.is_dir() {
-                true => files(&path, out),
-                false => out.push(path),
-            }
-        }
-    }
-    // The folders from the crate of the runtime: the text and the shared types of the core are in
-    // the crate of base, the core in its own crate (ADR 0049).
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut all = Vec::new();
-    [
-        "src/runtime",
-        "../zendo-base/src/text",
-        "../zendo-core/src/core",
-        "../zendo-base/src/core",
-        "src/docs",
-        "src/session",
-    ]
-    .iter()
-    .for_each(|dir| files(&root.join(dir), &mut all));
-    // The loop of the terminal writes to it: its modes before and after the loop, and the writer
-    // of the frames, which takes stdout from the loop (FRAME-1), or a terminal of its own whose
-    // writes the way back stops (FAIL-8).
-    let loop_files = [
-        "runtime/platform/event_loop.rs",
-        "runtime/platform/terminal_modes.rs",
-        "runtime/platform/tty.rs",
-    ];
-    let away = |path: &&PathBuf| {
-        !loop_files.iter().any(|file| path.ends_with(file))
-            && !path.to_string_lossy().ends_with("_tests.rs")
-    };
-    let writers: Vec<String> = all
-        .iter()
-        .filter(away)
-        .filter(|path| fs::read_to_string(path).is_ok_and(|text| text.contains("stdout()")))
-        .map(|path| path.display().to_string())
-        .collect();
-    assert!(
-        writers.is_empty(),
-        "these files write to the terminal away from the loop: {writers:?}"
     );
 }

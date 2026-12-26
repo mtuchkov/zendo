@@ -23,6 +23,8 @@ pub mod syntax_load;
 mod test_program;
 #[cfg(test)]
 mod test_route;
+#[cfg(test)]
+mod test_sources;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 pub(crate) mod tree_walk;

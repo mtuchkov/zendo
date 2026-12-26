@@ -39,6 +39,14 @@ pub(crate) enum Cmd {
     Cancel(u64),
     /// A command that a service of the program takes.
     Serve(String),
+    /// Bytes that the loop writes to the terminal itself.
+    Bytes(String),
+    /// The sound of a turn that ended.
+    Ring,
+    /// A copy of the text: the loop writes its bytes, and a service takes the copy.
+    Copy(String),
+    /// A read of the last frame that the terminal shows.
+    ReadScreen,
 }
 
 /// A message of the test program.
@@ -52,6 +60,8 @@ pub(crate) enum Msg {
 
 /// What a test of the executor names as the change of a save that is not done at the exit.
 pub(crate) const SAVE: &str = "a save of the program";
+/// What a test of the lane names as the change of a move that is not done at the exit.
+pub(crate) const MOVE: &str = "a move of the program";
 /// What a test of the executor names as the change of a write that is not done at the exit.
 pub(crate) const WRITE: &str = "a write of a document";
 
@@ -104,12 +114,22 @@ impl Route for TestRoute {
     }
 
     fn in_order(command: &Cmd) -> bool {
-        !matches!(command, Cmd::Request(..) | Cmd::Cancel(_) | Cmd::Serve(_))
+        !matches!(
+            command,
+            Cmd::Request(..)
+                | Cmd::Cancel(_)
+                | Cmd::Serve(_)
+                | Cmd::Bytes(_)
+                | Cmd::Ring
+                | Cmd::Copy(_)
+                | Cmd::ReadScreen
+        )
     }
 
     fn change(command: &Cmd) -> Option<&'static str> {
         match command {
-            Cmd::Save(_) | Cmd::Move(_) => Some(SAVE),
+            Cmd::Save(_) => Some(SAVE),
+            Cmd::Move(_) => Some(MOVE),
             Cmd::Write(..) | Cmd::Backup(..) => Some(WRITE),
             _ => None,
         }

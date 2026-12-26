@@ -22,6 +22,10 @@ pub(crate) struct TestProgram {
     pub(crate) took: Vec<String>,
     /// What the exit told the program to say.
     pub(crate) said: Vec<String>,
+    /// What the loop told the program, in its order.
+    pub(crate) told: Vec<String>,
+    /// The frame messages so far.
+    pub(crate) frames: u64,
     /// The draws so far.
     pub(crate) draws: usize,
 }
@@ -37,6 +41,10 @@ impl Program for TestProgram {
     fn update(&mut self, msg: Msg, _: At) -> Vec<Cmd> {
         match msg {
             Msg::Did(text) if text.starts_with("said:") => self.said.push(text),
+            Msg::Did(text) if text.starts_with("told:") => {
+                self.frames += u64::from(text == "told:Frame");
+                self.told.push(text);
+            }
             Msg::Did(text) => {
                 self.quit &= text != "stay";
                 self.waiting = self.waiting.saturating_sub(1);
@@ -50,12 +58,23 @@ impl Program for TestProgram {
     fn message(&mut self, told: Told) -> Msg {
         match told {
             Told::Say(why) => Msg::Did(format!("said:{why}")),
-            other => Msg::Did(format!("{other:?}")),
+            other => Msg::Did(format!("told:{other:?}")),
         }
     }
 
+    /// The effects of the commands of the loop: bytes, the bell, a copy, whose bytes are the text
+    /// after `copy:`, and a read of the screen, which answers whether a frame is there.
     fn effect(cmd: Cmd) -> Effect<Self> {
-        Effect::Run(cmd)
+        match cmd {
+            Cmd::Bytes(text) => Effect::Bytes(text.into_bytes()),
+            Cmd::Ring => Effect::Ring,
+            Cmd::Copy(text) => Effect::Copy(format!("copy:{text}").into_bytes(), Cmd::Serve(text)),
+            Cmd::ReadScreen => Effect::Read(Box::new(|cells, _, executor| {
+                let read = format!("read:{}", cells.is_some());
+                let _ = executor.results().send(Msg::Did(read));
+            })),
+            other => Effect::Run(other),
+        }
     }
 
     fn ring() -> bool {
@@ -79,7 +98,7 @@ impl Program for TestProgram {
     }
 
     fn frames(&self) -> u64 {
-        0
+        self.frames
     }
 
     fn cache(_: &Executor<TestRoute>) -> &Mutex<()> {

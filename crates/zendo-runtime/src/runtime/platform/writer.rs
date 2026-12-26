@@ -208,8 +208,8 @@ impl<R: Route> Writer<R> {
     }
 
     /// The commands that wait in the queue of `path`.
-    #[cfg(test)]
-    pub(in crate::runtime) fn waiting(&self, path: &Path) -> usize {
+    #[cfg(any(test, feature = "testing"))]
+    pub fn waiting(&self, path: &Path) -> usize {
         self.shared.lock().get(path).map_or(0, |q| q.waiting.len())
     }
 

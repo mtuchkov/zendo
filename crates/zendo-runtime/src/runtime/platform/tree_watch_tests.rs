@@ -2,16 +2,13 @@ use super::{
     BTreeSet, Backend, Duration, FULL, Instant, Known, Knows, Path, PathBuf, Scan, Sinks, ToldTree,
     Want, Watched, full, hold, interval, watch_tree,
 };
-use crate::core::app::Msg;
-use crate::core::docs;
-use crate::core::machine::watch_limit::Msg as LimitMsg;
 use crate::core::shared::tree_io;
 use crate::core::shared::watches::WatchStop;
+use crate::runtime::platform::outlet::Outlet;
+use crate::runtime::platform::test_sources::{self, Got};
 use crate::runtime::platform::tree_watch_hooks::{Gate, HOLDS};
 use crate::runtime::platform::tree_watcher::{Heard, Refused, Watcher};
 use crate::runtime::platform::tree_watching::{Told, Watching, Woke};
-use crate::runtime::sink::Sink;
-use crate::runtime::starter;
 use std::fs::Permissions;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, mpsc as std_sync_mpsc};
@@ -74,7 +71,7 @@ fn flushed(root: &Path) {
 }
 
 /// The source of the tree of the text view of `root`, on a thread of its own.
-fn source(root: &Path, every: Duration, backend: Backend) -> UnboundedReceiver<Msg> {
+fn source(root: &Path, every: Duration, backend: Backend) -> UnboundedReceiver<Got> {
     let scan = Scan {
         root: root.to_path_buf(),
         want: Want::Text { worktree: None },
@@ -86,7 +83,7 @@ fn source(root: &Path, every: Duration, backend: Backend) -> UnboundedReceiver<M
     let sinks = sinks(&sink);
     thread::spawn(move || {
         watch_tree(
-            (every, starter::KNOWS),
+            (every, test_sources::KNOWS),
             watched,
             sinks,
             &ToldTree::default(),
@@ -97,21 +94,17 @@ fn source(root: &Path, every: Duration, backend: Backend) -> UnboundedReceiver<M
 }
 
 /// The sinks of a source of the tree into the queue `queue`, as the sources make them.
-fn sinks(queue: &UnboundedSender<Msg>) -> Sinks {
-    Sinks {
-        tree: Sink::outlet(queue),
-        limit: Sink::outlet(queue),
-        failed: Sink::outlet(queue),
-    }
+fn sinks(queue: &UnboundedSender<Got>) -> Sinks {
+    test_sources::tree_sinks(queue)
 }
 
 /// The messages of the source until `done` says so, at most `most`: a poll that names no failure,
 /// for a bound of a requirement, or `WITHIN`.
 fn until(
-    inbox: &mut UnboundedReceiver<Msg>,
+    inbox: &mut UnboundedReceiver<Got>,
     most: Duration,
-    mut done: impl FnMut(&Msg) -> bool,
-) -> Vec<Msg> {
+    mut done: impl FnMut(&Got) -> bool,
+) -> Vec<Got> {
     let (end, mut got) = (Instant::now() + most, Vec::new());
     while Instant::now() < end {
         match inbox.try_recv() {
@@ -128,8 +121,8 @@ fn until(
     got
 }
 
-fn files(msg: &Msg) -> Option<Vec<String>> {
-    let Msg::Docs(docs::News::Tree(tree_io::News::Scanned(found))) = msg else {
+fn files(msg: &Got) -> Option<Vec<String>> {
+    let Got::Tree(tree_io::News::Scanned(found)) = msg else {
         return None;
     };
     Some(
@@ -309,11 +302,9 @@ fn ignored_and_hidden_folders_get_no_watch() {
 fn the_limit_walks_and_asks_once() {
     let root = repo("limit", &["a.md", "src/main.rs", "docs/b.md"]);
     let mut inbox = source(&root, Duration::from_millis(200), fake::<1>(2));
-    let first = until(&mut inbox, WITHIN, |m| {
-        matches!(m, Msg::WatchLimit(LimitMsg::Heard(_)))
-    });
+    let first = until(&mut inbox, WITHIN, |m| matches!(m, Got::Limit(_)));
     assert!(
-        matches!(first.last(), Some(Msg::WatchLimit(LimitMsg::Heard(WatchStop { folders, limit: Some(2) }))) if *folders >= 3),
+        matches!(first.last(), Some(Got::Limit(WatchStop { folders, limit: Some(2) })) if *folders >= 3),
         "{first:?}"
     );
     fs::write(root.join("src/new.rs"), "fn new() {}\n").unwrap();
@@ -327,8 +318,7 @@ fn the_limit_walks_and_asks_once() {
         "the walk shows the file: {got:?}"
     );
     assert!(
-        !got.iter()
-            .any(|m| matches!(m, Msg::WatchLimit(LimitMsg::Heard(_)))),
+        !got.iter().any(|m| matches!(m, Got::Limit(_))),
         "one question: {got:?}"
     );
     assert_eq!(
@@ -343,9 +333,7 @@ fn the_limit_walks_and_asks_once() {
 fn a_higher_limit_starts_the_watch_again() {
     let root = repo("higher", &["a.md", "src/main.rs"]);
     let mut inbox = source(&root, Duration::from_millis(200), fake::<3>(1));
-    until(&mut inbox, WITHIN, |m| {
-        matches!(m, Msg::WatchLimit(LimitMsg::Heard(_)))
-    });
+    until(&mut inbox, WITHIN, |m| matches!(m, Got::Limit(_)));
     with_fake::<3, _>(|f| f.limit = 100);
     wait_until("a higher limit starts the watch again", || {
         with_fake::<3, _>(|f| f.starts) >= 2
@@ -394,7 +382,12 @@ fn a_folder_made_again_keeps_its_watch() {
 fn known(
     root: &Path,
     notes: Option<PathBuf>,
-) -> (Known, ToldTree, UnboundedReceiver<Msg>, Sink<tree_io::News>) {
+) -> (
+    Known,
+    ToldTree,
+    UnboundedReceiver<Got>,
+    Arc<dyn Outlet<tree_io::News>>,
+) {
     let scan = Scan {
         root: root.to_path_buf(),
         want: Want::Text { worktree: None },
@@ -402,9 +395,9 @@ fn known(
         named: Vec::new(),
     };
     let (queue, inbox) = tokio_sync_mpsc::unbounded_channel();
-    let (told, sink) = (ToldTree::default(), Sink::new(&queue));
+    let (told, sink) = (ToldTree::default(), test_sources::ear(&queue, Got::Tree));
     (
-        full(&told, &sink, (scan, starter::KNOWS), 1),
+        full(&told, &*sink, (scan, test_sources::KNOWS), 1),
         told,
         inbox,
         sink,
@@ -421,7 +414,7 @@ fn a_change_walks_only_its_folders() {
     fs::remove_file(root.join("a.md")).unwrap();
     let k = k.change(
         &told,
-        &sink,
+        &*sink,
         &BTreeSet::from([root.join("src/new.rs"), root.join("a.md")]),
         (Duration::from_secs(5), &mut 1),
     );
@@ -456,7 +449,7 @@ fn a_folder_moved_away_and_made_again_shows_what_it_has() {
     fs::write(root.join("c/in/y.md"), "y\n").unwrap();
     let k = k.change(
         &told,
-        &sink,
+        &*sink,
         &under(&root, &["c", "c_old"]),
         (Duration::from_secs(5), &mut 1),
     );
@@ -480,7 +473,7 @@ fn a_known_empty_folder_made_again_shows_its_files() {
     fs::write(root.join("c/in/z.md"), "z\n").unwrap();
     let k = k.change(
         &told,
-        &sink,
+        &*sink,
         &under(&root, &["c", "c/in"]),
         (Duration::from_secs(5), &mut 1),
     );
@@ -506,7 +499,7 @@ fn a_touched_folder_keeps_its_watches() {
         .unwrap();
     let k = k.change(
         &told,
-        &sink,
+        &*sink,
         &under(&root, &["c"]),
         (Duration::from_secs(5), &mut 1),
     );
@@ -565,7 +558,7 @@ fn a_burst_drops_only_the_watches_of_the_paths_that_went() {
 
 /// Waits at most 2 seconds, a bound of a run, until the tree shows `want`: the error of a run over
 /// it tells what the tree showed.
-fn shows(inbox: &mut UnboundedReceiver<Msg>, want: &[&str]) -> Result<(), String> {
+fn shows(inbox: &mut UnboundedReceiver<Got>, want: &[&str]) -> Result<(), String> {
     let want: Vec<String> = want.iter().map(|f| f.to_string()).collect();
     let got = until(inbox, Duration::from_secs(2), |m| {
         files(m).as_ref() == Some(&want)
@@ -577,7 +570,7 @@ fn shows(inbox: &mut UnboundedReceiver<Msg>, want: &[&str]) -> Result<(), String
 
 /// The source of the tree of a new `root` with `c/in/x.md`, with the watches of the system of the
 /// test `N`, after its first walk and the watches of the root, `c` and `c/in`.
-fn watched_c<const N: usize>(root: &Path) -> UnboundedReceiver<Msg> {
+fn watched_c<const N: usize>(root: &Path) -> UnboundedReceiver<Got> {
     let mut inbox = source(root, Duration::from_secs(30), spied::<N>());
     until(&mut inbox, WITHIN, |m| files(m).is_some());
     [root.to_path_buf(), root.join("c"), root.join("c/in")]
@@ -637,7 +630,7 @@ fn a_folder_renamed_onto_another_shows_its_files() {
     fs::rename(root.join("docs"), root.join("empty")).unwrap();
     let _ = k.change(
         &told,
-        &sink,
+        &*sink,
         &BTreeSet::from([root.join("docs"), root.join("empty")]),
         (Duration::from_secs(5), &mut 1),
     );
@@ -665,7 +658,7 @@ fn a_full_walk_waits_for_its_interval() {
     );
     let k = k.change(
         &told,
-        &sink,
+        &*sink,
         &BTreeSet::from([root.join(".git/info/exclude")]),
         (Duration::from_secs(5), &mut 1),
     );

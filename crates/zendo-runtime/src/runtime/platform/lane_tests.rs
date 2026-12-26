@@ -1,8 +1,7 @@
 //! The lane alone, with commands that the test holds.
+use super::super::route::Route;
+use super::super::test_route::{Cmd, MOVE, SAVE, TestRoute};
 use super::{Arc, Duration, Instant, Lane};
-use crate::core::app::Cmd;
-use crate::core::app::Own;
-use crate::runtime::perform::keys::{change_of, write_of};
 use zendo_test_support::testing::waits::{Signal, WITHIN};
 use zendo_test_support::testing::{over, within_three_runs_now};
 
@@ -28,20 +27,19 @@ fn the_close_of_the_lane_keeps_its_limit() {
     within_three_runs_now(|| {
         let held = Arc::new(Held::default());
         let theirs = Arc::clone(&held);
-        let mut lane = Lane::start(move |_| theirs.hold(), change_of, write_of);
-        lane.push(Cmd::LoadState {
-            root: "/lane".into(),
-        });
-        lane.push(Cmd::Write {
-            file: Own::State,
-            text: String::new().into(),
-        });
+        let mut lane = Lane::start(
+            move |_| theirs.hold(),
+            TestRoute::change,
+            TestRoute::write_of,
+        );
+        lane.push(Cmd::Load("/lane".into()));
+        lane.push(Cmd::Save(String::new()));
         held.began.wait("the read holds the lane");
         let start = Instant::now();
         let change = lane.close(Duration::from_millis(500));
         let took = start.elapsed();
         held.go.set();
-        assert_eq!(change, Some("the write of the state of zendo"));
+        assert_eq!(change, Some(SAVE));
         over("the close of the lane", took, Duration::from_millis(1500))
     });
 }
@@ -56,32 +54,22 @@ fn the_close_names_the_write_that_still_runs() {
         let (theirs, read) = (Arc::clone(&held), Arc::new(Signal::new()));
         let read_began = Arc::clone(&read);
         let work = move |command| match command {
-            Cmd::LoadState { .. } => {
+            Cmd::Load(_) => {
                 read_began.set();
                 panic!("the thread of the lane ends")
             }
-            Cmd::Write {
-                file: Own::State, ..
-            } => {}
+            Cmd::Save(_) => {}
             _ => theirs.hold(),
         };
-        let mut lane = Lane::start(work, change_of, write_of);
-        lane.push(Cmd::LoadState {
-            root: "/lane-names".into(),
-        });
-        lane.push(Cmd::Write {
-            file: Own::State,
-            text: String::new().into(),
-        });
-        lane.push(Cmd::Write {
-            file: Own::Logs,
-            text: String::new().into(),
-        });
+        let mut lane = Lane::start(work, TestRoute::change, TestRoute::write_of);
+        lane.push(Cmd::Load("/lane-names".into()));
+        lane.push(Cmd::Save(String::new()));
+        lane.push(Cmd::Move(String::new()));
         read.wait("the read that ends the thread of the lane begins");
         let change = lane.close(Duration::from_millis(500));
         held.go.set();
         // A write that did not begin within the limit is not named: that run counts as over it.
-        (change == Some("the write of the undo history"))
+        (change == Some(MOVE))
             .then_some(())
             .ok_or_else(|| format!("the close names {change:?}"))
     });

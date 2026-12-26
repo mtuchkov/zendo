@@ -1240,3 +1240,54 @@ fn the_way_back_takes_the_terminal_of_the_writer() {
 // check of the version, each through the sink of its owner.
 const _: fn(&Start, Sink<library_io::News>) = super::start::tell_the_sync;
 const _: fn(oneshot::Receiver<Option<String>>, Sink<version::Msg>) = super::start::tell_the_update;
+
+// ASYNC-2: no command thread and no helper of the text writes to the terminal: a sequence from
+// another thread lands inside the sequences of a frame that the loop draws.
+#[test]
+fn only_the_loop_writes_to_the_terminal() {
+    fn files(dir: &Path, out: &mut Vec<PathBuf>) {
+        for entry in fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            match path.is_dir() {
+                true => files(&path, out),
+                false => out.push(path),
+            }
+        }
+    }
+    // The folders from the crate of the runtime: the text and the shared types of the core are in
+    // the crate of base, the core in its own crate (ADR 0049).
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut all = Vec::new();
+    [
+        "src/runtime",
+        "../zendo-base/src/text",
+        "../zendo-core/src/core",
+        "../zendo-base/src/core",
+        "src/docs",
+        "src/session",
+    ]
+    .iter()
+    .for_each(|dir| files(&root.join(dir), &mut all));
+    // The loop of the terminal writes to it: its modes before and after the loop, and the writer
+    // of the frames, which takes stdout from the loop (FRAME-1), or a terminal of its own whose
+    // writes the way back stops (FAIL-8).
+    let loop_files = [
+        "runtime/platform/event_loop.rs",
+        "runtime/platform/terminal_modes.rs",
+        "runtime/platform/tty.rs",
+    ];
+    let away = |path: &&PathBuf| {
+        !loop_files.iter().any(|file| path.ends_with(file))
+            && !path.to_string_lossy().ends_with("_tests.rs")
+    };
+    let writers: Vec<String> = all
+        .iter()
+        .filter(away)
+        .filter(|path| fs::read_to_string(path).is_ok_and(|text| text.contains("stdout()")))
+        .map(|path| path.display().to_string())
+        .collect();
+    assert!(
+        writers.is_empty(),
+        "these files write to the terminal away from the loop: {writers:?}"
+    );
+}

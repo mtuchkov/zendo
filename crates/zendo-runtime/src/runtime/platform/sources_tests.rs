@@ -1,28 +1,24 @@
 //! The sources with real threads and a real folder.
 use super::{Arc, Duration, Look, Mutex, Ptys, Scan, Scans, Seen, Told, ToldTree, Watched};
-use crate::core::app::{Msg, Sub};
-use crate::core::docs;
-use crate::core::screen::status;
 use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
 use crate::core::shared::watches::WatchFailed;
-use crate::runtime::docs::disk_look;
-use crate::runtime::executor_hooks::HeldLooks;
 use crate::runtime::platform::outlet::Outlet;
+use crate::runtime::platform::sources::{Own, PtySubs};
+use crate::runtime::platform::test_sources::{self, Got};
 use crate::runtime::platform::tree_watch;
 use crate::runtime::platform::tree_watcher::Backend;
-use crate::runtime::sink::Sink;
-use crate::runtime::starter::{self, PtySubs};
 use std::fs::Permissions;
 use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex as StdMutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 use std::{env, fs as std_fs, iter, thread};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
 use zendo_test_support::test_folder;
-use zendo_test_support::testing::waits::{WITHIN, wait_until};
+use zendo_test_support::testing::waits::{Signal, WITHIN, wait_until};
 use zendo_test_support::testing::within_three_runs_now;
 
 fn look(root: &Path) -> Look {
@@ -43,7 +39,7 @@ static LOOKS: [AtomicUsize; 3] = [
 /// The look at the disk of the program, counted in `LOOKS[N]`.
 fn counted<const N: usize>(look: &Look) -> Seen {
     LOOKS[N].fetch_add(1, Ordering::SeqCst);
-    disk_look::look(look)
+    test_sources::look(look)
 }
 
 /// Waits until the disk source of the test `N` ended a look after now: it starts a look after
@@ -56,14 +52,14 @@ fn one_more_look<const N: usize>() {
 }
 
 /// Waits until each thread of a source ended: only the senders of `owned` are left.
-fn ended(inbox: &UnboundedReceiver<Msg>, owned: usize) {
+fn ended(inbox: &UnboundedReceiver<Got>, owned: usize) {
     wait_until("the thread of the source ends", || {
         inbox.sender_strong_count() == owned
     });
 }
 
 /// The next message of a source, within `wait`.
-fn next(inbox: &mut UnboundedReceiver<Msg>, wait: Duration) -> Option<Msg> {
+fn next(inbox: &mut UnboundedReceiver<Got>, wait: Duration) -> Option<Got> {
     let end = Instant::now() + wait;
     loop {
         match inbox.try_recv() {
@@ -84,29 +80,27 @@ fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
     let _ = std_fs::remove_dir_all(&root);
     std_fs::create_dir_all(root.join("docs")).unwrap();
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = starter::sources(sink);
+    let mut sources = test_sources::sources(&sink);
     // The senders that the sources keep: the sinks of the owners.
     let kept = inbox.sender_strong_count();
     (sources.knows.look, sources.disk_every) = (counted::<0>, Duration::from_millis(100));
-    sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
+    sources.sync(&[Own::Disk(look(&root))], &mut Record::default());
     assert!(
         matches!(
             next(&mut inbox, WITHIN),
-            Some(Msg::Docs(docs::News::Library(library_io::News::Seen(_))))
+            Some(Got::Disk(library_io::News::Seen(_)))
         ),
         "the first look tells what is there"
     );
     one_more_look::<0>();
     assert!(inbox.try_recv().is_err(), "nothing changed: no message");
     std_fs::write(root.join("docs/a.md"), "# A\n").unwrap();
-    let Some(Msg::Docs(docs::News::Library(library_io::News::Seen(seen)))) =
-        next(&mut inbox, WITHIN)
-    else {
+    let Some(Got::Disk(library_io::News::Seen(seen))) = next(&mut inbox, WITHIN) else {
         panic!("a new note is a change")
     };
     assert_eq!(seen.notes.0, 1);
     // The subscription stays with the same look: the source is not started again, and is quiet.
-    sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
+    sources.sync(&[Own::Disk(look(&root))], &mut Record::default());
     one_more_look::<0>();
     assert!(inbox.try_recv().is_err());
     sources.sync(&[], &mut Record::default());
@@ -130,21 +124,19 @@ fn the_watch_of_the_folder_tells_a_change_at_once() {
     let _ = std_fs::remove_dir_all(&root);
     std_fs::create_dir_all(root.join("docs")).unwrap();
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = starter::sources(sink);
+    let mut sources = test_sources::sources(&sink);
     sources.disk_every = Duration::from_secs(60);
-    sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
+    sources.sync(&[Own::Disk(look(&root))], &mut Record::default());
     // The source watches the folder before its first look.
     assert!(
         matches!(
             next(&mut inbox, WITHIN),
-            Some(Msg::Docs(docs::News::Library(library_io::News::Seen(_))))
+            Some(Got::Disk(library_io::News::Seen(_)))
         ),
         "the first look tells what is there"
     );
     std_fs::write(root.join("docs/a.md"), "# A\n").unwrap();
-    let Some(Msg::Docs(docs::News::Library(library_io::News::Seen(seen)))) =
-        next(&mut inbox, WITHIN)
-    else {
+    let Some(Got::Disk(library_io::News::Seen(seen))) = next(&mut inbox, WITHIN) else {
         panic!("the watch tells the new note")
     };
     assert_eq!(seen.notes.0, 1);
@@ -176,23 +168,22 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
     let watched: Watched<Scan> = Arc::new(Mutex::new(Some(scan)));
     let theirs = Arc::clone(&watched);
     let sinks = tree_watch::Sinks {
-        tree: Sink::outlet(&sink),
-        limit: Sink::outlet(&sink),
-        failed: Sink::outlet(&sink),
+        tree: test_sources::ear(&sink, Got::Tree),
+        limit: test_sources::ear(&sink, Got::Limit),
+        failed: test_sources::ear(&sink, Got::Failed),
     };
     // The thread of the source holds the only senders.
     drop(sink);
     thread::spawn(move || {
         tree_watch::watch_tree(
-            (Duration::from_millis(100), starter::KNOWS),
+            (Duration::from_millis(100), test_sources::KNOWS),
             theirs,
             sinks,
             &ToldTree::default(),
             Backend::system(),
         )
     });
-    let Some(Msg::Docs(docs::News::Tree(tree_io::News::Scanned(first)))) = next(&mut inbox, WITHIN)
-    else {
+    let Some(Got::Tree(tree_io::News::Scanned(first))) = next(&mut inbox, WITHIN) else {
         panic!("the first scan tells what is there")
     };
     assert_eq!(first.files, vec![PathBuf::from("docs/a.md")]);
@@ -203,9 +194,7 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
     });
     assert!(inbox.try_recv().is_err(), "nothing changed: no message");
     std_fs::write(root.join("docs/b.md"), "# B\n").unwrap();
-    let Some(Msg::Docs(docs::News::Tree(tree_io::News::Scanned(second)))) =
-        next(&mut inbox, WITHIN)
-    else {
+    let Some(Got::Tree(tree_io::News::Scanned(second))) = next(&mut inbox, WITHIN) else {
         panic!("a new file is a change")
     };
     assert_eq!(second.files.len(), 2);
@@ -243,18 +232,18 @@ fn a_scan_of_the_core_and_the_source_of_the_tree_tell_one_sequence() {
         notes: None,
         named: Vec::new(),
     };
-    let files = |msg: Option<Msg>| {
-        if let Some(Msg::Docs(docs::News::Tree(tree_io::News::Scanned(found)))) = msg {
+    let files = |msg: Option<Got>| {
+        if let Some(Got::Tree(tree_io::News::Scanned(found))) = msg {
             Some(found.files.len())
         } else {
             None
         }
     };
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = starter::sources(sink);
+    let mut sources = test_sources::sources(&sink);
     // The scans of the source are two seconds apart: the steps below fit between two of them.
     sources.tree_every = Duration::from_secs(2);
-    sources.sync(&[Sub::Tree(scan.clone())], &mut Record::default());
+    sources.sync(&[Own::Tree(scan.clone())], &mut Record::default());
     assert_eq!(
         files(next(&mut inbox, WITHIN)),
         Some(1),
@@ -299,12 +288,11 @@ impl Ptys for Record {
 #[test]
 fn a_source_starts_and_stops_with_its_subscription() {
     let (mut subs, mut record) = (PtySubs::default(), Record::default());
-    subs.sync(&[Sub::Pty(1)], &mut record);
-    subs.sync(&[Sub::Pty(1), Sub::Pty(2)], &mut record);
-    subs.sync(&[Sub::Pty(1), Sub::Pty(2)], &mut record);
-    subs.sync(&[Sub::Pty(2)], &mut record);
-    subs.sync(&[Sub::Pty(2), Sub::Procs(Vec::new())], &mut record);
-    subs.sync(&[], &mut record);
+    subs.sync([1], &mut record);
+    subs.sync([1, 2], &mut record);
+    subs.sync([1, 2], &mut record);
+    subs.sync([2], &mut record);
+    subs.sync([], &mut record);
     assert_eq!(record.0, ["start 1", "start 2", "stop 1", "stop 2"]);
 }
 
@@ -317,9 +305,9 @@ fn numbered(look: &Look) -> Seen {
 }
 
 /// The number of the fact of the disk in `msg`.
-fn number_of(msg: Option<Msg>) -> Option<u64> {
+fn number_of(msg: Option<Got>) -> Option<u64> {
     match msg {
-        Some(Msg::Docs(docs::News::Library(library_io::News::Seen(seen)))) => Some(seen.number),
+        Some(Got::Disk(library_io::News::Seen(seen))) => Some(seen.number),
         _ => None,
     }
 }
@@ -330,14 +318,14 @@ fn number_of(msg: Option<Msg>) -> Option<u64> {
 #[test]
 fn a_fact_of_the_disk_goes_to_the_core_once() {
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = starter::sources(sink);
+    let mut sources = test_sources::sources(&sink);
     (sources.knows.look, sources.disk_every) = (numbered, WITHIN * 4);
     let held = HeldLooks::hold(&mut sources);
     let first = Look {
         number: 1,
         ..Look::default()
     };
-    sources.sync(&[Sub::Disk(first.clone())], &mut Record::default());
+    sources.sync(&[Own::Disk(first.clone())], &mut Record::default());
     assert_eq!(
         number_of(next(&mut inbox, WITHIN)),
         Some(1),
@@ -366,14 +354,14 @@ fn a_fact_of_the_disk_goes_to_the_core_once() {
 #[test]
 fn an_older_look_of_the_core_tells_nothing_after_a_newer_fact() {
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = starter::sources(sink);
+    let mut sources = test_sources::sources(&sink);
     (sources.knows.look, sources.disk_every) = (numbered, WITHIN * 4);
     let held = HeldLooks::hold(&mut sources);
     let newer = Look {
         number: 2,
         ..Look::default()
     };
-    sources.sync(&[Sub::Disk(newer.clone())], &mut Record::default());
+    sources.sync(&[Own::Disk(newer.clone())], &mut Record::default());
     assert_eq!(
         number_of(next(&mut inbox, WITHIN)),
         Some(2),
@@ -392,7 +380,7 @@ fn an_older_look_of_the_core_tells_nothing_after_a_newer_fact() {
 }
 
 /// The messages that wait in the inbox now.
-fn all(inbox: &mut UnboundedReceiver<Msg>) -> Vec<Msg> {
+fn all(inbox: &mut UnboundedReceiver<Got>) -> Vec<Got> {
     iter::from_fn(|| inbox.try_recv().ok()).collect()
 }
 
@@ -410,12 +398,12 @@ fn a_busy_folder_gives_few_looks() {
         let _ = std_fs::remove_dir_all(&root);
         std_fs::create_dir_all(root.join("docs")).unwrap();
         let (sink, mut inbox) = mpsc::unbounded_channel();
-        let mut sources = starter::sources(sink);
+        let mut sources = test_sources::sources(&sink);
         sources.disk_every = Duration::from_secs(60);
-        sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
+        sources.sync(&[Own::Disk(look(&root))], &mut Record::default());
         assert!(matches!(
             next(&mut inbox, WITHIN),
-            Some(Msg::Docs(docs::News::Library(library_io::News::Seen(_))))
+            Some(Got::Disk(library_io::News::Seen(_)))
         ));
         let dir = root.join("docs");
         // The writes pace a busy folder: a write each 20 ms for 2 s, longer on a busy machine.
@@ -434,14 +422,15 @@ fn a_busy_folder_gives_few_looks() {
         let mut seen = Vec::new();
         wait_until("the look of the last write", || {
             seen.extend(all(&mut inbox));
-            seen.iter()
-                .any(|m| matches!(m, Msg::Docs(docs::News::Library(library_io::News::Seen(seen))) if seen.notes.0 == 100))
+            seen.iter().any(
+                |m| matches!(m, Got::Disk(library_io::News::Seen(seen)) if seen.notes.0 == 100),
+            )
         });
         sources.sync(&[], &mut Record::default());
         let _ = std_fs::remove_dir_all(&root);
         let looks = seen
             .iter()
-            .filter(|m| matches!(m, Msg::Docs(docs::News::Library(library_io::News::Seen(_)))))
+            .filter(|m| matches!(m, Got::Disk(library_io::News::Seen(_))))
             .count();
         (1..=bound)
             .contains(&looks)
@@ -469,23 +458,23 @@ fn the_folder_of_the_open_document_is_watched() {
         ("away/link.md", "real/target.md"),
     ] {
         let (sink, mut inbox) = mpsc::unbounded_channel();
-        let mut sources = starter::sources(sink);
+        let mut sources = test_sources::sources(&sink);
         sources.disk_every = Duration::from_secs(60);
         let look = Look {
             open: Some(root.join(open)),
             ..look(&root)
         };
-        sources.sync(&[Sub::Disk(look)], &mut Record::default());
+        sources.sync(&[Own::Disk(look)], &mut Record::default());
         // The source watches the folders before its first look.
         assert!(matches!(
             next(&mut inbox, WITHIN),
-            Some(Msg::Docs(docs::News::Library(library_io::News::Seen(_))))
+            Some(Got::Disk(library_io::News::Seen(_)))
         ));
         std_fs::write(root.join(changed), "# Changed and longer\n").unwrap();
         assert!(
             matches!(
                 next(&mut inbox, WITHIN),
-                Some(Msg::Docs(docs::News::Library(library_io::News::Seen(_))))
+                Some(Got::Disk(library_io::News::Seen(_)))
             ),
             "{open}: the change comes long before the interval of a minute"
         );
@@ -506,9 +495,9 @@ fn a_refused_watch_is_told() {
     std_fs::create_dir_all(root.join("docs")).unwrap();
     super::super::folder_watch::refuse(&root.join("docs"));
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = starter::sources(sink);
+    let mut sources = test_sources::sources(&sink);
     (sources.knows.look, sources.disk_every) = (counted::<2>, Duration::from_millis(100));
-    sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
+    sources.sync(&[Own::Disk(look(&root))], &mut Record::default());
     // Each look of the source comes after its try of the watch: three looks, three tries.
     wait_until("three looks of the source", || {
         LOOKS[2].load(Ordering::SeqCst) >= 3
@@ -517,7 +506,7 @@ fn a_refused_watch_is_told() {
     sources.sync(&[], &mut Record::default());
     assert_eq!(
         told.iter()
-            .filter(|m| matches!(m, Msg::Status(status::Msg::Watch(WatchFailed::Disk(_)))))
+            .filter(|m| matches!(m, Got::Failed(WatchFailed::Disk(_))))
             .count(),
         1,
         "{told:?}"
@@ -540,9 +529,9 @@ fn a_watch_that_does_not_start_is_told() {
     std_fs::create_dir_all(root.join("docs")).unwrap();
     std_fs::set_permissions(root.join("docs"), Permissions::from_mode(0o000)).unwrap();
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = starter::sources(sink);
+    let mut sources = test_sources::sources(&sink);
     (sources.knows.look, sources.disk_every) = (counted::<1>, Duration::from_millis(100));
-    sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
+    sources.sync(&[Own::Disk(look(&root))], &mut Record::default());
     // Each look of the source comes after its try of the watch: three looks, three tries.
     wait_until("three looks of the source", || {
         LOOKS[1].load(Ordering::SeqCst) >= 3
@@ -552,7 +541,7 @@ fn a_watch_that_does_not_start_is_told() {
     std_fs::set_permissions(root.join("docs"), Permissions::from_mode(0o755)).unwrap();
     assert_eq!(
         told.iter()
-            .filter(|m| matches!(m, Msg::Status(status::Msg::Watch(WatchFailed::Disk(_)))))
+            .filter(|m| matches!(m, Got::Failed(WatchFailed::Disk(_))))
             .count(),
         1,
         "{told:?}"
@@ -570,3 +559,39 @@ type DiskSinks = (
 const _: fn(&Told, &dyn Outlet<library_io::News>, (&Look, Looks)) -> bool = super::tell_disk;
 const _: fn(Watched<Look>, DiskSinks, (&Told, Looks), Duration) = super::watch_disk;
 const _: fn(&ToldTree, &dyn Outlet<tree_io::News>, (Scan, Scans), bool) = super::tell_tree;
+
+/// The hold of a test on the looks of the core of one `Sources`: each waits until the hold opens,
+/// at most twice `WITHIN`, so that a test that never opens it ends, and fails; then the hold
+/// keeps whether the look sent its fact to the core.
+#[derive(Default)]
+struct HeldLooks {
+    gate: Signal,
+    sent: StdMutex<Vec<bool>>,
+}
+
+impl HeldLooks {
+    /// Each look of the core of `sources` waits until the hold that comes back opens.
+    fn hold(sources: &mut super::Sources<Own>) -> Arc<Self> {
+        let held = Arc::new(Self::default());
+        let theirs = Arc::clone(&held);
+        sources.hold_looks(Arc::new(move |tell| {
+            let _ = theirs.gate.set_within(WITHIN * 2);
+            let sent = tell();
+            theirs.sent.lock().unwrap().push(sent);
+            sent
+        }));
+        held
+    }
+
+    /// The looks of the core go on.
+    fn open(&self) {
+        self.gate.set();
+    }
+
+    /// Whether each of the first `n` looks of the core that ended sent its fact, once they ended.
+    fn sent(&self, n: usize) -> Vec<bool> {
+        let sent = || self.sent.lock().unwrap().clone();
+        wait_until("the looks of the core end", || sent().len() >= n);
+        sent()
+    }
+}

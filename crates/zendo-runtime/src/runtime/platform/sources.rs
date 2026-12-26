@@ -34,6 +34,7 @@ pub trait Ptys {
 
 /// A subscription that a source of the platform follows, which the root finds in a subscription
 /// of the program: the screen of a terminal, the disk, or the file tree.
+#[derive(Clone, Debug)]
 pub enum Own {
     Pty(usize),
     Disk(Look),
