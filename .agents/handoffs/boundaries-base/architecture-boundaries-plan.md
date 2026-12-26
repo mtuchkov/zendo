@@ -329,27 +329,26 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   a fact, an event or a decision of its owner, never a wider visibility. The count of the names of
   a pillar is a fact, not a goal (the user's word of 2026-12-25).
   *Code navigation done (2026-12-24): 13 names.*
-  *Agent closed (2026-12-25, passes 1–11 on `boundaries/base`, pass 12 in the clone
-  `agent12`): `agent/mod.rs` gives out 22 names (19 `pub use`, plus `Agent`, `Msg` and `lay`),
-  none under `cfg(test)`. Four of four groups landed: connection, conversation, background work
-  and sessions. In non-test code the agent level names nothing below a group but the four
+  *Agent closed (2026-12-25, passes 1–13 on `boundaries/base`, passes 12–13 as one squashed commit
+  on the documents squash): `agent/mod.rs` gives out 22 names (19 `pub use`, plus `Agent`, `Msg` and
+  `lay`), none under `cfg(test)`. Four of four groups landed: connection, conversation, background
+  work and sessions. In non-test code the agent level names nothing below a group but the four
   functions of `conversation::lay` (the `lay` module). Baselines against `dae773e9`:
   `graph_cross_edges` 1196 -> 1195, `graph_core_cross_edges` 527 -> 422, `graph_split_structs`
   55 -> 53, `graph_decisions_outside_owner` 226 -> 219, `graph_platform_to_pillar` 146 -> 126,
-  `graph_root_fan_out` 40 -> 32; no number rose. Left: the board facts that the integration
-  tests wait on (`board_posts`, `board_history`, `board_has`, `board_taken`: the board tells no
-  out for a post, and no out, command or view gives the same thing); `transcript_rows`,
-  `transcript_row` and `transcript_selection`, which only tests read (about 38 sites), and the 15
-  `view_in_test` reads through `support::chat_view`: they read the rows of the last fit and the
-  internals of the chat view (`guesses`, `place_of`, `held`), which no view function gives;
-  `ComposerMsg` and `EditMsg`, which the root still builds for the key of the date selector and
-  the typed char (a constructor would name `DateKey` and `DateFormat` of `text` in the agent
-  `Msg`, two new pairs of `graph_cross_edges`); `Thread`, `Threads` and `lay`, through which the
-  root reads the threads and lays the rows (`core/root -> core/transcript`); the facts
-  `has_no_job` and `auto_recaps`, which only tests read; the reads of the agent group into the
-  other groups (`Threads`, `Shown`, `BackgroundWork`, `Conversation`); the grandchild messages
-  that the agent tests name (`wrap_tests`); `agent/out.rs:4`, which names `app::Outgoing` of the
-  root. Pass 12 is not yet reviewed by a critic.*
+  `graph_root_fan_out` 40 -> 32; no number rose. Left: the board facts that the integration tests
+  wait on (`board_posts`, `board_history`, `board_has`, `board_taken`: the board tells no out for a
+  post, and no out, command or view gives the same thing); `transcript_rows`, `transcript_row` and
+  `transcript_selection`, which only tests read (about 38 sites), and the 15 `view_in_test` reads
+  through `support::chat_view`: they read the rows of the last fit and the internals of the chat
+  view (`guesses`, `place_of`, `held`), which no view function gives; `ComposerMsg` and `EditMsg`,
+  which the root still builds for the key of the date selector and the typed char (a constructor
+  would name `DateKey` and `DateFormat` of `text` in the agent `Msg`, two new pairs of
+  `graph_cross_edges`); `Thread`, `Threads` and `lay`, through which the root reads the threads and
+  lays the rows (`core/root -> core/transcript`); the reads of the agent group into the other groups
+  (`Threads`, `Shown`, `BackgroundWork`, `Conversation`); the grandchild messages that the agent
+  tests name (`wrap_tests`); `agent/out.rs:4`, which names `app::Outgoing` of the root. Passes 12
+  and 13 are reviewed by their critics and accepted.*
   *The groups of the agent (`pillars.md`): connection and background work landed in passes 6–7.
   Pass 8: the conversation holds the chat inputs, the session view that waits and the image
   names. Pass 9: the tests set up the threads by messages (`agent/support_tests.rs`), and the
@@ -380,7 +379,16 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   way to four facts, and the root builds the messages of the chat input through 29 constructors
   of the agent `Msg` (`agent/input_msgs.rs`). `agent/out.rs` no longer names `jobs` and
   `titles` (F1a of the integration critic). The pillar has 22 names; `graph_core_cross_edges`
-  453 -> 422, `graph_platform_to_pillar` 127 -> 126, `graph_root_fan_out` 36 -> 32.*
+  453 -> 422, `graph_platform_to_pillar` 127 -> 126, `graph_root_fan_out` 36 -> 32. Pass 13:
+  L1 to L4 and N1 to N4 of the critic of pass 12 are fixed. The facts `has_no_job` and
+  `auto_recaps`, which only tests read, are gone; `CONTINUE` is a private constant of the root
+  (`app/events_said.rs`), no longer a base type; `JobsOut` in base has no `Ended`, `Prompt` or
+  `Do` (they stay in `jobs::Out` of the pillar), and `JobsCmd` is gone. N5 is kept: moving the
+  dates of the chat input to `core::shared` gave `graph_cross_edges` 1195 -> 1191 but
+  `graph_top_cycle_cut` 23 -> 28, and to `text` +2 `graph_cross_edges`, so `ComposerMsg` and
+  `EditMsg` stay. No number changes. Passes 12–13 are one squashed commit on `36bcd19a`:
+  `graph_core_cross_edges` 293 -> 262, `graph_platform_to_pillar` 93 -> 92,
+  `graph_root_fan_out` 28 -> 24.*
   *Documents closed (2026-12-25, passes 1–7, one squashed commit on the agent passes 1–11):
   `docs/mod.rs` gives out 17 names (16 `pub use`, plus `Docs`; 20 after pass 6), none under
   `cfg(test)`. Three of three groups landed: navigation, editing and storage, each a component that

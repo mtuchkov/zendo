@@ -26,9 +26,11 @@ Done, on `boundaries/base` (`c19554fc`..`53a8797e`), 13 names.
 
 ## Agent pillar
 
-Passes 1–11 are on `boundaries/base`. Passes 6–11 were rebased from the chain of the clones onto
+Passes 1–13 are on `boundaries/base`. Passes 6–11 were rebased from the chain of the clones onto
 `20f5f185` (first integration, 2026-12-25); the code of each commit is equal to the code of its
-original commit, and only the plan records under `.agents/handoffs/` differ. The old and new
+original commit, and only the plan records under `.agents/handoffs/` differ. Passes 12–13 are one
+squashed commit, `26ed714d`, on the documents squash `36bcd19a` (second integration, 2026-12-25):
+one three-way merge of `d9685477..25c36bc5` (10 commits), checked only at its tip. The old and new
 hashes are in [integrate-agent-map.txt](critics/integrate-agent-map.txt). Each pass is
 stacked on the one before it, and each pass fixes the findings of the critic of the pass before
 it. The clones are under `/data0/tmp-s4/s6/`.
@@ -41,13 +43,37 @@ it. The clones are under `/data0/tmp-s4/s6/`.
 | 9 | `s6-agent9` | `b801715d..94b4b3ae` (6) | `2fd1c77e` | `wip/s6-agent9` | [critic-s6-agent9.md](critics/critic-s6-agent9.md), accepted |
 | 10 | `s6-agent10` | `94b4b3ae..8895b4b6` (8) | `018a2a69` | `wip/s6-agent10` | [critic-s6-agent10.md](critics/critic-s6-agent10.md), accepted |
 | 11 | `s6-agent11` | `8895b4b6..92d2e770` (9) | `43ef7840` | `wip/s6-agent11` | `/data0/tmp-s4/s6/critic-s6-agent11.md`, accepted |
-| 12 | `s6-agent12` | in the clone only: `d9685477..` (6 with the plan record) | the head of `s6-agent12` | not yet | none yet |
+| 12 | `s6-agent12` | in `26ed714d`, from `d9685477..1750febf` (6) | `1750febf` | `wip/s6-agent12` | [critic-s6-agent12.md](critics/critic-s6-agent12.md), accepted |
+| 13 | `s6-agent12` | in `26ed714d`, from `1750febf..25c36bc5` (4) | `25c36bc5` | `wip/s6-agent12` | [critic-s6-agent13.md](critics/critic-s6-agent13.md), accepted |
 
 The reports of the implementers of passes 8, 9 and 11: [agent8-report.txt](critics/agent8-report.txt),
 [agent9-report.txt](critics/agent9-report.txt), [agent11-report.txt](critics/agent11-report.txt).
-The report of pass 12: `/data0/tmp-s4/s6/agent12-report.txt`.
+The reports of passes 12 and 13: `/data0/tmp-s4/s6/agent12-report.txt` and
+`/data0/tmp-s4/s6/agent13-report.txt`.
 
-State after pass 12:
+State after pass 13:
+
+- 22 names in `agent/mod.rs`, as after pass 12.
+- Fixed: L1 to L4 and N1 to N4 of the critic of pass 12. Tests pin the review of a recap
+  (WORK-13), the throwaway title turn (FLOAT-19) and the cursor move of `edit_move` (TEXT-1,
+  HISTORY-5); the mutations m1, m3 and m6 fail by an assert.
+- Gone: the facts `has_no_job` and `auto_recaps`, which only tests read, with the chain below them
+  (`BackgroundWork::auto_recaps`, `Jobs::auto_recaps`, `Recaps::auto_on`).
+- `CONTINUE` is a private constant of the root, in `app/events_said.rs`, its only reader; base no
+  longer holds it.
+- `JobsOut` in base has no `Ended`, `Prompt` or `Do`, and `JobsCmd` is gone: `jobs::Out` and
+  `jobs::Cmd` are types of the jobs again (`jobs/said.rs`), and `Up(JobsOut)` carries only what
+  goes on to the root. The end of a job no longer reaches the root as an out that it ignored.
+- N5 is kept: `ComposerMsg` and `EditMsg` stay for the key of the date selector and the typed
+  char. The dates in `core::shared` gave `graph_cross_edges` 1195 -> 1191 but
+  `graph_top_cycle_cut` 23 -> 28 (`text` would name `core` while `core` names `text`); the dates
+  in `text` give +2 `graph_cross_edges`. The patch is kept in
+  `/data0/tmp-s4/s6/agent13c-n5-dropped.patch`.
+- Pass 12 is reviewed (critic of pass 12, accepted with low findings, all fixed in pass 13). The
+  critic of pass 13 accepted it with one low finding, H1 (this record).
+- Left: as after pass 12, without `has_no_job` and `auto_recaps`.
+
+State after pass 12 (before pass 13):
 
 - 22 names in `agent/mod.rs`: 19 `pub use`, plus `Agent`, `Msg` and `lay`.
 - Fixed: L1, L2, N-a, N-b and N-c of the critic of pass 11, and N4 of the critic of pass 10.
@@ -101,16 +127,21 @@ State after pass 11 (before pass 12):
   - the visibility of the constructor modules (N4 of the critic of pass 10).
 - The findings of the critic of pass 11 go to a pass 12, which a second integration adds.
 
-Baselines after passes 11 and 12, against `dae773e9`; no number rose:
+Baselines of the agent passes alone, against `dae773e9`; no number rose. Pass 13 changes no
+number:
 
-| Number | Before | After pass 11 | After pass 12 |
-|---|---|---|---|
-| `graph_cross_edges` | 1196 | 1195 | 1195 |
-| `graph_core_cross_edges` | 527 | 453 | 422 |
-| `graph_split_structs` | 55 | 53 | 53 |
-| `graph_decisions_outside_owner` | 226 | 219 | 219 |
-| `graph_platform_to_pillar` | 146 | 127 | 126 |
-| `graph_root_fan_out` | 40 | 36 | 32 |
+| Number | Before | After pass 11 | After pass 12 | After pass 13 |
+|---|---|---|---|---|
+| `graph_cross_edges` | 1196 | 1195 | 1195 | 1195 |
+| `graph_core_cross_edges` | 527 | 453 | 422 | 422 |
+| `graph_split_structs` | 55 | 53 | 53 | 53 |
+| `graph_decisions_outside_owner` | 226 | 219 | 219 | 219 |
+| `graph_platform_to_pillar` | 146 | 127 | 126 | 126 |
+| `graph_root_fan_out` | 40 | 36 | 32 | 32 |
+
+On `boundaries/base` the squash of passes 12–13 sits on the documents squash. Against
+`36bcd19a`: `graph_core_cross_edges` 293 -> 262, `graph_platform_to_pillar` 93 -> 92,
+`graph_root_fan_out` 28 -> 24; the falls equal those of the two passes on `d9685477`.
 
 ## Documents pillar
 
@@ -159,12 +190,12 @@ Baselines of the squash, against `d9685477`; no number rose:
 
 ## The saved branches
 
-On 2026-12-25 the head of each clone was pushed to origin, without force, as `wip/s6-<clone>`.
-The heads are in the columns "Head" and "Head in the clone" of the tables above; `wip/s6-agent11`
-was later updated to `43ef7840`. Agents still ran in `agent11` and `docs7`, so a clone can hold
-newer commits than its `wip/` branch. Before you
-use a branch, compare it with `git -C /data0/tmp-s4/s6/<clone> log -1`. IF the scratch disk is
-gone, THEN the `wip/` branches are the only copy, and the work after their heads is lost.
+On 2026-12-25 the head of each clone was pushed to origin, without force, as `wip/s6-<clone>`. The
+heads are in the columns "Head" and "Head in the clone" of the tables above; `wip/s6-agent11` was
+later updated to `43ef7840`, and `wip/s6-agent12` is `25c36bc5`, the head of pass 13. Agents still
+ran in `agent11` and `docs7`, so a clone can hold newer commits than its `wip/` branch. Before you
+use a branch, compare it with `git -C /data0/tmp-s4/s6/<clone> log -1`. IF the scratch disk is gone,
+THEN the `wip/` branches are the only copy, and the work after their heads is lost.
 
 ## The open doc fixes of the integration
 
@@ -178,5 +209,6 @@ commits `cc3397a5` and `dae773e9`; its findings are fixed in the same integratio
 
 - Nothing. The squash of the documents passes closes the doc items: its body claims neither the
   debug text test of `9bbaa479` nor the unchanged graph of `a8175117`, and `1fef107a` is inside it.
-  The S6 line of the plan holds the state of the documents pillar, and the squash of the agent
-  passes 12–13 brings the agent pillar after pass 12 into it.
+  The S6 line of the plan holds the state of the documents pillar and of the agent pillar after
+  pass 13. The integration of passes 12–13 fixes H1 of the critic of pass 13: this file and the
+  plan record pass 13.
