@@ -167,9 +167,9 @@ impl Sessions {
         self.sides.tab(key)
     }
 
-    /// The key of the tab that shows in agent session `s`.
+    /// The key of the tab that shows in agent session `s`, from the view of its tabs (VIEW-1).
     pub(in crate::core::agent) fn side_shown(&self, s: usize) -> Option<String> {
-        self.sides.shown(s).map(str::to_string)
+        self.sides.view(s).shown.map(str::to_string)
     }
 
     /// The agent session of the tab `key`.
