@@ -42,7 +42,7 @@ fn the_app_reads_the_config_file_that_config_names() {
         music::State::Stopped,
         "music = false"
     );
-    assert!(!query::sound(&a).attention().sound(), "sound = false");
+    assert!(!query::sound(&a).attention().view().sound, "sound = false");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -57,7 +57,7 @@ fn without_the_config_file_the_app_starts_with_the_defaults() {
         query::sound(&a).music().state() == music::State::Plays && asks,
         "the music plays and the question comes"
     );
-    assert!(query::sound(&a).attention().sound());
+    assert!(query::sound(&a).attention().view().sound);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -133,7 +133,7 @@ fn the_buttons_write_the_file_that_sets_the_setting() {
     })
     .unwrap();
     assert!(
-        !query::sound(&a).attention().sound(),
+        !query::sound(&a).attention().view().sound,
         "sound = false of the profile"
     );
     a.tips_msg(tips::Msg::Start);

@@ -16,13 +16,13 @@ fn attention() -> Attention {
 fn the_config_sets_the_sound() {
     let config = PathBuf::from("zendo-config.toml");
     let off = Attention::new(Some(false), config.clone(), SLOTS);
-    assert!(!off.sound());
+    assert!(!off.view().sound);
     assert_eq!(
         off.config(),
         &config,
         "the sound button saves the setting in this file (ATTN-8)"
     );
-    assert!(Attention::new(None, config, SLOTS).sound());
+    assert!(Attention::new(None, config, SLOTS).view().sound);
 }
 
 // ATTN-2, ATTN-4: a blink keeps the time it started; `stop` ends it.
