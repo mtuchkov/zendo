@@ -11,6 +11,8 @@ mod code_only;
 mod doc_macros;
 #[path = "clippy_files/doc_tests.rs"]
 mod doc_tests;
+#[path = "clippy_files/outside_src.rs"]
+mod outside_src;
 
 /// The keys of the root `clippy.toml` that the file `crate_file` of a crate does not repeat with
 /// the same value, each as `<key>: <what is wrong>`.
