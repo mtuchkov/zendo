@@ -12,7 +12,7 @@ use crate::keys::Pane;
 
 /// `alt-n`, `n`: a new note in a float over the screen; the open file in write mode is saved
 /// first (FLOAT-1, FLOAT-4, FLOAT-5). Nothing while a float is open (FLOAT-11).
-pub fn open_float(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn open_float(app: &mut App, cmds: &mut Commands) {
     if app.docs.float_open() {
         return;
     }
@@ -30,7 +30,7 @@ pub fn open_float(app: &mut App, cmds: &mut Commands) {
 
 /// `esc`: save the note, ask the name model for its title, and give back the screen as it was.
 /// A note without text makes no file (FLOAT-3, FLOAT-12, FLOAT-13, FLOAT-19).
-pub fn close_float(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn close_float(app: &mut App, cmds: &mut Commands) {
     // PROFILE-16: with the notes off, the float saves no note, asks for no title and makes no
     // recent file.
     let off = notes_off(app);

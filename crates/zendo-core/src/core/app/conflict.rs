@@ -156,7 +156,7 @@ pub(in crate::core) fn look(app: &mut App, cmds: &mut Commands, path: PathBuf) {
 
 /// A move, a rename or a delete of a file whose backup waits does not go: the status bar says
 /// why, and the question shows again (WRITE-26, S74-7).
-pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {
+pub(in crate::core) fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {
     let (FileOp::Delete { path } | FileOp::Move { old: path, .. }) = op else {
         return false;
     };
