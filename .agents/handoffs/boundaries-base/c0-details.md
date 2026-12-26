@@ -206,6 +206,28 @@ the core used one):
 Part 1 of R1 closed them: each form fails the check, and so do `include!` and a `#[path]` out of
 `src` in base or the core.
 
+The review of part 1 of R1 found more forms that rustdoc ran and that passed the checks (each
+planted in `text/answers.rs` of base):
+
+- The `//!` doc of a module and the `///` doc of its first item, joined across a blank line into
+  one block by part 1 itself: the fence of the item closed the open `text` fence of the module.
+  The check of C6 found it.
+- A fence on a continuation line of a list item, `/// - item`, `///   ```text`, then `/// ````
+  outside the item, which opens a fence of its own. Also a list in a block quote and a block
+  quote in a list.
+- `$h [doc = $t]` in a rule of a macro, with `#` passed as a `tt`; `$h [path = $p]` the same way.
+- `# [doc = …]`, with a space after `#`, kept from rustfmt by `#[rustfmt::skip]`.
+- `use core::include as inc;`, a macro that calls `$i!` with `include`, and a `#[path]` to a file
+  that is not `.rs` or to a `_tests.rs` file with no `cfg(test)`, which no check read.
+
+Each fails now. A doc block ends where `//!` turns to `///`. A fence on a line indented to the text
+of the last list item stands in that item. Each fence in a block quote is found. `doc_macros`
+finds a metavariable followed by a bracket, a `!` or a metavariable. `clippy_files/hashes.rs` finds
+each `#` that does not start an attribute at once (`#[` or `#![`). `outside_src` finds `include` in
+a `use`, a macro named by a metavariable and a `#[path]` to a file that is not `.rs`. The check of
+the doc tests reads the unit tests too. Left: the checks read tokens, so they miss a doc or an
+`include!` that a macro of another crate writes.
+
 The check of the forbid reads the code without its comments and strings
 (`clippy_files/code_only.rs`): a lint in a comment of the list or a forbid line in a doc attribute
 does not count.
