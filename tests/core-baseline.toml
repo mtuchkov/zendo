@@ -33,6 +33,7 @@ component_neighbors = 0
 # message makes yet, such as a mock program or a saved session (MODEL-3). Stage 5, S12 step 3; a
 # write goes when a message or the config of the test gives it. The last one, the fuse of the board
 # after 10 turns in a row, went in S6: the fuse test sends the board a chain of messages.
+# `Driver::arrange` itself went in R1 (11.2): a call of it does not compile.
 test_arrange = 0
 
 # Functions with any `pub` that get a `&mut` to the model of a component, other than its
