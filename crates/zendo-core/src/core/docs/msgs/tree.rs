@@ -12,7 +12,9 @@ use std::path::PathBuf;
 
 impl Msg {
     /// Scan the repository `root`, with the notes outside it and the worktree of the session;
-    /// `main`: the session works in the main checkout (FILES-25, FILES-32, SESSIONS-23).
+    /// `main`: the session works in the main checkout (FILES-25, FILES-32, SESSIONS-23). The root
+    /// sends `Wish::ScanTree`; this stays public for the tests of the root, which scan a worktree
+    /// that no look named.
     pub fn tree_scan(
         root: PathBuf,
         notes: Option<PathBuf>,

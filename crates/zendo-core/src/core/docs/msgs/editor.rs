@@ -62,7 +62,8 @@ impl Msg {
         Msg::Editing(editing::Msg::editor_place(row, col, want_x))
     }
 
-    /// The selection starts at `at` (a selection by rows).
+    /// The selection starts at `at` (a selection by rows). The root sends `Wish::Anchor`; this
+    /// stays public for the flow tests, which set the anchor of a selection.
     pub fn editor_anchor(at: (usize, usize)) -> Msg {
         Msg::Editing(editing::Msg::editor_anchor(at))
     }
@@ -89,7 +90,8 @@ impl Msg {
     }
 
     /// The text, the head or the width of the read view changed: the blocks that changed render
-    /// again (DOC-2, DOC-7).
+    /// again (DOC-2, DOC-7). The root sends `Fit::Read`; this stays public for the flow tests,
+    /// which give the read view a document of their own.
     pub fn editor_document(change: Box<DocumentChange>) -> Msg {
         Msg::Editing(editing::Msg::editor_document(change))
     }
@@ -122,7 +124,8 @@ impl Msg {
         Msg::Editing(editing::Msg::editor_no_document())
     }
 
-    /// Read mode: the note pane holds the open document `path` with `text` (DOC-1).
+    /// Read mode: the note pane holds the open document `path` with `text` (DOC-1). The root sends
+    /// `Fit::Hold`; this stays public for the tests of the view and of the driver.
     pub fn editor_hold(path: PathBuf, text: String) -> Msg {
         Msg::Editing(editing::Msg::editor_hold(path, text))
     }
