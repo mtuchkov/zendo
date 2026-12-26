@@ -1,6 +1,6 @@
-//! `.githooks/baseline-check.sh --base <rev>` (issue #223): a number of `tests/graph-baseline.toml`
-//! or `tests/core-baseline.toml` shall not go above its value at the base, and the baseline shall
-//! not get a named exception that the base does not have. CI runs it against the merge base of a
+//! `.githooks/baseline-check.sh --base <rev>` (issue #223): a number of a baseline of `tests/` shall
+//! not go above its value at the base, and the baseline shall not get a named exception that the
+//! base does not have. CI runs it against the merge base of a
 //! pull request, or against the commit before a push. A key that the tests of the base do not
 //! name is new: its number and its names are the start. A key that the tests of the base name and
 //! the baseline of the base does not hold was strict at 0.
