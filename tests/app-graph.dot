@@ -6891,6 +6891,8 @@ digraph app {
   "core::app::chat::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::chat::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::chat::fn" -> "core::agent::Msg" [label="uses"];
+  "core::app::chat::fn" -> "core::agent::out::Out" [label="uses"];
+  "core::app::chat::fn" -> "core::agent::out::Told" [label="uses"];
   "core::app::chat::fn" -> "core::agent::wish::Wish" [label="uses"];
   "core::app::chat::fn" -> "core::agent::wish_input::InputWish" [label="uses"];
   "core::app::chat::fn" -> "core::app::app_config::Config" [label="reads"];
@@ -6900,6 +6902,7 @@ digraph app {
   "core::app::chat::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::chat::fn" -> "core::app::docs_calls::fn" [label="uses"];
   "core::app::chat::fn" -> "core::app::events::fn" [label="uses"];
+  "core::app::chat::fn" -> "core::app::events::said::fn" [label="uses"];
   "core::app::chat::fn" -> "core::app::field_keys::fn" [label="uses"];
   "core::app::chat::fn" -> "core::app::files::fn" [label="uses"];
   "core::app::chat::fn" -> "core::app::files_apply::fn" [label="uses"];
