@@ -91,8 +91,8 @@ win of a move: count the edges of the root into it before you choose.
 
 `pub fn update(&mut self, msg: Msg) -> Vec<Out>` changes the model in place (MODEL-4) and does no
 IO (CORE-1). Methods of the model that share no field are two structs. Keys:
-`tea_components_without_shape` (COMP-1), `graph_split_structs` (COMP-1), `graph_core_to_io`
-(CORE-1).
+`tea_components_without_shape` (COMP-1), `graph_split_structs` (COMP-1); the core crate cannot
+name a module of IO (CORE-1, ADR 0049).
 
 ## 6. The view
 
@@ -120,7 +120,7 @@ field beside the child's command (`Cmd::Tips { ask, layers }`); the child does n
 that data. Where a command carries a constant of a module of IO (a question or a mark of
 `setup::answers`), the child names a data enum in its place
 (`codex_trust::Question { Trust, Recipe(terminal) }`) and the runtime maps it to the constant: the
-core then names no module of IO, and `graph_core_to_io` does not go up. The root gives the answer
+core then names no module of IO, which its crate cannot reach (ADR 0049). The root gives the answer
 down, each parent wrapping it in the message of its child
 (`agent::Msg::Board(board_link::Msg::News(n))`), so the runtime does not know where the component is
 (COMP-6). A command that fills a field holds its ticket, and the answer returns it (TICKET-4);

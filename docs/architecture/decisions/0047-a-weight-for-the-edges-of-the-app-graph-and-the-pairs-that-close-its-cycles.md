@@ -62,8 +62,9 @@ final review of the user.
   graph. The report shall list the cycles of the top modules and of the components of `crates/zendo-core/src/core`.
 - Two keys shall count the fewest pairs whose removal leaves no cycle:
   `graph_component_cycle_cut` between the components of `crates/zendo-core/src/core`, and `graph_top_cycle_cut`
-  between the top modules of `src/` without the pairs of `graph_core_to_io`. Each shall only go
-  down, and the report shall list the pairs of one such cut.
+  between the top modules of `src/` without the pairs from the core into a module that does IO
+  (none since ADR 0049, which makes the build refuse them; `graph_core_to_io` counted them until
+  step S6). Each shall only go down, and the report shall list the pairs of one such cut.
 - No check of `crates/zendo-checks/tests/governance/` shall read the history of git.
 
 ## Consequences
@@ -74,8 +75,9 @@ final review of the user.
   is: the `impl` blocks of `Hue`, `Ink` and `Row` in `core/ui/ink.rs` give 5 of the 32 pairs to
   `text`.
 - With all pairs, the fewest cut of the top modules keeps `core` above the modules that do IO,
-  against ADR 0028, and goes up when a model moves into the core. So the key sets the pairs of
-  `graph_core_to_io` aside: that key counts them already.
+  against ADR 0028, and goes up when a model moves into the core. So the key sets the pairs from
+  the core into a module that does IO aside: `graph_core_to_io` counted them, and since ADR 0049
+  the build refuses them.
 - The exact search of the fewest pairs grows fast with the size of one cycle: instant for 14
   groups, a clear failure above 20.
 - The two keys are new numbers above 0: each has its item in `[numbers]`, #187 for the components

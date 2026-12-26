@@ -9,7 +9,7 @@ use crate::text::decor::asks;
 use crate::text::decor::tests::rust;
 use crate::text::markdown::Kept;
 use std::hint;
-use std::sync::mpsc::{RecvTimeoutError, channel};
+use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use zendo_test_support::testing;
@@ -36,7 +36,7 @@ struct Probe {
 /// `gap`, until each window of the frames after the scroll is in the cache, or 180 s.
 fn probe(k: &Kept, rows: &Rows, gap: Duration) -> Probe {
     let decor = Arc::new(Mutex::new(Decor::default()));
-    let (tx, rx) = channel();
+    let (tx, rx) = host::channel();
     let start = testing::now();
     let mut p = Probe {
         colored: None,
@@ -72,7 +72,7 @@ fn probe(k: &Kept, rows: &Rows, gap: Duration) -> Probe {
     wait(gap);
     frame(&mut p);
     while testing::since(start) < Duration::from_secs(180) {
-        match rx.recv_timeout(Duration::from_millis(16)) {
+        match host::recv_timeout(&rx, Duration::from_millis(16)) {
             Ok(_) => wait(gap),
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => unreachable!("the probe holds a sender"),

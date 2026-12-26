@@ -15,29 +15,29 @@ warn-on-all-wildcard-imports = true
 absolute-paths-max-segments = 2
 
 # ADR 0049 (The standard library): the core does no IO, also in its tests: no file, process,
-# thread, network, clock, environment or terminal, also through crossterm and ratatui, whose value
-# types (keys, styles, text) the core uses. A test of the core reaches them only through the crate
-# zendo-test-support (`testing::now`, `testing::proptest_seed`, `testing::host`). The locks stay:
-# the list of the find panel holds a `Mutex` or a `OnceLock`.
+# thread, channel, network, clock, environment or terminal, also through crossterm and ratatui,
+# whose value types (keys, styles, text) the core uses. A test of the core reaches them only through
+# the crate zendo-test-support (`testing::now`, `testing::proptest_seed`, `testing::host`). The
+# locks stay: the list of the find panel holds a `Mutex` or a `OnceLock`.
 disallowed-methods = [
-    { path = "crossterm::terminal::enable_raw_mode", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::terminal::disable_raw_mode", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::terminal::is_raw_mode_enabled", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::terminal::size", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::terminal::window_size", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::event::read", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::event::poll", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::cursor::position", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::ExecutableCommand::execute", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::QueueableCommand::queue", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::SynchronizedUpdate::sync_update", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::init", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::try_init", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::init_with_options", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::try_init_with_options", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::restore", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::try_restore", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::run", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "crossterm::terminal::enable_raw_mode", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "crossterm::terminal::disable_raw_mode", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "crossterm::terminal::is_raw_mode_enabled", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "crossterm::terminal::size", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "crossterm::terminal::window_size", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "crossterm::event::read", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "crossterm::event::poll", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "crossterm::cursor::position", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "crossterm::ExecutableCommand::execute", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "crossterm::QueueableCommand::queue", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "crossterm::SynchronizedUpdate::sync_update", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "ratatui::init", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "ratatui::try_init", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "ratatui::init_with_options", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "ratatui::try_init_with_options", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "ratatui::restore", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "ratatui::try_restore", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "ratatui::run", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
     { path = "std::fs::read", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::fs::write", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::fs::read_to_string", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
@@ -125,12 +125,24 @@ disallowed-methods = [
     { path = "std::os::unix::net::UnixDatagram::pair", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::net::ToSocketAddrs::to_socket_addrs", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::os::unix::process::parent_id", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::sync::mpsc::channel", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::sync::mpsc::sync_channel", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::sync::mpsc::Receiver::recv", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::sync::mpsc::Receiver::recv_timeout", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "crossterm::terminal::supports_keyboard_enhancement", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "crossterm::tty::IsTty::is_tty", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    # crossterm reads the environment in these (COLORTERM, TERM, NO_COLOR). The `Display` of
+    # `Colored` reads NO_COLOR too, and no ban of a method can cover it: a known gap. No ban names
+    # `std::sync::mpmc::channel`: it is unstable on the toolchain (E0658), so the build fails it.
+    { path = "crossterm::style::available_color_count", reason = "the core does no IO (ADR 0049): the runtime reads the environment" },
+    { path = "crossterm::style::Colored::ansi_color_disabled", reason = "the core does no IO (ADR 0049): the runtime reads the environment" },
+    { path = "crossterm::style::Colored::ansi_color_disabled_memoized", reason = "the core does no IO (ADR 0049): the runtime reads the environment" },
 ]
 disallowed-types = [
     { path = "ratatui::Terminal", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::DefaultTerminal", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::event::EventStream", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support", allow-invalid = true },
-    { path = "ratatui::backend::CrosstermBackend", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "ratatui::DefaultTerminal", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
+    { path = "crossterm::event::EventStream", reason = "the core does no IO (ADR 0049): the runtime drives the terminal", allow-invalid = true },
+    { path = "ratatui::backend::CrosstermBackend", reason = "the core does no IO (ADR 0049): the runtime drives the terminal" },
     { path = "std::fs::File", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::process::Command", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::net::TcpStream", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },

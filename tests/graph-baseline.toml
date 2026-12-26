@@ -47,12 +47,6 @@ graph_core_cross_edges = 262
 # no method of each other (COMP-1).
 graph_split_structs = 52
 
-# Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
-# lsp, agent, setup, session, board, procs, telemetry, atomic, repo and mcp (CORE-1). Phase 3 of
-# the structural refactor drove it to 0.
-# A key leaves a baseline at 0 (.githooks/baseline-check.sh): the line goes after the merge.
-graph_core_to_io = 0
-
 # The keys of the opaque modules (ADR 0048,
 # crates/zendo-checks/tests/governance/app_graph/public_fields.rs and decisions.rs).
 
@@ -126,8 +120,9 @@ graph_pillar_loose_parts_screen = 0
 # The groups are the components of src/core, `shared` too.
 graph_component_cycle_cut = 5
 
-# The groups are the top modules of src/, without the pairs of graph_core_to_io, which that key
-# counts already: with them, the cut would keep the core above the modules that do IO (ADR 0028).
+# The groups are the top modules of src/, without the pairs from the core into the modules that do
+# IO, which the crates keep at none (ADR 0049): with them, the cut would keep the core above the
+# modules that do IO (ADR 0028).
 graph_top_cycle_cut = 23
 
 # The TEA keys (crates/zendo-checks/tests/governance/app_graph/tea.rs, tea_alone.rs, tea_paths.rs
@@ -209,7 +204,7 @@ graph_decisions_outside_owner = { reason = "decisions outside the component whos
 graph_platform_to_pillar = { reason = "pairs from the platform into the pillars, a ratchet with no goal of 0 after decision D1 of the plan of real boundaries (ADR 0045, guard 2)", issue = 363 }
 graph_root_fan_out = { reason = "components that the root names, with the models that the root keeps (ADR 0048 rule 3): the group pull requests of #301 lower it (PILLAR-7)", issue = 301 }
 graph_component_cycle_cut = { reason = "pairs that close a cycle of the components of the core: the component pull requests lower it", issue = 187 }
-graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs of graph_core_to_io: the moves of `Theme`, `memo` and the paths of the config lower it", issue = 188 }
+graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs from the core into the modules that do IO: the moves of `Theme`, `memo` and the paths of the config lower it", issue = 188 }
 tea_components_without_shape = { reason = "components that lack a part of their shape; the component pull requests lower it", issue = 187 }
 tea_components_without_alone_test = { reason = "components with no test of their own; the component pull requests lower it", issue = 187 }
 tea_edges_through_the_root = { reason = "pairs of children of the root that exchange out-messages through it; the group pull requests of #301 lower it", issue = 301 }

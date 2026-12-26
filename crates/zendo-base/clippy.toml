@@ -15,11 +15,11 @@ warn-on-all-wildcard-imports = true
 absolute-paths-max-segments = 2
 
 # ADR 0049 (The standard library): base does no IO, also in its tests: no file, process, thread,
-# network, clock, environment or terminal. Base has no crate of the terminal in its tree (step K1):
-# its keys are its own types, and its styles and text come from ratatui-core, which has no
-# terminal. A test of base reaches them only through the crate
-# zendo-test-support (`testing::now`, `testing::proptest_seed`, `testing::host`). The locks stay:
-# the caches of the text hold a `Mutex` or a `OnceLock`.
+# channel, network, clock, environment or terminal, and no read or write of the disk by syntect.
+# Base has no crate of the terminal in its tree (step K1): its keys are its own types, and its
+# styles and text come from ratatui-core, which has no terminal. A test of base reaches them only
+# through the crate zendo-test-support (`testing::now`, `testing::proptest_seed`,
+# `testing::host`). The locks stay: the caches of the text hold a `Mutex` or a `OnceLock`.
 disallowed-methods = [
     { path = "std::fs::read", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::fs::write", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
@@ -108,6 +108,19 @@ disallowed-methods = [
     { path = "std::os::unix::net::UnixDatagram::pair", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::net::ToSocketAddrs::to_socket_addrs", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::os::unix::process::parent_id", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::sync::mpsc::channel", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::sync::mpsc::sync_channel", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::sync::mpsc::Receiver::recv", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::sync::mpsc::Receiver::recv_timeout", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "syntect::parsing::SyntaxSet::load_from_folder", reason = "base does no IO (ADR 0049): the runtime reads the disk" },
+    { path = "syntect::parsing::SyntaxSetBuilder::add_from_folder", reason = "base does no IO (ADR 0049): the runtime reads the disk" },
+    { path = "syntect::dumps::from_dump_file", reason = "base does no IO (ADR 0049): the runtime reads the disk" },
+    { path = "syntect::dumps::from_uncompressed_dump_file", reason = "base does no IO (ADR 0049): the runtime reads the disk" },
+    { path = "syntect::parsing::SyntaxSet::find_syntax_for_file", reason = "base does no IO (ADR 0049): the runtime reads the disk" },
+    { path = "syntect::highlighting::ThemeSet::discover_theme_paths", reason = "base does no IO (ADR 0049): the runtime reads the disk" },
+    { path = "syntect::easy::HighlightFile::new", reason = "base does no IO (ADR 0049): the runtime reads the disk" },
+    { path = "syntect::dumps::dump_to_file", reason = "base does no IO (ADR 0049): the runtime writes the disk" },
+    { path = "syntect::dumps::dump_to_uncompressed_file", reason = "base does no IO (ADR 0049): the runtime writes the disk" },
 ]
 disallowed-types = [
     { path = "std::fs::File", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },

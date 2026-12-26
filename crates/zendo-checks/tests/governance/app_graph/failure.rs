@@ -10,7 +10,7 @@ use super::Item;
 const FILE: &str = "tests/graph-baseline.toml";
 
 /// The requirements that the keys check, with their sentences (`docs/zendo/internals`).
-pub const SENTENCES: [(&str, &str); 9] = [
+pub const SENTENCES: [(&str, &str); 8] = [
     (
         "COMP-1",
         "The model shall be a tree of components, and each component shall have its own model, messages, `update` and `view`.",
@@ -32,10 +32,6 @@ pub const SENTENCES: [(&str, &str); 9] = [
         "Components that send out-messages to each other shall have the same parent, so that no out-message goes through the root for two components of one group.",
     ),
     (
-        "CORE-1",
-        "The core shall do no IO: it shall not use the file system, the network, a clock, a process or the asynchronous runtime.",
-    ),
-    (
         "CORE-3",
         "The runtime shall make no decision of its own: it shall call a service only for a command or a subscription of the core, and shall give each result to the core.",
     ),
@@ -49,7 +45,7 @@ pub const SENTENCES: [(&str, &str); 9] = [
 /// Each key with the requirements that it checks, and the fix of an item that has none of its own.
 /// A rule whose key ends with `_` is the rule of each key that starts with it
 /// (`graph_pillar_lcom4_<pillar>`).
-pub const RULES: [(&str, &[&str], &str); 21] = [
+pub const RULES: [(&str, &[&str], &str); 20] = [
     (
         "graph_cross_edges",
         &["COMP-2"],
@@ -69,11 +65,6 @@ pub const RULES: [(&str, &[&str], &str); 21] = [
         "graph_foreign_reads",
         &["COMP-2"],
         "read through a `pub fn` of the component that owns the data, and move a decision into it (ADR 0048)",
-    ),
-    (
-        "graph_core_to_io",
-        &["CORE-1"],
-        "return a command that the runtime performs, and take its result as a message (CORE-1)",
     ),
     (
         "graph_public_model_fields",

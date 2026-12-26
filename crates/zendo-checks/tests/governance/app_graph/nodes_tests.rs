@@ -42,7 +42,7 @@ fn with_atomic<'a>(more: &[(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
     ATOMIC.iter().copied().chain(more.iter().copied()).collect()
 }
 
-// COMP-2, CORE-1, issue #254: a call `atomic::update(..)`, whose last name is a module and a
+// COMP-2, issue #254: a call `atomic::update(..)`, whose last name is a module and a
 // function that its parent brings, names the function, through `crate` and through a `use` of
 // the parent; the cross edge counts in `graph_cross_edges`.
 #[test]

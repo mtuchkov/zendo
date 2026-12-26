@@ -188,6 +188,22 @@ Baselines of the squash, against `d9685477`; no number rose:
 | `tea_components_without_shape` | 23 | 22 |
 | `tea_edges_through_the_root` | 58 | 48 |
 
+## The S6 removal
+
+Branch `s6-removal` in the clone `s6rm`, on `36bcd19a` (D-S6-3, D-S6-4). The report:
+`/data0/tmp-s4/s6/s6rm-report.txt`.
+
+- `dfa41362`: `graph_core_to_io` leaves `app_graph` and `tests/graph-baseline.toml` (it was 0),
+  with 28 planted paths into the modules of IO that fail the build.
+- The CORE-8 and CORE-1 checks of `core_source` and the spec line had gone in C6; a plant on
+  `36bcd19a` confirms the guards. No number of a baseline changed.
+- The fixes of its critic (`/data0/tmp-s4/critic-s6-removal.md`): `69b268ef` bans the channels
+  in base and the core, the terminal queries of crossterm in the core and the disk reads of
+  syntect in base; `4009bdac` makes ADR 0047 and the milestone `legacy-io-and-seam.md` name the
+  build in place of the key and drops CORE-1 from three test comments.
+- Left for R1: the large removal (`app_graph`, `core_update`, the rest of `core_source`,
+  `pillars`, `graph_changes`).
+
 ## The saved branches
 
 On 2026-12-25 the head of each clone was pushed to origin, without force, as `wip/s6-<clone>`. The

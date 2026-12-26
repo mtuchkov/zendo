@@ -97,8 +97,8 @@ fn the_fewest_cut_removes_the_weak_edge() {
     );
 }
 
-// Issue #307: the top modules set the pairs of the core into a module that does IO aside
-// (`graph_core_to_io` counts them); the components count every pair.
+// Issue #307, ADR 0047: the top modules set the pairs of the core into a module that does IO
+// aside; the components count every pair.
 #[test]
 fn the_top_modules_set_the_pairs_of_the_core_into_io_aside() {
     let graph = fixture(&[
@@ -197,7 +197,7 @@ fn the_report_lists_the_cycles_and_the_fewest_cut() {
         "### Components of `src/core`\n\n- 2 groups, 3 pairs inside: `a`, `b`\n",
         "\nOne fewest cut (`graph_component_cycle_cut`); its pairs of nodes: 1.\n\n",
         "| `b` → `a` | 1 |\n",
-        "### Top modules of `src/`, without the pairs of `graph_core_to_io`\n\nNo cycle.\n",
+        "### Top modules of `src/`, without the pairs from the core into a module that does IO\n\nNo cycle.\n",
         "### `graph_component_cycle_cut`\n\n- `core::b::B → core::a::A` (has), weight 4\n",
     ] {
         assert!(section.contains(line), "{line} in {section}");
