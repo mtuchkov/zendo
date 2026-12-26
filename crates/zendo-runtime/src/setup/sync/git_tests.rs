@@ -1,19 +1,17 @@
 //! The commit of the sync beside the writes of zendo, each test with its notes repo and its lock
-//! files in a folder of its own.
+//! files in a folder of its own: the tests that reach `run`, `stage` or `with_env`, which only the
+//! unit tests reach. The others are in the root `tests/cli_ops/notes_sync_writes.rs` (ADR 0049).
 use super::{Command, Duration, OsStr, Path, Stdio, git, run, with_env};
 use crate::atomic;
-use crate::atomic::{Step, disk};
 use crate::setup::sync::stage::commit_in;
-use std::fs::OpenOptions;
-use std::io::Write;
 use std::os::unix::fs as unix_fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 #[cfg(target_os = "linux")]
 use std::process;
 use std::process::Child;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, mpsc};
 use std::thread::JoinHandle;
 use std::{fs as std_fs, iter, str, thread};
 use zendo_test_support::test_folder;
@@ -164,90 +162,6 @@ fn fetch_held_while_the_user_commits(
         Ok(())
     });
     held.expect("a fetch that runs while the user commits")
-}
-
-/// The text of `path` in the last commit.
-fn committed(repo: &Path, path: &str) -> String {
-    let shown = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["show", &format!("HEAD:{path}")])
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&shown.stdout).into_owned()
-}
-
-// NOTESREP-2, WRITE-17, FAIL-1 (B4B-1): a write in place has truncated the note and writes its
-// new text when the sync commits. The commit waits for the write and takes the whole new text,
-// never the empty note. The write goes on when the commit waits for its lock.
-#[test]
-fn the_sync_commits_no_note_that_a_write_holds_halfway() {
-    let (base, repo, locks) = notes_repo("halfway");
-    let note = repo.join("a/~/idea.md");
-    std_fs::write(&note, "# old\n").unwrap();
-    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
-    let new = "# new\n".repeat(2000);
-    let (truncated, heard) = mpsc::channel();
-    let (go, gate) = mpsc::channel::<()>();
-    let writer = {
-        let (locks, note, new) = (locks.clone(), note.clone(), new.clone());
-        thread::spawn(move || {
-            let locked = atomic::lock(&locks, &note).unwrap();
-            let old = locked.read().unwrap();
-            let slow = |step: Step| match step {
-                Step::Put(path, content) => {
-                    let mut file = OpenOptions::new().write(true).truncate(true).open(path)?;
-                    truncated.send(()).unwrap();
-                    let _ = gate.recv();
-                    file.write_all(content).and_then(|()| file.sync_all())
-                }
-                other => disk(other),
-            };
-            locked.write_with(old.as_deref(), new.as_bytes(), &slow)
-        })
-    };
-    heard.recv().unwrap();
-    // Each pause of the lock of the platform is a step of the test (ADR 0049).
-    atomic::pause_by(waits::paused_by_test);
-    let commit = {
-        let (repo, locks) = (repo.clone(), locks.clone());
-        waits::stepped(move || commit_in(&repo, &repo.join("a"), "notes", &locks))
-    };
-    commit.paused("the commit waits for the lock of the write");
-    drop(go);
-    writer.join().unwrap().unwrap();
-    let made = commit.end();
-    assert_eq!(made, Ok(true));
-    let got = committed(&repo, "a/~/idea.md");
-    assert!(
-        got == new,
-        "the commit has {} bytes of the {} of the new text",
-        got.len(),
-        new.len()
-    );
-    let _ = std_fs::remove_dir_all(&base);
-}
-
-// NOTESREP-2, WRITE-17 (B4B-1): a note whose write holds its lock longer than the sync waits
-// stays out of this commit, and the other notes go; the next interval commits it.
-#[test]
-fn a_note_that_a_long_write_holds_waits_for_the_next_interval() {
-    let (base, repo, locks) = notes_repo("long-write");
-    let (dir, note) = (repo.join("a"), repo.join("a/~/idea.md"));
-    std_fs::write(&note, "# idea\n").unwrap();
-    std_fs::write(repo.join("a/~/other.md"), "# other\n").unwrap();
-    let held = atomic::lock(&locks, &note).unwrap();
-    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
-    assert_eq!(committed(&repo, "a/~/other.md"), "# other\n");
-    assert_eq!(
-        committed(&repo, "a/~/idea.md"),
-        "",
-        "the held note is not in the commit"
-    );
-    drop(held);
-    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
-    assert_eq!(committed(&repo, "a/~/idea.md"), "# idea\n");
-    let _ = std_fs::remove_dir_all(&base);
 }
 
 // NOTESREP-2 (B4B-1): the sync commits a note by its name as it is: a name with a space at its
