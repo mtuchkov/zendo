@@ -347,7 +347,7 @@ fn a_drag_after_an_event_of_the_agent_selects_the_rows_that_show() {
 }
 
 fn act(a: &mut App, pane: Pane, name: &str) {
-    let k = a.keys.keys_of(pane, name).first().unwrap().first;
+    let k = query::key_seqs(a, pane, name).first().unwrap().first;
     a.on_key(KeyEvent::new(k.code, rekey::mods(k)));
 }
 

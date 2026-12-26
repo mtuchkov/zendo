@@ -1,7 +1,8 @@
 //! The look of the core at the disk (ADR 0028, CORE-1): whether the notes and the open document
 //! changed and whose backup is there, which checkouts are there and on which branch, which named
 //! paths are gone, and the stamps of the files that the colors of the tabs depend on. The core asks
-//! with a `Look` and gets a `Seen`; the runtime looks here, away from the UI loop.
+//! with a `Look` and gets a `Seen`; the runtime looks here, away from the UI loop. Its tests make a
+//! repository with `git`, so they are in the root `tests/tree_worktrees/disk_look.rs` (ADR 0049).
 use crate::core::shared::disk::{Look, Seen, Stamp};
 use crate::docs::notes::{git_branch, git_moved};
 use crate::docs::structure;
@@ -101,7 +102,3 @@ fn file_stamp(path: &Path) -> Option<(SystemTime, u64)> {
         .ok()
         .map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()))
 }
-
-#[cfg(test)]
-#[path = "disk_look_tests.rs"]
-mod tests;

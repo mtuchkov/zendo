@@ -3,6 +3,7 @@ use crate::core::app::leaving_group;
 use crate::core::app::testing;
 use crate::core::app::{App, Cmd, Config, Msg, fit, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
+use crate::core::screen::rekey::{KeysNow, Msg as RekeyMsg};
 use crate::core::screen::status;
 use crate::core::shared::backup;
 use crate::core::shared::backup_io;
@@ -143,6 +144,22 @@ fn load_notes(app: &mut App, notes: Vec<Note>) {
             busy: Vec::new(),
         })],
     ));
+}
+
+/// The message that gives the model the keymap of the key config `text`, as the end of a write of
+/// the keys gives it (REKEY-2, MODEL-3).
+fn keymap_msg(text: &str) -> Msg {
+    let cfg: KeyConfig = toml::from_str(text).expect("toml");
+    let now = KeysNow {
+        path: PathBuf::from("keys.toml"),
+        keys: keys::Keymap::new(None, &cfg).0,
+        problems: Vec::new(),
+        file: None,
+    };
+    Msg::Rekey(RekeyMsg::Written {
+        word: "keys".into(),
+        result: Ok(Box::new(now)),
+    })
 }
 
 /// The gates that the tests opened and the gates whose writes started: a held write
@@ -850,8 +867,11 @@ async fn the_quit_from_the_find_panel_saves_first() {
     });
     // A quit key with ctrl goes as a global key over the panel; one with no modifier is the
     // panel's own.
-    let cfg: KeyConfig = toml::from_str("[global]\nquit = [\"f10\"]\n").expect("toml");
-    app.keys = keys::Keymap::new(None, &cfg).0;
+    run(
+        &mut app,
+        &executor,
+        keymap_msg("[global]\nquit = [\"f10\"]\n"),
+    );
     run(
         &mut app,
         &executor,
@@ -960,8 +980,11 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
         notes_dir: PathBuf::from("/exit/notes-picker"),
         ..Config::default()
     });
-    let cfg: KeyConfig = toml::from_str("[global]\nquit = [\"f10\"]\n").expect("toml");
-    app.keys = keys::Keymap::new(None, &cfg).0;
+    run(
+        &mut app,
+        &executor,
+        keymap_msg("[global]\nquit = [\"f10\"]\n"),
+    );
     let key = |app: &mut App, executor: &Executor, code: KeyCode| {
         run(
             app,

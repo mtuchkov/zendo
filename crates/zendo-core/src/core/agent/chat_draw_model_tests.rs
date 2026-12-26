@@ -741,10 +741,7 @@ fn a_draw_changes_nothing_with_a_running_turn() {
         "{}",
         screens[3]
     );
-    let key = app
-        .keys
-        .key(Pane::Chat, "handoff")
-        .expect("a key that shows the session");
+    let key = query::key(&app, Pane::Chat, "handoff").expect("a key that shows the session");
     // The spinner of the session turns since zendo started.
     let session = |s: &String| {
         s.lines().any(|l| {
@@ -795,10 +792,7 @@ fn a_copy_of_the_agent_line_has_the_name_of_its_key() {
         .position(|t| t.contains("is idle"))
         .expect("the row of the session");
     view(&mut app, core_agent::Msg::view_place(row, 0));
-    let key = app
-        .keys
-        .key(Pane::Chat, "handoff")
-        .expect("a key that shows the session");
+    let key = query::key(&app, Pane::Chat, "handoff").expect("a key that shows the session");
     let line = format!("the command line is idle · {key} shows it");
     assert!(
         selection::transcript_text(&mut app).contains(&line),

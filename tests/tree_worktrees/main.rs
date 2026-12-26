@@ -4,12 +4,17 @@
 mod common;
 
 mod branch;
+mod disk_look;
+mod disk_reads;
 mod doc_tabs;
 mod file_watch;
 mod forks;
 mod page_moves;
 mod rename;
 mod tree_fold;
+mod tree_git;
+mod tree_git_base;
+mod tree_git_submodule;
 mod tree_open;
 mod tree_scroll;
 mod tree_start;

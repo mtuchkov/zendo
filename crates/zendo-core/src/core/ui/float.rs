@@ -112,7 +112,7 @@ fn draw_float_top(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect) {
         Some(p) => info::rel(app, p),
         None => format!("{}/new note", info::rel(app, &query::cfg(app).notes_dir)),
     };
-    let esc = app.keys.first(Pane::Write, "done");
+    let esc = query::key_text(app, Pane::Write, "done");
     let mut right = vec![
         Span::styled("[ ", Style::new().fg(t.dim)),
         Span::styled(esc, Style::new().fg(t.bg).bg(t.fg)),

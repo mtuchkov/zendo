@@ -1,4 +1,5 @@
-//! The commands on real files, each test in a folder of its own.
+//! The commands on real files, each test in a folder of its own. The commands that start a program
+//! are tested in the root `tests/sessions_term/perform_programs.rs` (ADR 0049).
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
 use crate::core::shared::backup;
@@ -35,9 +36,8 @@ use crate::text::ot;
 use std::collections::BTreeMap;
 use std::fs::Permissions;
 use std::sync::mpsc;
-use std::{fs, io, process, thread};
+use std::{fs, io, thread};
 use zendo_test_support::test_folder;
-use zendo_test_support::testing::waits;
 
 /// A clean folder for the files of the test `name`, in the folder of the test.
 fn folder(name: &str) -> PathBuf {
@@ -463,52 +463,6 @@ fn a_stop_by_force_writes_the_kill_signal() {
     let log = fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
     assert!(
         log.contains("refused SIGKILL to the group 1 (npm run dev)"),
-        "{log}"
-    );
-    fs::remove_dir_all(dir).unwrap();
-}
-
-/// A process in a group of its own that ignores TERM; killed when the test ends, also when it fails.
-struct Deaf(process::Child);
-
-impl Drop for Deaf {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-
-#[test]
-fn a_stop_by_force_kills_a_group_that_ignores_the_end() {
-    // BG-9, BG-3: a stop with `force` sends the kill signal itself: a group of the test that
-    // ignores TERM ends by the kill, and the line of the log says so.
-    use std::io::{BufRead, BufReader};
-    use std::os::unix::process::{CommandExt, ExitStatusExt};
-    use std::process::{Command, Stdio};
-    let dir = folder("stop-kill");
-    let child = Command::new("sh")
-        .args(["-c", "trap '' TERM; echo ready; exec sleep 60"])
-        .stdout(Stdio::piped())
-        .process_group(0)
-        .spawn()
-        .expect("sh starts");
-    let mut deaf = Deaf(child);
-    let pgid = deaf.0.id();
-    let mut ready = String::new();
-    let out = deaf.0.stdout.take().expect("the output of sh");
-    BufReader::new(out).read_line(&mut ready).unwrap();
-    assert_eq!(ready.trim(), "ready", "sh ignores TERM before the stop");
-    let answers = processes::stop(&dir, pgid, true, "deaf");
-    assert_eq!(answers, []);
-    let mut status = None;
-    waits::wait_until("the group that ignores TERM ends", || {
-        status = deaf.0.try_wait().unwrap();
-        status.is_some()
-    });
-    assert_eq!(status.and_then(|s| s.signal()), Some(9), "the kill signal");
-    let log = fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
-    assert!(
-        log.contains(&format!("sent SIGKILL to the group {pgid} (deaf)")),
         "{log}"
     );
     fs::remove_dir_all(dir).unwrap();
@@ -1133,52 +1087,6 @@ fn the_recap_diff_keeps_the_name_of_its_base() {
     assert!(
         matches!(&answer, Msg::Docs(docs::News::Library(library_io::News::WorktreeDiff { name, .. })) if name == "topic"),
         "{answer:?}"
-    );
-    let _ = fs::remove_dir_all(dir.parent().unwrap());
-}
-
-// WORK-15, WORK-17: the delta reads git HEAD with the rules of a base: the answer tells a text, a
-// new file, and a file that was not read, as in a worktree that is gone.
-#[test]
-fn the_head_of_the_delta_is_read_as_a_base() {
-    let dir = folder("delta-head");
-    let git = |args: &[&str]| {
-        assert!(
-            process::Command::new("git")
-                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
-                .args(args)
-                .current_dir(&dir)
-                .output()
-                .unwrap()
-                .status
-                .success(),
-            "{args:?}"
-        )
-    };
-    git(&["init", "-q", "-b", "main"]);
-    fs::write(dir.join("a.md"), "# a\n").unwrap();
-    git(&["add", "-A"]);
-    git(&["commit", "-q", "-m", "a"]);
-    let read = |rel: &str| {
-        let ticket = app::Latest::<()>::default().start().0;
-        let ask = work_io::Cmd::Read {
-            rel: rel.into(),
-            ticket,
-            root: dir.clone(),
-            rev: None,
-        };
-        match super::view::work(&context(&dir), ask) {
-            work_io::News::Read { read, .. } => *read,
-            other => panic!("not the text of a base: {other:?}"),
-        }
-    };
-    assert!(read("a.md").text.as_deref() == Some("# a\n"));
-    let new = read("new.md");
-    assert!(new.text.is_none() && new.said.unread.is_none());
-    let gone = read(".worktrees/9/a.md");
-    assert!(
-        gone.text.is_none() && gone.said.unread.is_some(),
-        "a worktree that is gone"
     );
     let _ = fs::remove_dir_all(dir.parent().unwrap());
 }

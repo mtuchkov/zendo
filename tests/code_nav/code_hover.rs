@@ -3,7 +3,7 @@
 //! code; a move off the name, a key or the wheel over the code hides it.
 use crate::common;
 use crate::common::docs_mode;
-use common::lsp::{MAIN, Mock, click_on, mock, read_cursor, ready, rust};
+use common::lsp::{MAIN, Mock, click_on, mock, read_cursor, ready};
 use common::{draw, key, until, until_mut};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
@@ -13,8 +13,9 @@ use zendo::core::app::code_nav::hover;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Mode, Msg, wake};
 use zendo::core::codenav;
-use zendo::core::codenav::{LspCmd, News, Run, State};
+use zendo::core::codenav::{LspCmd, News, Run};
 use zendo::core::shared::lsp::client::{self, Answer, Event};
+use zendo::core::shared::lsp::shows::Shows;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use zendo::runtime::Driver as App;
 use zendo::text::select::Region;
@@ -278,11 +279,11 @@ async fn a_pause_while_the_server_reads_the_code_shows_nothing() {
     a.focus_on(Focus::Note);
     until(&mut a, "the server reads at 42 %", |a| {
         matches!(
-            rust(a, &query::cfg(a).root),
-            State::Reading {
+            app::lsp::shows(a),
+            Some(Shows::Reading {
                 percent: Some(42),
                 ..
-            }
+            })
         )
     })
     .await;

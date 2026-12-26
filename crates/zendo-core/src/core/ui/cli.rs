@@ -99,8 +99,8 @@ pub(in crate::core) fn draw_pane_terminal(
     use crate::keys::Pane;
     let dim = Style::new().fg(t.dim);
     let keys = [
-        app.keys.hint(Pane::Chat, "handoff", " full screen"),
-        app.keys.hint(Pane::Session, "leave", " back"),
+        query::key_hint(app, Pane::Chat, "handoff", " full screen"),
+        query::key_hint(app, Pane::Session, "leave", " back"),
     ];
     let line = vec![
         Span::styled(name(app, n), dim.add_modifier(Modifier::BOLD)),
@@ -126,22 +126,19 @@ pub(in crate::core) fn draw_pane_terminal(
 /// `4` (CLAUDE-35, SESSIONS-23); with another key than F5, the first terminal is `[>]` too (TERM-48).
 pub(in crate::core) fn name(app: &App, n: usize) -> String {
     use crate::keys::Pane;
-    let f_keys = (0..SESSIONS).all(|k| {
-        app.keys
-            .has_default_key(Pane::Global, &format!("session_{k}"))
-    });
+    let f_keys =
+        (0..SESSIONS).all(|k| query::default_key(app, Pane::Global, &format!("session_{k}")));
     // The terminal of a fork is named by the id of the fork (FORK-20).
     if n >= SESSIONS + TERMINALS {
         return format!("fork {}", ids::show(query::agent(app).zendo_id(n)));
     }
     match n.checked_sub(SESSIONS) {
-        None if f_keys => app
-            .keys
-            .first(Pane::Global, &format!("session_{n}"))
-            .to_uppercase(),
+        None if f_keys => {
+            query::key_text(app, Pane::Global, &format!("session_{n}")).to_uppercase()
+        }
         None => n.to_string(),
-        Some(0) if app.keys.has_default_key(Pane::Global, "terminal") => {
-            app.keys.first(Pane::Global, "terminal").to_uppercase()
+        Some(0) if query::default_key(app, Pane::Global, "terminal") => {
+            query::key_text(app, Pane::Global, "terminal").to_uppercase()
         }
         Some(_) => "[>]".into(),
     }
@@ -253,7 +250,7 @@ fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, app::At),
 
 /// The key of a session action and what it does, for a bottom line; none without a key (PANES-29).
 fn key_spans(app: &App, t: &Theme, action: &str, text: &str) -> Vec<Span<'static>> {
-    let Some(k) = app.keys.key(keys::Pane::Session, action) else {
+    let Some(k) = query::key(app, keys::Pane::Session, action) else {
         return Vec::new();
     };
     vec![
