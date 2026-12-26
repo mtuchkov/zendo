@@ -7,6 +7,8 @@ use std::fs;
 
 #[path = "clippy_files/code_only.rs"]
 mod code_only;
+#[path = "clippy_files/doc_macros.rs"]
+mod doc_macros;
 #[path = "clippy_files/doc_tests.rs"]
 mod doc_tests;
 
