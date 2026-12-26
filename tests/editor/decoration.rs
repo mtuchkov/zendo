@@ -10,9 +10,10 @@ use ratatui::style::Modifier;
 use std::path::PathBuf;
 use std::{fs, iter};
 use zendo::core::app::query;
-use zendo::core::app::{Cmd, Focus, Msg, fit, info};
+use zendo::core::app::{Cmd, Focus, Msg, info};
 use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::read_place;
+use zendo::core::ui;
 use zendo::core::{agent as core_agent, app as core_app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::Driver as App;
@@ -74,7 +75,7 @@ fn opened(name: &str, path: &str, body: &str) -> (PathBuf, App) {
 /// The cells of a draw of the view alone, with the cache of the view `decor`.
 fn cells(a: &App, decor: &Decor) -> Buffer {
     let mut term = Terminal::new(TestBackend::new(100, 50)).unwrap();
-    term.draw(|f| drop(fit::draw(a, f, clock::now(), decor)))
+    term.draw(|f| drop(ui::draw_screen(f, a, clock::now(), decor)))
         .unwrap();
     term.backend().buffer().clone()
 }

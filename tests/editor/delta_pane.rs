@@ -10,7 +10,7 @@ use ratatui::{Terminal, buffer};
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
-use zendo::core::app::{Cmd, Focus, Msg, fit};
+use zendo::core::app::{Cmd, Focus, Msg};
 use zendo::core::docs::Cmd::Work as WorkAsk;
 use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::core::shared::read_place;
@@ -93,8 +93,15 @@ fn opened(name: &str, before: &str, now: &str) -> (PathBuf, App) {
 /// The cells of a draw of the view alone, with the cache of the view as the runtime has it.
 fn cells(a: &App) -> Buffer {
     let mut term = Terminal::new(TestBackend::new(W, H)).unwrap();
-    term.draw(|f| drop(fit::draw(a, f, clock::now(), &a.decor().lock().unwrap())))
-        .unwrap();
+    term.draw(|f| {
+        drop(ui::draw_screen(
+            f,
+            a,
+            clock::now(),
+            &a.decor().lock().unwrap(),
+        ))
+    })
+    .unwrap();
     term.backend().buffer().clone()
 }
 

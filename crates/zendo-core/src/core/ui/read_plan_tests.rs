@@ -126,7 +126,7 @@ pub(in crate::core) fn fit_now(app: &mut App) {
 pub(in crate::core) fn screen(app: &mut App, (width, height): (u16, u16)) -> Vec<String> {
     drop(step::update(app, Msg::Frame, times::now()));
     let mut term = test_terminal(width, height);
-    term.draw(|f| drop(fit::draw(app, f, times::now(), Decor::none())))
+    term.draw(|f| drop(ui::draw_screen(f, app, times::now(), Decor::none())))
         .expect("a draw");
     let buf = term.backend().buffer();
     (0..height)

@@ -14,10 +14,11 @@
 view_takes_mut_app = 0
 
 # Lines of the root, src/core/app, that name the frame of the view, its places or the
-# cache of a draw (MOUSE-2). Stage 4 took the frame out of the model; the three that are left are
-# the wrapper of the view, `fit::draw`, which gives the places of the frame to the runtime. Left by
-# design: the core draws the frame and names its places; the runtime only writes it.
-frame_reads = 3
+# cache of a draw (MOUSE-2). Stage 4 took the frame out of the model; the three that were left were
+# the wrapper of the view, `fit::draw`, which gives the places of the frame to the runtime. R1
+# (11.3) moved the wrapper into the view, `ui::draw_screen`: the root names no frame (3 → 0), and
+# the key is strict at 0: it has no item in [numbers].
+frame_reads = 0
 
 # Lines with a key code other than `esc` (KEYMAP-5). Stage 5.
 key_literals = 0
@@ -93,4 +94,3 @@ model_cells = 0
 # Each number above 0, with its reason and its end (issue #229,
 # crates/zendo-checks/tests/governance/exceptions.rs).
 [numbers]
-frame_reads = { reason = "the wrapper of the view, `fit::draw`, gives the places of the frame to the runtime", issue = 160 }

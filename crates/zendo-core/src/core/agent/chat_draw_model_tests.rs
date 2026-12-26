@@ -11,7 +11,7 @@ use crate::core::agent::conversation::transcript::laid::{around, settles};
 use crate::core::agent::support;
 use crate::core::app::new::tests::{agent_in, state_in};
 use crate::core::app::query;
-use crate::core::app::{At, Outgoing, ToolUse, events, fit, info, mouse, selection, step};
+use crate::core::app::{At, Outgoing, ToolUse, events, info, mouse, selection, step};
 use crate::core::shared::agent as crate_agent;
 use crate::core::shared::agent::{ToolInfo, ToolState};
 use crate::core::shared::ink::Rows;
@@ -509,7 +509,7 @@ fn the_chips_of_a_question_are_where_the_screen_shows_them() {
     );
     let mut term = test_terminal(160, 48);
     let mut hits = Vec::new();
-    term.draw(|f| hits = fit::draw(&app, f, at, Decor::none()))
+    term.draw(|f| hits = ui::draw_screen(f, &app, at, Decor::none()))
         .expect("a draw");
     let mut chips: Vec<Rect> = hits
         .iter()

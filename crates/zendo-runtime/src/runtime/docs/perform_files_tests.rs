@@ -2,9 +2,10 @@
 //! over a note in write mode.
 use crate::core::app;
 use crate::core::app::query;
-use crate::core::app::{Focus, fit, info, testing};
+use crate::core::app::{Focus, info, testing};
 use crate::core::shared::disk::Source;
 use crate::core::shared::tree;
+use crate::core::ui;
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::keys::{MouseButton, MouseEventKind};
 use crate::runtime::Driver;
@@ -22,8 +23,15 @@ use zendo_test_support::test_folder;
 /// The screen of `a`, 100 by 30, as one string.
 fn screen(a: &Driver) -> String {
     let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
-    term.draw(|f| drop(fit::draw(a, f, clock::now(), &a.decor().lock().unwrap())))
-        .unwrap();
+    term.draw(|f| {
+        drop(ui::draw_screen(
+            f,
+            a,
+            clock::now(),
+            &a.decor().lock().unwrap(),
+        ))
+    })
+    .unwrap();
     term.backend()
         .buffer()
         .content()

@@ -9,12 +9,13 @@ use super::tests::{
 };
 use super::{Begin, Executor, Input, Msg, Start, mpsc, run_on};
 use crate::core::app::query;
-use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, fit, info};
+use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, info};
 use crate::core::docs::PlainMsg;
 use crate::core::shared::agent;
 use crate::core::shared::disk::{Look, Seen};
 use crate::core::shared::library_io;
 use crate::core::shared::state::State;
+use crate::core::ui;
 use crate::core::{agent as core_agent, docs};
 use crate::runtime::Engine;
 use crate::runtime::executor_hooks::{self, HeldLooks};
@@ -130,7 +131,7 @@ pub(in crate::runtime) fn state_of(app: &dyn Any) -> Vec<String> {
     );
     let mut terminal = ratatui::Terminal::new(TestBackend::new(width, height)).expect("a terminal");
     terminal
-        .draw(|f| drop(fit::draw(app, f, query::now(app), Decor::none())))
+        .draw(|f| drop(ui::draw_screen(f, app, query::now(app), Decor::none())))
         .expect("a draw");
     let mut state: Vec<String> = terminal
         .backend()

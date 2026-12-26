@@ -10,8 +10,9 @@ use super::platform::program::{Cursor, Program, Told};
 use super::screen::pointer::{self, Mouse};
 use super::{Executor, Router};
 use crate::core::app::wake;
-use crate::core::app::{App, At, Cmd, Msg, Sub, Target, fit, leaving_group, query, step, sub};
+use crate::core::app::{App, At, Cmd, Msg, Sub, Target, leaving_group, query, step, sub};
 use crate::core::screen::pointer as core_pointer;
+use crate::core::ui;
 use crate::core::ui::caret as ui_caret;
 use crate::text::decor::Decor;
 use ratatui::buffer::Buffer;
@@ -136,7 +137,7 @@ impl Program for Engine {
     }
 
     fn view(&self, frame: &mut ratatui::Frame, at: At, decor: &Decor) -> Vec<(Rect, Target)> {
-        fit::draw(&self.app, frame, at, decor)
+        ui::draw_screen(frame, &self.app, at, decor)
     }
 
     fn show(&mut self, hits: Self::Hits) {

@@ -1,9 +1,9 @@
 //! The screen of a core that the driver runs: the view draws what `update` and its commands made.
 use super::Driver;
 use crate::core::app;
-use crate::core::app::fit;
 use crate::core::docs::{PlainMsg, WorkPlain};
 use crate::core::shared::state::{Recap, State};
+use crate::core::ui;
 use crate::runtime::platform::clock;
 use crate::text::markdown;
 use ratatui::backend::TestBackend;
@@ -88,8 +88,15 @@ fn the_view_calls_no_renderer() {
 fn drawn(a: &Driver, what: &str) -> String {
     let before = markdown::renders();
     let mut term = ratatui::Terminal::new(TestBackend::new(100, 40)).unwrap();
-    term.draw(|f| drop(fit::draw(a, f, clock::now(), &a.decor().lock().unwrap())))
-        .unwrap();
+    term.draw(|f| {
+        drop(ui::draw_screen(
+            f,
+            a,
+            clock::now(),
+            &a.decor().lock().unwrap(),
+        ))
+    })
+    .unwrap();
     assert_eq!(
         markdown::renders(),
         before,
