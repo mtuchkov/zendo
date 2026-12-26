@@ -161,6 +161,7 @@ mod storage_feed;
 mod tabs_queries;
 mod views;
 mod wish;
+mod wish_fit;
 mod work_queries;
 mod wrap;
 mod writes_queries;
@@ -168,6 +169,7 @@ pub use editing::{EditorPlain, WorkPlain};
 pub use navigation::{FindPlain, LibraryPlain, TreePlain};
 pub use plain::PlainMsg;
 pub use wish::Wish;
+pub use wish_fit::Fit;
 
 #[cfg(test)]
 #[path = "fake_disk_tests.rs"]

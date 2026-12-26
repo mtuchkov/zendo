@@ -41,7 +41,9 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     work::lay_recaps(app, cmds);
     // The screen is corrected with the note pane as its editor, also behind a float (FLOAT-8).
     fit_screen(app, cmds, Pass::Screen);
-    if app.docs.float_open() {
+    // The float is a second editor that the fit corrects: the copy of the routing facts names it
+    // (D-R1-2).
+    if app.shown.docs.float_open {
         // The float stands over the note pane of the screen behind it (FLOAT-8).
         let rect = ui::float_rect(app, &ui::layout(app, Pass::Screen));
         shown::docs(app, docs::Msg::editor_float_rect(rect));

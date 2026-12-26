@@ -2,6 +2,7 @@
 //! rule 2): the root names the act, and the group chooses what its editors, its library and its
 //! writes do, by write mode, the float, the document of the editor in front and the large document
 //! that shows. Each act tells what the messages of the children that it gives tell.
+use super::wish_fit::Fit;
 use super::{Docs, Msg, Out};
 use crate::core::app::Mode;
 use crate::core::shared::large_doc::Step;
@@ -63,6 +64,9 @@ pub enum Wish {
     /// The place of the open that waits goes to the read view: the group tells it, but none while
     /// the float has the view (FLOAT-3, DOC-12).
     TakePlace,
+    /// A fit of the rows of the note pane or of the float, from the plan of the screen (DOC-10,
+    /// DOC-25).
+    Fit(Fit),
 }
 
 impl Docs {
@@ -111,6 +115,7 @@ impl Docs {
             Wish::TreeMovedHere { old, target } => self.tree_moved_here(&old, &target, at),
             Wish::TakePlace if self.float_open() => Vec::new(),
             Wish::TakePlace => self.route(Msg::library_take_place(), at),
+            Wish::Fit(fit) => self.fit(fit, at),
             Wish::LargeRefused(act) => {
                 let why = self.library_view().refused.unwrap_or_default().to_string();
                 let act = act.replace('_', " ");

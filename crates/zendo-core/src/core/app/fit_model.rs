@@ -4,9 +4,8 @@ use super::{
     App, Commands, FITS, Pass, Rect, keep_read_places, margin, read_places, written_column,
 };
 use crate::core::app::{files_apply, fit, info};
-use crate::core::shared::editor_io::{Body as DocumentBody, Change as DocumentChange};
 use crate::core::{docs, ui};
-use crate::text::{markdown, windows};
+use crate::text::windows;
 use std::ops::Range;
 
 /// The rows of the read view in the note pane, which the model keeps: they follow the text of the
@@ -93,9 +92,8 @@ pub(super) fn read_rows_current(
 }
 
 /// The text that read mode shows under the key `key` with the head rows `head`, for the column
-/// `read`, with the rows `rows` current.
-/// A render of a window under the same key copies no line: the model has the text (D22-3); nor
-/// does a new head or width of the text of before, as the recap shown or a resize (BUDGET-1).
+/// `read`, with the rows `rows` current: the docs group chooses the text and whether it copies a
+/// line (D22-3, BUDGET-1).
 fn send_read(
     app: &mut App,
     cmds: &mut Commands,
@@ -106,33 +104,15 @@ fn send_read(
     let Some(note) = info::note_facts(app) else {
         return;
     };
-    let stamp = ui::read_body(app, &note);
-    let same = app.docs.read_same_text(key, stamp, note.path);
-    // A text that the note pane holds is read from its editor (DOC-1).
-    let held = ui::held_lines(app, &note).is_some();
-    let lines = |app| {
-        ui::doc_lines(app, &note)
-            .iter()
-            .map(|line| (line.clone(), markdown::Mark::None))
-            .collect()
-    };
-    let src = if same || held { Vec::new() } else { lines(app) };
-    let body = Some(DocumentBody {
-        stamp,
-        held,
-        plain: plain(app, note.body.len()),
-    });
-    let change = DocumentChange {
+    let fit = docs::Fit::Read {
         key,
-        path: note.path.to_path_buf(),
-        src,
-        body,
-        width: usize::from(read.width),
         head,
-        limit: Some(rows),
-        live: None,
+        width: usize::from(read.width),
+        rows,
+        stamp: ui::read_body(app, &note),
+        plain_past: plain_past(app),
     };
-    files_apply::docs_msg(app, cmds, docs::Msg::editor_document(Box::new(change)));
+    fit_msg(app, cmds, fit);
 }
 
 /// Write mode of the note pane and of the float: the model keeps the rows of the text of the
@@ -145,16 +125,16 @@ pub(super) fn fit_written(app: &mut App, cmds: &mut Commands, pass: Pass) {
         return;
     }
     let col = written_column(app, pass);
-    let key = ui::write_key(app, pass, usize::from(col.width));
-    let at = ui::live_at(app, pass);
-    match app.docs.written_live_in(pass, key) {
-        Some(live) if live == Some(at) => {}
-        Some(_) => editor_msg(app, cmds, pass, docs::Msg::editor_live(at)),
-        None => {
-            let rows = window_of(app, pass, usize::from(col.height));
-            send(app, cmds, pass, (key, col), rows);
-        }
-    }
+    let fit = docs::Fit::Written {
+        pass,
+        key: ui::write_key(app, pass, usize::from(col.width)),
+        width: usize::from(col.width),
+        height: usize::from(col.height),
+        margin: margin(usize::from(col.height)),
+        live: ui::live_at(app, pass),
+        plain_past: plain_past(app),
+    };
+    fit_msg(app, cmds, fit);
 }
 
 /// The view of write mode follows the cursor to rows whose blocks are not current: when the screen
@@ -216,8 +196,7 @@ pub(super) fn written_rows_current(
 }
 
 /// The text of the editor under the key `key` for the column `col`, with the rows `rows` current:
-/// the model renders from the first block that changed, which the editor names, or with the same
-/// key, makes the blocks of the rows current; no line is copied into the message (DOC-7).
+/// the docs group renders it with the cursor line of the pass (DOC-7).
 fn send(
     app: &mut App,
     cmds: &mut Commands,
@@ -225,65 +204,37 @@ fn send(
     (key, col): (u64, Rect),
     rows: Range<usize>,
 ) {
-    let path = app.docs.path_in(pass).cloned().unwrap_or_default();
-    let live = Some(ui::live_at(app, pass));
-    // Write mode names no stamp; the size of the note says whether it shows as plain rows.
-    let len = info::note_facts(app)
-        .filter(|note| note.path == path)
-        .map_or(0, |note| note.body.len());
-    let body = Some(DocumentBody {
-        plain: plain(app, len),
-        ..Default::default()
-    });
-    let change = DocumentChange {
+    let fit = docs::Fit::WrittenRows {
+        pass,
         key,
-        path,
-        src: Vec::new(),
-        body,
         width: usize::from(col.width),
-        head: vec![],
-        limit: Some(rows),
-        live,
+        rows,
+        live: ui::live_at(app, pass),
+        plain_past: plain_past(app),
     };
-    editor_msg(app, cmds, pass, docs::Msg::editor_written(Box::new(change)));
+    fit_msg(app, cmds, fit);
 }
 
-/// The message `msg` for the editor of the pass: of the note pane behind a float (FLOAT-8), else
-/// the one in front, the float while one is open.
-fn editor_msg(app: &mut App, cmds: &mut Commands, pass: Pass, msg: docs::Msg) {
-    files_apply::docs_msg(app, cmds, msg.in_pass(pass));
+/// A fit of the rows that the docs group decides (DOC-10, DOC-25).
+fn fit_msg(app: &mut App, cmds: &mut Commands, fit: docs::Fit) {
+    files_apply::docs_msg(app, cmds, docs::Msg::Wish(docs::Wish::Fit(fit)));
 }
 
 /// The rows of the view that must be current for a screen of `height` rows: the screen, the margin
 /// after it, and a screen above it, which holds the head (DOC-10, DOC-25).
 fn window_of(app: &App, pass: Pass, height: usize) -> Range<usize> {
-    let scroll = app.docs.read_scroll_in(pass);
-    scroll.saturating_sub(height)..scroll + height + margin(height)
+    app.docs.window_in(pass, height, margin(height))
 }
 
-/// The note pane holds the open document, when it holds another one: a load that changes the open
-/// document reaches the held text as a change of the library (`Docs::loaded`).
+/// The note pane holds the open document, when it holds another one: the docs group decides it
+/// (DOC-1); a load that changes the open document reaches the held text as a change of the library
+/// (`Docs::loaded`).
 pub(in crate::core) fn hold_document(app: &mut App, cmds: &mut Commands) {
-    // The document of the library, not the version that the user peeks at (FILES-45).
-    let Some(path) = app.docs.library_view().current.cloned() else {
-        return;
-    };
-    if app
-        .docs
-        .held_version()
-        .is_some_and(|(held, _)| held == path)
-    {
-        return;
-    }
-    let Some(text) = app.docs.text_of(&path) else {
-        return;
-    };
-    let text = text.trim_end_matches('\n').to_string();
-    files_apply::docs_msg(app, cmds, docs::Msg::editor_hold(path, text));
+    fit_msg(app, cmds, docs::Fit::Hold);
 }
 
-/// Whether a note of `len` bytes shows as plain rows: past the budget of the windows of a document,
+/// The size of a note past which it shows as plain rows: the budget of the windows of a document,
 /// where it stays whole while it is open (A6W-121).
-fn plain(app: &App, len: usize) -> bool {
-    len as u64 > app.machine.plain_past.unwrap_or(windows::BUDGET)
+fn plain_past(app: &App) -> u64 {
+    app.machine.plain_past.unwrap_or(windows::BUDGET)
 }

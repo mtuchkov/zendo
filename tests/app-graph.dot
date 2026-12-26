@@ -1812,6 +1812,11 @@ digraph app {
     label="core::docs::wish";
     "core::docs::wish::Wish" [label="Wish"];
   }
+  subgraph "cluster_core::docs::wish_fit" {
+    label="core::docs::wish_fit";
+    "core::docs::wish_fit::Fit" [label="Fit"];
+    "core::docs::wish_fit::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::machine::codex_trust" {
     label="core::machine::codex_trust";
     "core::machine::codex_trust::Start" [label="Start"];
@@ -7773,6 +7778,7 @@ digraph app {
   "core::app::fit::fn" -> "core::app::overlays::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::app::read::large::fn" [label="uses"];
   "core::app::fit::fn" -> "core::app::rekey::fn" [label="uses"];
+  "core::app::fit::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::fit::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::fit::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::fit::fn" -> "core::app::tree::fn" [label="uses"];
@@ -7784,6 +7790,7 @@ digraph app {
   "core::app::fit::fn" -> "core::screen::side::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::fit::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
+  "core::app::fit::fn" -> "core::shared::shown::DocsShown" [label="reads"];
   "core::app::fit::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::fit::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::fit::fn" -> "core::shared::At" [label="uses"];
@@ -7829,13 +7836,12 @@ digraph app {
   "core::app::fit::model::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::fit::model::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::fit::model::fn" -> "core::docs::navigation::library::view::View" [label="reads"];
-  "core::app::fit::model::fn" -> "core::shared::editor_io::Body" [label="uses"];
-  "core::app::fit::model::fn" -> "core::shared::editor_io::Change" [label="uses"];
+  "core::app::fit::model::fn" -> "core::docs::wish::Wish" [label="uses"];
+  "core::app::fit::model::fn" -> "core::docs::wish_fit::Fit" [label="uses"];
   "core::app::fit::model::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::fit::model::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::fit::model::fn" -> "core::ui::write::fn" [label="uses"];
   "core::app::fit::model::fn" -> "core::ui::write::WritePlan" [label="reads"];
-  "core::app::fit::model::fn" -> "text::markdown::Mark" [label="uses"];
   "core::app::fit::model::fn" -> "text::windows::fn" [label="uses"];
   "core::app::fit::place::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::fit::place::fn" -> "core::app::files_apply::fn" [label="uses"];
@@ -10507,6 +10513,8 @@ digraph app {
   "core::docs::Docs" -> "core::docs::storage::Storage" [label="reads"];
   "core::docs::Docs" -> "core::docs::storage_feed::fn" [label="uses"];
   "core::docs::Docs" -> "core::docs::wish::Wish" [label="uses"];
+  "core::docs::Docs" -> "core::docs::wish_fit::Fit" [label="uses"];
+  "core::docs::Docs" -> "core::docs::wish_fit::fn" [label="uses"];
   "core::docs::Docs" -> "core::shared::backup::QuestionView" [label="uses"];
   "core::docs::Docs" -> "core::shared::base_window::BaseView" [label="uses"];
   "core::docs::Docs" -> "core::shared::delta_base::DeltaView" [label="uses"];
@@ -10514,6 +10522,8 @@ digraph app {
   "core::docs::Docs" -> "core::shared::doc_facts::CodeRun" [label="uses"];
   "core::docs::Docs" -> "core::shared::edit_mode::Mode" [label="uses"];
   "core::docs::Docs" -> "core::shared::edit_mode::Say" [label="uses"];
+  "core::docs::Docs" -> "core::shared::editor_io::Body" [label="uses"];
+  "core::docs::Docs" -> "core::shared::editor_io::Change" [label="uses"];
   "core::docs::Docs" -> "core::shared::editor_io::CodeAsks" [label="uses"];
   "core::docs::Docs" -> "core::shared::editor_io::Out" [label="uses"];
   "core::docs::Docs" -> "core::shared::file_op::FileOp" [label="uses"];
@@ -11279,7 +11289,10 @@ digraph app {
   "core::docs::storage_feed::fn" -> "core::docs::storage::msg::Out" [label="uses"];
   "core::docs::storage_feed::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::docs::storage_feed::fn" -> "core::shared::library_io::Out" [label="uses"];
+  "core::docs::wish::Wish" -> "core::docs::wish_fit::Fit" [label="has"];
   "core::docs::wish::Wish" -> "core::shared::AfterWrite" [label="has"];
+  "core::docs::wish_fit::Fit" -> "core::shared::read_place::Pass" [label="has"];
+  "core::docs::wish_fit::fn" -> "text::markdown::Mark" [label="uses"];
   "core::machine::codex_trust::Cmd" -> "core::machine::codex_trust::Question" [label="has"];
   "core::machine::codex_trust::Msg" -> "core::machine::codex_trust::Told" [label="has"];
   "core::machine::codex_trust::Msg" -> "core::machine::codex_trust::Answer" [label="has"];
