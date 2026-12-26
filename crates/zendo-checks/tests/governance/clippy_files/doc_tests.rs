@@ -3,10 +3,13 @@
 //! clippy does not lint. `doctest = false` keeps them out of `cargo test`, not out of
 //! `cargo test --doc`. So the doc of either crate holds no form that can hold a doc test, by a rule
 //! stricter than rustdoc's: no doc attribute, no block doc comment, no fence that is not `text`,
-//! and no line of a doc comment indented four columns or more past the least indented line.
+//! and no line of a doc comment indented four columns or more past the least indented line of its
+//! doc block. As rustdoc, a doc block joins the doc lines of an item across its attributes, plain
+//! comments and blank lines.
 
 use super::code_only::{self, Kind};
 use crate::core_source;
+use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
@@ -23,11 +26,12 @@ fn doc_test_forms(text: &str) -> Vec<(usize, &'static str)> {
         .filter(|span| span.kind == Kind::LineComment)
         .filter_map(|span| Some((line_of(span.start), line_doc(&text[span.start..span.end])?)))
         .collect();
-    let mut found: Vec<(usize, &'static str)> = doc_attributes(&code_only::code_only(text))
+    let code = code_only::code_only(text);
+    let mut found: Vec<(usize, &'static str)> = doc_attributes(&code)
         .into_iter()
         .map(|line| (line, "a doc attribute"))
         .chain(block_docs)
-        .chain(doc_blocks(&docs).flat_map(|block| in_block(&block)))
+        .chain(doc_blocks(&docs, &code_lines(&code)).flat_map(|block| in_block(&block)))
         .collect();
     found.sort();
     found
@@ -52,15 +56,42 @@ fn line_doc(comment: &str) -> Option<&str> {
 /// The lines, from 1, where an attribute of the code `code` (no comment, no literal) names `doc`:
 /// `#[doc …]`, `#![doc …]`, `#[cfg_attr(…, doc …)]`, also over lines.
 fn doc_attributes(code: &str) -> Vec<usize> {
-    let attributes = code
-        .match_indices("#[")
-        .chain(code.match_indices("#!["))
-        .map(|(at, _)| (at, attribute(&code[at..])));
+    let attributes = attributes(code).map(|at| (at, attribute(&code[at..])));
     let mut lines: Vec<usize> = attributes
         .filter(|(_, attribute)| names_doc(attribute))
         .map(|(at, _)| code[..at].matches('\n').count() + 1)
         .collect();
     lines.sort();
+    lines
+}
+
+/// The places of the attributes of the code `code`, `#[…]` and `#![…]`, in their order.
+fn attributes(code: &str) -> impl Iterator<Item = usize> {
+    let rest = |at: usize| &code[at + 1..];
+    code.match_indices('#')
+        .map(|(at, _)| at)
+        .filter(move |&at| rest(at).starts_with('[') || rest(at).starts_with("!["))
+}
+
+/// The lines, from 1, of the code `code` (no comment, no literal) that hold code other than an
+/// attribute: rustdoc joins the doc lines of an item across the others, its attributes, its plain
+/// comments and blank lines.
+fn code_lines(code: &str) -> HashSet<usize> {
+    let mut spans = attributes(code)
+        .map(|at| (at, at + attribute(&code[at..]).len()))
+        .peekable();
+    let (mut line, mut attribute_end) = (1, 0);
+    let mut lines = HashSet::new();
+    for (at, c) in code.char_indices() {
+        while let Some((_, end)) = spans.next_if(|&(start, _)| start <= at) {
+            attribute_end = attribute_end.max(end);
+        }
+        if c == '\n' {
+            line += 1;
+        } else if at >= attribute_end && !c.is_whitespace() {
+            lines.insert(line);
+        }
+    }
     lines
 }
 
@@ -84,12 +115,17 @@ fn names_doc(attribute: &str) -> bool {
         .any(|(at, _)| !attribute[..at].ends_with(word) && !attribute[at + 3..].starts_with(word))
 }
 
-/// The doc blocks of the doc lines `docs`: each run of doc lines on consecutive lines.
-fn doc_blocks<'a>(docs: &[(usize, &'a str)]) -> impl Iterator<Item = Vec<(usize, &'a str)>> {
+/// The doc blocks of the doc lines `docs`: each run of doc lines with no line of `code` between
+/// them, as rustdoc joins the doc of an item across its attributes.
+fn doc_blocks<'a>(
+    docs: &[(usize, &'a str)],
+    code: &HashSet<usize>,
+) -> impl Iterator<Item = Vec<(usize, &'a str)>> {
     let mut blocks: Vec<Vec<(usize, &str)>> = Vec::new();
+    let joined = |last: usize, line: usize| (last + 1..line).all(|gap| !code.contains(&gap));
     for &(line, text) in docs {
         match blocks.last_mut() {
-            Some(block) if block.last().is_some_and(|(last, _)| last + 1 == line) => {
+            Some(block) if block.last().is_some_and(|&(last, _)| joined(last, line)) => {
                 block.push((line, text));
             }
             _ => blocks.push(vec![(line, text)]),
@@ -268,4 +304,32 @@ pub fn i() {}
 pub fn j() {}
 ";
     assert_eq!(lines(text), [2, 6, 11, 14]);
+}
+
+// CORE-1 (form d, the plant L of the critic of round 6 of C6): rustdoc joins the doc lines of an
+// item across its attributes, also over lines, across a plain comment and across a blank line, so
+// a line indented past the doc before them is found; a line of code ends the block.
+#[test]
+fn a_doc_block_joins_across_the_attributes_of_its_item() {
+    let text = "\
+/// Text
+///
+#[allow(dead_code)]
+///     assert!(true); // L after an attribute
+pub fn l() {}
+/// Text
+#[cfg_attr(
+    test,
+    allow(dead_code)
+)]
+// a plain comment
+
+///     assert!(true); // after an attribute over lines, a comment and a blank line
+pub fn m() {}
+/// Text
+pub fn n() {}
+///     Indented, the doc of the next item alone.
+pub fn o() {}
+";
+    assert_eq!(lines(text), [4, 13]);
 }
