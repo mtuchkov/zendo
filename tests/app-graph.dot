@@ -1724,10 +1724,6 @@ digraph app {
     label="core::docs::storage::backups";
     "core::docs::storage::backups::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_core::docs::storage::choice" {
-    label="core::docs::storage::choice";
-    "core::docs::storage::choice::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_core::docs::storage::conflicts" {
     label="core::docs::storage::conflicts";
     "core::docs::storage::conflicts::Waiting" [label="Waiting"];
@@ -11010,8 +11006,6 @@ digraph app {
   "core::docs::storage::backups::fn" -> "core::docs::storage::msg::Loaded" [label="uses"];
   "core::docs::storage::backups::fn" -> "core::docs::storage::msg::Out" [label="uses"];
   "core::docs::storage::backups::fn" -> "core::docs::storage::Storage" [label="uses"];
-  "core::docs::storage::choice::fn" -> "core::docs::storage::msg::Out" [label="uses"];
-  "core::docs::storage::choice::fn" -> "core::docs::storage::Storage" [label="uses"];
   "core::docs::storage::conflicts::explain::fn" -> "core::docs::storage::conflicts::explain::Explain" [label="uses"];
   "core::docs::storage::conflicts::text::fn" -> "core::docs::storage::conflicts::text::Lost" [label="uses"];
   "core::docs::storage::conflicts::text::fn" -> "core::docs::storage::conflicts::Waiting" [label="reads"];
@@ -11147,7 +11141,6 @@ digraph app {
   "core::docs::storage::writes::Writes" -> "text::shared::Shared" [label="has"];
   "core::docs::storage::writes::Writes" -> "text::shared::Shared" [label="uses"];
   "core::docs::storage::Storage" -> "core::docs::storage::backups::fn" [label="uses"];
-  "core::docs::storage::Storage" -> "core::docs::storage::choice::fn" [label="uses"];
   "core::docs::storage::Storage" -> "core::docs::storage::conflicts::Conflicts" [label="has"];
   "core::docs::storage::Storage" -> "core::docs::storage::conflicts::Conflicts" [label="reads"];
   "core::docs::storage::Storage" -> "core::docs::storage::conflicts::Msg" [label="uses"];

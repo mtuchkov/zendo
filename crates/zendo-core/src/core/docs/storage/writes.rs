@@ -11,6 +11,7 @@ use crate::text::shared::Shared;
 use std::mem;
 
 mod base;
+mod choice;
 mod ends;
 mod msg;
 mod outside;
@@ -232,6 +233,21 @@ impl Writes {
     fn in_no_file(&self, path: &Path, zendo: Option<&str>) -> bool {
         self.text_of(path)
             .is_some_and(|(_, latest)| zendo != Some(latest))
+    }
+
+    /// A backup of `path` that holds the text of zendo `zendo` holds the writes of the file; a
+    /// text that waits and that it does not hold is not saved (WRITE-3, S74-20).
+    fn held(&mut self, path: PathBuf, zendo: Option<&str>) -> Option<Out> {
+        self.hold(path.clone(), None, None);
+        self.in_no_file(&path, zendo)
+            .then_some(Out::NotWritten(path))
+    }
+
+    /// A command of the backup of `path`, which holds the text of zendo `zendo`, failed: it goes
+    /// on for a held text in no file that kept a quit once (WRITE-7, S74-26).
+    fn backup_failed(&self, path: PathBuf, zendo: Option<&str>) -> Option<Out> {
+        let held = self.held.contains(&path) && self.in_no_file(&path, zendo);
+        (held && self.stopped_for(&path)).then_some(Out::BackupFailed(path))
     }
 
     /// The exit stopped once for the text of `path` that waits now (S74-20).

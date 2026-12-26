@@ -315,6 +315,24 @@ pub enum Out {
     },
 }
 
+/// What the writes tell of the choice of a version of a backup: what the editors and the library
+/// take, the words, and the rest as `writes_said`; the storage group sends the write on the
+/// chosen file (S74-3).
+pub(super) fn chosen_said(out: writes::Out) -> Option<Out> {
+    match out {
+        writes::Out::Take { path, text } => Some(Out::Take { path, text }),
+        writes::Out::HasText { path, body } => Some(Out::HasText { path, body }),
+        writes::Out::Flash(words) => Some(Out::Flash(words)),
+        writes::Out::Reload => Some(Out::Reload),
+        writes::Out::KeepBoth { path, own } => Some(Out::KeepBoth {
+            path,
+            own,
+            chosen: true,
+        }),
+        out => writes_said(out),
+    }
+}
+
 /// What the writes tell the docs group: the steps that go on, a failed write, the file of a new
 /// note, a step that waits, the paths whose write waits; the docs group takes no other out of the
 /// writes.

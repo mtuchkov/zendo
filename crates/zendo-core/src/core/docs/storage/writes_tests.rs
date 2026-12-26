@@ -825,3 +825,49 @@ fn the_writes_tell_when_the_writes_of_a_path_stop_running() {
         "the failed write ended: {outs:?}"
     );
 }
+
+// S74-3, S74-17, COMP-3, COMP-4: the writes take the choice of a version of a backup: with no text
+// that waits, the editors take the chosen file; the text that waits goes on the chosen file when it
+// was made on it, with its edits moved onto it, or meets it and waits for a new backup.
+#[test]
+fn the_writes_take_the_choice_of_a_version() {
+    let a = path().to_path_buf();
+    let chosen = |chosen: &str, zendo: Option<&str>| Msg::Chosen {
+        path: a.clone(),
+        chosen: Some(chosen.into()),
+        zendo: zendo.map(str::to_string),
+        typed: None,
+    };
+    let take = |text: &str| Out::Take {
+        path: a.clone(),
+        text: text.into(),
+    };
+    let mut writes = Writes::default();
+    assert_eq!(writes.update(chosen("theirs\n", None)), [take("theirs\n")]);
+    // Made on the text of zendo in the backup, which the user chose: it goes on that file.
+    go(&mut writes, "zendo\nmore\n", Some("old\n"));
+    let outs = writes.update(chosen("zendo\n", Some("zendo\n")));
+    assert!(
+        matches!(&outs[..], [Out::HasText { body, .. }, Out::Again { body: w, base: Some(b) }]
+            if body.as_ref() == "zendo\nmore\n" && w.as_ref() == "zendo\nmore\n" && b.as_ref() == "zendo\n"),
+        "{outs:?}"
+    );
+    // Made on the text of zendo, and the user chose the file: the edits go onto it.
+    let mut writes = Writes::default();
+    go(&mut writes, "a\nb\nmine\n", Some("old\n"));
+    let outs = writes.update(chosen("theirs\na\nb\n", Some("a\nb\n")));
+    assert!(
+        matches!(&outs[..], [Out::Take { text, .. }, Out::HasText { .. }, Out::Again { .. }, Out::Flash(_)]
+            if text == "theirs\na\nb\nmine\n"),
+        "{outs:?}"
+    );
+    // Edits that meet the chosen version wait for a new backup.
+    let mut writes = Writes::default();
+    go(&mut writes, "a\nmine\n", Some("old\n"));
+    let outs = writes.update(chosen("a\ntheirs\n", Some("a\nzendo\n")));
+    assert!(
+        matches!(&outs[..], [Out::KeepBoth { own, .. }, Out::Flash(_)] if own == "a\nmine\n"),
+        "{outs:?}"
+    );
+    assert!(writes.held_paths().any(|held| *held == a));
+}

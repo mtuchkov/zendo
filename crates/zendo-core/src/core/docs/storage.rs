@@ -13,7 +13,6 @@ pub(in crate::core::docs) mod logs;
 pub(in crate::core::docs) mod writes;
 
 mod backups;
-mod choice;
 mod facts;
 mod follows;
 mod loads;
@@ -95,7 +94,7 @@ impl Storage {
                 chosen,
                 zendo,
                 typed,
-            } => choice::chosen(self, path, chosen, zendo, typed),
+            } => self.chosen(path, chosen, zendo, typed),
             Msg::Retry => saves::retry(self),
             Msg::Quit => saves::quit(self),
             Msg::Moved { old, new, follow } => follows::moved(self, old, new, follow),
@@ -169,6 +168,34 @@ impl Storage {
                 .filter_map(msg::writes_said)
                 .collect(),
         }
+    }
+
+    /// The file `path` holds the version that the user chose, `chosen`: the writes take the choice
+    /// with `zendo` and `typed`, and the write on the chosen file goes as each write (S74-3,
+    /// S76-25).
+    fn chosen(
+        &mut self,
+        path: PathBuf,
+        chosen: Option<String>,
+        zendo: Option<String>,
+        typed: Option<(String, String)>,
+    ) -> Vec<Out> {
+        let msg = writes::Msg::Chosen {
+            path: path.clone(),
+            chosen,
+            zendo,
+            typed,
+        };
+        let mut said = Vec::new();
+        for out in self.writes_update(msg) {
+            said.extend(match out {
+                writes::Out::Again { body, base } => {
+                    Some(self.write(path.clone(), body, (base, false, false)))
+                }
+                out => msg::chosen_said(out),
+            });
+        }
+        said
     }
 
     /// The file `old` is `new` now: its writes follow it. They tell nothing for a move.
