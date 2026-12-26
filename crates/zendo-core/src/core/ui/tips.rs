@@ -29,7 +29,11 @@ fn tips_lines(app: &App, t: &Theme, width: u16) -> (Vec<Line<'static>>, String) 
         .collect();
     let option = format!(
         "{} Do not show tips at start",
-        if query::tips(app).off() { "[x]" } else { "[ ]" }
+        if query::tips(app).view().off {
+            "[x]"
+        } else {
+            "[ ]"
+        }
     );
     lines.extend([
         Line::raw(""),

@@ -33,6 +33,7 @@ pub mod base_window;
 pub use base_hash::BaseHash;
 pub mod agent;
 pub mod agent_env;
+pub mod attention_view;
 pub mod board;
 pub mod chip_text;
 pub mod codex_home;

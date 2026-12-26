@@ -2,6 +2,7 @@
 //! and the blink of a slot whose turn or command ended while the user did not see it, the blink
 //! of a fork through the slot of its parent, and the sound setting. Whether the user sees a slot
 //! or a fork, where the blink of a fork shows, and how the call sounds, the parent knows (COMP-7).
+use crate::core::shared::attention_view::AttentionView;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -31,6 +32,16 @@ pub struct Attention {
 impl Attention {
     pub fn sound(&self) -> bool {
         self.sound
+    }
+
+    /// What the screen draws of the attention: the sound, and since when each slot and each fork
+    /// blinks (VIEW-1, ATTN-2, ATTN-8, ATTN-13).
+    pub fn view(&self) -> AttentionView<'_> {
+        AttentionView {
+            sound: self.sound,
+            blink: &self.blink,
+            forks: &self.forks,
+        }
     }
 
     pub fn config(&self) -> &PathBuf {
@@ -98,37 +109,15 @@ impl Attention {
         }
     }
 
-    pub fn since(&self, n: usize) -> Option<Instant> {
-        self.blink.get(n).copied().flatten()
-    }
-
-    pub fn blinking(&self) -> bool {
-        self.blink.iter().any(Option::is_some) || !self.forks.is_empty()
-    }
-
     /// The forks that blink (ATTN-13).
     pub fn forks(&self) -> impl Iterator<Item = usize> + '_ {
         self.forks.iter().map(|(fork, ..)| *fork)
     }
 
-    /// Since when the fork `fork` blinks (ATTN-13).
-    pub fn fork_since(&self, fork: usize) -> Option<Instant> {
-        self.forks
-            .iter()
-            .find(|(f, ..)| *f == fork)
-            .map(|(.., t)| *t)
-    }
-
-    /// Since when the first fork of slot `parent` that blinks blinks (ATTN-13).
-    pub fn forks_since(&self, parent: usize) -> Option<Instant> {
-        let of = self.forks.iter().filter(|(_, p, _)| *p == parent);
-        of.map(|(.., t)| *t).min()
-    }
-
     /// Start the blink of the fork `fork` through the slot `parent`; a blink that runs keeps its
     /// start, and a parent past the slots gets none: a fork gets no slot of its own.
     fn start_fork(&mut self, fork: usize, parent: usize, at: Instant) -> Option<Out> {
-        let new = parent < self.blink.len() && self.fork_since(fork).is_none();
+        let new = parent < self.blink.len() && self.view().fork_since(fork).is_none();
         new.then(|| self.forks.push((fork, parent, at)))?;
         Some(Out::LookAgain)
     }

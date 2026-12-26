@@ -410,7 +410,7 @@ async fn the_end_of_a_fork_blinks_its_parent_and_then_its_tab() {
     a.agent_msg(agent::Msg::side_show(0, Some(key)));
     a.tick();
     assert!(
-        !query::sound(&a).attention().blinking(),
+        !query::sound(&a).attention().view().blinking(),
         "the user sees the fork"
     );
     assert_eq!(

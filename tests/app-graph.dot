@@ -1986,6 +1986,7 @@ digraph app {
     "core::screen::tips::Msg" [label="Msg"];
     "core::screen::tips::Cmd" [label="Cmd"];
     "core::screen::tips::Out" [label="Out"];
+    "core::screen::tips::Shown" [label="Shown"];
   }
   subgraph "cluster_core::shared" {
     label="core::shared";
@@ -2092,6 +2093,10 @@ digraph app {
     "core::shared::agent_env::AgentEnv" [label="AgentEnv"];
     "core::shared::agent_env::Sources" [label="Sources"];
     "core::shared::agent_env::RepoFile" [label="RepoFile"];
+  }
+  subgraph "cluster_core::shared::attention_view" {
+    label="core::shared::attention_view";
+    "core::shared::attention_view::AttentionView" [label="AttentionView"];
   }
   subgraph "cluster_core::shared::backup" {
     label="core::shared::backup";
@@ -11221,6 +11226,8 @@ digraph app {
   "core::media::attention::Attention" -> "core::media::attention::Msg" [label="uses"];
   "core::media::attention::Attention" -> "core::media::attention::SafeCmd" [label="uses"];
   "core::media::attention::Attention" -> "core::media::attention::Out" [label="uses"];
+  "core::media::attention::Attention" -> "core::shared::attention_view::AttentionView" [label="reads"];
+  "core::media::attention::Attention" -> "core::shared::attention_view::AttentionView" [label="uses"];
   "core::media::attention::Out" -> "core::media::attention::SafeCmd" [label="has"];
   "core::media::Sound" -> "core::media::attention::Attention" [label="has"];
   "core::media::Sound" -> "core::media::attention::Attention" [label="reads"];
@@ -11238,6 +11245,7 @@ digraph app {
   "core::media::Sound" -> "core::media::music::Msg" [label="uses"];
   "core::media::Sound" -> "core::media::music::Out" [label="uses"];
   "core::media::Sound" -> "core::media::music::Shown" [label="reads"];
+  "core::media::Sound" -> "core::shared::attention_view::AttentionView" [label="reads"];
   "core::media::Msg" -> "core::media::attention::Msg" [label="has"];
   "core::media::Msg" -> "core::media::attention::Msg" [label="uses"];
   "core::media::Msg" -> "core::media::music::Msg" [label="has"];
@@ -11452,6 +11460,7 @@ digraph app {
   "core::screen::tips::Tips" -> "core::screen::tips::Msg" [label="uses"];
   "core::screen::tips::Tips" -> "core::screen::tips::Cmd" [label="uses"];
   "core::screen::tips::Tips" -> "core::screen::tips::Out" [label="uses"];
+  "core::screen::tips::Tips" -> "core::screen::tips::Shown" [label="uses"];
   "core::screen::tips::Out" -> "core::screen::tips::Cmd" [label="has"];
   "core::shared::agent::api::Find" -> "core::shared::profile::Kind" [label="has"];
   "core::shared::agent::api::Light" -> "core::shared::agent::api::Api" [label="has"];
@@ -12633,6 +12642,7 @@ digraph app {
   "core::ui::status::fn" -> "core::screen::status::Status" [label="reads"];
   "core::ui::status::fn" -> "core::screen::status::Shown" [label="reads"];
   "core::ui::status::fn" -> "core::screen::tips::Tips" [label="reads"];
+  "core::ui::status::fn" -> "core::screen::tips::Shown" [label="reads"];
   "core::ui::status::fn" -> "core::shared::delta_base::DeltaView" [label="reads"];
   "core::ui::status::fn" -> "core::shared::doc_facts::Save" [label="reads"];
   "core::ui::status::fn" -> "core::shared::doc_facts::Save" [label="uses"];
@@ -12703,6 +12713,7 @@ digraph app {
   "core::ui::tips::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::tips::fn" -> "core::screen::tips::fn" [label="uses"];
   "core::ui::tips::fn" -> "core::screen::tips::Tips" [label="reads"];
+  "core::ui::tips::fn" -> "core::screen::tips::Shown" [label="reads"];
   "core::ui::tips::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::tips::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::tips::fn" -> "core::shared::theme::Ext" [label="reads"];

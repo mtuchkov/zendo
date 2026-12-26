@@ -178,7 +178,7 @@ impl Sound {
     pub fn view(&self) -> Shown {
         Shown {
             music: self.music.view().lit,
-            sound: self.attention.sound(),
+            sound: self.attention.view().sound,
         }
     }
 
@@ -189,12 +189,12 @@ impl Sound {
 
     /// Since when the button of slot `n` blinks for an end of its own (ATTN-2).
     pub fn since(&self, n: usize) -> Option<Instant> {
-        self.attention.since(n)
+        self.attention.view().since(n)
     }
 
     /// A slot or a fork blinks: the screen draws again for the pulse (ATTN-3, VIEW-9).
     pub fn blinking(&self) -> bool {
-        self.attention.blinking()
+        self.attention.view().blinking()
     }
 
     /// The slots that blink for an end of their own, whose blinks end once the user sees them
@@ -210,12 +210,12 @@ impl Sound {
 
     /// Since when the fork `fork` blinks (ATTN-13).
     pub fn fork_since(&self, fork: usize) -> Option<Instant> {
-        self.attention.fork_since(fork)
+        self.attention.view().fork_since(fork)
     }
 
     /// Since when the first fork of slot `parent` that blinks blinks (ATTN-13).
     pub fn forks_since(&self, parent: usize) -> Option<Instant> {
-        self.attention.forks_since(parent)
+        self.attention.view().forks_since(parent)
     }
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
