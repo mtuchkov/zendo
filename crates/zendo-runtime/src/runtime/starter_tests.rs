@@ -4,6 +4,7 @@ use crate::core::agent;
 use crate::core::app::Sub;
 use crate::core::shared::board::BoardWatch;
 use crate::runtime::platform::sources::Start;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::{fs, slice};
 use tokio::sync::mpsc;
@@ -22,6 +23,13 @@ fn watch() -> BoardWatch {
     }
 }
 
+/// The plugin folder of the syntaxes of a test: a folder of its own.
+fn syntaxes() -> PathBuf {
+    let dir = test_folder::temp("zendo-starter-syntaxes");
+    let _ = fs::remove_dir_all(&dir);
+    dir
+}
+
 // SUB-2, SUB-4: the starter starts the source of a pillar for a new subscription, keeps it while
 // the subscription stays, and stops it when the subscription is gone; the other sources do not
 // start.
@@ -32,7 +40,8 @@ fn a_source_of_a_pillar_starts_and_stops_with_its_subscription() {
     let board = Sub::Agent(agent::Sub::Board(watch()));
     starter.sync(slice::from_ref(&board));
     let watched = starter.board.clone().expect("the board source runs");
-    starter.sync(&[board, Sub::Procs(vec![7])]);
+    assert!(starter.syntaxes.is_none(), "no syntaxes source");
+    starter.sync(&[board, Sub::Procs(vec![7]), Sub::Syntaxes(syntaxes())]);
     assert!(
         starter
             .board
@@ -41,8 +50,10 @@ fn a_source_of_a_pillar_starts_and_stops_with_its_subscription() {
         "the board source stays"
     );
     assert!(starter.procs.is_some(), "the process tree source runs");
-    assert!(starter.syntaxes.is_none(), "no syntaxes source");
+    let folder = starter.syntaxes.clone().expect("the syntaxes source runs");
     starter.sync(&[]);
     assert!(starter.board.is_none() && starter.procs.is_none());
+    assert!(starter.syntaxes.is_none(), "the syntaxes source stops");
     assert!(watched.lock().unwrap().is_none(), "the board source ends");
+    assert!(folder.lock().unwrap().is_none(), "the syntaxes source ends");
 }
