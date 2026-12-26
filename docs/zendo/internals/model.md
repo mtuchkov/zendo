@@ -7,7 +7,7 @@ parent: "internals.md"
 prev: "commands.md"
 next: "view.md"
 level: "the model as the one place of the state: what it holds, who changes it, and its shape"
-note: "From the chapter The model (Model) of the zendo book, the target architecture (User, 2026-11-20). On 2026-12-08 the user asked for its acceptance tests; with them in the code, the status is implemented."
+note: "From the chapter The model (Model) of the zendo book, the target architecture (User, 2026-11-20). On 2026-12-08 the user asked for its acceptance tests; with them in the code, the status is implemented. Part 12a of step R1 of the plan of real boundaries (#177, 2026-12-26) moved its acceptance tests to `tea_rules` as strict checks (ADR 0050); the requirements did not change."
 ---
 
 # The model
@@ -65,14 +65,14 @@ MODEL-1)
 - When the test copies the model and draws the copy with the same cache and the same time.
 - Then the screen of the copy is equal to the screen of the scenario.
 
-**`the_model_holds_no_handle`** (unit test; verifies MODEL-2)
+**`the_model_holds_no_handle`** (unit test, `crates/zendo-checks/tests/governance/tea_rules/source.rs`; verifies MODEL-2)
 
 - Given the source code of the core.
 - When the test looks in the types of the model for a channel, a handle of a task, a thread or a
   process, and a file.
 - Then it finds none.
 
-**`only_update_changes_the_model`** (unit test, `crates/zendo-checks/tests/governance/core_update.rs`, a ratchet until the end of the move; verifies MODEL-3)
+**`only_update_changes_the_model`** (unit test, `crates/zendo-checks/tests/governance/tea_rules/changers.rs`, strict (ADR 0050); verifies MODEL-3)
 
 - Given the source code of the core.
 - When the test looks for the functions that get the model for a change.
