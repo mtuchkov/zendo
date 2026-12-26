@@ -1,7 +1,10 @@
-//! The look at the disk, with real files.
-use super::{Look, Path, PathBuf, look};
+//! The look at the disk, with real files and a repository that the program `git` makes (ADR 0049,
+//! Tests: a test that starts a program is in the root `tests/`).
 use std::os::unix::fs as unix_fs;
+use std::path::{Path, PathBuf};
 use std::{env, fs as std_fs, process};
+use zendo::core::shared::disk::Look;
+use zendo::runtime::docs::disk_look::look;
 use zendo_test_support::test_folder;
 
 /// A repository of its own for a test, without what an earlier run left.
@@ -21,6 +24,8 @@ fn repo(name: &str) -> PathBuf {
     root
 }
 
+// ZENDO-8: the look takes a folder for a repository only as git does: an empty `.git` folder is
+// no repository.
 #[test]
 fn the_look_sees_a_repository_as_git_does() {
     let root = repo("look-repo");
@@ -39,6 +44,9 @@ fn the_look_sees_a_repository_as_git_does() {
     let _ = std_fs::remove_dir_all(&root);
 }
 
+// WRITE-24, WRITE-17 (S71-27): the look counts no backup `name~~` as a note: it names the files
+// whose backup is there, of the notes and of the open document, so that the core tells the end of
+// a write of a second zendo; the `name~` of another editor is neither.
 #[test]
 fn the_look_tells_the_backups_apart_from_the_notes() {
     let root = repo("look-backups");
@@ -70,6 +78,7 @@ fn the_look_tells_the_backups_apart_from_the_notes() {
     let _ = std_fs::remove_dir_all(&root);
 }
 
+// WRITE-28: the stamp of a backup changes when its file changes, so that a look tells it.
 #[test]
 fn the_stamp_of_a_backup_follows_its_file() {
     let root = repo("look-stamps");
@@ -91,6 +100,8 @@ fn the_stamp_of_a_backup_follows_its_file() {
     let _ = std_fs::remove_dir_all(&root);
 }
 
+// WRITE-23 (W72-5): the backup of an open document that is a link is beside the file that the
+// link names: the look finds it.
 #[test]
 fn the_look_finds_the_backup_of_a_linked_open_document() {
     let root = repo("look-link-backup");
@@ -113,6 +124,8 @@ fn the_look_finds_the_backup_of_a_linked_open_document() {
     let _ = std_fs::remove_dir_all(&root);
 }
 
+// TABS-22: the look stamps each file that it lists to stamp: when it changed last and how long it
+// is, or none where it is not there; an edit of the same file gives another stamp.
 #[test]
 fn the_look_stamps_the_files_that_it_lists() {
     let root = repo("stamps");
