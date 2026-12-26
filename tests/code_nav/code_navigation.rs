@@ -5,8 +5,7 @@
 use crate::common;
 use crate::common::docs_mode;
 use common::lsp::{
-    MAIN, Mock, click_on, ctrl_click, current, location, mock, read_cursor, ready, rust, shows,
-    tab_row,
+    MAIN, Mock, click_on, ctrl_click, current, location, mock, read_cursor, ready, shows, tab_row,
 };
 use common::{draw, key, typ, until};
 use serde_json::{Value, json};
@@ -16,7 +15,6 @@ use std::time::Duration;
 use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, code_nav, jumps, lsp, note_tabs, overlays, wake};
-use zendo::core::codenav::State;
 use zendo::core::docs;
 use zendo::core::shared::find_mode::FindMode;
 use zendo::core::shared::lsp::client;
@@ -184,11 +182,11 @@ async fn the_progress_of_the_server_shows_in_the_tab_row() {
     a.focus_on(Focus::Note);
     until(&mut a, "the server reads at 42 %", |a| {
         matches!(
-            rust(a, &query::cfg(a).root),
-            State::Reading {
+            lsp::shows(a),
+            Some(Shows::Reading {
                 percent: Some(42),
                 ..
-            }
+            })
         )
     })
     .await;

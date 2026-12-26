@@ -89,8 +89,6 @@ pub enum State {
     },
 }
 
-static OFF: State = State::Off;
-
 /// The kind of answer that a request waits for: the places of a name or its calls, its hover, its
 /// occurrences in its file, the symbols of the project, or the semantic tokens of a file, which
 /// give the places of its comments of documentation (FILES-120). Each kind gives only the answer of
@@ -271,11 +269,6 @@ impl Lsp {
             Msg::Cancel(want) => self.cancel_ask(want, &mut out),
         }
         out
-    }
-
-    /// The state of the server of `key`.
-    pub fn state(&self, key: &Key) -> &State {
-        self.servers.get(key).map_or(&OFF, |s| &s.state)
     }
 
     /// The servers that run: the subscriptions of the core.

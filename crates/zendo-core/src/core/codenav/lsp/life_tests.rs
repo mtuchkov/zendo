@@ -2,7 +2,7 @@
 //! failure, the idle stop and the limit (LSP-3, LSP-4, LSP-15, LSP-16, LSP-19, LSP-20, LSP-21).
 use super::super::tests::{
     active, at, checkout, event, failed, follow, found, key, lang, lsp, reading, ready, run, seen,
-    sent,
+    sent, state,
 };
 use super::{Answer, Key, Lsp, LspCmd, MEASURE_EVERY, Out, Run, Seen, State, client};
 use crate::core::codenav::lsp::SETTLE;
@@ -48,7 +48,7 @@ fn a_server_starts_for_the_active_checkout_where_its_language_is_on() {
             limits: LIMITS
         }]
     );
-    assert_eq!(l.state(&key(0, "rust")), &State::Starting);
+    assert_eq!(state(&l, &key(0, "rust")), &State::Starting);
 }
 
 // LSP-3, LSP-20: a language whose `on` list is empty can never be on, so the look leaves it out
@@ -129,11 +129,11 @@ fn the_events_of_a_server_move_its_state() {
     let k = key(0, "rust");
     active(&mut l, 0, 0, &["rust"]);
     ready(&mut l, &k);
-    assert_eq!(l.state(&k), &State::Ready);
+    assert_eq!(state(&l, &k), &State::Ready);
     event(&mut l, &k, reading(10), 5);
     event(&mut l, &k, reading(42), 6);
     assert_eq!(
-        l.state(&k),
+        state(&l, &k),
         &State::Reading {
             title: Some("Indexing".into()),
             percent: Some(42),
@@ -141,13 +141,17 @@ fn the_events_of_a_server_move_its_state() {
         }
     );
     event(&mut l, &k, Event::Progress(Progress::default()), 7);
-    assert_eq!(l.state(&k), &State::Ready);
+    assert_eq!(state(&l, &k), &State::Ready);
     let old = Run {
         key: k.clone(),
         start: 0,
     };
     l.update(Msg::News(News::Event(old, failed()), at(8)));
-    assert_eq!(l.state(&k), &State::Ready, "the event of an earlier start");
+    assert_eq!(
+        state(&l, &k),
+        &State::Ready,
+        "the event of an earlier start"
+    );
 }
 
 // LSP-16, LSP-4: a server that ends starts again at once the first time, then one minute after
@@ -172,7 +176,7 @@ fn a_failed_server_starts_again_at_once_then_a_minute_later() {
         )]
     );
     assert_eq!(
-        l.state(&k),
+        state(&l, &k),
         &State::Failed {
             reason: "no rust-analyzer".into(),
             next: at(10)
@@ -183,7 +187,7 @@ fn a_failed_server_starts_again_at_once_then_a_minute_later() {
     let out = event(&mut l, &k, failed(), 20);
     assert!(out.is_empty(), "said once: {out:?}");
     assert_eq!(
-        l.state(&k),
+        state(&l, &k),
         &State::Failed {
             reason: "it ended".into(),
             next: at(80)
@@ -195,7 +199,7 @@ fn a_failed_server_starts_again_at_once_then_a_minute_later() {
     assert_eq!(run(&l, &k).start, 3);
     event(&mut l, &k, failed(), 90);
     assert_eq!(
-        l.state(&k),
+        state(&l, &k),
         &State::Failed {
             reason: "it ended".into(),
             next: at(150)
@@ -228,7 +232,7 @@ fn a_request_with_no_answer_for_30_seconds_stops_the_server() {
         "{out:?}"
     );
     assert_eq!(
-        (run(&l, &k).start, l.state(&k)),
+        (run(&l, &k).start, state(&l, &k)),
         (2, &State::Starting),
         "the first failure starts it again in the same step"
     );
@@ -644,7 +648,7 @@ fn a_failed_server_does_not_say_that_it_indexes() {
     ready(&mut l, &k);
     event(&mut l, &k, reading(10), 1);
     event(&mut l, &k, failed(), 2);
-    assert!(matches!(l.state(&k), State::Failed { .. }));
+    assert!(matches!(state(&l, &k), State::Failed { .. }));
     assert_eq!(l.indexing(), None);
 }
 
