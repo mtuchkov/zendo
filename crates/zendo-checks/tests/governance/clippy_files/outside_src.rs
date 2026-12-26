@@ -6,8 +6,9 @@
 //! gets. No `#[path]` names a file outside the `src` of its crate or a file that is not `.rs`.
 //! `include_str!` and `include_bytes!` stay: they carry data, no tokens.
 
-use super::macro_tokens::{carrying, each_rule, fragments, group, is_bang, is_macro_rules};
-use super::macro_tokens::{metavariable_end, nested_rules, repetition, unraw};
+use super::macro_tokens::unreadable;
+use super::macro_tokens::{UNREADABLE, carrying, each_rule, fragments, group, is_bang};
+use super::macro_tokens::{is_macro_rules, metavariable_end, nested_rules, repetition, unraw};
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -147,8 +148,9 @@ fn in_macro(body: TokenStream, each: &mut impl FnMut(usize, Taken)) {
 /// gets: a `!` after a metavariable or a repetition of any fragment, as the separator of a
 /// repetition or at its start; and `$i $b` with `$b:tt`, or a repetition that holds a `tt` (which
 /// can end with `$i $b`), before arguments, a group, a `tt` or a repetition, where `$i` can name a
-/// macro (an `ident`, a `tt` or a `path`). An `expr` after the `!` is no arguments (rustc wants
-/// `(`, `[` or `{`), so `$a $o $b` of expressions passes.
+/// macro (an `ident`, a `tt` or a `path`); and a repetition whose separator the check cannot read,
+/// which the other rules do not see. An `expr` after the `!` is no arguments (rustc wants `(`, `[`
+/// or `{`), so `$a $o $b` of expressions passes.
 fn shape(
     transcriber: TokenStream,
     bound: &[(String, String)],
@@ -180,6 +182,9 @@ fn shape(
         }
         if repetition(&list, at).is_some() && tt(at).is_some_and(before_arguments) {
             each(line, Taken::Shape(REPETITION));
+        }
+        if unreadable(&list, at) {
+            each(line, Taken::Shape(UNREADABLE));
         }
         if let TokenTree::Group(inner) = tree {
             shape(inner.stream(), bound, each);
@@ -395,4 +400,28 @@ fn f(m: &Modes) { if !(m.include.is_empty()) {} }
         (19, REPETITION),
     ];
     assert_eq!(found, want.map(|(line, form)| (line, form.to_string())));
+}
+
+// CORE-1, ADR 0049 (N12 of the fourth critic of the fixes, the plants Z6 to Z8): a repetition of a
+// rule whose separator is several tokens (`=>`, `::`, `&&`, `..`, `*=`, a lifetime) is denied as a
+// form of its own: the rules on a `!` that starts a repetition, on a `!` as its separator and on a
+// repetition that holds a `tt` before arguments cannot read it. A repetition with a separator of one
+// token (`$($t),*`) is read, and not found.
+#[test]
+fn a_repetition_that_the_check_cannot_read_is_denied() {
+    let text = "\
+macro_rules! z6 { ($($i:ident, $b:tt)=>*) => { $($i $b)=>* (\"plant_z6.txt\"); } }
+macro_rules! z7 { ($i:ident $($a:literal)=>*) => { $i $(! ($a))=>* ; } }
+macro_rules! z8 { ($h:tt $x:tt $($t:literal)=>*) => { $h $(! [doc = $t])=>* } }
+macro_rules! l { ($($i:ident, $b:tt)'a*) => { $($i $b)'a* (\"x\"); } }
+macro_rules! c { ($($i:ident)::*) => { $($i)::* !(\"x\"); } }
+macro_rules! a { ($($i:ident)&&*) => { $($i)&&* !(\"x\"); } }
+macro_rules! d { ($($i:ident, $b:tt)..*) => { $($i $b)..* (\"x\"); } }
+macro_rules! s { ($($i:ident)*=*) => { $($i)*=* !(\"x\"); } }
+macro_rules! ok { ($($t:ident),*) => { f($($t),*); } }
+";
+    let src = Path::new("crates/zendo-base/src");
+    let found = outside_src(src, &src.join("keys/act.rs"), text);
+    let want = (1..=8).map(|line| (line, UNREADABLE.to_string()));
+    assert_eq!(found, want.collect::<Vec<_>>());
 }

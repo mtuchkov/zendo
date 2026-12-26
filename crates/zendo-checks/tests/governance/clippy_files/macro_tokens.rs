@@ -4,6 +4,11 @@
 
 use proc_macro2::{Delimiter, Ident, Spacing, TokenStream, TokenTree};
 
+/// The form of a repetition `$( … )` whose separator or operator the checks do not read: a
+/// separator of several tokens (`=>`, `::`, `&&`, `..`, `*=`, a lifetime), which the rules on a
+/// repetition would not see.
+pub(super) const UNREADABLE: &str = "a repetition that the check cannot read";
+
 /// The name of `ident` without its raw prefix: `r#include` is the word `include`.
 pub(super) fn unraw(ident: &Ident) -> String {
     let name = ident.to_string();
@@ -95,23 +100,43 @@ pub(super) fn carrying(
 }
 
 /// The place after the metavariable that starts at `at` of `list`: `$x`, or a repetition
-/// `$( … )` with its separator, if it has one, and its `*`, `+` or `?`.
+/// `$( … )` with its separator, if it has one, and its `*`, `+` or `?`. rustc takes one token as
+/// the separator; when proc_macro2 splits it (`=>`, `::`, `&&`, `..`, `*=`, a lifetime), the
+/// repetition has no end here (`unreadable`).
 pub(super) fn metavariable_end(list: &[TokenTree], at: usize) -> Option<usize> {
-    let is = |at: usize, marks: &[char]| punct_of(list.get(at), marks);
-    if !is(at, &['$']) {
+    if !punct_of(list.get(at), &['$']) {
         return None;
     }
     match list.get(at + 1)? {
         TokenTree::Ident(_) => Some(at + 2),
         TokenTree::Group(group) if group.delimiter() == Delimiter::Parenthesis => {
-            let ops = ['*', '+', '?'];
-            (2..=3)
-                .map(|n| at + n)
-                .find(|&end| is(end, &ops))
-                .map(|end| end + 1)
+            let separator = !matches!(list.get(at + 2), Some(TokenTree::Group(_)));
+            match (op(list, at + 2), separator && op(list, at + 3)) {
+                (true, _) => Some(at + 3),
+                (false, true) => Some(at + 4),
+                (false, false) => None,
+            }
         }
         _ => None,
     }
+}
+
+/// Whether the token at `at` of `list` is the `*`, `+` or `?` of a repetition: not the start of
+/// `*=` or `+=`, which rustc reads as one token, a separator. No other token of rustc starts with
+/// one of them, and none ends with one, so a separator of one token stands before it.
+fn op(list: &[TokenTree], at: usize) -> bool {
+    let joint = matches!(list.get(at), Some(TokenTree::Punct(p)) if p.spacing() == Spacing::Joint);
+    let glued = joint && punct_of(list.get(at), &['*', '+']) && punct_of(list.get(at + 1), &['=']);
+    punct_of(list.get(at), &['*', '+', '?']) && !glued
+}
+
+/// Whether a repetition `$( … )` starts at `at` of `list` whose end `metavariable_end` cannot
+/// read: a separator of several tokens. The rules on a repetition do not see it, so the checks
+/// deny it as a form of its own (`UNREADABLE`).
+pub(super) fn unreadable(list: &[TokenTree], at: usize) -> bool {
+    let paren = matches!(list.get(at + 1),
+        Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Parenthesis);
+    punct_of(list.get(at), &['$']) && paren && metavariable_end(list, at).is_none()
 }
 
 /// A repetition `$( … ) sep op` of a transcriber: its tokens, its separator and its operator (`*`,
