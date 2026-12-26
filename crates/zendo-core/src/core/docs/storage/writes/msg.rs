@@ -144,10 +144,42 @@ pub enum Out {
     /// A command of the backup of `path` failed for a text in no file that kept a quit once: the
     /// root keeps the words of the quit (WRITE-7, S74-26).
     BackupFailed(PathBuf),
+    /// The writes of `path` ran before the message and run no more: the loads that waited for them
+    /// go (WRITE-31, S75-12). It comes last.
+    Settled(PathBuf),
+}
+
+impl Msg {
+    /// The path whose writes the message can end: a rename takes them to the new path.
+    fn settles(&self) -> Option<&PathBuf> {
+        match self {
+            Msg::Renamed { new, .. } => Some(new),
+            Msg::News(
+                News::Ended { path, .. } | News::Written { path, .. } | News::Outside { path, .. },
+            )
+            | Msg::Release { path, .. }
+            | Msg::Apart { path, .. }
+            | Msg::Unknown(path)
+            | Msg::Hold { path, .. }
+            | Msg::Held { path, .. } => Some(path),
+            _ => None,
+        }
+    }
 }
 
 impl Writes {
+    /// The message changes the writes; when the writes of the path that it can end ran before it
+    /// and run no more, the writes tell it last (WRITE-31, S75-12).
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+        let named = msg.settles().cloned();
+        let ran = named.as_deref().is_some_and(|path| self.runs(path));
+        let mut outs = self.apply(msg);
+        let stopped = named.filter(|path| ran && !self.runs(path));
+        outs.extend(stopped.map(Out::Settled));
+        outs
+    }
+
+    fn apply(&mut self, msg: Msg) -> Vec<Out> {
         let out = match msg {
             Msg::Ask { path, text, known } => {
                 let base = Out::Base(self.ask(&path, text, known));

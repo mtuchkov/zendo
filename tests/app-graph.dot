@@ -11119,6 +11119,7 @@ digraph app {
   "core::docs::storage::saves::fn" -> "core::shared::writes_io::News" [label="uses"];
   "core::docs::storage::writes::base::Base" -> "text::shared::Shared" [label="has"];
   "core::docs::storage::writes::msg::Msg" -> "core::shared::writes_io::News" [label="has"];
+  "core::docs::storage::writes::msg::Msg" -> "core::shared::writes_io::News" [label="uses"];
   "core::docs::storage::writes::msg::Msg" -> "core::shared::AfterWrite" [label="has"];
   "core::docs::storage::writes::msg::Msg" -> "text::shared::Shared" [label="has"];
   "core::docs::storage::writes::msg::Out" -> "core::docs::storage::writes::base::Base" [label="has"];

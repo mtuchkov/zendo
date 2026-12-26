@@ -63,33 +63,21 @@ impl Loads {
         self.asked.remove(path);
     }
 
-    /// A message of the writes: a rename takes the writes of the old path to the new one. The path
-    /// whose writes can end with the message.
-    pub(super) fn answered<'a>(&mut self, msg: &'a WritesMsg) -> Option<&'a PathBuf> {
+    /// A message of the writes: a rename takes the writes of the old path to the new one, and a
+    /// written text ends the writes asked before it (S75-14).
+    pub(super) fn follow(&mut self, msg: &WritesMsg) {
         match msg {
             WritesMsg::Renamed { old, new } => {
-                self.asked
-                    .remove(old)
+                let asked = self.asked.remove(old);
+                asked
                     .into_iter()
                     .for_each(|asked| drop(self.asked.insert(new.clone(), asked)));
-                Some(new)
             }
             WritesMsg::News(News::Written {
                 path,
                 result: Ok(disk),
-            }) => {
-                self.written(path, disk);
-                Some(path)
-            }
-            WritesMsg::News(
-                News::Ended { path, .. } | News::Written { path, .. } | News::Outside { path, .. },
-            )
-            | WritesMsg::Release { path, .. }
-            | WritesMsg::Apart { path, .. }
-            | WritesMsg::Unknown(path)
-            | WritesMsg::Hold { path, .. }
-            | WritesMsg::Held { path, .. } => Some(path),
-            _ => None,
+            }) => self.written(path, disk),
+            _ => {}
         }
     }
 
