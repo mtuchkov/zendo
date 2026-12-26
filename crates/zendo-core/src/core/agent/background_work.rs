@@ -173,7 +173,7 @@ impl BackgroundWork {
 
     /// The agent writes the recap of the file `rel` now (WORK-9).
     pub(in crate::core::agent) fn writes_recap_of(&self, rel: &str) -> bool {
-        self.jobs.writes_recap_of(rel)
+        self.jobs.view().recap == Some(rel)
     }
 
     /// The time at which an automatic recap can start; none while the automatic recaps are off
@@ -224,12 +224,14 @@ impl BackgroundWork {
 
     /// The agent reads the file `rel` for its review: the review waits, or its job runs (WORK-13).
     pub(in crate::core::agent) fn reads_for_review(&self, rel: &str) -> bool {
-        self.jobs.reads_for_review(rel)
+        let jobs = self.jobs.view();
+        jobs.review == Some(rel) || jobs.reviews.waits(rel)
     }
 
     /// The review of the file `rel`, while it shows (WORK-13).
     pub(in crate::core::agent) fn review_of(&self, rel: &str) -> Option<&Review> {
-        self.jobs.review_of(rel)
+        let shown = self.jobs.view().reviews.shown;
+        shown.filter(|r| r.rel == rel)
     }
 
     /// A closed float waits for its title, or a question for one waits (FLOAT-19).

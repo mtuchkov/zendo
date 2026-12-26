@@ -2063,6 +2063,8 @@ digraph app {
   subgraph "cluster_core::shared::agent::review" {
     label="core::shared::agent::review";
     "core::shared::agent::review::Review" [label="Review"];
+    "core::shared::agent::review::ReviewsView" [label="ReviewsView"];
+    "core::shared::agent::review::JobsView" [label="JobsView"];
   }
   subgraph "cluster_core::shared::agent::side_out" {
     label="core::shared::agent::side_out";
@@ -5498,7 +5500,7 @@ digraph app {
   "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::reviews::Reviews" [label="has"];
   "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::reviews::Reviews" [label="reads"];
   "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::reviews::Msg" [label="uses"];
-  "core::agent::background_work::jobs::Jobs" -> "core::shared::agent::review::Review" [label="uses"];
+  "core::agent::background_work::jobs::Jobs" -> "core::shared::agent::review::JobsView" [label="uses"];
   "core::agent::background_work::jobs::Jobs" -> "core::shared::agent::work_out::JobsOut" [label="uses"];
   "core::agent::background_work::jobs::Jobs" -> "core::shared::fn" [label="uses"];
   "core::agent::background_work::jobs::Jobs" -> "core::shared::At" [label="reads"];
@@ -5543,6 +5545,7 @@ digraph app {
   "core::agent::background_work::reviews::Reviews" -> "core::agent::background_work::reviews::Out" [label="uses"];
   "core::agent::background_work::reviews::Reviews" -> "core::shared::agent::review::Review" [label="has"];
   "core::agent::background_work::reviews::Reviews" -> "core::shared::agent::review::Review" [label="uses"];
+  "core::agent::background_work::reviews::Reviews" -> "core::shared::agent::review::ReviewsView" [label="uses"];
   "core::agent::background_work::reviews::Reviews" -> "core::shared::At" [label="reads"];
   "core::agent::background_work::reviews::Reviews" -> "core::shared::At" [label="uses"];
   "core::agent::background_work::said::fn" -> "core::agent::background_work::background::Cmd" [label="uses"];
@@ -5579,6 +5582,8 @@ digraph app {
   "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::Msg" [label="uses"];
   "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::Out" [label="uses"];
   "core::agent::background_work::BackgroundWork" -> "core::shared::agent::review::Review" [label="uses"];
+  "core::agent::background_work::BackgroundWork" -> "core::shared::agent::review::ReviewsView" [label="reads"];
+  "core::agent::background_work::BackgroundWork" -> "core::shared::agent::review::JobsView" [label="reads"];
   "core::agent::background_work::BackgroundWork" -> "core::shared::At" [label="reads"];
   "core::agent::background_work::BackgroundWork" -> "core::shared::At" [label="uses"];
   "core::agent::background_work::Msg" -> "core::agent::background_work::background::Msg" [label="uses"];
@@ -11459,6 +11464,8 @@ digraph app {
   "core::shared::agent::keys::fn" -> "text::session_ids::fn" [label="uses"];
   "core::shared::agent::name_prompt::fn" -> "core::shared::items::Items" [label="uses"];
   "core::shared::agent::name_prompt::fn" -> "core::shared::Item" [label="uses"];
+  "core::shared::agent::review::ReviewsView" -> "core::shared::agent::review::Review" [label="has"];
+  "core::shared::agent::review::JobsView" -> "core::shared::agent::review::ReviewsView" [label="has"];
   "core::shared::agent::side_out::SideOut" -> "core::shared::agent::forks::ForkCmd" [label="has"];
   "core::shared::agent::side_out::SideOut" -> "core::shared::Outgoing" [label="has"];
   "core::shared::agent::work_out::JobsOut" -> "core::shared::recap_input::RecapInput" [label="has"];

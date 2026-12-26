@@ -335,7 +335,7 @@ fn only_the_end_of_the_session_of_the_job_gives_it_back() {
 #[test]
 fn the_jobs_tell_whether_they_write_the_recap_of_a_file() {
     let (mut j, now) = (Jobs::default(), times::now());
-    assert!(!j.writes_recap_of("a.md"), "no job");
+    assert_eq!(j.view().recap, None, "no job");
     let review = RecapJob {
         review: true,
         ..job("a.md")
@@ -347,7 +347,7 @@ fn the_jobs_tell_whether_they_write_the_recap_of_a_file() {
         },
         now,
     );
-    assert!(!j.writes_recap_of("a.md"), "a review writes no recap");
+    assert_eq!(j.view().recap, None, "a review writes no recap");
     j.update(Msg::Drop, now);
     j.update(
         Msg::Start {
@@ -356,9 +356,9 @@ fn the_jobs_tell_whether_they_write_the_recap_of_a_file() {
         },
         now,
     );
-    assert!(j.writes_recap_of("a.md") && !j.writes_recap_of("b.md"));
+    assert_eq!(j.view().recap, Some("a.md"));
     j.update(Msg::Drop, now);
-    assert!(!j.writes_recap_of("a.md"), "the job went");
+    assert_eq!(j.view().recap, None, "the job went");
 }
 
 // WORK-9, COMP-4 (#316): the jobs tell the recaps which file their recap job is of, so an ask for
@@ -516,4 +516,34 @@ fn the_jobs_ask_for_what_a_file_lacks_and_answer_with_its_text_now() {
             && j.has_no_job(),
         "it lacks nothing"
     );
+}
+
+// WORK-9, WORK-13, VIEW-1: the view of the jobs gives what the screen draws of them: the file whose
+// recap the agent writes, the file that the agent reads for its review, while the job runs or the
+// review waits, and the review that shows.
+#[test]
+fn the_view_gives_the_recap_and_the_review_of_the_jobs() {
+    let (mut j, now) = (Jobs::default(), times::now());
+    let view = j.view();
+    assert_eq!((view.recap, view.review), (None, None), "no job");
+    j.update(
+        Msg::Start {
+            key: "(recap) review a.md".into(),
+            job: Box::new(RecapJob::review("a.md".into(), "text".into())),
+        },
+        now,
+    );
+    let view = j.view();
+    assert_eq!((view.recap, view.review), (None, Some("a.md")), "a review");
+    assert_eq!(view.reviews.shown, None, "no answer yet");
+    j.update(Msg::Drop, now);
+    j.update(
+        Msg::Start {
+            key: "(recap) b.md".into(),
+            job: Box::new(job("b.md")),
+        },
+        now,
+    );
+    let view = j.view();
+    assert_eq!((view.recap, view.review), (Some("b.md"), None), "a recap");
 }

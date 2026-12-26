@@ -4,8 +4,8 @@
 //! metadata. The parent asks the agent and does what an answer brings (COMP-7).
 use crate::core::agent::background_work::meta::{self, Metadata};
 use crate::core::agent::background_work::recaps::{self, Recaps};
-use crate::core::agent::background_work::reviews::{self, Review, Reviews};
-use crate::core::shared::agent::JobsOut;
+use crate::core::agent::background_work::reviews::{self, Reviews};
+use crate::core::shared::agent::{JobsOut, JobsView};
 use crate::core::shared::{At, RECAP_PREFIX};
 use chrono::{DateTime, Local};
 pub use job::RecapJob;
@@ -240,12 +240,15 @@ impl Jobs {
         self.job.as_ref().map(|(_, job)| job)
     }
 
-    /// The agent writes the recap of the file `rel` now: its job is a recap of it, no other job
-    /// of the file (WORK-9).
-    pub fn writes_recap_of(&self, rel: &str) -> bool {
-        self.job
-            .as_ref()
-            .is_some_and(|(_, job)| job.is_recap() && job.rel == rel)
+    /// What the screen draws of the jobs: the file whose recap the job writes, the file that the
+    /// job reads for its review, and the view of the reviews (VIEW-1, WORK-9, WORK-13).
+    pub fn view(&self) -> JobsView<'_> {
+        let rel = |of: fn(&RecapJob) -> bool| self.job().filter(|j| of(j)).map(|j| j.rel.as_str());
+        JobsView {
+            recap: rel(RecapJob::is_recap),
+            review: rel(|j| j.review),
+            reviews: self.reviews.view(),
+        }
     }
 
     /// The job of the agent asks for the title of the float that opened at `opened` (FLOAT-19).
@@ -270,17 +273,6 @@ impl Jobs {
     /// while the automatic recaps are off (WORK-10, WORK-18).
     pub fn recap_at(&self, now: Instant) -> Option<Instant> {
         self.recaps.auto_at(now)
-    }
-
-    /// The agent reads the file `rel` for its review: the review waits for the agent, or its job
-    /// runs (WORK-13).
-    pub fn reads_for_review(&self, rel: &str) -> bool {
-        self.job().is_some_and(|j| j.review && j.rel == rel) || self.reviews.waits(rel)
-    }
-
-    /// The review of the file `rel`, while it shows (WORK-13).
-    pub fn review_of(&self, rel: &str) -> Option<&Review> {
-        self.reviews.shown().as_ref().filter(|r| r.rel == rel)
     }
 
     /// Whether the markdown text `text` lacks a title, or front matter but in a note (`note`)
