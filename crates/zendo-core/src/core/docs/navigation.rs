@@ -54,8 +54,18 @@ impl Navigation {
 
     /// The message goes to its child, or is a step of the group; what they tell goes to the docs
     /// group (COMP-3). `at`: the time of the message of the root, whose instant the tree takes
-    /// (MSG-3).
+    /// (MSG-3). Each change of the load that waits comes first, in its order, also the change of
+    /// an update that the group starts while it builds the outs: the docs group routes nothing
+    /// before it has them, so a change that the routing starts comes later (WRITE-31).
     pub(in crate::core::docs) fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
+        let (waits, rest): (Vec<Out>, Vec<Out>) = self
+            .apply(msg, at)
+            .into_iter()
+            .partition(|out| matches!(out, Out::LoadWaits(_)));
+        waits.into_iter().chain(rest).collect()
+    }
+
+    fn apply(&mut self, msg: Msg, at: At) -> Vec<Out> {
         match msg {
             // The documents of a load are news, which the library takes with the document that
             // write mode holds: the docs group gives them back with it (TOOLS-16).

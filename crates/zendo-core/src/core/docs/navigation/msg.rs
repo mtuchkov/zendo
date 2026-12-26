@@ -104,8 +104,11 @@ pub enum Out {
         new: bool,
         known: Option<Shared>,
     },
-    /// The load of the library that waits changed, first of the outs of the update that changed
-    /// it: the storage group keeps the last one that it gets (WRITE-31).
+    /// The load of the library that waits changed. The group gives each such change first of its
+    /// outs, in their order, and the docs group routes nothing before it has them, so a change
+    /// that the routing starts comes later: the last one that the storage group gets is the load
+    /// that waits. The updates of the library whose outs the group drops (a text, a move, the
+    /// notes for the tree) change no load (WRITE-31).
     LoadWaits(Option<Ticket>),
     /// The request `ticket` of `asked` is old: its task is cancelled (TICKET-6, TICKET-7).
     Cancel(Asked, Ticket),

@@ -3592,7 +3592,7 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `core::docs::Docs::loaded_into_editors → core/editing` (Editing.unsaved_of, Editing.written_docs)
 - `core::docs::Docs::loaded_into_editors → core/navigation` (Navigation.body_of, Navigation.text_of)
 - `core::docs::Docs::storage_said → core/editing` (Editing.unsaved_of)
-- `core::docs::navigation::Navigation::update → core/library` (Library.shared_body_of)
+- `core::docs::navigation::Navigation::apply → core/library` (Library.shared_body_of)
 
 ### `graph_platform_to_pillar`
 

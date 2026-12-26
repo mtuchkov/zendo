@@ -2,10 +2,12 @@
 //! the storage group, and what it asks of them.
 use super::{Msg, Navigation, Out, library};
 use crate::core::shared::Ticket;
+use crate::core::shared::disk::{Seen, Stamp};
 use crate::core::shared::library_io::News;
 use crate::core::shared::note::Note;
 use crate::core::times;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 use zendo_test_support::testing;
 
 /// A note of the tests with `body`.
@@ -167,5 +169,49 @@ fn a_save_goes_on_the_text_that_the_library_has() {
     assert!(
         matches!(&outs[..], [Out::SaveOn { known: None, .. }]),
         "a name that the library does not know: {outs:?}"
+    );
+}
+
+// WRITE-31, COMP-3: the group gives each change of the load that waits first of its outs, also
+// when an update that one of its outs starts in the group changes the load: a look with backups
+// that changed the notes gives the backups, then loads again, and the new load comes first.
+#[test]
+fn the_load_that_waits_comes_first_of_the_outs_of_the_group() {
+    let mut n = Navigation::default();
+    let backup = Stamp {
+        file: None,
+        backup: Some((SystemTime::UNIX_EPOCH, 1)),
+    };
+    let look = |number: u64, notes: usize| Seen {
+        repo: true,
+        notes: (
+            notes,
+            Some(SystemTime::UNIX_EPOCH + Duration::from_secs(number)),
+        ),
+        backups: [(PathBuf::from("/r/docs/notes/a.md"), backup)].into(),
+        number,
+        ..Seen::default()
+    };
+    n.update(
+        Msg::Library(library::Msg::Seen(Box::new(look(1, 2)))),
+        times::now(),
+    );
+    let outs = n.update(
+        Msg::Library(library::Msg::Seen(Box::new(look(2, 3)))),
+        times::now(),
+    );
+    let load = outs.iter().find_map(|o| match o {
+        Out::Load { ticket, .. } => Some(*ticket),
+        _ => None,
+    });
+    assert!(load.is_some(), "the changed notes load again: {outs:?}");
+    assert!(
+        outs.iter().any(|o| matches!(o, Out::Backups(_)))
+            && outs.iter().any(|o| matches!(o, Out::Touched)),
+        "{outs:?}"
+    );
+    assert!(
+        matches!(outs.first(), Some(Out::LoadWaits(w)) if *w == load),
+        "{outs:?}"
     );
 }
