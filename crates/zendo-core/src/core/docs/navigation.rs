@@ -94,14 +94,13 @@ impl Navigation {
                 new,
                 names,
             } => {
-                let (known, waiting) = self.save_base(names, at);
+                let known = self.save_base(names, at);
                 let known = known.map(|note| note.shared_body().clone());
                 vec![Out::SaveOn {
                     path,
                     body,
                     new,
                     known,
-                    waiting,
                 }]
             }
             Msg::LoadAgain => {

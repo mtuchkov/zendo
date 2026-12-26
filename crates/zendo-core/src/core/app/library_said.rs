@@ -76,6 +76,7 @@ pub(in crate::core) fn library_said(app: &mut App, cmds: &mut Commands, out: Out
         // (`docs::navigation`).
         Out::Load { .. }
         | Out::SaveBase { .. }
+        | Out::LoadWaits(_)
         | Out::Notes { .. }
         | Out::Saw { .. }
         | Out::Cancel(..)

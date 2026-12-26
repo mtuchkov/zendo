@@ -31,13 +31,14 @@ pub type Load = (
 pub enum Msg {
     /// A message of the writes.
     Writes(writes::Msg),
-    /// What the runtime tells the writes, while the load `waiting` of the library waits: a write
-    /// ended or failed, the requests of a path ended, the file changed outside, the file of a new
-    /// note, a write that met a backup (WRITE-12, S76-21, NOTE-35, WRITE-26).
-    News {
-        news: WritesNews,
-        waiting: Option<Ticket>,
-    },
+    /// What the runtime tells the writes: a write ended or failed, the requests of a path ended,
+    /// the file changed outside, the file of a new note, a write that met a backup (WRITE-12,
+    /// S76-21, NOTE-35, WRITE-26).
+    News(WritesNews),
+    /// The load of the library that waits changed, as the library tells it: a write asked while
+    /// the load before this change waited is from before no waiting load any more (WRITE-31,
+    /// S75-4).
+    LoadWaits(Option<Ticket>),
     /// A message of the undo history of the documents (UNDO-4).
     Logs(logs::Msg),
     /// A message of the backups that wait (WRITE-23).
@@ -56,14 +57,12 @@ pub enum Msg {
         new: bool,
     },
     /// The answer to `Out::Base`: `known` is the text that the library has under the first of its
-    /// names that it knows, and `waiting` the load of the library that waits (WRITE-13, WRITE-31,
-    /// S76-27).
+    /// names that it knows (WRITE-13, S76-27).
     SaveOn {
         path: PathBuf,
         body: Shared,
         new: bool,
         known: Option<Shared>,
-        waiting: Option<Ticket>,
     },
     /// The text of zendo `own` meets the file `path`, whose text the library has as `disk`: it
     /// goes beside the file (WRITE-19); `chosen`: the file holds the version that the user chose

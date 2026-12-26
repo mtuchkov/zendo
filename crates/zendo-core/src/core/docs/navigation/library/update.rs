@@ -23,6 +23,7 @@ impl Library {
     /// of the message of the root: each part takes the form of it that it needs (MSG-3). A load
     /// names the open note as the library has it after the message (A6W-91).
     pub fn update(&mut self, msg: Msg, now: At) -> Vec<Out> {
+        let was = self.waiting_load();
         let mut outs = self.apply(msg, now);
         let open = self.open_note();
         for out in &mut outs {
@@ -30,6 +31,9 @@ impl Library {
                 named.clone_from(&open);
             }
         }
+        // The load that waits goes up when it changed, last (WRITE-31).
+        let waiting = self.waiting_load();
+        outs.extend((waiting != was).then_some(Out::LoadWaits(waiting)));
         outs
     }
 
@@ -39,7 +43,7 @@ impl Library {
                 news,
                 waiting,
                 held,
-            } => self.update(super::news::message(news, waiting, held), now),
+            } => self.apply(super::news::message(news, waiting, held), now),
             Msg::Done { op, result } => self.done(op, result, now.local),
             Msg::Loaded {
                 ticket,

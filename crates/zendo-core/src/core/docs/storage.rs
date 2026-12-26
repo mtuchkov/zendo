@@ -29,8 +29,8 @@ pub(in crate::core::docs) use msg::{Loaded, Msg, Out};
 pub struct Storage {
     /// The writes of documents that the runtime has not confirmed (WRITE-13).
     writes: writes::Writes,
-    /// For each write that the runtime has not answered, the load that waited when the model
-    /// asked for it (WRITE-31, S75-4, S75-9).
+    /// For each write that the runtime has not answered, whether the load that waited when the
+    /// model asked for it still waits, as the library tells its loads (WRITE-31, S75-4, S75-9).
     load_before: loads::Loads,
     /// The moves that the core asked for and the runtime has not answered: the library has the
     /// text under the new name, the editors and the writes under the old one (S76-26, S76-27).
@@ -48,7 +48,11 @@ impl Storage {
     pub(in crate::core::docs) fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
         match msg {
             Msg::Writes(msg) => self.writes_msg(msg),
-            Msg::News { news, waiting } => saves::news(self, news, waiting),
+            Msg::News(news) => saves::news(self, news),
+            Msg::LoadWaits(waiting) => {
+                self.load_before.load_changed(waiting.is_some());
+                Vec::new()
+            }
             Msg::Logs(msg) => self.logs_msg(msg, at),
             Msg::Conflicts(msg) => backups::conflicts_msg(self, msg),
             Msg::Saw { there, gone } => {
@@ -69,8 +73,7 @@ impl Storage {
                 body,
                 new,
                 known,
-                waiting,
-            } => self.save(path, body, new, (known, waiting)),
+            } => self.save(path, body, new, known),
             Msg::Loaded(docs) => backups::loaded(self, docs),
             Msg::Load(load) => vec![self.load(load)],
             Msg::Keep {
