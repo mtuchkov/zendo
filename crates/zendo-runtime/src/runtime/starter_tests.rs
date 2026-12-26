@@ -1,11 +1,12 @@
 //! The starter of the sources of the pillars, alone.
-use super::PtySubs;
-use super::Starter;
+use super::{KNOWS, PtySubs, Starter, disk_look, tree, tree_git};
 use crate::core::agent;
 use crate::core::app::Sub;
 use crate::core::shared::board::BoardWatch;
+use crate::core::shared::disk::Look;
+use crate::core::shared::tree::{Scan, Want};
 use crate::runtime::platform::sources::{Ptys, Start};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::{fs, slice};
 use tokio::sync::mpsc;
@@ -86,4 +87,71 @@ fn a_source_of_a_screen_starts_and_stops_with_its_subscription() {
     subs.sync(&[Sub::Pty(2), Sub::Procs(Vec::new())], &mut record);
     subs.sync(&[], &mut record);
     assert_eq!(record.0, ["start 1", "start 2", "stop 1", "stop 2"]);
+}
+
+/// A repository of a test with a notes folder beside it, where the notes, their folders and the
+/// named files of a scan all differ: `a.md` is named and there, `gone.md` is named and not there,
+/// and the notes folder has a note and a folder with a note.
+fn notes_and_named() -> (Scan, Look) {
+    let dir = test_folder::temp("zendo-starter-knows");
+    let _ = fs::remove_dir_all(&dir);
+    let (root, notes) = (dir.join("repo"), dir.join("notes"));
+    let write = |path: &Path| {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "# a note\n").unwrap();
+    };
+    [
+        root.join("a.md"),
+        notes.join("n.md"),
+        notes.join("sub/m.md"),
+    ]
+    .iter()
+    .for_each(|path| write(path));
+    let scan = Scan {
+        root: root.clone(),
+        want: Want::Under {
+            under: root.clone(),
+            text: true,
+        },
+        notes: Some(notes.clone()),
+        named: vec!["a.md".into(), "gone.md".into()],
+    };
+    let look = Look {
+        root,
+        notes,
+        ..Look::default()
+    };
+    (scan, look)
+}
+
+// SUB-2, PILLAR-18: the table that the program gives the sources asks each question of the
+// documents of its own function: the look and the scan of the runtime, the notes of a scan, their
+// folders and the named files that are there. The scan has notes, folders and named files that
+// differ, so a field with the function of another field fails.
+#[test]
+fn the_sources_of_the_program_ask_the_documents_their_own_questions() {
+    let (scan, look) = notes_and_named();
+    let (notes, folders, named) = (
+        tree::notes_of(&scan),
+        tree::notes_folders(&scan),
+        tree::named_of(&scan),
+    );
+    assert!(
+        notes != folders && notes != named && folders != named,
+        "the test scan tells the three apart: {notes:?} {folders:?} {named:?}"
+    );
+    assert_eq!((KNOWS.notes)(&scan), notes, "the notes of a scan");
+    assert_eq!((KNOWS.notes_folders)(&scan), folders, "the notes folders");
+    assert_eq!(
+        (KNOWS.named)(&scan),
+        named,
+        "the named files that are there"
+    );
+    assert_eq!((KNOWS.look)(&look), disk_look::look(&look), "the look");
+    let (scanned, walk) = (KNOWS.scan)(scan.clone(), true);
+    assert_eq!(scanned, tree_git::answer_walked(scan, true).0, "the scan");
+    assert!(
+        walk.is_some(),
+        "the scan gives the walk that the watch follows"
+    );
 }
