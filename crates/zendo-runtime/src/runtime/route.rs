@@ -127,6 +127,8 @@ impl Route for Router {
 /// The services of the app, as the executor uses them: the news of a service is wrapped once
 /// into the message of the root (COMP-6, ADR 0043).
 impl Serve<Router> for Services {
+    type Telemetry = Telemetry;
+
     fn take(&mut self, command: Cmd) -> Option<Cmd> {
         Services::take(self, command)
     }

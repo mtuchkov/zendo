@@ -15,6 +15,11 @@ pub(in crate::runtime) mod placed;
 pub mod range_read;
 pub mod range_scan;
 pub(super) mod tab_whose;
+pub mod tree_git;
 pub mod tree_git_base;
 pub mod tree_git_read;
+pub(super) mod tree_git_submodule;
 pub(super) mod write_locked;
+
+#[cfg(test)]
+mod tree_tests;

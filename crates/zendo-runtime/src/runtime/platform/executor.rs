@@ -11,7 +11,6 @@ use super::gate::{Gate, Let};
 use super::lane::Lane;
 use super::route::{Route, Serve};
 use super::writer::{Does, Writer};
-use crate::telemetry;
 use std::cell::RefCell;
 use std::{mem, thread};
 
@@ -256,7 +255,7 @@ impl<R: Route> Executor<R> {
     }
 
     /// The log of the actions of the user that the start of the program opened.
-    pub fn set_telemetry(&self, telemetry: telemetry::Telemetry) {
+    pub fn set_telemetry(&self, telemetry: <R::Services as Serve<R>>::Telemetry) {
         self.services.borrow_mut().set_telemetry(telemetry);
     }
 

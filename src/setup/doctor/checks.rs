@@ -212,7 +212,8 @@ fn check_repo(paths: &Paths, cfg: &UserConfig, quiet_outside_repo: bool, o: &mut
 }
 
 fn check_settings(cfg: &UserConfig, o: &mut Out) {
-    let (on, hl_problems) = syntax_load::problems(cfg.highlight.as_ref());
+    let plugins = config::config_dir().join("syntaxes");
+    let (on, hl_problems) = syntax_load::problems(cfg.highlight.as_ref(), &plugins);
     o.ok("highlight", on.join(", "));
     for p in hl_problems {
         o.warn("highlight", p);

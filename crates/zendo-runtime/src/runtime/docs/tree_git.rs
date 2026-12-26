@@ -1,12 +1,13 @@
 //! Git for the file tree, away from the UI loop (CORE-1): the files of a checkout that differ from
 //! the merge base of its branch and a base (FILES-27, FILES-93), their diff for the recap
-//! (FILES-28), and the scans of the tree with them.
+//! (FILES-28), and the scans of the tree with them. The source of the tree of the platform gets
+//! the scans through `KNOWS`, which the root gives it (PILLAR-18).
 use super::tree_git_submodule::{self as submodule, Link};
-use super::tree_walk::{Walk, Walked};
 use crate::atomic;
 use crate::core::shared::tree::worktree::{Change, ChangeKind};
 use crate::core::shared::tree::{Made, Scan, Scanned, Want};
 use crate::docs::tree::{named_of, notes_of};
+use crate::runtime::platform::tree_walk::{Walk, Walked};
 use crate::setup::sync::git;
 use std::path::{Path, PathBuf};
 use std::time::Duration;

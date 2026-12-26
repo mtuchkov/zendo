@@ -12,9 +12,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::outlet::Outlet;
+use super::tree_walk::{Walk, Walked};
 use crate::core::shared::tree::{Scan, Scanned};
 use crate::core::shared::{library_io, watches::WatchFailed};
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 use std::thread;
 #[cfg(test)]
 use zendo_test_support::testing::waits::{self, Signal};
@@ -66,6 +68,22 @@ type Told = Arc<Mutex<Option<Seen>>>;
 /// as `Told` for the disk.
 pub(in crate::runtime) type ToldTree = Arc<Mutex<Option<Scanned>>>;
 
+/// A scan of the tree with its walk, which a watch of the tree follows when the flag asks for its
+/// folders.
+pub(crate) type Scans = fn(Scan, bool) -> (Scanned, Option<(Walk, Walked)>);
+
+/// What the sources ask of the documents, which the root gives (PILLAR-18): a look at the disk, a
+/// scan of the tree with its walk, the notes of a scan and their folders, and the named files that
+/// are there.
+#[derive(Clone, Copy)]
+pub(crate) struct Knows {
+    pub(crate) look: fn(&Look) -> Seen,
+    pub(crate) scan: Scans,
+    pub(crate) notes: fn(&Scan) -> Vec<PathBuf>,
+    pub(crate) notes_folders: fn(&Scan) -> Vec<PathBuf>,
+    pub(crate) named: fn(&Scan) -> Vec<PathBuf>,
+}
+
 /// The outlets of the sources of the platform, each the sink of the owner of the answers of its
 /// source, which the root gives (ADR 0043): the facts of the disk, a watch of the disk that fails,
 /// and the outlets of the source of the tree.
@@ -99,8 +117,8 @@ pub struct Sources<S> {
     ptys: PtySubs,
     disk: Option<Watched<Look>>,
     told: Told,
-    /// The look at the disk, which the root gives; a test gives its own.
-    look: fn(&Look) -> Seen,
+    /// What the sources ask of the documents, which the root gives; a test gives its own look.
+    knows: Knows,
     /// The sources of the pillars.
     start: Box<dyn Start<S> + Send>,
     tree: Option<Watched<Scan>>,
@@ -117,14 +135,14 @@ pub struct Sources<S> {
 }
 
 impl<S> Sources<S> {
-    /// The sources over the outlets `sinks`, beside the sources of the pillars of `start`; `look`
-    /// looks at the disk, and `own` finds what a source of the platform follows in a
-    /// subscription.
+    /// The sources over the outlets `sinks`, beside the sources of the pillars of `start`; `knows`
+    /// looks at the disk and scans the tree, and `own` finds what a source of the platform follows
+    /// in a subscription.
     pub(in crate::runtime) fn new(
         sinks: Sinks,
         start: Box<dyn Start<S> + Send>,
         own: fn(&S) -> Option<Own>,
-        look: fn(&Look) -> Seen,
+        knows: Knows,
     ) -> Self {
         Self {
             sinks,
@@ -132,7 +150,7 @@ impl<S> Sources<S> {
             ptys: PtySubs::default(),
             disk: None,
             told: Told::default(),
-            look,
+            knows,
             start,
             tree: None,
             told_tree: ToldTree::default(),
@@ -147,7 +165,7 @@ impl<S> Sources<S> {
     /// The look at the disk is `look`: a slow one of a test.
     #[cfg(test)]
     pub(crate) fn set_look(&mut self, look: fn(&Look) -> Seen) {
-        self.look = look;
+        self.knows.look = look;
     }
 
     /// Each look of the core waits until the hold that comes back opens (`HeldLooks`).
@@ -170,7 +188,7 @@ impl<S> Sources<S> {
         let (told, sink, does) = (
             Arc::clone(&self.told),
             Arc::clone(&self.sinks.seen),
-            self.look,
+            self.knows.look,
         );
         #[cfg(test)]
         let held = self.held.clone();
@@ -187,8 +205,8 @@ impl<S> Sources<S> {
     /// thread of its own.
     pub fn scan_now(&self, scan: Scan) {
         let told = Arc::clone(&self.told_tree);
-        let tree = Arc::clone(&self.sinks.tree.tree);
-        thread::spawn(move || tell_tree(&told, &*tree, scan, true));
+        let (tree, knows) = (Arc::clone(&self.sinks.tree.tree), self.knows);
+        thread::spawn(move || tell_tree(&told, &*tree, (scan, knows.scan), true));
     }
 
     /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens,
@@ -206,7 +224,7 @@ impl<S> Sources<S> {
         });
         let (told, does, every, sinks) = (
             Arc::clone(&self.told),
-            self.look,
+            self.knows.look,
             self.disk_every,
             &self.sinks,
         );
@@ -221,13 +239,14 @@ impl<S> Sources<S> {
             Own::Tree(scan) => Some(scan),
             _ => None,
         });
-        let (told, every, backend) = (
+        let (told, every, backend, knows) = (
             Arc::clone(&self.told_tree),
             self.tree_every,
             self.tree_backend,
+            self.knows,
         );
         follow(&mut self.tree, tree, &sinks.tree, move |scan, sinks| {
-            super::tree_watch::watch_tree(every, scan, sinks, &told, backend)
+            super::tree_watch::watch_tree((every, knows), scan, sinks, &told, backend)
         });
     }
 }
@@ -368,10 +387,15 @@ impl HeldLooks {
 pub const TREE_EVERY: Duration = Duration::from_secs(5);
 
 /// One scan: its fact goes to the core when `always`, else when it is new.
-fn tell_tree(told: &ToldTree, sink: &dyn Outlet<tree_io::News>, scan: Scan, always: bool) {
+fn tell_tree(
+    told: &ToldTree,
+    sink: &dyn Outlet<tree_io::News>,
+    (scan, scans): (Scan, Scans),
+    always: bool,
+) {
     #[cfg(test)]
     super::tree_watch::held(&scan);
-    tell_found(told, sink, always, || (super::tree_git::answer(scan), ()));
+    tell_found(told, sink, always, || (scans(scan, false).0, ()));
 }
 
 /// Under the lock of the facts of the tree, `find` finds the answer of a scan; it goes to the core

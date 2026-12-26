@@ -1,6 +1,6 @@
 use super::{
-    BTreeSet, Backend, Duration, FULL, Instant, Known, Path, PathBuf, Scan, Sinks, ToldTree, Want,
-    Watched, full, hold, interval, watch_tree,
+    BTreeSet, Backend, Duration, FULL, Instant, Known, Knows, Path, PathBuf, Scan, Sinks, ToldTree,
+    Want, Watched, full, hold, interval, watch_tree,
 };
 use crate::core::app::Msg;
 use crate::core::docs;
@@ -11,6 +11,7 @@ use crate::runtime::platform::tree_watch_hooks::{Gate, HOLDS};
 use crate::runtime::platform::tree_watcher::{Heard, Refused, Watcher};
 use crate::runtime::platform::tree_watching::{Told, Watching, Woke};
 use crate::runtime::sink::Sink;
+use crate::runtime::starter;
 use std::fs::Permissions;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, mpsc as std_sync_mpsc};
@@ -83,7 +84,15 @@ fn source(root: &Path, every: Duration, backend: Backend) -> UnboundedReceiver<M
     let (sink, inbox) = tokio_sync_mpsc::unbounded_channel();
     let watched = Arc::new(Mutex::new(Some(scan)));
     let sinks = sinks(&sink);
-    thread::spawn(move || watch_tree(every, watched, sinks, &ToldTree::default(), backend));
+    thread::spawn(move || {
+        watch_tree(
+            (every, starter::KNOWS),
+            watched,
+            sinks,
+            &ToldTree::default(),
+            backend,
+        )
+    });
     inbox
 }
 
@@ -394,7 +403,12 @@ fn known(
     };
     let (queue, inbox) = tokio_sync_mpsc::unbounded_channel();
     let (told, sink) = (ToldTree::default(), Sink::new(&queue));
-    (full(&told, &sink, scan, 1), told, inbox, sink)
+    (
+        full(&told, &sink, (scan, starter::KNOWS), 1),
+        told,
+        inbox,
+        sink,
+    )
 }
 
 // FILES-103: a change walks again only the folders of its paths: a new file in `src` and a file
@@ -782,6 +796,6 @@ fn a_hold_that_goes_lets_the_scans_of_its_root_go() {
 
 // ADR 0043, COMP-6: the source of the tree tells the facts of the tree, the stop of the watch at
 // its limit and its failure, each through the sink of its owner.
-const _: fn(Duration, Watched<Scan>, Sinks, &ToldTree, Backend) = watch_tree;
+const _: fn((Duration, Knows), Watched<Scan>, Sinks, &ToldTree, Backend) = watch_tree;
 type Followed = (Option<Told>, Vec<PathBuf>);
 const _: fn(&mut Watching, &BTreeSet<PathBuf>, bool) -> Followed = Watching::follow;

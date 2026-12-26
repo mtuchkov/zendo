@@ -1,7 +1,6 @@
 //! The clipboard: copy with OSC 52 and the system tool, paste, dropped files, a pasted image.
 //! The sequence of OSC 52 is `text::osc52`, which the loop writes to the terminal.
 
-use crate::setup::config;
 use std::path::Path;
 use std::time::{Duration, Instant};
 use std::{env, fs, io, mem, path, process, thread};
@@ -161,11 +160,11 @@ pub fn dropped_files(s: &str) -> Option<Vec<path::PathBuf>> {
     (!paths.is_empty() && paths.iter().all(ok)).then_some(paths)
 }
 
-/// An image on the system clipboard, saved as a PNG file. None when there is none, or no tool.
-pub fn paste_image() -> Option<path::PathBuf> {
+/// An image on the system clipboard, saved as a PNG file in the folder `dir`. None when there is
+/// none, or no tool.
+pub fn paste_image(dir: &Path) -> Option<path::PathBuf> {
     use std::process::{Command, Stdio};
-    let dir = config::data_dir().join("pastes");
-    fs::create_dir_all(&dir).ok()?;
+    fs::create_dir_all(dir).ok()?;
     let file = dir.join(format!(
         "paste-{}.png",
         chrono::Local::now().format("%Y%m%d-%H%M%S-%3f")

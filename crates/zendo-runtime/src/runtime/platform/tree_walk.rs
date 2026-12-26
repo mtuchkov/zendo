@@ -10,14 +10,14 @@
 //! lists it, as it lists a file.
 //!
 //! The walks read the disk, so they are of the runtime, beside the watch of the tree that keeps
-//! them (`tree_watch.rs`) and the scans with git (`tree_git.rs`) (CORE-1).
+//! them (`tree_watch.rs`), and below the scans with git of the documents (`tree_git.rs`) (CORE-1).
 use crate::atomic;
 use crate::core::shared::tree::{Scan, Want};
-use crate::docs::tree::is_text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+use std::{fs, str};
 
 /// Which files a walk keeps.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -321,6 +321,23 @@ impl Id {
 fn sorted(paths: &mut Vec<PathBuf>) {
     paths.sort();
     paths.dedup();
+}
+
+/// The text view lists a file up to this size.
+const TEXT_MAX: u64 = 2 << 20;
+
+/// A text file: not too large, and its head is UTF-8 without a NUL byte.
+pub fn is_text(p: &Path) -> bool {
+    use std::io::Read;
+    let small = fs::metadata(p).is_ok_and(|m| m.len() <= TEXT_MAX);
+    let mut head = Vec::with_capacity(4096);
+    let read = small
+        && fs::File::open(p)
+            .and_then(|f| f.take(4096).read_to_end(&mut head))
+            .is_ok();
+    // A char may be cut at the end of the head: that is no error.
+    read && !head.contains(&0)
+        && str::from_utf8(&head).map_or_else(|e| e.error_len().is_none(), |_| true)
 }
 
 #[cfg(test)]

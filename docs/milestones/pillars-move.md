@@ -56,7 +56,7 @@ with it. The core has 56 modules, the runtime 62.
 | Place | Modules | Why |
 | ----- | ------- | --- |
 | Agent (4) | `agent_gate`, `board_worker`, `perform_board`, `perform_forks` | The commands of the agent, of the board and of the forks. |
-| Documents (17) | `block_sum`, `disk_look`, `find`, `large_save`, `link_resolve`, `perform_backup`, `perform_docs`, `perform_files`, `perform_link`, `perform_view`, `placed`, `range_read`, `range_scan`, `tab_whose`, `tree_git_base`, `tree_git_read`, `write_locked` | The commands of the documents, of find, of the links, of the tabs and of the base window. |
+| Documents (19) | `block_sum`, `disk_look`, `find`, `large_save`, `link_resolve`, `perform_backup`, `perform_docs`, `perform_files`, `perform_link`, `perform_view`, `placed`, `range_read`, `range_scan`, `tab_whose`, `tree_git`, `tree_git_base`, `tree_git_read`, `tree_git_submodule`, `write_locked` | The commands of the documents, of find, of the links, of the tabs and of the base window. |
 | Code navigation (2) | `lsp_client`, `lsp_servers` | The language servers. |
 | Screen and input (3) | `copy_worker`, `perform_fonts`, `pointer` | The clipboard, the font list, the mouse. |
 | Machine setup (3) | `perform_settings`, `syntax_watch`, `uncovered` | The settings of the run and the syntaxes. |
@@ -64,7 +64,7 @@ with it. The core has 56 modules, the runtime 62.
 | Platform: engine (12) | `abort`, `budget`, `clock`, `executor`, `exit`, `exit_words`, `lane`, `perform`, `services`, `sink`, `sources`, `sources_polled` | ADR 0045; `perform` only gives each command to its handler. |
 | Platform: terminal (4) | `digest`, `frames`, `terminal`, `tty` | ADR 0045; `digest` holds the times of the frames. |
 | Platform: test driver (3) | `driver`, `driver_msgs`, `driver_screen` | ADR 0045. |
-| Platform: file layer (11) | `folder_watch`, `given_paths`, `syntax_load`, `tree_git`, `tree_git_submodule`, `tree_walk`, `tree_watch`, `tree_watch_hooks`, `tree_watcher`, `tree_watching`, `writer` | ADR 0045: the watches, git, the reads and writes, the digests and the scans; `syntax_load` reads the syntaxes for several pillars. |
+| Platform: file layer (9) | `folder_watch`, `given_paths`, `syntax_load`, `tree_walk`, `tree_watch`, `tree_watch_hooks`, `tree_watcher`, `tree_watching`, `writer` | ADR 0045: the watches, the reads and writes, the digests and the walks; the root gives the scans with git; `syntax_load` reads the syntaxes for several pillars. |
 
 `large_save`, `range_read` and `range_scan` read and write files, but they name the types of
 `large`, so they are handlers of Documents (ADR 0045).

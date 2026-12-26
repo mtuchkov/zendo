@@ -4,7 +4,7 @@ use super::read::{self, Compiled};
 use super::{TextFiles, reads};
 use crate::core::shared::find_grep::{Ask, Hit};
 use crate::core::shared::find_rules::FindRules;
-use crate::docs::tree;
+use crate::runtime::platform::tree_walk;
 use crate::text::find_member::shown_of;
 use crate::text::find_member::{self, PathQuery};
 use std::collections::HashMap;
@@ -189,7 +189,7 @@ impl Look<'_> {
         }
         let taken = find_member::modes_of(kinds.rules, &kinds.text.code, kinds.notes, p, shown);
         let modes = find_member::row_modes(taken, by_path, by_text, self.ask.text());
-        (!modes.is_empty() && (by_text || find_member::is_md(p) || tree::is_text(p)))
+        (!modes.is_empty() && (by_text || find_member::is_md(p) || tree_walk::is_text(p)))
             .then_some(modes)
     }
 }

@@ -17,8 +17,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::outlet::Outlet;
-use super::sources::{ToldTree, Watched, tell_found, watched};
-use super::tree_git::answer_walked;
+use super::sources::{Knows, ToldTree, Watched, tell_found, watched};
 use super::tree_walk::{Walk, Walked};
 #[cfg(test)]
 pub(in crate::runtime) use super::tree_watch_hooks::held;
@@ -30,7 +29,6 @@ use super::tree_watcher::Backend;
 use super::tree_watching::{Told, Watching, Woke};
 use crate::core::shared::tree::{Scan, Scanned, Want};
 use crate::core::shared::watches::{WatchFailed, WatchStop};
-use crate::docs::tree::{named_of, notes_folders, notes_of};
 use std::{env, mem};
 
 /// A full walk comes at least this often while the watch works (FILES-103).
@@ -62,6 +60,8 @@ impl Sinks {
 
 /// What the source knows of the folder of the view since its last full walk.
 struct Known {
+    /// What the source asks of the documents.
+    knows: Knows,
     scan: Scan,
     walk: Option<Walk>,
     walked: Walked,
@@ -82,9 +82,10 @@ struct Known {
 }
 
 /// The files of the open tree: a full walk, the watch of its folders, and a message when what it
-/// finds is different from the last fact that went to the core (FILES-9, SUB-3).
+/// finds is different from the last fact that went to the core (FILES-9, SUB-3). `knows` scans the
+/// tree and finds its notes.
 pub(crate) fn watch_tree(
-    every: Duration,
+    (every, knows): (Duration, Knows),
     wanted: Watched<Scan>,
     sinks: Sinks,
     told: &ToldTree,
@@ -101,7 +102,7 @@ pub(crate) fn watch_tree(
         let interval = interval(watching.on(), &scan.want, every);
         let (mut now, whole) = match known.take() {
             Some(k) if k.scan == scan && !k.due(interval) => (k, false),
-            _ => (full(told, sink, scan, next(&mut revs)), true),
+            _ => (full(told, sink, (scan, knows), next(&mut revs)), true),
         };
         if watching.followed != Some(now.rev) || watching.may_start_again(|| now.folders().len()) {
             let (msg, added) = watching.follow(&now.folders(), whole);
@@ -148,11 +149,16 @@ fn next(revs: &mut u64) -> u64 {
 }
 
 /// A full walk of the folder of the view, under the lock of the facts of the tree.
-fn full(told: &ToldTree, sink: &dyn Outlet<tree_io::News>, scan: Scan, rev: u64) -> Known {
+fn full(
+    told: &ToldTree,
+    sink: &dyn Outlet<tree_io::News>,
+    (scan, knows): (Scan, Knows),
+    rev: u64,
+) -> Known {
     #[cfg(test)]
     held(&scan);
     let (walk, walked) = tell_found(told, sink, false, || {
-        let (found, walked) = answer_walked(scan.clone(), true);
+        let (found, walked) = (knows.scan)(scan.clone(), true);
         (
             found,
             walked.map_or((None, Walked::default()), |(walk, walked)| {
@@ -160,9 +166,13 @@ fn full(told: &ToldTree, sink: &dyn Outlet<tree_io::News>, scan: Scan, rev: u64)
             }),
         )
     });
-    let (notes_files, notes_folders, rules) =
-        (notes_of(&scan), notes_folders(&scan), rules_of(&scan.root));
+    let (notes_files, notes_folders, rules) = (
+        (knows.notes)(&scan),
+        (knows.notes_folders)(&scan),
+        rules_of(&scan.root),
+    );
     Known {
+        knows,
         scan,
         walk,
         walked,
@@ -288,8 +298,10 @@ impl Known {
         }
         tell_found(told, sink, false, || {
             if notes {
-                (self.notes_files, self.notes_folders) =
-                    (notes_of(&self.scan), notes_folders(&self.scan));
+                (self.notes_files, self.notes_folders) = (
+                    (self.knows.notes)(&self.scan),
+                    (self.knows.notes_folders)(&self.scan),
+                );
             }
             let (changed, whole) = self.walk.as_ref().map_or((false, Vec::new()), |walk| {
                 walk.again(&mut self.walked, folders)
@@ -306,7 +318,7 @@ impl Known {
             .as_ref()
             .map(|w| w.dirs(&self.walked))
             .unwrap_or_default();
-        let named_files = named_of(&self.scan);
+        let named_files = (self.knows.named)(&self.scan);
         Scanned {
             scan: self.scan.clone(),
             files: self.walked.files.clone(),

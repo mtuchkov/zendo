@@ -6,10 +6,13 @@ use crate::core::agent;
 use crate::core::app::{Msg, Sub};
 use crate::core::machine::syntax_ask;
 use crate::core::shared::board::{BoardNews, BoardWatch};
+use crate::docs::tree;
 use crate::runtime::agent::sources_polled::{watch_board, watch_procs};
-use crate::runtime::docs::disk_look;
+use crate::runtime::docs::{disk_look, tree_git};
 use crate::runtime::machine::syntax_watch;
-use crate::runtime::platform::sources::{self, Own, Ptys, Sinks, Sources, Start, Watched, follow};
+use crate::runtime::platform::sources::{
+    self, Knows, Own, Ptys, Sinks, Sources, Start, Watched, follow,
+};
 use crate::runtime::platform::tree_watch;
 use crate::runtime::sink::Sink;
 use std::path::PathBuf;
@@ -29,8 +32,18 @@ pub fn sources(queue: UnboundedSender<Msg>) -> Sources<Sub> {
         },
     };
     let start = Box::new(Starter::new(&queue));
-    Sources::new(sinks, start, own, disk_look::look)
+    Sources::new(sinks, start, own, KNOWS)
 }
+
+/// What the sources ask of the documents: the look at the disk, the scans of the tree with git, and
+/// the notes and the named files of a scan (PILLAR-18).
+pub(in crate::runtime) const KNOWS: Knows = Knows {
+    look: disk_look::look,
+    scan: tree_git::answer_walked,
+    notes: tree::notes_of,
+    notes_folders: tree::notes_folders,
+    named: tree::named_of,
+};
 
 /// What a source of the platform follows in the subscription `sub`: a screen, the disk or the
 /// tree; none for a source of a pillar or of a service.

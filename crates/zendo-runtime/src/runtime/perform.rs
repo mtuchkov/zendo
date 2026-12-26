@@ -20,7 +20,7 @@ use crate::runtime::docs::perform_view as view;
 use crate::runtime::docs::{perform_backup, perform_files as files};
 use crate::runtime::machine::perform_settings::{rekey, set_config, syntax, tips};
 use crate::runtime::screen::perform_fonts;
-use crate::setup::{logs, state};
+use crate::setup::{config, logs, state};
 use crate::text::decor::Decor;
 use crate::text::windows;
 use crate::text::zendo_dir;
@@ -221,7 +221,7 @@ type Pasted = (Option<PathBuf>, Option<String>, Option<Vec<PathBuf>>);
 /// text, and the files that the text of a paste into the chat names.
 fn read_clipboard(into: PasteInto) -> Pasted {
     let image = (into == PasteInto::Chat)
-        .then(clipboard::paste_image)
+        .then(|| clipboard::paste_image(&config::data_dir().join("pastes")))
         .flatten();
     let text = image.is_none().then(clipboard::paste).flatten();
     let files = text

@@ -14,7 +14,7 @@ use std::time::Duration;
 use zendo_test_support::testing;
 
 /// The files and the folders under `dir`, relative to `root`, without the hidden ones, as the walk
-/// of the runtime lists them for a repository with no ignore file. `runtime::platform::tree_tests`
+/// of the runtime lists them for a repository with no ignore file. `runtime::docs::tree_tests`
 /// scans the same fixtures with the walk of the runtime and checks the same lists, so the two stay
 /// equal.
 fn walked(root: &Path, dir: &Path, found: &mut (Vec<PathBuf>, Vec<PathBuf>)) {

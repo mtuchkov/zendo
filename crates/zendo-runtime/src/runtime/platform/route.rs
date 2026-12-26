@@ -6,7 +6,6 @@
 use super::gate::Gate;
 use super::sources::{Asked, Sources};
 use super::writer::{self, Writer};
-use crate::telemetry::Telemetry;
 use std::fmt::Debug;
 use std::hash::Hash;
 use std::ops::ControlFlow;
@@ -81,6 +80,9 @@ pub trait Route: Sized + 'static {
 
 /// The workers that live as long as the program, as the executor uses them.
 pub trait Serve<R: Route> {
+    /// The log of the actions of the user, which the start of the program opens.
+    type Telemetry;
+
     /// A command that a worker takes; the command itself when no worker takes it.
     fn take(&mut self, command: R::Cmd) -> Option<R::Cmd>;
     /// Wakes the loop when a service has messages.
@@ -98,7 +100,7 @@ pub trait Serve<R: Route> {
     /// One record of a measurement in the log of the actions (BUDGET-7, FRAME-8).
     fn measure(&mut self, record: serde_json::Value);
     /// The log of the actions of the user that the start of the program opened.
-    fn set_telemetry(&mut self, telemetry: Telemetry);
+    fn set_telemetry(&mut self, telemetry: Self::Telemetry);
     /// The version of zendo that the services name (ADR 0049).
     fn set_version(&mut self, version: &'static str);
     /// The end of the services within `until`: what did not end (WRITE-7).

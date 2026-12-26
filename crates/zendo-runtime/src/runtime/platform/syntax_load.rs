@@ -1,7 +1,6 @@
 //! The load of the syntaxes from the plugin folder: the files that the runtime reads, and the
 //! syntaxes that it builds from them and puts in (NOTE-21, SYNTAX-5, SYNTAX-9).
 
-use crate::setup::config;
 use crate::text::highlight::Config;
 use crate::text::syntaxes;
 use crate::text::syntaxes::{Engine, Syntaxes, build_from};
@@ -52,11 +51,6 @@ pub(crate) struct Loader<'a> {
     read: Mutex<Option<(u64, PathBuf, Stamp)>>,
     /// The number of the last load that started: loads run at the same time, and the newest wins.
     loads: AtomicU64,
-}
-
-/// The plugin folder beside the config of the user.
-pub fn plugin_dir() -> PathBuf {
-    config::config_dir().join("syntaxes")
 }
 
 /// The plugin files of `dir` that load, with their paths, and the reason of each file that does not.
@@ -173,9 +167,9 @@ impl<'a> Loader<'a> {
     }
 }
 
-/// What is wrong with the plugins and the language list, for `zendo doctor`.
-pub fn problems(cfg: Option<&Config>) -> (Vec<String>, Vec<String>) {
-    build(cfg, &plugin_dir()).into_report()
+/// What is wrong with the plugins of the folder `dir` and the language list, for `zendo doctor`.
+pub fn problems(cfg: Option<&Config>, dir: &Path) -> (Vec<String>, Vec<String>) {
+    build(cfg, dir).into_report()
 }
 
 #[cfg(test)]

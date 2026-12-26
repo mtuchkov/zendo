@@ -1,9 +1,8 @@
-//! The file tree on the disk: the notes folder, the named paths and the text check of a file. The
-//! data of the tree, and what it makes of its scans, are `core::shared::tree`; the walk of a scan is
-//! `runtime::platform::tree_walk`.
+//! The file tree on the disk: the notes folder and the named paths. The data of the tree, and what
+//! it makes of its scans, are `core::shared::tree`; the walk of a scan, with the text check of a
+//! file, is `runtime::platform::tree_walk`.
 use crate::core::shared::tree::Scan;
 use std::path::{Path, PathBuf};
-use std::{fs, str};
 
 pub mod worktree;
 
@@ -53,21 +52,4 @@ fn notes_in(dir: &Path) -> Vec<PathBuf> {
         .collect();
     files.sort();
     files
-}
-
-/// The text view lists a file up to this size.
-const TEXT_MAX: u64 = 2 << 20;
-
-/// A text file: not too large, and its head is UTF-8 without a NUL byte.
-pub fn is_text(p: &Path) -> bool {
-    use std::io::Read;
-    let small = fs::metadata(p).is_ok_and(|m| m.len() <= TEXT_MAX);
-    let mut head = Vec::with_capacity(4096);
-    let read = small
-        && fs::File::open(p)
-            .and_then(|f| f.take(4096).read_to_end(&mut head))
-            .is_ok();
-    // A char may be cut at the end of the head: that is no error.
-    read && !head.contains(&0)
-        && str::from_utf8(&head).map_or_else(|e| e.error_len().is_none(), |_| true)
 }

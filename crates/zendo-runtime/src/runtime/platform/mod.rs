@@ -21,10 +21,6 @@ pub mod sources;
 pub mod syntax_load;
 #[cfg(test)]
 pub(crate) mod test_app;
-pub mod tree_git;
-pub(super) mod tree_git_submodule;
-#[cfg(test)]
-mod tree_tests;
 pub(crate) mod tree_walk;
 pub(crate) mod tree_watch;
 #[cfg(test)]

@@ -2,18 +2,18 @@
 //! the commands of the docs group, and the jobs and the chat inputs of the agent group. Each
 //! function answers with the message of its owner only (COMP-6, ADR 0043); `perform` wraps it.
 use super::perform_files as files;
+use super::tree_git;
 use crate::core::docs;
 use crate::core::shared::editor_io;
 use crate::core::shared::find_io;
 use crate::core::shared::library_io;
 use crate::core::shared::tabs_io;
 use crate::core::shared::tree_io;
-use crate::docs::tree as docs_tree;
 use crate::docs::{disk as docs_disk, notes};
 use crate::runtime::docs::disk_look;
 use crate::runtime::perform::Context;
 use crate::runtime::platform::clipboard;
-use crate::runtime::platform::tree_git;
+use crate::runtime::platform::tree_walk;
 use crate::text::{fnv, note_hash, shared};
 use std::path::{Path, PathBuf};
 use zendo_core::core::agent::RecapRead;
@@ -220,7 +220,7 @@ fn file_meta(locks: &Path, path: PathBuf) -> (PathBuf, String, bool) {
                 .unwrap_or_default()
                 .to_string_lossy()
                 .into_owned(),
-            docs_tree::is_text(&path),
+            tree_walk::is_text(&path),
         ),
     };
     (path, title, text)

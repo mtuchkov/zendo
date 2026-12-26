@@ -3302,6 +3302,10 @@ digraph app {
     label="runtime::docs::tab_whose";
     "runtime::docs::tab_whose::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_runtime::docs::tree_git" {
+    label="runtime::docs::tree_git";
+    "runtime::docs::tree_git::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_runtime::docs::tree_git_base" {
     label="runtime::docs::tree_git_base";
     "runtime::docs::tree_git_base::fn" [label="fn", shape=note];
@@ -3310,6 +3314,11 @@ digraph app {
     label="runtime::docs::tree_git_read";
     "runtime::docs::tree_git_read::fn" [label="fn", shape=note];
     "runtime::docs::tree_git_read::Entry" [label="Entry"];
+  }
+  subgraph "cluster_runtime::docs::tree_git_submodule" {
+    label="runtime::docs::tree_git_submodule";
+    "runtime::docs::tree_git_submodule::fn" [label="fn", shape=note];
+    "runtime::docs::tree_git_submodule::Link" [label="Link"];
   }
   subgraph "cluster_runtime::docs::write_locked" {
     label="runtime::docs::write_locked";
@@ -3571,6 +3580,7 @@ digraph app {
     "runtime::platform::sources::Ptys" [label="Ptys"];
     "runtime::platform::sources::Own" [label="Own"];
     "runtime::platform::sources::PtySubs" [label="PtySubs"];
+    "runtime::platform::sources::Knows" [label="Knows"];
     "runtime::platform::sources::Sinks" [label="Sinks"];
     "runtime::platform::sources::Start" [label="Start"];
     "runtime::platform::sources::Asked" [label="Asked"];
@@ -3580,15 +3590,6 @@ digraph app {
     label="runtime::platform::syntax_load";
     "runtime::platform::syntax_load::fn" [label="fn", shape=note];
     "runtime::platform::syntax_load::Loader" [label="Loader"];
-  }
-  subgraph "cluster_runtime::platform::tree_git" {
-    label="runtime::platform::tree_git";
-    "runtime::platform::tree_git::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::platform::tree_git_submodule" {
-    label="runtime::platform::tree_git_submodule";
-    "runtime::platform::tree_git_submodule::fn" [label="fn", shape=note];
-    "runtime::platform::tree_git_submodule::Link" [label="Link"];
   }
   subgraph "cluster_runtime::platform::tree_walk" {
     label="runtime::platform::tree_walk";
@@ -13380,7 +13381,6 @@ digraph app {
   "runtime::docs::find::pages::Look" -> "core::shared::find_grep::Hit" [label="uses"];
   "runtime::docs::find::pages::Look" -> "core::shared::find_grep::Ask" [label="has"];
   "runtime::docs::find::pages::Look" -> "core::shared::find_grep::Ask" [label="reads"];
-  "runtime::docs::find::pages::Look" -> "docs::tree::fn" [label="uses"];
   "runtime::docs::find::pages::Look" -> "runtime::docs::find::fn" [label="uses"];
   "runtime::docs::find::pages::Look" -> "runtime::docs::find::TextFiles" [label="reads"];
   "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::fn" [label="uses"];
@@ -13391,6 +13391,7 @@ digraph app {
   "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::Page" [label="uses"];
   "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::Place" [label="reads"];
   "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::Place" [label="uses"];
+  "runtime::docs::find::pages::Look" -> "runtime::platform::tree_walk::fn" [label="uses"];
   "runtime::docs::find::pages::Look" -> "text::find_member::fn" [label="uses"];
   "runtime::docs::find::pages::Look" -> "text::find_member::PathQuery" [label="has"];
   "runtime::docs::find::read::Compiled" -> "core::shared::find_grep::Ask" [label="uses"];
@@ -13516,7 +13517,6 @@ digraph app {
   "runtime::docs::perform_docs::fn" -> "core::shared::work_io::News" [label="reads"];
   "runtime::docs::perform_docs::fn" -> "docs::disk::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "docs::notes::fn" [label="uses"];
-  "runtime::docs::perform_docs::fn" -> "docs::tree::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::docs::disk_look::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::docs::perform_backup::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::docs::perform_files::fn" [label="uses"];
@@ -13524,11 +13524,12 @@ digraph app {
   "runtime::docs::perform_docs::fn" -> "runtime::docs::perform_view::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::docs::range_read::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::docs::tab_whose::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::docs::tree_git::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::docs::tree_git_base::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::docs::perform_docs::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::platform::clipboard::fn" [label="uses"];
-  "runtime::docs::perform_docs::fn" -> "runtime::platform::tree_git::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::platform::tree_walk::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "text::fnv::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "text::note_hash::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "text::shared::fn" [label="uses"];
@@ -13625,6 +13626,20 @@ digraph app {
   "runtime::docs::tab_whose::fn" -> "core::shared::tab_row::Files" [label="uses"];
   "runtime::docs::tab_whose::fn" -> "core::shared::tabs_io::News" [label="uses"];
   "runtime::docs::tab_whose::fn" -> "text::paths::fn" [label="uses"];
+  "runtime::docs::tree_git::fn" -> "atomic::in_place::fn" [label="uses"];
+  "runtime::docs::tree_git::fn" -> "core::shared::tree::listing::Made" [label="uses"];
+  "runtime::docs::tree_git::fn" -> "core::shared::tree::scan::Scan" [label="reads"];
+  "runtime::docs::tree_git::fn" -> "core::shared::tree::scan::Scan" [label="uses"];
+  "runtime::docs::tree_git::fn" -> "core::shared::tree::scan::Want" [label="uses"];
+  "runtime::docs::tree_git::fn" -> "core::shared::tree::scan::Scanned" [label="reads"];
+  "runtime::docs::tree_git::fn" -> "core::shared::tree::scan::Scanned" [label="uses"];
+  "runtime::docs::tree_git::fn" -> "core::shared::tree::worktree::ChangeKind" [label="uses"];
+  "runtime::docs::tree_git::fn" -> "core::shared::tree::worktree::Change" [label="uses"];
+  "runtime::docs::tree_git::fn" -> "docs::tree::fn" [label="uses"];
+  "runtime::docs::tree_git::fn" -> "runtime::docs::tree_git_submodule::Link" [label="uses"];
+  "runtime::docs::tree_git::fn" -> "runtime::platform::tree_walk::Walk" [label="uses"];
+  "runtime::docs::tree_git::fn" -> "runtime::platform::tree_walk::Walked" [label="uses"];
+  "runtime::docs::tree_git::fn" -> "setup::sync::git::fn" [label="uses"];
   "runtime::docs::tree_git_base::fn" -> "core::shared::base_git::Cmd" [label="uses"];
   "runtime::docs::tree_git_base::fn" -> "core::shared::base_git::Answer" [label="uses"];
   "runtime::docs::tree_git_base::fn" -> "core::shared::base_git::Unfetched" [label="uses"];
@@ -13638,13 +13653,18 @@ digraph app {
   "runtime::docs::tree_git_read::fn" -> "core::shared::tree::base::AtBase" [label="reads"];
   "runtime::docs::tree_git_read::fn" -> "core::shared::tree::base::AtBase" [label="uses"];
   "runtime::docs::tree_git_read::fn" -> "repo::fn" [label="uses"];
+  "runtime::docs::tree_git_read::fn" -> "runtime::docs::tree_git::fn" [label="uses"];
   "runtime::docs::tree_git_read::fn" -> "runtime::docs::tree_git_base::fn" [label="uses"];
   "runtime::docs::tree_git_read::fn" -> "runtime::docs::tree_git_read::Entry" [label="uses"];
-  "runtime::docs::tree_git_read::fn" -> "runtime::platform::tree_git::fn" [label="uses"];
-  "runtime::docs::tree_git_read::fn" -> "runtime::platform::tree_git_submodule::fn" [label="uses"];
+  "runtime::docs::tree_git_read::fn" -> "runtime::docs::tree_git_submodule::fn" [label="uses"];
   "runtime::docs::tree_git_read::fn" -> "setup::sync::git::fn" [label="uses"];
   "runtime::docs::tree_git_read::fn" -> "text::git_ref::fn" [label="uses"];
   "runtime::docs::tree_git_read::fn" -> "text::worktree::fn" [label="uses"];
+  "runtime::docs::tree_git_submodule::fn" -> "core::shared::tree::worktree::Change" [label="uses"];
+  "runtime::docs::tree_git_submodule::fn" -> "runtime::docs::tree_git::fn" [label="uses"];
+  "runtime::docs::tree_git_submodule::fn" -> "runtime::docs::tree_git_submodule::Link" [label="reads"];
+  "runtime::docs::tree_git_submodule::fn" -> "runtime::docs::tree_git_submodule::Link" [label="uses"];
+  "runtime::docs::tree_git_submodule::fn" -> "setup::sync::git::fn" [label="uses"];
   "runtime::docs::write_locked::fn" -> "atomic::in_place::Locked" [label="uses"];
   "runtime::docs::write_locked::fn" -> "atomic::in_place::Step" [label="uses"];
   "runtime::docs::write_locked::fn" -> "atomic::lock::fn" [label="uses"];
@@ -13826,9 +13846,9 @@ digraph app {
   "runtime::machine::syntax_watch::fn" -> "runtime::platform::syntax_load::fn" [label="uses"];
   "runtime::machine::syntax_watch::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::machine::uncovered::fn" -> "docs::disk::fn" [label="uses"];
-  "runtime::machine::uncovered::fn" -> "docs::tree::fn" [label="uses"];
   "runtime::machine::uncovered::fn" -> "repo::fn" [label="uses"];
   "runtime::machine::uncovered::fn" -> "runtime::machine::uncovered::Seen" [label="uses"];
+  "runtime::machine::uncovered::fn" -> "runtime::platform::tree_walk::fn" [label="uses"];
   "runtime::machine::uncovered::fn" -> "text::highlight::fn" [label="uses"];
   "runtime::media::music::fn" -> "runtime::media::music::Control" [label="uses"];
   "runtime::media::music::fn" -> "runtime::media::music::output::fn" [label="uses"];
@@ -14002,6 +14022,7 @@ digraph app {
   "runtime::perform::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::perform::fn" -> "runtime::platform::clipboard::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::screen::perform_fonts::fn" [label="uses"];
+  "runtime::perform::fn" -> "setup::config::paths::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::logs::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::state::fn" [label="uses"];
   "runtime::perform::fn" -> "text::zendo_dir::fn" [label="uses"];
@@ -14044,7 +14065,6 @@ digraph app {
   "runtime::platform::budget::fn" -> "runtime::platform::budget::Edge" [label="uses"];
   "runtime::platform::budget::Budget" -> "runtime::platform::budget::fn" [label="uses"];
   "runtime::platform::budget::Budget" -> "runtime::platform::budget::Calls" [label="has"];
-  "runtime::platform::clipboard::fn" -> "setup::config::paths::fn" [label="uses"];
   "runtime::platform::clock::fn" -> "core::shared::At" [label="uses"];
   "runtime::platform::digest::Digest" -> "runtime::platform::digest::fn" [label="uses"];
   "runtime::platform::digest::Minutes" -> "runtime::platform::digest::Digest" [label="has"];
@@ -14088,11 +14108,11 @@ digraph app {
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::route::Route" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::route::Route" [label="uses"];
+  "runtime::platform::executor::Executor" -> "runtime::platform::route::Serve" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::sources::Sources" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="reads"];
   "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="uses"];
-  "runtime::platform::executor::Executor" -> "telemetry::Telemetry" [label="uses"];
   "runtime::platform::executor::stop::fn" -> "runtime::platform::route::Route" [label="uses"];
   "runtime::platform::exit::fn" -> "runtime::platform::clock::fn" [label="uses"];
   "runtime::platform::exit::fn" -> "runtime::platform::executor::fn" [label="uses"];
@@ -14164,7 +14184,6 @@ digraph app {
   "runtime::platform::route::Route" -> "runtime::platform::sources::Sources" [label="uses"];
   "runtime::platform::route::Route" -> "runtime::platform::writer::Told" [label="uses"];
   "runtime::platform::route::Route" -> "runtime::platform::writer::Writer" [label="uses"];
-  "runtime::platform::route::Serve" -> "telemetry::Telemetry" [label="uses"];
   "runtime::platform::sources::fn" -> "core::shared::disk::Look" [label="uses"];
   "runtime::platform::sources::fn" -> "core::shared::disk::Seen" [label="uses"];
   "runtime::platform::sources::fn" -> "core::shared::library_io::News" [label="uses"];
@@ -14175,10 +14194,17 @@ digraph app {
   "runtime::platform::sources::fn" -> "runtime::platform::folder_watch::fn" [label="uses"];
   "runtime::platform::sources::fn" -> "runtime::platform::folder_watch::FolderWatch" [label="uses"];
   "runtime::platform::sources::fn" -> "runtime::platform::outlet::Outlet" [label="uses"];
-  "runtime::platform::sources::fn" -> "runtime::platform::tree_git::fn" [label="uses"];
+  "runtime::platform::sources::fn" -> "runtime::platform::tree_walk::Walk" [label="uses"];
+  "runtime::platform::sources::fn" -> "runtime::platform::tree_walk::Walked" [label="uses"];
   "runtime::platform::sources::Own" -> "core::shared::disk::Look" [label="has"];
   "runtime::platform::sources::Own" -> "core::shared::tree::scan::Scan" [label="has"];
   "runtime::platform::sources::PtySubs" -> "runtime::platform::sources::Ptys" [label="uses"];
+  "runtime::platform::sources::Knows" -> "core::shared::disk::Look" [label="has"];
+  "runtime::platform::sources::Knows" -> "core::shared::disk::Seen" [label="has"];
+  "runtime::platform::sources::Knows" -> "core::shared::tree::scan::Scan" [label="has"];
+  "runtime::platform::sources::Knows" -> "core::shared::tree::scan::Scanned" [label="has"];
+  "runtime::platform::sources::Knows" -> "runtime::platform::tree_walk::Walk" [label="has"];
+  "runtime::platform::sources::Knows" -> "runtime::platform::tree_walk::Walked" [label="has"];
   "runtime::platform::sources::Sinks" -> "core::shared::library_io::News" [label="has"];
   "runtime::platform::sources::Sinks" -> "core::shared::watches::WatchFailed" [label="has"];
   "runtime::platform::sources::Sinks" -> "runtime::platform::outlet::Outlet" [label="has"];
@@ -14201,6 +14227,9 @@ digraph app {
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::PtySubs" [label="has"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::PtySubs" [label="reads"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::PtySubs" [label="uses"];
+  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Knows" [label="has"];
+  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Knows" [label="reads"];
+  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Knows" [label="uses"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::Sinks" [label="has"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::Sinks" [label="reads"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::Sinks" [label="uses"];
@@ -14212,7 +14241,6 @@ digraph app {
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watcher::Backend" [label="has"];
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watcher::Backend" [label="uses"];
   "runtime::platform::syntax_load::fn" -> "runtime::platform::syntax_load::Loader" [label="uses"];
-  "runtime::platform::syntax_load::fn" -> "setup::config::paths::fn" [label="uses"];
   "runtime::platform::syntax_load::fn" -> "text::highlight::Config" [label="uses"];
   "runtime::platform::syntax_load::fn" -> "text::syntaxes::Engine" [label="reads"];
   "runtime::platform::syntax_load::fn" -> "text::syntaxes::Engine" [label="uses"];
@@ -14288,30 +14316,10 @@ digraph app {
   "runtime::platform::event_loop::panic::Restore" -> "runtime::platform::event_loop::modes::fn" [label="uses"];
   "runtime::platform::event_loop::panic::Restore" -> "runtime::platform::event_loop::panic::fn" [label="uses"];
   "runtime::platform::event_loop::panic::Restore" -> "runtime::platform::tty::Shared" [label="uses"];
-  "runtime::platform::tree_git::fn" -> "atomic::in_place::fn" [label="uses"];
-  "runtime::platform::tree_git::fn" -> "core::shared::tree::listing::Made" [label="uses"];
-  "runtime::platform::tree_git::fn" -> "core::shared::tree::scan::Scan" [label="reads"];
-  "runtime::platform::tree_git::fn" -> "core::shared::tree::scan::Scan" [label="uses"];
-  "runtime::platform::tree_git::fn" -> "core::shared::tree::scan::Want" [label="uses"];
-  "runtime::platform::tree_git::fn" -> "core::shared::tree::scan::Scanned" [label="reads"];
-  "runtime::platform::tree_git::fn" -> "core::shared::tree::scan::Scanned" [label="uses"];
-  "runtime::platform::tree_git::fn" -> "core::shared::tree::worktree::ChangeKind" [label="uses"];
-  "runtime::platform::tree_git::fn" -> "core::shared::tree::worktree::Change" [label="uses"];
-  "runtime::platform::tree_git::fn" -> "docs::tree::fn" [label="uses"];
-  "runtime::platform::tree_git::fn" -> "runtime::platform::tree_git_submodule::Link" [label="uses"];
-  "runtime::platform::tree_git::fn" -> "runtime::platform::tree_walk::Walk" [label="uses"];
-  "runtime::platform::tree_git::fn" -> "runtime::platform::tree_walk::Walked" [label="uses"];
-  "runtime::platform::tree_git::fn" -> "setup::sync::git::fn" [label="uses"];
-  "runtime::platform::tree_git_submodule::fn" -> "core::shared::tree::worktree::Change" [label="uses"];
-  "runtime::platform::tree_git_submodule::fn" -> "runtime::platform::tree_git::fn" [label="uses"];
-  "runtime::platform::tree_git_submodule::fn" -> "runtime::platform::tree_git_submodule::Link" [label="reads"];
-  "runtime::platform::tree_git_submodule::fn" -> "runtime::platform::tree_git_submodule::Link" [label="uses"];
-  "runtime::platform::tree_git_submodule::fn" -> "setup::sync::git::fn" [label="uses"];
   "runtime::platform::tree_walk::Walk" -> "atomic::in_place::fn" [label="uses"];
   "runtime::platform::tree_walk::Walk" -> "core::shared::tree::scan::Scan" [label="reads"];
   "runtime::platform::tree_walk::Walk" -> "core::shared::tree::scan::Scan" [label="uses"];
   "runtime::platform::tree_walk::Walk" -> "core::shared::tree::scan::Want" [label="uses"];
-  "runtime::platform::tree_walk::Walk" -> "docs::tree::fn" [label="uses"];
   "runtime::platform::tree_walk::Walk" -> "runtime::platform::tree_walk::Keep" [label="has"];
   "runtime::platform::tree_walk::Walk" -> "runtime::platform::tree_walk::Keep" [label="uses"];
   "runtime::platform::tree_walk::Walk" -> "runtime::platform::tree_walk::Walked" [label="reads"];
@@ -14325,15 +14333,13 @@ digraph app {
   "runtime::platform::tree_walk::Walked" -> "runtime::platform::tree_walk::Part" [label="uses"];
   "runtime::platform::tree_walk::Walked" -> "runtime::platform::tree_walk::fn" [label="uses"];
   "runtime::platform::tree_walk::Part" -> "runtime::platform::tree_walk::Walked" [label="has"];
-  "runtime::platform::tree_watch::fn" -> "core::shared::tree::scan::Scan" [label="reads"];
   "runtime::platform::tree_watch::fn" -> "core::shared::tree::scan::Scan" [label="uses"];
   "runtime::platform::tree_watch::fn" -> "core::shared::tree::scan::Want" [label="uses"];
   "runtime::platform::tree_watch::fn" -> "core::shared::tree::scan::Scanned" [label="uses"];
   "runtime::platform::tree_watch::fn" -> "core::shared::tree_io::News" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "docs::tree::fn" [label="uses"];
   "runtime::platform::tree_watch::fn" -> "runtime::platform::outlet::Outlet" [label="uses"];
   "runtime::platform::tree_watch::fn" -> "runtime::platform::sources::fn" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_git::fn" [label="uses"];
+  "runtime::platform::tree_watch::fn" -> "runtime::platform::sources::Knows" [label="uses"];
   "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_walk::Walked" [label="uses"];
   "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_watch::Sinks" [label="reads"];
   "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_watch::Sinks" [label="uses"];
@@ -14351,9 +14357,10 @@ digraph app {
   "runtime::platform::tree_watch::Known" -> "core::shared::tree::scan::Want" [label="uses"];
   "runtime::platform::tree_watch::Known" -> "core::shared::tree::scan::Scanned" [label="uses"];
   "runtime::platform::tree_watch::Known" -> "core::shared::tree_io::News" [label="uses"];
-  "runtime::platform::tree_watch::Known" -> "docs::tree::fn" [label="uses"];
   "runtime::platform::tree_watch::Known" -> "runtime::platform::outlet::Outlet" [label="uses"];
   "runtime::platform::tree_watch::Known" -> "runtime::platform::sources::fn" [label="uses"];
+  "runtime::platform::tree_watch::Known" -> "runtime::platform::sources::Knows" [label="has"];
+  "runtime::platform::tree_watch::Known" -> "runtime::platform::sources::Knows" [label="reads"];
   "runtime::platform::tree_watch::Known" -> "runtime::platform::tree_walk::Walk" [label="has"];
   "runtime::platform::tree_watch::Known" -> "runtime::platform::tree_walk::Walked" [label="has"];
   "runtime::platform::tree_watch::Known" -> "runtime::platform::tree_walk::Walked" [label="reads"];
@@ -14526,8 +14533,11 @@ digraph app {
   "runtime::starter::fn" -> "core::app::sub::Sub" [label="uses"];
   "runtime::starter::fn" -> "core::shared::disk::Look" [label="reads"];
   "runtime::starter::fn" -> "core::shared::tree::scan::Scan" [label="reads"];
+  "runtime::starter::fn" -> "docs::tree::fn" [label="uses"];
   "runtime::starter::fn" -> "runtime::docs::disk_look::fn" [label="uses"];
+  "runtime::starter::fn" -> "runtime::docs::tree_git::fn" [label="uses"];
   "runtime::starter::fn" -> "runtime::platform::sources::Own" [label="uses"];
+  "runtime::starter::fn" -> "runtime::platform::sources::Knows" [label="uses"];
   "runtime::starter::fn" -> "runtime::platform::sources::Sinks" [label="uses"];
   "runtime::starter::fn" -> "runtime::platform::sources::Sources" [label="uses"];
   "runtime::starter::fn" -> "runtime::platform::tree_watch::Sinks" [label="uses"];
