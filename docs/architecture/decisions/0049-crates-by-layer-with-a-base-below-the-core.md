@@ -1,7 +1,7 @@
 ---
 status: "draft"
 date: "2026-12-23"
-note: "Auto-approved for the final review of the user: the word of the user of 2026-12-23 is that nothing waits for the user before the acceptance. Step C0 of the plan of real boundaries (#177); D3 (a crate below the core) and D4 (the top folder `crates/`) taken with their defaults on the word of the user of 2026-12-23. It changes the layers of ADR 0045 and the crates of #191; see Consequences. The rules of the test-only items and of the tests that start a program came with step C3, 2026-12-24, on the same word; the version from `main`, the build values in doctor, the files in memory of the tests of the core, the end of the guard of the layers and the timings of C5 came with step C5, 2026-12-24, on the same word; the own keys of base and their seam in the runtime came with step K1, 2026-12-24, on the same word; the end of the source checks that the compiler and clippy replace (C6), the bans that clippy took over from them, and the timings of C7 came with steps C6 and C7, 2026-12-24, on the same word."
+note: "Auto-approved for the final review of the user: the word of the user of 2026-12-23 is that nothing waits for the user before the acceptance. Step C0 of the plan of real boundaries (#177); D3 (a crate below the core) and D4 (the top folder `crates/`) taken with their defaults on the word of the user of 2026-12-23. It changes the layers of ADR 0045 and the crates of #191; see Consequences. The rules of the test-only items and of the tests that start a program came with step C3, 2026-12-24, on the same word; the version from `main`, the build values in doctor, the files in memory of the tests of the core, the end of the guard of the layers and the timings of C5 came with step C5, 2026-12-24, on the same word; the own keys of base and their seam in the runtime came with step K1, 2026-12-24, on the same word; the end of the source checks that the compiler and clippy replace (C6), the bans that clippy took over from them, and the timings of C7 came with steps C6 and C7, 2026-12-24, on the same word; the end of the five limits of the doc-test and forbid checks, and the refusal of code from outside `src`, came with part 1 of step R1, 2026-12-25, on the same word."
 sources:
   - "The user, 2026-12-23: the plan of real boundaries, decisions D3, D4, D5 and D7; nothing waits for the user before the acceptance"
   - "#191 (the plan of the workspace, findings F1 to F11, decisions U1 to U8)"
@@ -110,10 +110,10 @@ turns one off; a test may print. Each file shall repeat the root keys.
   call, so a print macro inside a local `macro_rules!` passes. CI lints only unix targets, so code
   under `cfg(not(unix))` gets no lint; the two such blocks of base (`lsp/position.rs`) only convert
   paths to bytes and back. The check of the doc tests misses docs that a macro of another crate
-  writes, a doc block split by an attribute line, a fence inside a blockquote, an open fence in a
-  list item and a doc that any macro metavariable in an attribute position writes, as the exception
-  for `$doc` covers each (C0 details). Since C6, `code_only` reads no `br"…"` or `cr"…"` as a
-  raw string, which gives a false pass of the forbid and doc-test checks.
+  writes. The checks of the source read only the files of `src`, so no file of base or the core
+  pastes a file with `include!` or names one outside its `src` with `#[path]`
+  (`base_and_the_core_take_no_code_from_outside_src`). `include_str!` and `include_bytes!` stay:
+  they carry data, no tokens (the keymaps, the syntaxes and the prompts).
 
 ## Verification
 

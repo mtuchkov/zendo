@@ -185,9 +185,9 @@ least indented line of its block. The plants of the reviews (a fence, a heading 
 line, `#[doc = …]`, `/** … */`) fail it; the fence of `keys/mod.rs` became `text`. `code_only`
 also skips char literals, as `'"'`, apart from lifetimes and labels.
 
-The check finds a doc test only in the forms that it reads. Rustdoc still runs one in four forms
-that pass it, clippy and rustfmt (round 6 of the review of C6, each planted with
-`std::fs::read_to_string` in base; no file of base or the core uses one today):
+Round 6 of the review of C6 found four forms in which rustdoc ran a doc test that passed the
+check, clippy and rustfmt (each planted with `std::fs::read_to_string` in base; no file of base or
+the core used one):
 
 - A doc block split by an attribute line: `/// Text`, `///`, `#[allow(dead_code)]`,
   `///     code`. The check takes a block as a run of consecutive doc lines; rustdoc joins all
@@ -203,7 +203,8 @@ that pass it, clippy and rustfmt (round 6 of the review of C6, each planted with
   so it exempts each metavariable in attribute position, and the call passes `doc = …` without
   `#[`.
 
-Step R1 of the plan closes them.
+Part 1 of R1 closed them: each form fails the check, and so do `include!` and a `#[path]` out of
+`src` in base or the core.
 
 The check of the forbid reads the code without its comments and strings
 (`clippy_files/code_only.rs`): a lint in a comment of the list or a forbid line in a doc attribute
