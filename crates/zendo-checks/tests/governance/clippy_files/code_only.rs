@@ -26,8 +26,7 @@ pub(super) fn spans(text: &str) -> Vec<Span> {
     let mut found = Vec::new();
     let mut at = 0;
     while let Some(c) = text[at..].chars().next() {
-        let after_ident = text[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_');
-        match skipped(&text[at..], after_ident) {
+        match skipped(&text[at..], ident_before(&text[..at])) {
             Some((kind, len)) => {
                 found.push(Span {
                     kind,
@@ -57,9 +56,21 @@ pub(super) fn code_only(text: &str) -> String {
     out
 }
 
+/// The identifier, or the end of one, at the end of `text`.
+fn ident_before(text: &str) -> &str {
+    let start = text
+        .char_indices()
+        .rev()
+        .take_while(|&(_, c)| c.is_alphanumeric() || c == '_')
+        .last()
+        .map_or(text.len(), |(at, _)| at);
+    &text[start..]
+}
+
 /// The kind and the length of the comment or literal at the start of `rest`, if one starts there;
-/// `after_ident` says that an identifier ends right before it, where no raw string starts.
-fn skipped(rest: &str, after_ident: bool) -> Option<(Kind, usize)> {
+/// `before` is the identifier that ends right before it: a raw string starts after none, or after
+/// the `b` or `c` of a raw byte string or a raw C string.
+fn skipped(rest: &str, before: &str) -> Option<(Kind, usize)> {
     if rest.starts_with("//") {
         return Some((Kind::LineComment, rest.find('\n').unwrap_or(rest.len())));
     }
@@ -69,7 +80,7 @@ fn skipped(rest: &str, after_ident: bool) -> Option<(Kind, usize)> {
     let len = match rest.chars().next()? {
         '"' => Some(string(rest)),
         '\'' => char_literal(rest),
-        'r' if !after_ident => raw_string(rest),
+        'r' if matches!(before, "" | "b" | "c") => raw_string(rest),
         _ => None,
     };
     len.map(|len| (Kind::Literal, len))
@@ -129,7 +140,8 @@ fn char_literal(rest: &str) -> Option<usize> {
     body.get(len..)?.starts_with('\'').then_some(1 + len + 1)
 }
 
-/// The length of the raw string at the start of `rest`, as `r"…"` or `r#"…"#`, if one starts there.
+/// The length of the raw string at the start of `rest`, as `r"…"` or `r#"…"#`, if one starts there;
+/// the prefix `b` or `c` of `br"…"` and `cr"…"` is before `rest`.
 fn raw_string(rest: &str) -> Option<usize> {
     let hashes = rest
         .strip_prefix('r')?
@@ -170,6 +182,25 @@ fn a_lifetime_and_a_label_are_code() {
 #[test]
 fn a_forbid_in_a_string_after_a_quote_char_is_no_forbid() {
     let text = "#![doc = concat!(\"a\", '\"', \"b\")]\npub mod real {}\nconst S: &str = \"\n\
+                #![forbid(clippy::dbg_macro)]\n\";\n";
+    assert!(!code_only(text).contains("#![forbid("));
+}
+
+// CORE-1, ADR 0049 (the plant of the critic of round 6 of C6): `br"…"` and `cr"…"` are raw
+// strings, so a backslash before their quote escapes nothing and the string after them is
+// blanked; an `r` right after another identifier opens no raw string.
+#[test]
+fn a_byte_or_c_raw_string_is_a_raw_string() {
+    let text = "f(br\"\\\", cr\"\\\", br#\"\"\"#, \"s\", ar);";
+    assert_eq!(code_only(text), "f(b    , c    , b      ,    , ar);");
+}
+
+// CORE-1, ADR 0049 (the plant `lib_brplant.rs` of the critic of round 6 of C6): a `br"\"` in an
+// attribute of the header does not open a string that would show a forbid line inside a later
+// string.
+#[test]
+fn a_forbid_in_a_string_after_a_byte_raw_string_is_no_forbid() {
+    let text = "#![cfg_attr(any(), x(br\"\\\"))]\npub mod real {}\nconst S: &str = \"\n\
                 #![forbid(clippy::dbg_macro)]\n\";\n";
     assert!(!code_only(text).contains("#![forbid("));
 }
