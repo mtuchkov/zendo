@@ -43,8 +43,8 @@ impl Library {
     fn apply(&mut self, msg: Msg, now: At) -> Vec<Out> {
         match msg {
             Msg::News { news, held } => {
-                let waiting = self.writes_wait.clone();
-                self.apply(super::news::message(news, waiting, held), now)
+                let msg = super::news::message(news, &self.writes_wait, held);
+                self.apply(msg, now)
             }
             Msg::Done { op, result } => self.done(op, result, now.local),
             Msg::Loaded {
