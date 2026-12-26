@@ -63,6 +63,12 @@ pub enum Wish {
     },
     /// An act on a chat input, which the group decides with its inputs and threads.
     Input(InputWish),
+    /// The question of the thread `key` that did not go goes back into the input of the thread,
+    /// else into the input of slot `fallback` (S72-10, CLAUDE-47).
+    QuestionBack { key: String, fallback: usize },
+    /// The agent stopped: the side chats stay, and their next questions go to new forks
+    /// (ASIDE-24).
+    ReopenSides,
 }
 
 impl Agent {
@@ -127,6 +133,8 @@ impl Agent {
                 self.cli_blocks((slot, key, words), at, out);
             }
             Wish::Input(wish) => self.input_wish(wish, at, out),
+            Wish::QuestionBack { key, fallback } => self.question_back(&key, fallback, at, out),
+            Wish::ReopenSides => self.reopen_sides(at, out),
         }
     }
 }

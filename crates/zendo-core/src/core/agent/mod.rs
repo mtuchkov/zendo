@@ -26,6 +26,7 @@ pub(in crate::core::agent) mod sessions;
 mod settle;
 mod settle_rows;
 pub(in crate::core::agent) mod side_msgs;
+mod sides_back;
 mod slots;
 mod start;
 mod steps_at;
@@ -223,13 +224,9 @@ impl Agent {
                 let ask = conversation::Msg::name_question(n, id, taken);
                 self.route(Msg::Conversation(ask), at, out)
             }
-            // The root says so in the thread and ends its turn between the reads of the thread: it
-            // writes the error with the name of the profile, and the end of a turn moves the forks
-            // and the editor (COMMAND-7).
-            Msg::QuestionNotSent(not_sent) => {
-                let (key, why) = not_sent.into_parts();
-                out.push(Out::Heard(Heard::NotSent { key, why }))
-            }
+            // The thread says so; the root ends its turn, which moves the forks and the editor
+            // (COMMAND-7).
+            Msg::QuestionNotSent(not_sent) => self.not_sent(not_sent, at, out),
             Msg::LayAfter {
                 key,
                 w,

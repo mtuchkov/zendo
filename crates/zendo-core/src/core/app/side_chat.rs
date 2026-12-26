@@ -1,13 +1,12 @@
 //! The side chats of the app: open one, fork its thread at its first question, show and close it
 //! (ASIDE-1 to ASIDE-24, ADR 0032). The side chats component keeps the tabs; the root asks the
 //! agent for the forks and moves the questions between the inputs and the threads.
-use super::{App, Commands, Focus, Item, Outgoing, Question, SESSIONS, agent, chips, session_key};
+use super::{App, Commands, Focus, Item, Outgoing, Question, agent, session_key};
 use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_info::{side_session, slot_of_key, thread_key};
 use crate::core::app::{chat, events, forks, info};
 use crate::core::shared::agent::MOST_TABS;
 use crate::core::shared::agent::{fork_id, is_side, strip_side};
-use crate::core::shared::chip_text::shown_chip;
 
 /// A message of the side chats, which the agent group takes as any message of it
 /// (`events::agent_update`); their outs come back to the caller. A named seam: it keeps each call
@@ -250,71 +249,6 @@ fn unsend_side(app: &mut App, cmds: &mut Commands, key: &str) -> Option<String> 
 pub(super) fn side_failed(app: &mut App, cmds: &mut Commands, key: &str) {
     if let Some(text) = unsend_side(app, cmds, key) {
         input_of_key(app, cmds, key, |n| AgentMsg::input_put_back(n, text));
-    }
-}
-
-/// The agent cannot fork at all: the tab closes, its questions go back into the input of the
-/// thread, and the thread says why (ASIDE-6).
-pub(super) fn side_refused(app: &mut App, cmds: &mut Commands, key: &str, text: String) {
-    let Some(thread) = app.agent.side_session(key).map(session_key) else {
-        return;
-    };
-    let sent = unsend_side(app, cmds, key);
-    let waiting = events::agent_update(app, cmds, AgentMsg::thread_take_queue(key.to_string()));
-    let waiting = waiting
-        .into_iter()
-        .find_map(|o| match o {
-            AgentOut::Queued { parts, .. } => Some(parts),
-            _ => None,
-        })
-        .unwrap_or_default();
-    // The draft keeps its chips: their contexts and files go with their labels.
-    let draft = chat::take_message(app, cmds, slot_of_key(app, key))
-        .map(|(q, chips)| chips::inline(&q, &chips, shown_chip));
-    let text_back: Vec<String> = sent
-        .into_iter()
-        .chain(waiting)
-        .chain(draft)
-        .filter(|t| !t.trim().is_empty())
-        .collect();
-    close_side_key(app, cmds, key);
-    if !text_back.is_empty() {
-        let back = text_back.join("\n");
-        input_of_key(app, cmds, &thread, |n| AgentMsg::input_put_back(n, back));
-    }
-    say_in(app, cmds, &thread, Item::Error(text));
-}
-
-/// The agent stopped, and the forks with it. Each side chat stays (ASIDE-24); its next question
-/// goes to a new read-only fork of its own session, so that it keeps its history and can never edit
-/// (ASIDE-2). A first question that waited for its fork goes back into its input.
-pub(super) fn reopen_sides(app: &mut App, cmds: &mut Commands) {
-    let keys: Vec<(String, bool)> = (0..SESSIONS)
-        .flat_map(|s| {
-            app.agent
-                .side_tabs(s)
-                .into_iter()
-                .map(|x| (x.key, x.fork.is_some()))
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    for (key, fork) in keys {
-        if let Some(text) = unsend_side(app, cmds, &key) {
-            input_of_key(app, cmds, &key, |n| AgentMsg::input_put_back(n, text));
-        }
-        if fork {
-            sides_msg(app, cmds, AgentMsg::side_waits(key, false));
-            continue;
-        }
-        if let Some(old) = app
-            .agent
-            .threads()
-            .get(&key)
-            .and_then(|t| t.session.clone())
-        {
-            events::agent_msg(app, cmds, AgentMsg::thread_unsession(key.clone()));
-            sides_msg(app, cmds, AgentMsg::side_refork(key, old));
-        }
     }
 }
 

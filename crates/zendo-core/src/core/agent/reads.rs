@@ -136,6 +136,21 @@ impl Agent {
         self.conversation.asking(key)
     }
 
+    /// Questions of the thread `key` wait in its queue (CLAUDE-66).
+    pub(super) fn queued(&self, key: &str) -> bool {
+        self.conversation.queued(key)
+    }
+
+    /// The last question of the user in the thread `key`.
+    pub(super) fn last_question(&self, key: &str) -> Option<String> {
+        self.conversation.last_question(key)
+    }
+
+    /// The Claude session of the thread `key`, while it has one.
+    pub(super) fn thread_session(&self, key: &str) -> Option<String> {
+        self.conversation.thread_session(key)
+    }
+
     /// The session view that waits for the end of a turn (HANDOFF-1).
     pub fn hold(&self) -> Option<Held> {
         self.conversation.hold()

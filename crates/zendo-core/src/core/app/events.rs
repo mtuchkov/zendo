@@ -73,10 +73,9 @@ fn heard(app: &mut App, cmds: &mut Commands, heard: Heard) {
         Heard::Session { key } => side_chat::side_forked(app, cmds, &key),
         Heard::Question { key, ask } => questions::on_question(app, cmds, key, ask),
         Heard::TurnEnd { key, stop } => turn_end(app, cmds, key, stop),
-        Heard::Refused { key, text } => side_chat::side_refused(app, cmds, &key, text),
         Heard::Error { key, text } => on_error(app, cmds, key, text),
         Heard::Exited { text } => on_exited(app, cmds, text),
-        Heard::NotSent { key, why } => question_not_sent(app, cmds, key, &why),
+        Heard::NotSent { key } => question_not_sent(app, cmds, key),
     }
 }
 
@@ -101,42 +100,12 @@ fn on_error(app: &mut App, cmds: &mut Commands, key: Option<String>, text: Strin
 }
 
 /// The question of the thread `key` did not go to the agent: the write of a note that it reads
-/// failed for the reason `why`. The thread says so with the step for the user and ends its turn,
+/// failed, and the thread said why with the step for the user. It ends its turn,
 /// as after an error of the agent, and the question goes back into the input to be sent again
 /// (COMMAND-7, FAIL-6; the default C7-1 until the user decides).
-fn question_not_sent(app: &mut App, cmds: &mut Commands, key: String, why: &str) {
+fn question_not_sent(app: &mut App, cmds: &mut Commands, key: String) {
     // The questions of the queue read the note that is not saved: they go back into the input
-    // after the question, and none goes at the end of the turn (S72-10).
-    let queued = app
-        .agent
-        .threads()
-        .get(&key)
-        .is_some_and(|t| !t.queue.is_empty());
-    let after = if queued {
-        "; the questions after it went back into the input too"
-    } else {
-        ""
-    };
-    let text = format!(
-        "the question did not go, as the note was not saved ({why}): save the note, then send the question again{after}"
-    );
-    agent_msg(
-        app,
-        cmds,
-        core_agent::Msg::Event(Event::Error {
-            key: Some(key.clone()),
-            text,
-        }),
-    );
-    let question = app.agent.threads().get(&key).and_then(|t| {
-        t.items.iter().rev().find_map(|i| {
-            if let Item::User(q) = i {
-                Some(q.clone())
-            } else {
-                None
-            }
-        })
-    });
+    // after the question, and none goes at the end of the turn (S72-10). The thread said why.
     chat_keys::queue_to_input(app, cmds, &key);
     agent_msg(
         app,
@@ -146,14 +115,12 @@ fn question_not_sent(app: &mut App, cmds: &mut Commands, key: String, why: &str)
             stop: "not sent".into(),
         }),
     );
-    let session = side_info::slot_of_key(app, &key);
-    if let Some(question) = question {
-        agent_msg(
-            app,
-            cmds,
-            core_agent::Msg::input_put_back(session, question),
-        );
-    }
+    // The group puts its last question back into the input of the thread (CLAUDE-47).
+    let back = core_agent::Wish::QuestionBack {
+        key,
+        fallback: app.state.session,
+    };
+    agent_msg(app, cmds, core_agent::Msg::Wish(back));
 }
 
 /// The error of the agent, with what the user can do about a missing login.
@@ -174,7 +141,11 @@ fn on_exited(app: &mut App, cmds: &mut Commands, text: String) {
     files_apply::docs_msg(app, cmds, docs::Msg::editor_end_say());
     agent_msg(app, cmds, core_agent::Msg::agent_down(text));
     // The forks went with the agent: a side chat must not come back as a session that edits.
-    side_chat::reopen_sides(app, cmds);
+    agent_msg(
+        app,
+        cmds,
+        core_agent::Msg::Wish(core_agent::Wish::ReopenSides),
+    );
     let key = side_info::thread_key(app);
     if app_hold::holds(app, &key) {
         return agent_msg(
