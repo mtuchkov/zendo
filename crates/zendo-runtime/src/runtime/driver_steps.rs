@@ -1,6 +1,6 @@
 //! The steps that a test takes without a key: a function of the state, with the commands that it
 //! asks for, the times of an input event and of a draw, and the telemetry log of the test.
-use super::{App, At, Cmd, Driver, Msg, PathBuf, clock};
+use super::{At, Cmd, Driver, Msg, PathBuf, clock};
 use crate::core::app::leaving_group;
 use crate::core::app::{Focus, query, step};
 use crate::core::docs;
@@ -71,22 +71,13 @@ impl Driver {
     }
 
     /// The commands of one message, which the driver does not do: a test of what `update` asks.
-    /// The next draw does the commands that wait, as after a step of the loop. The message
-    /// corrects an arranged world, but it does not mark that the next draw sends `Frame` (MSG-8):
-    /// it is a probe of `update`, and `send_waiting` marks it for a message of a step.
+    /// The next draw does the commands that wait, as after a step of the loop. The message does
+    /// not mark that the next draw sends `Frame` (MSG-8): it is a probe of `update`, and
+    /// `send_waiting` marks it for a message of a step.
     pub fn commands_of(&mut self, msg: Msg, at: At) -> Vec<Cmd> {
         self.went_to(at);
-        (self.touched, self.arranged) = (true, false);
+        self.touched = true;
         step::update(&mut self.app, msg, at)
-    }
-
-    /// The world of a test, before the step that needs it: what a real run takes from the
-    /// config, the machine or the saved state (a mock program, a config file, a saved session).
-    /// No command comes from it; the next message, draw or settle gives the model the corrections
-    /// of `update`.
-    pub fn arrange<R>(&mut self, world: impl FnOnce(&mut App) -> R) -> R {
-        self.arranged = true;
-        world(&mut self.app)
     }
 
     /// Does the commands `commands`, which a test took from the core with `commands_of`, as
