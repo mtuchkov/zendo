@@ -89,6 +89,14 @@ user; the documents stay `status: draft`.
 - **D-S6-4**, auto-approved for the final review of the user: the line of `core-and-runtime.md`
   that names `core_source.rs` names the test that replaces it; the acceptance test names stay, as
   metadata tests in `workspace.rs`.
+- **Gate G1** (plan of R1, `/data0/tmp-s4/s6/r1-plan.md` §6): the nine numbers of the graph and
+  TEA baselines that stay above 0 after R1 (`graph_cross_edges`, `graph_core_cross_edges`,
+  `graph_split_structs`, `graph_public_model_fields`, `graph_root_fan_out`,
+  `graph_component_cycle_cut`, `graph_top_cycle_cut`, `tea_components_without_alone_test` and
+  `tea_edges_through_the_root`) become information in a gate PR (step 11.4), as the offer above
+  says. That PR needs nine `Exception approved: information.<key>` lines in its body. Only the
+  user writes them; no agent does. G1 blocks only part 12b of R1 (the graph removal) and the
+  merge of the gate PR; the rest of R1 goes on without it.
 
 ## For the plan (no new tickets)
 

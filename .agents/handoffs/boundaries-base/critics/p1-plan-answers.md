@@ -1,0 +1,34 @@
+# Answers to the critic of the P1 plan (plan revision 2)
+
+- F1 → Commit 14 sets `graph_platform_to_pillar` to 0 and keeps the key line, strict, through commits 15–20; only its `[numbers]` item leaves (`governance_exceptions` 85→84). The line leaves in a later PR whose base has 0 (R1 or the large removal, D-S6-3).
+- F2 → Commit 9 gives `Sources` the look function from the starter (no default); commit 10 takes the player from above (`run_to` takes `played`), and commit 13 moves `terminal.rs` (the parent of `terminal_sound`) to the root. Commit 14 states the precondition: no non-test platform file names a ★ module.
+- F3 → §1 "Testing": a feature `testing` of zendo-platform, turned on only by dev-dependencies; hooks that a test of another crate calls use std only (a closure run at the pause point), so they never name zendo-test-support, and the build fails if one does. Commits 18 (executor, exit; about 4,700 lines) and 19 (writer, sources, lane, tree_watch, folder_watch, budget) rewrite the mechanism tests on test types and move the app tests to the root, before the crate.
+- F4 → `sink.rs` moves whole to the runtime root with the sealed `Owned`, the `owned!` routes and both compile_fail doc tests; the platform declares only `Outlet<T>`, which the root implements for its local `Sink<M>` (no orphan rule, no wrap built in the platform). Commit 8.
+- F5 → The binding (Engine, `machine()`, `app_identity()`, `terminal.rs`, `terminal_start`, the input with `Mouse`, the exit words and the terminal tests) goes to the runtime root in commit 13; zendo-runtime keeps no `runtime/platform` folder, so one path lives in one crate. The scripts and checks that name the files are a checklist of commit 13.
+- F6 → §7 lists each departure (services, router, sink routes, starter, driver, binding, Mouse, `event_loop`, syntax_load and clipboard kept, atomic added, line_scan deleted) with its reason; the ADR 0045 revision goes to `review-of-the-user.md` for the user, and the approved ADR 0045 file stays unchanged (as for D7).
+- F7 → New ID PILLAR-18 "The platform shall name neither the core nor a pillar." (replaces retired PILLAR-5, not reused; highest ID PILLAR-17, none on `origin/main`); PILLAR-1 and PILLAR-12 rewording listed in §6 and §7.
+- F8 → §7 holds the exact `project-structure.toml` diff for the user; the file is not changed (the old path is no `main` entry, so the check passes meanwhile).
+- F9 → `perform` moves to the root first (commit 2, 67→53), then the router gives the lane and cancel keys (commit 3, 53→50).
+- F10 → The tests of the crate (MAY_USE, MEMBERS, node test, PILLAR-18 test, planted rows) are written first and committed with the crate in commit 20; no commit has a failing test.
+- F11 → 21 commits: the writer split into 5 (service), 6 (exit), 7 (AgentGate); `Program` into 11 and 12; the binding move is 13; generic code into 15 (executor, lane, abort) and 16 (sources, polled, watches); the tests into 18 and 19; the crate and its tests in 20; the proof in the message of 20.
+- F12 → `line_scan` has no caller, requirement or document: commit 14 deletes it, with its tests (§5.4).
+- F13 → §4 names the cfg'd code (`tree_watcher.rs:68-76`, `given_paths.rs:46`); the macos-15 job lints `default-members`, which lists the crate (commit 20).
+- F14 → The figures are 106 files that import the Driver by path and 308 `platform::` paths; the plan no longer claims 1,300 or 80.
+- F15 → Checklists in commits 2 (`one_arm.rs:53`, list items), 13 (perf-compare.sh, boyscout.sh, boyscout.rs, perf_compare.rs, performance.rs, tea_tests.rs, core_source.rs, core-and-runtime.md) and 20 (panics.rs, wrappers.rs, user_data_writes.rs, clippy.toml with root keys, members and default-members, 0.0.0, publish = false, lints, tty.rs ≥ 90 % alike).
+- F16 → Each commit message records three counts from `app-graph.md`: platform → `core::app`/`ui`, platform → runtime root, platform → libraries; no new key.
+- F17 → Default taken: `atomic` moves whole into zendo-platform (principle 9), re-exported as `zendo::atomic`, FAIL-2 unchanged (§5.3); its one `setup::config` read is given at the start (commit 17).
+- F18 → `syntax_load` and `clipboard` stay in the platform, citing PILLAR-12 (several owner callers, no owner type) and PILLAR-17 (a pillar shows only its handler); the one `syntax_load` pair is cut by moving `Stamp` into it (commit 14). Listed as a departure in §7.
+- F19 → ADR 0049 gets a layer row and a Verification line, at most 60 words; the timings go to the PR body and the C0 details (§5.6).
+
+## Fix check (plan revision 3)
+
+- N1 → The executor's 5 pairs split: 4 on the agent side (`agent::Cmd`, `NotSent`, `AgentGate`, `Release`) leave in commit 7 (32→28); the `docs::Cmd` pair leaves in commit 9, after the router takes the write routing (commit 5) and the looks and scans (commit 9). The per-commit figures are now 93→67→53→50→36→34→32→28→22→14→8→8→6→1→0 and still sum to 93; none rises.
+- N2 → §1 Paths: zendo-platform comes after zendo-runtime in `MEMBER_SRCS`; the node test of commit 20 also checks that the runtime pillars are still agent, codenav, docs, machine, media and screen.
+- N3 → Commit 20: `tty.rs`, `clipboard.rs`, `atomic.rs`, `atomic/in_place.rs` and `atomic/lock.rs` stay ≥ 90 % alike, so their list items follow; their visibility edits go into commit 17.
+- N4 → The last pair is `syntax_load::Loader → syntax_watch::stamp`; commit 14 moves `stamp()` together with `Stamp` into `syntax_load`, and `syntax_watch` calls the platform.
+- N5 → New commit 21: a pure `git mv` into `event_loop/` (with `exit/`), `inbound/`, `outbound/` and `files/`; the list items follow; checklist `panics.rs:316`, `wrappers.rs`, `user_data_writes.rs:786`, `core_source.rs:689`.
+- N6 → The row is kept and settled: "S6 kept them; they still count as pillars. Default: yes." (auto-approved for the final review, listed in §7); the words come out of the notes of the retired IDs.
+- N7 → "No document" is corrected (only the milestone lists `line_scan`); `docs/milestones/pillars-move.md` (draft) follows in commit 14 (★, `line_scan`) and commit 20 (the platform rows).
+- N8 → Commit 20 changes the AGENTS.md line to "New code that does IO shall live in `crates/zendo-runtime/src/runtime` or `crates/zendo-platform/src`, or in a module that only the runtime calls."; listed in §7.
+- F2 contradiction → Commit 13: the platform's `terminal.rs` is renamed `event_loop.rs` and keeps the generic loop and its children; a new root `runtime/terminal.rs` takes the entry, `terminal_start` and the terminal tests; `terminal_sound.rs` moves straight to `runtime/media` in the same commit, so no platform file is its parent.
+- F3 notes → The hooks live in `runtime::platform::testing` (ADR 0049); a row of `workspace.rs` (commit 20) checks that `testing` is turned on only by dev-dependencies.

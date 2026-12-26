@@ -1,8 +1,8 @@
 # Handoff: `boundaries/base`, the plan of real boundaries (2026-12-25)
 
 Branch `boundaries/base`, worktree `.worktrees/4` (zendo session 4). Head at the handoff: the
-commit that adds this file, on `dae773e9`. CI branch: `ci/chain-tip`, draft PR #436 (for CI
-only, never merge). Notes: [boundaries-base/](boundaries-base/).
+commit that refreshes this file, on `fd6a6e6b` (pushed). CI branch: `ci/chain-tip` at
+`19e350e8`, draft PR #436 (for CI only, never merge). Notes: [boundaries-base/](boundaries-base/).
 
 ## 1. Start here
 
@@ -16,8 +16,8 @@ Read these files first, in this order:
 4. [status-report-template.md](boundaries-base/status-report-template.md): the form of the status
    report, with its 21 rows.
 5. [critics/plan.md](boundaries-base/critics/plan.md): the S6 plan with D-S6-1 to D-S6-4.
-6. [critics/pending-doc-fixes.md](boundaries-base/critics/pending-doc-fixes.md): the doc fixes that
-   the integration owes.
+6. [critics/pending-doc-fixes.md](boundaries-base/critics/pending-doc-fixes.md): the doc fixes of
+   the S6 integrations; all are done (s6-state.md, "The open doc fixes of the integration").
 7. When you need them: [part-1.md](boundaries-base/part-1.md) (part 1 step by step and the
    decisions D1–D7), [review-of-the-user.md](boundaries-base/review-of-the-user.md) (gates, drafts
    and notes for the review of the user), and the older handoff of the chain,
@@ -62,8 +62,10 @@ Rows 1–16 of the status report are done. Part 1 (rows 1–4) is detailed in
 | 15 | The pilot seam "the agent changes a document" (S3–S4) | `8118335a`..`da420c96` |
 | 16 | The other six seams (S5) | `c0df63d0`..`e68f67a6` |
 
-Row 17 (S6) is in work. Rows 18 (P1), 19 (R1) and 21 (S7–S8) are not started. Row 20 (the manual
-pass) waits for the user.
+Row 17 (S6): the three pillars are closed and the S6 removal is on `boundaries/base`; the large
+removal of D-S6-3 moved into R1 (parts 12a and 12b), so row 17 closes with R1. Rows 18 (P1) and
+19 (R1) are in work (§3). Row 20 (the manual pass) waits for the user. Row 21 (S7–S8) is not
+started.
 
 ### Part 2 entries
 
@@ -174,30 +176,48 @@ pass) waits for the user.
   of [critic-s6-integrate-agent.md](boundaries-base/critics/critic-s6-integrate-agent.md)). What
   is left is in [s6-state.md](boundaries-base/s6-state.md).
 
+- **S6, agent passes 12–13, documents passes 1–10, the S6 removal** — done, on
+  `boundaries/base`: `36bcd19a` (documents passes 1–7, one squashed commit), `26ed714d` (agent
+  passes 12–13, squashed), `232afa14` (docs(plan)), `3b1fde36` (the S6 removal: the key
+  `graph_core_to_io` and its rule go, and the clippy files of base and the core ban the channels,
+  the crossterm queries and the syntect disk reads and dumps), `3e16bfcc` (documents passes
+  8–10, squashed) and `fd6a6e6b` (docs(plan)). Each squash equals its source; the critics:
+  [critic-s6-docs-squash.md](boundaries-base/critics/critic-s6-docs-squash.md),
+  [critic-s6-agent13.md](boundaries-base/critics/critic-s6-agent13.md),
+  [critic-s6rm3.md](boundaries-base/critics/critic-s6rm3.md),
+  [critic-s6-docs9.md](boundaries-base/critics/critic-s6-docs9.md), and the integration critic
+  `/data0/tmp-s4/s6/critic-int-s6rm-docs.md` (accepted; its L1 is this refresh). Gates: none.
+  The large removal of D-S6-3 (about 19,000 lines) moved into R1, parts 12a and 12b.
+
 ### S6 state of each pillar
 
 All three pillars are closed to the compiler: each inner module is `pub(in crate::core::<pillar>)`.
-The rules of the user of 2026-12-25 for the rest of S6 are in
+The rules of the user of 2026-12-25 and the tables per pass are in
 [s6-state.md](boundaries-base/s6-state.md).
 
-- **Code navigation:** done, on `boundaries/base`, 13 names.
-- **Agent:** passes 1–11 on `boundaries/base` (pass 11 ends at `92d2e770`, then the docs(plan)
-  commit). After pass 11: 30 names, four of four groups landed. Passes 6–10 are accepted by their
-  critics; the critic of pass 11 runs, and its fixes come as pass 12.
-- **Documents:** nothing on `boundaries/base`. Passes 1–6 are done and accepted in clones; pass 7
-  is in work. After pass 6: 20 names; storage and navigation are groups, editing is not.
+- **Code navigation:** done, 13 names.
+- **Agent:** passes 1–13 done, 22 names, four groups: connection, conversation, background work
+  and sessions.
+- **Documents:** passes 1–10 done, 15 names, three groups: navigation, editing and storage.
 
 ## 3. In work at the handoff
 
-The details, with a table per pillar, are in [s6-state.md](boundaries-base/s6-state.md).
-
-- **Agent pillar, pass 11 critic.** Passes 6–11 are on `boundaries/base` (integrated
-  2026-12-25). The critic of pass 11 (head `43ef7840` in the clone `/data0/tmp-s4/s6/agent11`,
-  `92d2e770` on `boundaries/base`) was running; its fixes come as pass 12, stacked on
-  `43ef7840` in a clone, and a second integration adds pass 12 to `boundaries/base`.
-- **Documents pillar, passes 1–7.** Clones `/data0/tmp-s4/s6/docs` to `docs7`, branches `s6-docs`
-  to `s6-docs7`, stacked on `280f6ab7`, an older base. Passes 1–6 are accepted by their critics.
-  Pass 7 had its implementer running in `docs7`.
+- **P1, the platform crate** (row 18). Clone `/data0/tmp-s4/s6/p1`, branch `p1-platform`,
+  stacked on `36bcd19a`, an older base; target `/data0/tmp-s4/s6/p1-target`. Plan revision 3:
+  [critics/p1-plan.md](boundaries-base/critics/p1-plan.md), with the answers to its critic in
+  [critics/p1-plan-answers.md](boundaries-base/critics/p1-plan-answers.md). Commits 0–10 are done
+  and pushed as `wip/p1-platform-2` (`16b8f320`); the key falls 93 → 8. Part A (commits 0–5) is
+  accepted by [critic-p1a.md](boundaries-base/critics/critic-p1a.md), part B (6–10 and the fixes
+  F1–F4) by [critic-p1b.md](boundaries-base/critics/critic-p1b.md). Open: its low finding P1, the
+  starter test does not start and stop the syntaxes source; it is fixed with part C. Part C,
+  commits 11–15, is in work in the clone (report `/data0/tmp-s4/s6/p1c-report.txt`); the tree of
+  the clone can be ahead of `16b8f320` and dirty.
+- **R1, the ratchets to 0** (row 19). The plan is in review: `/data0/tmp-s4/s6/r1-plan.md`
+  (revision 2, `r1-plan-rev1.md` and `r1-plan-rev2.md` kept), critics
+  `/data0/tmp-s4/s6/critic-r1-plan.md` and `critic-r1-plan2.md`; revision 3 and its critic run.
+  Gate G1 (nine `Exception approved: information.<key>` lines, which only the user can write;
+  see [review-of-the-user.md](boundaries-base/review-of-the-user.md)) blocks only part 12b and
+  step 11.4. Everything else of R1 goes on without it.
 - **The saved branches.** The head of each clone is on origin, pushed without force:
 
   | Branch | Head | Branch | Head |
@@ -208,45 +228,34 @@ The details, with a table per pillar, are in [s6-state.md](boundaries-base/s6-st
   | `wip/s6-agent9` | `2fd1c77e` | `wip/s6-docs4` | `d4e8cac6` |
   | `wip/s6-agent10` | `018a2a69` | `wip/s6-docs5` | `14b11806` |
   | `wip/s6-agent11` | `43ef7840` | `wip/s6-docs6` | `18eb7cb4` |
-  | | | `wip/s6-docs7` | `586c4ce4` |
+  | `wip/s6-agent12` | `25c36bc5` | `wip/s6-docs7` | `35847d5d` |
+  | `wip/s6-removal` | `780b1ed2` | `wip/s6-docs9` | `ea39b20c` |
+  | `wip/p1-platform-2` | `16b8f320` | | |
 
-  The `wip/s6-agent*` branches hold the original hashes of the chain; `boundaries/base` holds the
-  rebased commits ([integrate-agent-map.txt](boundaries-base/critics/integrate-agent-map.txt)).
+  The S6 branches hold the original hashes; `boundaries/base` holds the rebased or squashed
+  commits ([integrate-agent-map.txt](boundaries-base/critics/integrate-agent-map.txt),
+  [s6-state.md](boundaries-base/s6-state.md)). `wip/s6-docs8`, `wip/s6-docs8b` and
+  `wip/p1-platform` are older copies.
 - **Check the newest commit in each clone** before you integrate
-  (`git -C /data0/tmp-s4/s6/<clone> log -1`): agents ran in `agent11` and `docs7` after these
-  heads were saved. A clone can be ahead of its `wip/` branch.
-- The clones, the patches of each pass and the build logs are under `/data0/tmp-s4/s6/`. The
-  critic reports of S6, the S6 plan and the pending doc fixes are copied into
+  (`git -C /data0/tmp-s4/s6/<clone> log -1`): a clone can be ahead of its `wip/` branch.
+- The clones, the patches and the build logs are under `/data0/tmp-s4/s6/`. The S6 critic
+  reports, the S6 plan, the P1 plan and its critics are copied into
   [critics/](boundaries-base/critics/), so they do not depend on the scratch disk.
 
 ## 4. Next
 
-1. Wait for the critic of agent pass 11 and for pass 7 of the documents pillar. Give each a fresh
-   critic; the next pass fixes its findings. Push each new head to its `wip/` branch.
-2. Integrate agent pass 12 (the fixes of the critic of pass 11). It is stacked on `43ef7840`,
-   whose rebased copy on `boundaries/base` is `92d2e770`: rebase `43ef7840..<pass 12 head>` onto
-   the head of `boundaries/base`, and prove that the code of each commit is unchanged.
-3. Rebase the documents chain (`280f6ab7` → `s6-docs7`) onto the integrated agent tip. Expect
-   conflicts in the root (`app/`), in the graph files and in the baselines. Regenerate the graph
-   in each commit with `ZENDO_UPDATE_GRAPH=1`.
-4. Apply each open item of [pending-doc-fixes.md](boundaries-base/critics/pending-doc-fixes.md),
-   as listed in [s6-state.md](boundaries-base/s6-state.md). The agent rewords and the critic of
-   `cc3397a5` and `dae773e9` are done; left: the rewords of `9bbaa479` and `a8175117`, the fold of
-   `1fef107a`, and the docs part of the plan line.
-5. Run a critic on the integrated range, then the full check, then the push, then the merge commit
-   of `ci/chain-tip`. Watch CI after the push.
-6. The S6 removal (D-S6-3): remove only what the compiler now holds, each part with a planted
-   proof: about 450 lines of `core_source` (the CORE-8 runtime path check and the CORE-1 IO and
-   clock checks) and the `graph_core_to_io` part of `app_graph`. Update the spec line (D-S6-4).
-   The large removal (about 19,000 lines) moves after R1.
-7. P1 (after S6, with S8): the platform crate `zendo-platform`, with no dependency on a pillar. It
-   restores the goal 0 for `graph_platform_to_pillar`.
-8. R1 (after P1): `graph_decisions_outside_owner`, `tea_components_without_shape` and
-   `parent_doors` to 0 by real changes, then strict; with it, Follow-ups (a)–(d); then the large
-   removal of D-S6-3.
-9. Row 20: the manual pass of the seven flows, by the user, with the guided script
+1. P1 part C (commits 11–15, with the fix of P1 of critic-p1b), then a fresh critic; then part D
+   (commits 16–21) and its critic.
+2. Integrate P1: rebase `36bcd19a..<P1 head>` onto the head of `boundaries/base`, regenerate the
+   graph in each commit with `ZENDO_UPDATE_GRAPH=1`, prove that the code of each commit is
+   unchanged, run a critic, the full check, the push and the merge commit of `ci/chain-tip`.
+   Watch CI after the push.
+3. R1: finish the plan review, then the parts in the order of the plan: R1 (parts 0–11.3) on
+   the S6 tip, beside P1; part 12a after P1; the gate PR (11.4) prepared as a draft at the start;
+   part 12b only after G1. Follow-ups (a)–(d) go with R1.
+4. Row 20: the manual pass of the seven flows, by the user, with the guided script
    [row20-guide.md](boundaries-base/row20-guide.md).
-10. S7–S8.
+5. S7–S8.
 
 ## 5. Watch
 
@@ -290,7 +299,8 @@ Each is auto-approved for the final review of the user and listed in
 [review-of-the-user.md](boundaries-base/review-of-the-user.md). In short: the gates of the base
 (`parent_doors` 3 → 26, `graph_cross_edges` 1054 → 1084, the moved `waits.rs`), the K1 gate
 (`graph_cross_edges` 1084 → 1203), the decisions of C3, S4, S5 and D-S6-1 to D-S6-4, and the
-drafts ADR 0047, ADR 0048, ADR 0049, `pillars.md` revision 4 and `seams.md`.
+drafts ADR 0047, ADR 0048, ADR 0049, `pillars.md` revision 4 and `seams.md`. Gate G1 of R1 is
+listed there too, but it is open: only the user writes its lines.
 
 ### Open follow-ups
 
