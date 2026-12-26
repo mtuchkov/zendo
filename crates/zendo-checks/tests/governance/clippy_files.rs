@@ -13,6 +13,8 @@ mod doc_macros;
 mod doc_tests;
 #[path = "clippy_files/hashes.rs"]
 mod hashes;
+#[path = "clippy_files/macro_tokens.rs"]
+mod macro_tokens;
 #[path = "clippy_files/outside_src.rs"]
 mod outside_src;
 

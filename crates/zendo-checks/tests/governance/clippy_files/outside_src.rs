@@ -1,11 +1,12 @@
 //! The code that base and the core would take from outside their `src` (CORE-1, ADR 0049): the
 //! checks of the source, as the check of the doc tests, read only the Rust files of `src`. So no
-//! file of either crate pastes the tokens of a file with `include!`, also renamed in a `use` or
-//! named by a metavariable of a macro, and no `#[path]` names a file outside the `src` of its
-//! crate or a file that is not `.rs`. `include_str!` and `include_bytes!` stay: they carry data, no
-//! tokens.
+//! file of either crate pastes the tokens of a file with `include!`: also renamed in a `use`, as a
+//! raw identifier, written in a `macro_rules!` or named by a metavariable of a macro. No `#[path]`
+//! names a file outside the `src` of its crate or a file that is not `.rs`. `include_str!` and
+//! `include_bytes!` stay: they carry data, no tokens.
 
-use super::doc_macros::{is_bang, metavariable_end};
+use super::macro_tokens::{carrying, each_rule, fragments, is_bang, is_macro_rules};
+use super::macro_tokens::{metavariable_end, unraw};
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -16,7 +17,10 @@ enum Taken {
     Include,
     /// `include` in a `use`, which can rename it.
     UseInclude,
-    /// A macro named by a metavariable, `$i!`, which a call can name `include`.
+    /// `include` in a `macro_rules!`, in any place: a call can pass the `!` after it.
+    InMacro,
+    /// A macro named by a metavariable, `$i!` of any fragment or `$i $b` with `$b:tt`, which a
+    /// call can make `include!`.
     ByMetavariable,
     /// The path of an attribute `path = "…"`.
     Path(String),
@@ -36,6 +40,7 @@ fn outside_src(src: &Path, file: &Path, text: &str) -> Vec<(usize, String)> {
         let form = match taken {
             Taken::Include => "`include!`".to_string(),
             Taken::UseInclude => "`include` in a `use`".to_string(),
+            Taken::InMacro => "`include` in a `macro_rules!`".to_string(),
             Taken::ByMetavariable => "a macro named by a metavariable".to_string(),
             Taken::Path(path) if !inside(src, &folder.join(&path)) => {
                 format!("`#[path = {path:?}]`")
@@ -47,6 +52,8 @@ fn outside_src(src: &Path, file: &Path, text: &str) -> Vec<(usize, String)> {
         };
         found.push((line, form));
     });
+    found.sort();
+    found.dedup();
     found
 }
 
@@ -62,11 +69,11 @@ fn in_tokens(tokens: TokenStream, each: &mut impl FnMut(usize, Taken)) {
         }
         match (tree, list.get(at + 1), list.get(at + 2)) {
             (TokenTree::Ident(word), Some(TokenTree::Punct(bang)), _)
-                if word == "include" && bang.as_char() == '!' =>
+                if unraw(word) == "include" && bang.as_char() == '!' =>
             {
                 each(word.span().start().line, Taken::Include);
             }
-            (TokenTree::Ident(word), _, _) if word == "use" => {
+            (TokenTree::Ident(word), _, _) if unraw(word) == "use" => {
                 let tree = list[at + 1..].iter().take_while(|t| !is_semicolon(t));
                 tree.for_each(|t| includes(t, &mut |line| each(line, Taken::UseInclude)));
             }
@@ -92,7 +99,41 @@ fn in_tokens(tokens: TokenStream, each: &mut impl FnMut(usize, Taken)) {
             _ => {}
         }
         if let TokenTree::Group(group) = tree {
+            if at >= 3 && is_macro_rules(&list[at - 3..at]) {
+                in_macro(group.stream(), each);
+            }
             in_tokens(group.stream(), each);
+        }
+    }
+}
+
+/// Each `include` of the body `body` of a `macro_rules!`, in any place, and each `$i $b` of a
+/// transcriber where the matcher binds `$b` as a `tt`, which can be the `!` of a call; `$i` of an
+/// `expr` names no macro.
+fn in_macro(body: TokenStream, each: &mut impl FnMut(usize, Taken)) {
+    let trees = body.clone().into_iter();
+    trees.for_each(|t| includes(&t, &mut |line| each(line, Taken::InMacro)));
+    each_rule(body, |matcher, transcriber| {
+        named_by_tt(transcriber, &fragments(matcher), each);
+    });
+}
+
+/// Each metavariable of `transcriber` that can name a macro (an `ident`, a `tt`, a `path`, or a
+/// repetition of one) followed by a `tt` of `bound`, also in a group.
+fn named_by_tt(
+    transcriber: TokenStream,
+    bound: &[(String, String)],
+    each: &mut impl FnMut(usize, Taken),
+) {
+    let list: Vec<TokenTree> = transcriber.into_iter().collect();
+    for (at, tree) in list.iter().enumerate() {
+        if let Some(end) = carrying(&list, at, bound, &["ident", "tt", "path"])
+            && carrying(&list, end, bound, &["tt"]).is_some()
+        {
+            each(tree.span().start().line, Taken::ByMetavariable);
+        }
+        if let TokenTree::Group(group) = tree {
+            named_by_tt(group.stream(), bound, each);
         }
     }
 }
@@ -105,7 +146,7 @@ fn is_semicolon(tree: &TokenTree) -> bool {
 /// The line of each identifier `include` of `tree`, also in a group.
 fn includes(tree: &TokenTree, each: &mut impl FnMut(usize)) {
     match tree {
-        TokenTree::Ident(word) if word == "include" => each(word.span().start().line),
+        TokenTree::Ident(word) if unraw(word) == "include" => each(word.span().start().line),
         TokenTree::Group(group) => group.stream().into_iter().for_each(|t| includes(&t, each)),
         _ => {}
     }
@@ -117,7 +158,7 @@ fn paths(attribute: TokenStream, each: &mut impl FnMut(usize, String)) {
     for (at, tree) in list.iter().enumerate() {
         if let (TokenTree::Ident(word), Some(TokenTree::Punct(eq)), Some(TokenTree::Literal(text))) =
             (tree, list.get(at + 1), list.get(at + 2))
-            && word == "path"
+            && unraw(word) == "path"
             && eq.as_char() == '='
         {
             let value = syn::parse_str::<syn::LitStr>(&text.to_string());
@@ -185,8 +226,12 @@ fn base_and_the_core_take_no_code_from_outside_src() {
 // `..`, in a `cfg_attr`, in a module or absolute, is found; so are (the plants E, F and G of the
 // critic of R1) `include` in a `use`, which can rename it, a macro named by a metavariable, which
 // a call can name `include`, and a `#[path]` to a file that is not `.rs`, which no check reads;
-// `include_str!`, `include_bytes!`, a `#[path]` to a `.rs` file in `src`, `include` as a name,
-// and `include!` in a string or a comment are not.
+// and (the plants h1 to h4 of the critic of the fixes) each of them with a raw identifier
+// (`r#include`, `r#path`), `include` in any place of a `macro_rules!` (`include $b` with `h3!(!)`),
+// and `$i $b` with `$b:tt`, which a call can make `include !`. A callback `$cb!(1)` is found too,
+// on purpose: a call could name it `include`. `include_str!`, `include_bytes!`, a `#[path]` to a
+// `.rs` file in `src`, `include` as a name outside a macro, `$a $o $b` of `expr` fragments, and
+// `include!` in a string or a comment are not.
 #[test]
 fn an_include_or_a_path_out_of_src_is_found() {
     let text = "\
@@ -222,6 +267,17 @@ macro_rules! h { ($($i:ident)*) => { $($i)* !(\"x.rs\") } }
 use crate::shared::find_rules::Rule;
 struct Modes { include: Rule }
 fn of(m: &Modes) -> bool { m.include.is_empty() && $a != $b }
+r#include!(\"../../x.rs\");
+use core::r#include as inc2;
+#[r#path = \"h4.txt\"]
+pub mod h4;
+macro_rules! h3 { ($b:tt) => { include $b (\"../../x.rs\"); } }
+h3!(!);
+macro_rules! h5 { ($i:ident, $b:tt) => { $i $b (\"x.rs\") } }
+h5!(include, !);
+macro_rules! cb { ($cb:ident) => { $cb!(1) } }
+macro_rules! op { ($a:expr, $o:tt, $b:expr) => { $a $o $b } }
+macro_rules! first { ($a:expr) => { $a[0] } }
 ";
     let src = Path::new("crates/zendo-base/src");
     let found = outside_src(src, &src.join("keys/act.rs"), text);
@@ -236,6 +292,12 @@ fn of(m: &Modes) -> bool { m.include.is_empty() && $a != $b }
         (26, "`#[path = \"x.txt\"]`, not a `.rs` file"),
         (28, "`include` in a `use`"),
         (29, "a macro named by a metavariable"),
+        (33, "`include!`"),
+        (34, "`include` in a `use`"),
+        (35, "`#[path = \"h4.txt\"]`, not a `.rs` file"),
+        (37, "`include` in a `macro_rules!`"),
+        (39, "a macro named by a metavariable"),
+        (41, "a macro named by a metavariable"),
     ];
     assert_eq!(found, want.map(|(line, form)| (line, form.to_string())));
 }
