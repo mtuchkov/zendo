@@ -5,10 +5,12 @@
 //! stricter than rustdoc's: no doc attribute, no block doc comment, no fence that is not `text`,
 //! also in a block quote or a list item, no fence left open, and no line of a doc comment indented
 //! four columns or more past the least indented line of its doc block or past the mark of its block
-//! quote or list item. As rustdoc, a doc block joins the doc lines of an item across its attributes, plain
-//! comments and blank lines.
+//! quote or list item. As rustdoc, a doc block joins the doc lines of an item across its
+//! attributes, plain comments and blank lines. And no rule of a macro writes an attribute that its
+//! call does not hold (`doc_macros`).
 
 use super::code_only::{self, Kind};
+use super::doc_macros;
 use crate::core_source;
 use std::collections::HashSet;
 use std::fs;
@@ -33,6 +35,7 @@ fn doc_test_forms(text: &str) -> Vec<(usize, &'static str)> {
         .map(|line| (line, "a doc attribute"))
         .chain(block_docs)
         .chain(doc_blocks(&docs, &code_lines(&code)).flat_map(|block| in_block(&block)))
+        .chain(doc_macros::written_attributes(text))
         .collect();
     found.sort();
     found
@@ -106,9 +109,8 @@ fn attribute(rest: &str) -> &str {
     end.map_or(rest, |(at, _)| &rest[..=at])
 }
 
-/// Whether the attribute `attribute` holds the word `doc`; a metavariable `$doc` of a macro that
-/// passes the attributes of its call on is no doc attribute: the call holds them, as `///` lines
-/// or as `#[doc …]`, and the check reads them there.
+/// Whether the attribute `attribute` holds the word `doc`; a metavariable `$doc` is no doc
+/// attribute here: `doc_macros` judges each metavariable in an attribute.
 fn names_doc(attribute: &str) -> bool {
     let word = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
     attribute
@@ -293,7 +295,7 @@ fn base_and_the_core_have_no_doc_test() {
         .collect();
     assert!(
         found.is_empty(),
-        "the doc of base or the core holds a form that can hold a doc test: the forbid of the lints of clippy in lib.rs does not cover doc tests, and clippy does not lint them; write the doc with `///` or `//!`, tag each fence `text`, and indent no line four columns past the others (CORE-1, ADR 0049): {found:#?}"
+        "the doc of base or the core holds a form that can hold a doc test: the forbid of the lints of clippy in lib.rs does not cover doc tests, and clippy does not lint them; write the doc with `///` or `//!`, tag each fence `text` and close it, indent no line four columns past the others, and let a macro write only the attributes of its call, bound as `#[$x:meta]` (CORE-1, ADR 0049): {found:#?}"
     );
 }
 
