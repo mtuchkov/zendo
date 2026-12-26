@@ -1,21 +1,21 @@
-//! The checks of the core that ADR 0050 drops with `tests/core-baseline.toml` (12a.3): the doors
-//! of the parents (COMP-11, `parent_doors`), the root functions beside a model of the root
-//! (S13B-3), and the answers of a command in a `Latest` (TICKET-2). The kept checks of the model
-//! are in `tea_rules`.
+//! The counting checks of the core that ADR 0050 retires with `tests/core-baseline.toml` (12a.3):
+//! the doors of the parents (COMP-11, `parent_doors`), the root functions beside a model of the
+//! root (S13B-3), and the answers of a command in a `Latest` (TICKET-2).
 
 use std::path::{Path, PathBuf};
 
 use crate::app_graph;
-use crate::tea_rules::changers::child;
-use crate::tea_rules::root::{files, included, models, root_functions};
-use crate::tea_rules::tickets::names_a_ticket;
-use crate::tea_rules::{parse, pillars, sources};
+use crate::app_graph::pillars;
+use crate::app_graph::rust_files::{parse, sources};
+use root::{child, files, included, models, names_a_ticket, root_functions};
 use std::{env, fs, iter};
 use syn::visit::Visit;
 use zendo_test_support::test_folder;
 
 #[path = "core_update/doors.rs"]
 mod doors;
+#[path = "core_update/root.rs"]
+mod root;
 
 /// The module after `core` of the component `c`: `app` for the root.
 fn module_of_component(c: &str) -> Vec<String> {

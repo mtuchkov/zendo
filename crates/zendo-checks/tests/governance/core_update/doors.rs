@@ -1,6 +1,7 @@
 //! COMP-11: the ways into the children of a parent past a message.
 
-use crate::tea_rules::{of_tests, pillars, type_name};
+use crate::app_graph::pillars;
+use crate::app_graph::rust_files::{of_tests, type_name};
 use std::fs;
 use std::path::{Path, PathBuf};
 use syn::visit;

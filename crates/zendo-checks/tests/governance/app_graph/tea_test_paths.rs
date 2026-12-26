@@ -14,10 +14,11 @@ use syn::visit::{self, Visit};
 
 use super::edges::Locals;
 use super::nodes::{Index, Source, walk};
+use super::rust_files;
 use super::tea_alone::in_test;
 use super::tea_paths::{Count, Found, Resolve, Seam, collect, listed};
+use super::uses;
 use super::{Graph, Item, top};
-use crate::tea_rules::{self, cells};
 
 /// The fix of an item of the key.
 const FIX: &str = "send the message or press the key of the user, and read the model through a query that changes nothing (CORE-3)";
@@ -77,7 +78,7 @@ fn names(items: Vec<syn::Item>) -> Uses {
         attrs: Vec::new(),
         items,
     };
-    cells::uses_of(&file, &[])
+    uses::uses_of(&file, &[])
 }
 
 /// The functions that the macros of `item` call by a name alone, `f(…)`, each with its line; a
@@ -167,7 +168,7 @@ fn in_program(index: &Index, uses: &Uses, path: &[String]) -> Option<usize> {
 pub fn tests_past_update(graph: &Graph, index: &Index, seam: &Seam, tests: &[Source]) -> Vec<Item> {
     let mut found = Found::new();
     for test in tests.iter().filter(|t| top(&t.module) == "runtime") {
-        let uses = cells::uses_of(&test.tree, &test.module);
+        let uses = uses::uses_of(&test.tree, &test.module);
         let scope = |_: &syn::Item, _: &[String]| -> Box<Resolve<'_>> {
             Box::new(|path| Some((in_test(index, test, &uses, path)?, named(&uses, path))))
         };
@@ -215,6 +216,6 @@ pub fn integration(file: &Path) -> Source {
     Source {
         file: file.display().to_string(),
         module: module.filter(|part| part != "mod").collect(),
-        tree: tea_rules::parse(file),
+        tree: rust_files::parse(file),
     }
 }

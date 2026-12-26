@@ -7,7 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use syn::visit::Visit;
 
 use super::edges::Paths;
-use crate::tea_rules::{cells, of_tests};
+use super::rust_files::of_tests;
+use super::uses;
 
 /// A source file: its path, its module from `crate` (with no `crate`), and its syntax tree.
 pub struct Source {
@@ -211,7 +212,7 @@ impl Index {
                     .iter()
                     .map(|item| index.rooted(item.clone(), &module, known))
                     .collect();
-                cells::uses_of(
+                uses::uses_of(
                     &syn::File {
                         shebang: None,
                         attrs: Vec::new(),

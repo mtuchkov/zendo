@@ -1,7 +1,7 @@
 //! The checks of `core_source.rs` that see code which `rustfmt` wraps onto several lines (ADR 0040,
 //! plan of issue #189, PR 4.1): a draw function that takes `&mut App`, found in the syntax tree,
 //! and a read of the frame in a method chain, with each line that starts with `.` joined to the
-//! line before it. A new name of `testing::waits` is matched in `tea_rules/source.rs`.
+//! line before it.
 
 use syn::visit;
 use syn::visit::Visit;

@@ -1,56 +1,18 @@
-//! The rules of the core that the compiler does not hold, as strict syntax checks (ADR 0050): the
-//! model holds no handle, no command and no cell, and only `update` changes it (MODEL-2, MODEL-3,
-//! COMMAND-6); the tests of the core wait for nothing (CORE-4); the models outside the core are
-//! pure (A6W-8); a component names no neighbour (COMP-2) and the shared types name no component;
-//! the core names no key but `esc` (KEYMAP-5); each answer of the runtime has a ticket or a reason
-//! (TICKET-1); `shared` holds no model and decides nothing (PILLAR-6, `shared`); and a pillar
-//! declares each component visibly (the S6 guard, `pillars`). Each check asserts that it finds no
-//! item: its key of `tests/core-baseline.toml` is named in its test and stays at 0. The helpers
-//! here and in the children (`sources`, `paths`, `members`, `pillars`, `Models`, `of_tests`,
-//! `type_name`, `cells`) serve the graph of the app (`app_graph`) too.
+//! The Rust files of the app and their syntax trees, as the graph of the app reads them (ADR 0040):
+//! the sources of a folder, the items of the tests, the name of a type and the models. These
+//! helpers hold no rule of the core: the compiler and review hold those (ADR 0050).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use syn::ext::IdentExt;
 use syn::visit::Visit;
 
-#[path = "tea_rules/cells.rs"]
-pub(crate) mod cells;
-#[path = "tea_rules/changers.rs"]
-pub(crate) mod changers;
-#[path = "tea_rules/commands.rs"]
-mod commands;
-#[path = "tea_rules/members.rs"]
-pub(crate) mod members;
-#[path = "tea_rules/neighbors.rs"]
-mod neighbors;
-#[path = "tea_rules/paths.rs"]
-pub(crate) mod paths;
-#[path = "tea_rules/pillars.rs"]
-pub(crate) mod pillars;
-#[path = "tea_rules/root.rs"]
-pub(crate) mod root;
-#[path = "tea_rules/shared.rs"]
-mod shared;
-#[path = "tea_rules/source.rs"]
-mod source;
-#[path = "tea_rules/tickets.rs"]
-pub(crate) mod tickets;
-#[path = "tea_rules/use_paths.rs"]
-mod use_paths;
-#[path = "tea_rules/view.rs"]
-mod view;
-
-/// The code that becomes the core, with the shared types of base, which the core re-exports
-/// (ADR 0049): each check of the core reads them as before.
-pub(crate) const CORE: [&str; 2] = ["src/core", "crates/zendo-base/src/core"];
-
 pub(crate) fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     files(dir, false, out);
 }
 
 /// The Rust files of `dir`; the unit tests too when `tests` says so.
-fn files(dir: &Path, tests: bool, out: &mut Vec<PathBuf>) {
+pub(crate) fn files(dir: &Path, tests: bool, out: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(zendo_checks::at(dir)).unwrap().flatten() {
         let path = dir.join(entry.file_name());
         if zendo_checks::at(&path).is_dir() {
@@ -61,66 +23,6 @@ fn files(dir: &Path, tests: bool, out: &mut Vec<PathBuf>) {
             out.push(path);
         }
     }
-}
-
-/// The files of `folders` with their code lines: no comment line counts.
-pub(crate) fn code(folders: &[&str]) -> Vec<(PathBuf, String)> {
-    code_of(folders, false)
-}
-
-/// The files of `folders`, the unit tests too when `tests` says so, with their code lines; a path
-/// of `folders` can be a file.
-pub(crate) fn code_of(folders: &[&str], tests: bool) -> Vec<(PathBuf, String)> {
-    let mut paths = Vec::new();
-    let add = |paths: &mut Vec<PathBuf>, path: &Path| {
-        if zendo_checks::at(path).is_file() {
-            paths.push(path.to_path_buf())
-        } else {
-            files(path, tests, paths)
-        }
-    };
-    folders
-        .iter()
-        .for_each(|folder| add(&mut paths, Path::new(folder)));
-    paths.sort();
-    let lines = |text: String| {
-        text.lines()
-            .filter(|line| !line.trim_start().starts_with("//"))
-            .collect::<Vec<_>>()
-            .join("\n")
-    };
-    paths
-        .into_iter()
-        .map(|path| {
-            (
-                path.clone(),
-                lines(fs::read_to_string(zendo_checks::at(path)).unwrap()),
-            )
-        })
-        .collect()
-}
-
-/// The lines that hold one of `marks`, for each file that has one.
-pub(crate) fn lines_with(files: &[(PathBuf, String)], marks: &[&str]) -> Vec<(String, usize)> {
-    let count = |text: &String| {
-        text.lines()
-            .filter(|line| marks.iter().any(|mark| line.contains(mark)))
-            .count()
-    };
-    files
-        .iter()
-        .map(|(path, text)| (path.display().to_string(), count(text)))
-        .filter(|(_, n)| *n > 0)
-        .collect()
-}
-
-/// The files with a line for each path of their `use` items, so that a mark finds a path of a
-/// group (issue #304).
-pub(crate) fn with_uses(files: Vec<(PathBuf, String)>) -> Vec<(PathBuf, String)> {
-    files
-        .into_iter()
-        .map(|(path, text)| (path, use_paths::expanded(&text)))
-        .collect()
 }
 
 /// An item that exists only in the tests (`#[cfg(test)]`), or also under the feature `testing` of

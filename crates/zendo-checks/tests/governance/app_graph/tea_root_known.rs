@@ -6,8 +6,8 @@ use std::iter::successors;
 
 use super::Graph;
 use super::nodes::{Index, Kind, self_path};
+use super::rust_files::of_tests;
 use super::tea::{children, owner, parents};
-use crate::tea_rules::of_tests;
 
 /// A function of the root: a free function by its module and its name, or a method of a type of
 /// the root by the node of the type and its name.

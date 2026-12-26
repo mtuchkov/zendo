@@ -1,21 +1,88 @@
-//! The checks of the core that ADR 0050 drops with `tests/core-baseline.toml` (12a.3): the counts
-//! of `view_takes_mut_app` (VIEW-1, then the compiler and the type pins of the view), `frame_reads`
-//! (MOUSE-2), `app_methods` (COMP-1) and `test_arrange` (MODEL-3), the loop that calls no handler
-//! (MSG-2, then the narrow interface of the core) and the view that names no renderer (VIEW-4).
-//! The kept checks are in `tea_rules`.
+//! The counting checks of the core that ADR 0050 retires with `tests/core-baseline.toml` (12a.3):
+//! the counts of `view_takes_mut_app` (VIEW-1, then the compiler and the type pins of the view),
+//! `frame_reads` (MOUSE-2), `app_methods` (COMP-1) and `test_arrange` (MODEL-3), the loop that
+//! calls no handler (MSG-2, then the narrow interface of the core) and the view that names no
+//! renderer (VIEW-4). The helpers that only these counts read (the lines of the core, the paths of
+//! its `use` items) go with them.
 
 use std::path::{Path, PathBuf};
 
-use crate::tea_rules::{CORE, code, lines_with, sources, with_uses};
+use crate::app_graph::rust_files::{files, sources};
 use std::fs;
 use syn::visit::Visit;
 
 #[path = "core_source/renderers.rs"]
 mod renderers;
+#[path = "core_source/use_paths.rs"]
+mod use_paths;
 #[path = "core_source/wrapped.rs"]
 mod wrapped;
 #[path = "core_source/writes.rs"]
 mod writes;
+
+/// The code that becomes the core, with the shared types of base, which the core re-exports
+/// (ADR 0049): each count of this file reads them.
+pub(crate) const CORE: [&str; 2] = ["src/core", "crates/zendo-base/src/core"];
+
+/// The files of `folders` with their code lines: no comment line counts.
+pub(crate) fn code(folders: &[&str]) -> Vec<(PathBuf, String)> {
+    code_of(folders, false)
+}
+
+/// The files of `folders`, the unit tests too when `tests` says so, with their code lines; a path
+/// of `folders` can be a file.
+pub(crate) fn code_of(folders: &[&str], tests: bool) -> Vec<(PathBuf, String)> {
+    let mut paths = Vec::new();
+    let add = |paths: &mut Vec<PathBuf>, path: &Path| {
+        if zendo_checks::at(path).is_file() {
+            paths.push(path.to_path_buf())
+        } else {
+            files(path, tests, paths)
+        }
+    };
+    folders
+        .iter()
+        .for_each(|folder| add(&mut paths, Path::new(folder)));
+    paths.sort();
+    let lines = |text: String| {
+        text.lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    paths
+        .into_iter()
+        .map(|path| {
+            (
+                path.clone(),
+                lines(fs::read_to_string(zendo_checks::at(path)).unwrap()),
+            )
+        })
+        .collect()
+}
+
+/// The lines that hold one of `marks`, for each file that has one.
+pub(crate) fn lines_with(files: &[(PathBuf, String)], marks: &[&str]) -> Vec<(String, usize)> {
+    let count = |text: &String| {
+        text.lines()
+            .filter(|line| marks.iter().any(|mark| line.contains(mark)))
+            .count()
+    };
+    files
+        .iter()
+        .map(|(path, text)| (path.display().to_string(), count(text)))
+        .filter(|(_, n)| *n > 0)
+        .collect()
+}
+
+/// The files with a line for each path of their `use` items, so that a mark finds a path of a
+/// group (issue #304).
+pub(crate) fn with_uses(files: Vec<(PathBuf, String)>) -> Vec<(PathBuf, String)> {
+    files
+        .into_iter()
+        .map(|(path, text)| (path, use_paths::expanded(&text)))
+        .collect()
+}
 
 /// The methods of `impl App` blocks of one file.
 #[derive(Default)]

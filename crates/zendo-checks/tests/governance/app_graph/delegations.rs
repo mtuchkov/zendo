@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use syn::visit::{self, Visit};
 
-use crate::tea_rules::of_tests;
+use super::rust_files::of_tests;
 
 use super::Graph;
 use super::edges::{Edge, EdgeKind};
