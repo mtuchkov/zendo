@@ -11,6 +11,7 @@ use crate::text::shared::Shared;
 use std::mem;
 
 mod base;
+mod choice;
 mod ends;
 mod msg;
 mod outside;
@@ -78,6 +79,8 @@ pub struct Writes {
     /// The files that another program deleted after their write failed, and that the one more
     /// try wrote again (S76-17, S76-24).
     again: Vec<PathBuf>,
+    /// The paths whose write waits, sorted, as the writes told them last (`Msg::Settle`).
+    told: Vec<PathBuf>,
 }
 
 impl Writes {
@@ -99,6 +102,7 @@ impl Writes {
                 Base {
                     text: waiting.disk.clone(),
                     queued: false,
+                    new: waiting.disk.is_none(),
                 }
             }
             Some(waiting) => {
@@ -106,6 +110,7 @@ impl Writes {
                 Base {
                     text: Some(before),
                     queued: true,
+                    new: false,
                 }
             }
             None => {
@@ -114,6 +119,7 @@ impl Writes {
                 Base {
                     text: known,
                     queued: false,
+                    new: false,
                 }
             }
         }
@@ -183,13 +189,19 @@ impl Writes {
         Some((waiting.disk.as_deref(), &*waiting.latest))
     }
 
-    /// The paths whose writes wait, also after a failure.
-    pub fn waiting_paths(&self) -> Vec<PathBuf> {
-        self.waiting.keys().cloned().collect()
+    /// The paths whose writes wait, also after a failure, when they changed since the writes told
+    /// them last: they tell them, sorted (WRITE-13).
+    fn tell(&mut self) -> Option<Out> {
+        let mut waiting: Vec<PathBuf> = self.waiting.keys().cloned().collect();
+        waiting.sort();
+        (waiting != self.told).then(|| {
+            self.told.clone_from(&waiting);
+            Out::Waiting(waiting)
+        })
     }
 
     /// A write of `path` waits for an answer of the runtime, or for the choice of a version.
-    pub fn runs(&self, path: &Path) -> bool {
+    fn runs(&self, path: &Path) -> bool {
         self.waiting
             .get(path)
             .is_some_and(|waiting| !waiting.failed)
@@ -214,6 +226,33 @@ impl Writes {
     /// The paths whose writes wait for the choice of a version (WRITE-26).
     pub(in crate::core) fn held_paths(&self) -> impl Iterator<Item = &PathBuf> {
         self.held.iter()
+    }
+
+    /// A text of `path` waits, and the text of zendo `zendo` that its backup holds is not it: the
+    /// text is in no file (S74-20). The one body of this rule: the storage group asks it with the
+    /// text of zendo that the backups hold.
+    pub(in crate::core::docs::storage) fn in_no_file(
+        &self,
+        path: &Path,
+        zendo: Option<&str>,
+    ) -> bool {
+        self.text_of(path)
+            .is_some_and(|(_, latest)| zendo != Some(latest))
+    }
+
+    /// A backup of `path` that holds the text of zendo `zendo` holds the writes of the file; a
+    /// text that waits and that it does not hold is not saved (WRITE-3, S74-20).
+    fn held(&mut self, path: PathBuf, zendo: Option<&str>) -> Option<Out> {
+        self.hold(path.clone(), None, None);
+        self.in_no_file(&path, zendo)
+            .then_some(Out::NotWritten(path))
+    }
+
+    /// A command of the backup of `path`, which holds the text of zendo `zendo`, failed: it goes
+    /// on for a held text in no file that kept a quit once (WRITE-7, S74-26).
+    fn backup_failed(&self, path: PathBuf, zendo: Option<&str>) -> Option<Out> {
+        let held = self.held.contains(&path) && self.in_no_file(&path, zendo);
+        (held && self.stopped_for(&path)).then_some(Out::BackupFailed(path))
     }
 
     /// The exit stopped once for the text of `path` that waits now (S74-20).

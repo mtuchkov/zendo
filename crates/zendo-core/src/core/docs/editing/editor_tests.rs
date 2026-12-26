@@ -25,14 +25,12 @@ fn the_editor_types_and_moves() {
     let ty = |c| {
         Msg::Key(Key::Char {
             c,
-            prose: true,
             width: 80,
             dates: DateFormat::default(),
         })
     };
     let narrow = Msg::Key(Key::Char {
         c: 'x',
-        prose: true,
         width: 4,
         dates: DateFormat::default(),
     });
@@ -46,16 +44,13 @@ fn the_editor_types_and_moves() {
         w.editor().text()
     );
     assert_eq!(update(&mut w, Msg::Left, times::now()), []);
-    assert_eq!(
-        update(&mut w, Msg::Newline { prose: true }, times::now()),
-        [Out::Edited]
-    );
+    assert_eq!(update(&mut w, Msg::Newline, times::now()), [Out::Edited]);
     assert_eq!(
         update(&mut w, Msg::Backspace, times::now()),
         [Out::Edited],
         "a delete is an edit"
     );
-    update(&mut w, Msg::Newline { prose: true }, times::now());
+    update(&mut w, Msg::Newline, times::now());
     for c in "one two".chars() {
         update(&mut w, ty(c), times::now());
     }
@@ -221,7 +216,6 @@ fn a_typed_char_changes_the_text_and_its_version() {
     let (text, before) = (w.editor().text(), w.editor().version());
     let ty = Msg::Key(Key::Char {
         c: 'x',
-        prose: true,
         width: 80,
         dates: DateFormat::default(),
     });
@@ -552,7 +546,6 @@ fn a_job_saves_the_typed_text_of_write_mode() {
     update(&mut w, Msg::Mode(Mode::Write), at);
     let typed = Msg::Key(Key::Char {
         c: 'x',
-        prose: true,
         width: 80,
         dates: DateFormat::default(),
     });
@@ -595,4 +588,39 @@ fn the_quit_saves_only_the_editor_that_writes() {
     assert!(update(&mut w, Msg::SaveWriting, at).is_empty(), "read mode");
     update(&mut w, Msg::Mode(Mode::Write), at);
     assert_eq!(update(&mut w, Msg::SaveWriting, at), [Out::Save]);
+}
+
+// TEXT-15: the editor knows by the file of its text whether it is prose: in prose a new line goes
+// on with the list and `//` becomes the date; in code a new line keeps the indent and `//` stays.
+#[test]
+fn the_file_of_the_text_tells_the_editor_whether_it_is_prose() {
+    for (path, prose) in [("/r/a.md", true), ("/r/a.rs", false)] {
+        let mut w = Writer::default();
+        let start = Msg::StartOn {
+            text: "- item".into(),
+            path: path.into(),
+        };
+        update(&mut w, start, times::now());
+        update(&mut w, Msg::Mode(Mode::Write), times::now());
+        update(&mut w, Msg::Cursor { row: 0, col: 6 }, times::now());
+        update(&mut w, Msg::Newline, times::now());
+        assert_eq!(
+            w.editor().text().contains("\n- "),
+            prose,
+            "{path}: the list"
+        );
+        for c in ['/', '/'] {
+            let dates = DateFormat::default();
+            update(
+                &mut w,
+                Msg::Key(Key::Char {
+                    c,
+                    width: 80,
+                    dates,
+                }),
+                times::now(),
+            );
+        }
+        assert_eq!(!w.editor().text().contains("//"), prose, "{path}: the date");
+    }
 }

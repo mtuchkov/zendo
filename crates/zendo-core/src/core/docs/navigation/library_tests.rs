@@ -688,19 +688,25 @@ fn a_structure_that_does_not_parse_leaves_its_reason() {
 }
 
 // FILES-69, TICKET-1: the library marks the files that changed, as the newest answer told, and
-// counts the changes of its notes, so that the docs group gives them to the tree.
+// tells its notes for the tree when they changed.
 #[test]
 fn the_library_gives_the_marks_and_the_notes_view() {
     let (root, mut f) = repo("marks");
     let (ticket, _) = f.mark_ticket();
     f.mark_changed(ticket, [PathBuf::from("docs/a.md")].into());
     assert!(f.marked().contains(Path::new("docs/a.md")));
-    let rev = f.notes_rev();
-    assert!(rev > 0, "the first load changed the notes");
-    f.update(library::Msg::NotesView, times::now());
-    assert_eq!(
-        f.notes_rev(),
-        rev + 1,
+    let mut notes = |msg| {
+        f.update(msg, times::now())
+            .iter()
+            .any(|out| matches!(out, Out::Notes { .. }))
+    };
+    assert!(
+        notes(library::Msg::GiveNotes),
+        "the first load changed the notes"
+    );
+    assert!(!notes(library::Msg::NotesView), "the view asks no notes");
+    assert!(
+        notes(library::Msg::GiveNotes),
         "the Notes view lists them again, for the day of today"
     );
     fake_disk::remove_dir_all(&root);
@@ -1209,7 +1215,15 @@ fn a_load_that_waits_takes_the_next_one() {
         times::now(),
     );
     assert!(
-        matches!(&effects[..], [Out::Loaded, Out::Load { .. }]),
+        matches!(
+            &effects[..],
+            [
+                Out::LoadWaits(Some(_)),
+                Out::Saw { .. },
+                Out::Loaded,
+                Out::Load { .. },
+            ]
+        ),
         "{effects:?}"
     );
     assert!(
@@ -1691,6 +1705,12 @@ fn a_large_file_that_opens_tells_its_budget() {
         },
         times::now(),
     );
+    // The open that the library did not know loads the documents again: the load waits, first.
+    let load = said.iter().find_map(|o| match o {
+        Out::Load { ticket, .. } => Some(*ticket),
+        _ => None,
+    });
+    assert_eq!(said.first(), Some(&Out::LoadWaits(load)), "{said:?}");
     assert!(
         said.ends_with(&[
             Out::Shown { write: false },
@@ -1698,7 +1718,7 @@ fn a_large_file_that_opens_tells_its_budget() {
                 path,
                 budget: 1024,
                 height: 20
-            }
+            },
         ]),
         "{said:?}"
     );
@@ -1730,6 +1750,11 @@ fn a_large_file_of_megabytes_names_its_budget_in_mb() {
         },
         times::now(),
     );
+    let load = said.iter().find_map(|o| match o {
+        Out::Load { ticket, .. } => Some(*ticket),
+        _ => None,
+    });
+    assert_eq!(said.first(), Some(&Out::LoadWaits(load)), "{said:?}");
     assert!(
         said.ends_with(&[Out::Large {
             path,
@@ -2216,5 +2241,152 @@ fn a_held_key_asks_for_the_other_version_of_a_path_with_dots() {
         doc: "code.rs".into(),
     };
     assert_eq!(source, Some(main));
+    fake_disk::remove_dir_all(&root);
+}
+
+// A6W-91, S76-22, COMP-8: a load that the library asks names the open note, when the notes have
+// it, so the parent asks for its text with no read of the library; with no open document it names
+// none.
+#[test]
+fn a_load_names_the_open_note() {
+    let (root, mut f) = repo("load-open");
+    let note = root.join("docs/a.md");
+    open_now(&mut f, note.clone());
+    let outs = f.update(library::Msg::Reload, times::now());
+    assert!(
+        matches!(&outs[..], [Out::LoadWaits(_), Out::Load { open: Some(p), .. }] if *p == note),
+        "{outs:?}"
+    );
+    f.current = None;
+    let outs = f.update(library::Msg::Reload, times::now());
+    assert!(
+        matches!(&outs[..], [Out::LoadWaits(_), Out::Load { open: None, .. }]),
+        "{outs:?}"
+    );
+    fake_disk::remove_dir_all(&root);
+}
+
+// S76-17, S76-22, S76-28, COMP-8: the newest load tells the files that it saw, read or busy, and
+// the files that it names as gone, for the marks of the failed writes; an older load tells
+// nothing, so the parent asks no read of the library.
+#[test]
+fn the_newest_load_tells_the_files_that_it_saw() {
+    let (root, mut f) = repo("load-saw");
+    let reload = |f: &mut Library| match f.update(library::Msg::Reload, times::now())[..] {
+        [Out::LoadWaits(_), Out::Load { ticket, .. }] => ticket,
+        ref outs => panic!("a load: {outs:?}"),
+    };
+    let (older, newest) = (reload(&mut f), reload(&mut f));
+    let note = root.join("docs/a.md");
+    let (busy, gone) = (root.join("docs/busy.md"), root.join("docs/gone.md"));
+    let notes: Vec<Note> = f
+        .notes()
+        .iter()
+        .filter(|n| n.path == note)
+        .cloned()
+        .collect();
+    let loaded = |ticket| library::Msg::Loaded {
+        ticket,
+        notes: notes.clone(),
+        gone: vec![gone.clone()],
+        waiting: Vec::new(),
+        busy: vec![busy.clone()],
+        held: None,
+    };
+    let saw = |outs: Vec<Out>| {
+        outs.into_iter().find_map(|o| match o {
+            Out::Saw { there, gone } => Some((there, gone)),
+            _ => None,
+        })
+    };
+    assert_eq!(
+        saw(f.update(loaded(older), times::now())),
+        None,
+        "an older load"
+    );
+    let told = saw(f.update(loaded(newest), times::now()));
+    assert_eq!(
+        told,
+        Some((vec![note.clone(), busy.clone()], vec![gone.clone()]))
+    );
+    fake_disk::remove_dir_all(&root);
+}
+
+// FILES-58, FILES-69, COMP-8: the library tells the tree the notes of the notes folder, with the
+// day of today, when they or the day changed since it told them last, so the parent keeps no count
+// of the changes of the library.
+#[test]
+fn the_library_gives_the_notes_when_they_changed() {
+    let (root, mut f) = repo("give-notes");
+    let notes = |f: &mut Library| {
+        let outs = f.update(library::Msg::GiveNotes, times::now());
+        outs.into_iter().find_map(|out| match out {
+            Out::Notes { notes, today } => Some((notes, today)),
+            _ => None,
+        })
+    };
+    let (first, today) = notes(&mut f).expect("the first load changed the notes");
+    assert!(
+        first.iter().any(|(rel, ..)| rel == Path::new("docs/a.md")),
+        "{first:?}"
+    );
+    assert_eq!(today, f.today());
+    assert_eq!(notes(&mut f), None, "nothing changed");
+    f.update(library::Msg::NotesView, times::now());
+    assert!(
+        notes(&mut f).is_some(),
+        "the Notes view lists them again, for the day of today"
+    );
+    fake_disk::remove_dir_all(&root);
+}
+
+// WRITE-31, COMP-3, COMP-7: the library tells each change of the load that waits, before the outs
+// of the message that changed it, so the storage group keeps it with no read of the library, and
+// the change of an update that one of those outs starts comes after it and stays: a
+// new load, the answer of the newest load, and the failure of a load; a message that changes no
+// load tells nothing of it.
+#[test]
+fn the_library_tells_each_change_of_the_load_that_waits() {
+    let (root, mut f) = repo("load-waits");
+    let waits = |outs: &[Out]| {
+        let told: Vec<Option<Ticket>> = outs
+            .iter()
+            .filter_map(|o| match o {
+                Out::LoadWaits(waiting) => Some(*waiting),
+                _ => None,
+            })
+            .collect();
+        let first = matches!(outs.first(), Some(Out::LoadWaits(_)));
+        assert!(told.is_empty() || first, "the change comes first: {outs:?}");
+        told
+    };
+    let outs = f.update(library::Msg::Reload, times::now());
+    let Some(Out::Load { ticket, .. }) = outs.get(1).cloned() else {
+        panic!("a load: {outs:?}");
+    };
+    assert_eq!(waits(&outs), [Some(ticket)]);
+    let has_text = library::Msg::HasText {
+        path: root.join("docs/a.md"),
+        body: "# A\n".into(),
+    };
+    assert_eq!(waits(&f.update(has_text, times::now())), []);
+    let loaded = library::Msg::Loaded {
+        ticket,
+        notes: f.notes().to_vec(),
+        gone: Vec::new(),
+        waiting: Vec::new(),
+        busy: Vec::new(),
+        held: None,
+    };
+    assert_eq!(waits(&f.update(loaded, times::now())), [None]);
+    let outs = f.update(library::Msg::Reload, times::now());
+    let Some(Out::Load { ticket, .. }) = outs.get(1).cloned() else {
+        panic!("a load: {outs:?}");
+    };
+    let failed = library::Msg::LoadFailed {
+        ticket,
+        error: "no room".into(),
+    };
+    assert_eq!(waits(&f.update(failed, times::now())), [None]);
     fake_disk::remove_dir_all(&root);
 }

@@ -53,15 +53,21 @@ impl Library {
         notes.map(|n| (n.path.clone(), n.title.clone())).collect()
     }
 
-    /// The number of the changes of the notes: the docs group gives the notes to the tree when it
-    /// changed (FILES-69).
-    pub fn notes_rev(&self) -> u64 {
-        self.notes_rev
+    /// The notes of the notes folder with the day of today, when they or the day changed since the
+    /// tree took them last (FILES-58, FILES-69).
+    pub(super) fn notes_due(&mut self) -> Option<Out> {
+        (self.notes_rev != self.notes_given).then(|| {
+            self.notes_given = self.notes_rev;
+            Out::Notes {
+                notes: self.notes_of_folder(),
+                today: self.today,
+            }
+        })
     }
 
     /// The notes of the notes folder, the newest first, for the Notes view: the path of each from
     /// the root of the repository, its title, and the day of its last change (FILES-69).
-    pub fn notes_of_folder(&self) -> Vec<(PathBuf, String, chrono::NaiveDate)> {
+    fn notes_of_folder(&self) -> Vec<(PathBuf, String, chrono::NaiveDate)> {
         let ours = self
             .notes
             .value()

@@ -39,18 +39,23 @@ pub(super) fn wants_title(app: &App) -> bool {
             .is_some_and(|opened| app.agent.title_live(opened, &app.docs.edit_text()))
 }
 
-/// The float closes with its note in `path`: the titles decide whether a title is asked
-/// (FLOAT-19, FLOAT-21). A question that runs for this float puts its title into the file.
-pub(in crate::core) fn title_on_close(app: &mut App, cmds: &mut Commands, path: PathBuf) {
-    let Some(opened) = app.docs.float_opened() else {
-        return;
+/// The float that opened at `opened` closed with its note in `path` and the text `text`, as the
+/// docs group told at the close: the titles decide whether a title is asked, quietly offline or
+/// while a question for this float runs (FLOAT-19, FLOAT-21). A question that runs for this float
+/// puts its title into the file.
+pub(in crate::core) fn title_on_close(
+    app: &mut App,
+    cmds: &mut Commands,
+    (opened, path, text): (DateTime<Local>, PathBuf, String),
+) {
+    let offline = app.cfg.offline;
+    let closed = agent::Wish::TitleClosed {
+        opened,
+        path,
+        text,
+        offline,
     };
-    let quiet = app.cfg.offline || app.agent.asks_title(opened);
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::title_closed(opened, path, app.docs.edit_text(), quiet),
-    );
+    events::agent_msg(app, cmds, agent::Msg::Wish(closed));
 }
 
 /// The answer of the light model for the title of the float that opened at `opened`, whose title

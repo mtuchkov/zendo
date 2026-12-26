@@ -72,7 +72,7 @@ impl Msg {
     /// The note pane shows the document `path` of agent session `session`; `own_tab` while the
     /// document of the active tab is missing only in the checkout of the session (TABS-4,
     /// FILES-51, TABS-19).
-    pub fn tab_shown(session: usize, path: String, own_tab: bool) -> Msg {
+    pub(in crate::core::docs) fn tab_shown(session: usize, path: String, own_tab: bool) -> Msg {
         Msg::Editing(editing::Msg::tab_shown(session, path, own_tab))
     }
 

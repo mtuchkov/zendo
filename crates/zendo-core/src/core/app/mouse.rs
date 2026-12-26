@@ -23,7 +23,7 @@ fn input_of_mouse(app: &mut App, cmds: &mut Commands) {
 /// A program in a terminal that takes the mouse gets it first (TERM-43, TERM-44). The event
 /// names the elements under the pointer; the core gets no place of the screen (MOUSE-7).
 pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
-    if app.agent.hold().is_some() {
+    if app.shown.agent.held {
         return;
     }
     if !matches!(p.kind, MouseEventKind::Moved) {
@@ -40,13 +40,13 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         return;
     }
     // The float takes the mouse: only what happens over it counts.
-    if app.docs.float_open() {
+    if app.shown.docs.float_open {
         if !p.on(&Target::Float) {
             return;
         }
     } else if terminal_mouse::mouse_to_program(app, cmds, &p) {
         return;
-    } else if let Some(n) = app.agent.full_screen() {
+    } else if let Some(n) = app.shown.agent.full_screen {
         return terminal_mouse::mouse_cli(app, cmds, n, &p);
     }
     match p.kind {
@@ -176,7 +176,7 @@ fn press(app: &mut App, cmds: &mut Commands, p: &Pointed) {
         return work::interact(app, cmds, 1);
     }
     match region {
-        Region::Panel if app.focus == Focus::Claude && app.agent.pane_slot().is_none() => {
+        Region::Panel if app.focus == Focus::Claude && app.shown.agent.pane_slot.is_none() => {
             transcript_mouse::click_rows(app, cmds, dy, usize::from(at.height), dx);
             steps::click_step(app, cmds);
         }
@@ -225,8 +225,8 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
     }
     match p.region().map(|(r, _)| r) {
         // The wheel over a terminal in the chat pane scrolls through the lines that left it.
-        Some(Region::Panel) if app.agent.pane_slot().is_some() => {
-            let n = app.agent.pane_slot().unwrap_or_default();
+        Some(Region::Panel) if app.shown.agent.pane_slot.is_some() => {
+            let n = app.shown.agent.pane_slot.unwrap_or_default();
             events::agent_msg(app, cmds, agent::Msg::term_scroll(n, up));
         }
         Some(Region::Panel) => transcript_mouse::wheel_rows(app, cmds, up, n),
@@ -234,7 +234,7 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
             delta::scroll(app, cmds, up, n);
         }
         // Write mode: by the rows of the screen, as the keys move (PANES-14, BUDGET-1).
-        Some(Region::Note) if app.docs.writing() => {
+        Some(Region::Note) if app.shown.docs.writing => {
             write_rows::move_rows(app, cmds, if up { -(n as isize) } else { n as isize });
         }
         Some(Region::Note) => app_read::wheel(app, cmds, up, n),

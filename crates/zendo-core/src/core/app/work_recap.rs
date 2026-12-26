@@ -1,8 +1,8 @@
 //! Recaps: when they run, and what they keep.
 use super::{App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, names, title};
-use crate::core::agent;
-use crate::core::app::{Commands, chat, cmd, events, info, work};
+use crate::core::app::{Commands, chat, cmd, events, files_apply, info, work};
 use crate::core::shared::TitleJob;
+use crate::core::{agent, docs};
 use crate::text::fnv;
 use std::path::{Path, PathBuf};
 
@@ -159,13 +159,9 @@ pub(in crate::core) fn keep_recap(
         auto,
     });
     cmd::save_state(app, cmds);
-    let title = app
-        .docs
-        .titles()
-        .into_iter()
-        .find(|(path, _)| info::rel(app, path) == rel)
-        .map_or(rel, |(_, title)| title);
-    info::flash(app, format!("recap ready: {title}"));
+    // The docs group names the file by the title of its document.
+    let ready = docs::Msg::Wish(docs::Wish::RecapReady(rel));
+    files_apply::docs_msg(app, cmds, ready);
 }
 
 /// The title of the float that a job asked for came, `answer`, or the error `failed` of its turn

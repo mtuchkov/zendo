@@ -23,8 +23,9 @@ pub(in crate::core) fn key_of_slot(app: &App, n: usize) -> String {
 /// The slot of the terminal of the fork `zid`: its own, else a free one; never the slot that
 /// waits for the end of a turn. None when all are taken.
 pub(in crate::core) fn fork_slot(app: &mut App, cmds: &mut Commands, zid: usize) -> Option<usize> {
-    let held = app.agent.hold().map(|h| h.n);
-    let outs = events::agent_update(app, cmds, core_agent::Msg::term_fork_slot(zid, held));
+    // The agent group keeps the slot that waits for the end of a turn out (HANDOFF-1).
+    let ask = core_agent::Msg::Wish(core_agent::Wish::ForkSlot(zid));
+    let outs = events::agent_update(app, cmds, ask);
     outs.into_iter().find_map(|o| {
         if let core_agent::Out::ForkSlot(n) = o {
             n

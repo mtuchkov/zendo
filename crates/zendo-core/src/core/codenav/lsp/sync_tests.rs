@@ -422,3 +422,42 @@ fn a_request_that_goes_names_the_server_that_indexes() {
         "the server of toy took no event"
     );
 }
+
+// NAV-15, COMP-8: the servers decide whether a hover asks: only the server of the file that reads
+// no code takes it; while it is in its first indexing, the hover sends nothing and tells nothing,
+// and a request of another kind still goes.
+#[test]
+fn a_hover_asks_only_a_server_that_reads_no_code() {
+    let mut l = ready_rust();
+    let hover = |l: &mut Lsp, kind: Kind, secs: u64| {
+        l.update(Msg::Ask {
+            kind,
+            path: main_rs(),
+            line: 0,
+            column: 0,
+            at: at(secs),
+        })
+    };
+    let out = hover(&mut l, Kind::Hover, 1);
+    assert!(
+        matches!(
+            sent(&out)[..],
+            [client::Cmd::Ask {
+                kind: Kind::Hover,
+                ..
+            }]
+        ),
+        "the server reads no code: {out:?}"
+    );
+    assert!(out.contains(&Out::Asked { indexing: None }));
+    event(&mut l, &key(0, "rust"), reading(10), 2);
+    assert_eq!(hover(&mut l, Kind::Hover, 3), [], "the first indexing");
+    assert!(l.waiting(Want::Hover), "the hover that went still waits");
+    let places = hover(&mut l, Kind::Definition, 4);
+    assert!(
+        places.contains(&Out::Asked {
+            indexing: Some("rust-analyzer".to_string())
+        }),
+        "another kind goes: {places:?}"
+    );
+}

@@ -34,7 +34,7 @@ impl Msg {
     }
 
     /// The answer of the popup: `y` goes on, any other key drops the action; `at` as in `Tree`.
-    pub fn library_confirm(yes: bool, at: String) -> Msg {
+    pub(in crate::core::docs) fn library_confirm(yes: bool, at: String) -> Msg {
         Msg::Navigation(navigation::Msg::library_confirm(yes, at))
     }
 
@@ -63,7 +63,7 @@ impl Msg {
     }
 
     /// The rows of the Notes view are made again, with the date of today (FILES-69).
-    pub fn library_notes_view() -> Msg {
+    pub(in crate::core::docs) fn library_notes_view() -> Msg {
         Msg::Navigation(navigation::Msg::library_notes_view())
     }
 
@@ -208,7 +208,7 @@ impl Msg {
     }
 
     /// The message `TakePlace` of the library.
-    pub fn library_take_place() -> Msg {
+    pub(in crate::core::docs) fn library_take_place() -> Msg {
         Msg::Navigation(navigation::Msg::library_take_place())
     }
 

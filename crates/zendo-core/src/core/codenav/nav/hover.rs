@@ -2,7 +2,7 @@
 //! mouse pointer rests and since when, the request of the hover that waits, and the hover that
 //! shows. The root reads the screen (`code_hover.rs`), the code group asks the server
 //! (`core::codenav`), and the view draws the hover (`ui/code_hover.rs`).
-use crate::core::shared::nav::{Here, Name, Shown};
+use crate::core::shared::nav::{Here, HoverView, Name, Shown};
 use crate::text::ink::Row;
 use std::time::{Duration, Instant};
 
@@ -122,9 +122,11 @@ impl Hover {
         Out::Done
     }
 
-    /// The hover that shows, as the screen draws it (VIEW-1).
-    pub fn shown(&self) -> Option<&Shown> {
-        self.showing.as_ref().map(|s| &s.shown)
+    /// What the screen draws of the hover: the hover that shows (VIEW-1, NAV-11, NAV-13).
+    pub fn view(&self) -> HoverView<'_> {
+        HoverView {
+            shown: self.showing.as_ref().map(|s| &s.shown),
+        }
     }
 
     /// The hover needs where the user is, or nothing changes (BUDGET-1).

@@ -1,6 +1,7 @@
 //! The facts of the agent group about its background work, through messages only (COMP-4,
 //! COMP-11): the reviews that the root shows and the job that runs.
 use super::super::{Agent, Msg, Settle};
+use crate::core::agent::background_work::{self as work, jobs};
 use crate::core::agent::connection::{self, link};
 use crate::core::times;
 
@@ -74,4 +75,68 @@ fn a_recap_of_the_file_is_no_read_for_its_review() {
     g.update(recap, times::now());
     assert!(g.writes_recap_of("a.md"), "the recap of the file runs");
     assert!(!g.reads_for_review("a.md"));
+}
+
+/// The message that the agent tells its name, with whether it copies a session.
+fn ready(fork: bool) -> Msg {
+    let ready = link::Msg::Ready {
+        name: "claude".into(),
+        images: true,
+        fork,
+    };
+    Msg::Connection(connection::Msg::Link(ready))
+}
+
+// ASIDE-6, COMP-3, COMP-7: the group reads whether the agent copies a session only from what it
+// kept of the outs of the connection, and the kept fact follows each change that the connection
+// tells.
+#[test]
+fn the_group_keeps_whether_the_agent_copies_a_session() {
+    let mut g = Agent {
+        cannot_fork: true,
+        ..Agent::default()
+    };
+    assert!(g.cannot_fork(), "the group reads the fact that it keeps");
+    g.update(ready(true), times::now());
+    assert!(!g.cannot_fork(), "the agent copies a session");
+    g.update(ready(false), times::now());
+    assert!(g.cannot_fork(), "the agent told again: it copies none");
+    g.update(ready(true), times::now());
+    assert!(!g.cannot_fork());
+}
+
+// WORK-2, WORK-9, COMP-3, COMP-7: the group reads whether the agent can take a job, and so whether
+// it is idle and when an automatic recap starts, only from what it kept of the outs of the work,
+// and the kept fact follows each change that the work tells: up, a job, its end, down.
+#[test]
+fn the_group_keeps_whether_the_agent_takes_a_job() {
+    let now = times::now();
+    let g = Agent {
+        takes_job: true,
+        ..Agent::default()
+    };
+    assert!(
+        g.takes_job() && g.idle(),
+        "the group reads the fact that it keeps"
+    );
+    assert!(g.recap_at(now.instant).is_some());
+    let mut g = up();
+    assert!(g.takes_job() && g.idle());
+    let start = jobs::Msg::Start {
+        key: "(recap) a.md".into(),
+        job: Box::default(),
+    };
+    g.update(Msg::Work(work::Msg::Jobs(start)), now);
+    assert!(
+        !g.takes_job() && g.recap_at(now.instant).is_none(),
+        "a job runs"
+    );
+    g.update(Msg::Work(work::Msg::Jobs(jobs::Msg::Drop)), now);
+    assert!(
+        g.takes_job() && g.recap_at(now.instant).is_some(),
+        "the job went"
+    );
+    let down = link::Msg::Down("gone".into());
+    g.update(Msg::Connection(connection::Msg::Link(down)), now);
+    assert!(!g.takes_job() && !g.idle(), "the agent went down");
 }

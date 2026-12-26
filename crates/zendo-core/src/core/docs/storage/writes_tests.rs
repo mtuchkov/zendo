@@ -26,14 +26,16 @@ fn a_write_holds_the_text_that_the_file_has() {
         writes.ask(path(), "one".into(), Some("zero".into())),
         Base {
             text: Some("zero".into()),
-            queued: false
+            queued: false,
+            new: false
         }
     );
     assert_eq!(
         writes.ask(path(), "two".into(), Some("zero".into())),
         Base {
             text: Some("one".into()),
-            queued: true
+            queued: true,
+            new: false
         }
     );
     assert_eq!(
@@ -47,7 +49,8 @@ fn a_write_holds_the_text_that_the_file_has() {
         writes.ask(Path::new("/r/new.md"), "text".into(), None),
         Base {
             text: None,
-            queued: false
+            queued: false,
+            new: false
         },
         "a new file has no base"
     );
@@ -193,15 +196,15 @@ fn a_held_write_waits_for_the_choice() {
         text: None,
         disk: None,
     });
-    assert!(
-        writes
-            .update(Msg::Release {
-                path: path().into(),
-                disk: Some("theirs\n".into()),
-                write: false,
-                text: None
-            })
-            .is_empty()
+    // The released writes run no more: the writes tell it (S75-12).
+    assert_eq!(
+        writes.update(Msg::Release {
+            path: path().into(),
+            disk: Some("theirs\n".into()),
+            write: false,
+            text: None
+        }),
+        [Out::Settled(path().into())]
     );
     assert!(
         writes.is_empty(),
@@ -260,7 +263,8 @@ fn a_failure_while_a_request_is_out_marks_nothing() {
         go(&mut writes, "F3", None),
         Base {
             text: Some("F2".into()),
-            queued: true
+            queued: true,
+            new: false
         }
     );
     assert_eq!(writes.written(path(), &"F2".into()), vec![]);
@@ -504,7 +508,7 @@ fn the_writes_change_by_their_messages() {
         known: Some("old".into()),
     };
     assert!(
-        matches!(&w.update(ask)[..], [Out::Base(Base { text: Some(b), queued: false })] if b == "old")
+        matches!(&w.update(ask)[..], [Out::Base(Base { text: Some(b), queued: false, .. })] if b == "old")
     );
     assert!(matches!(
         &w.update(Msg::Then {
@@ -514,7 +518,7 @@ fn the_writes_change_by_their_messages() {
         [Out::Waits]
     ));
     assert!(
-        matches!(&w.update(Msg::News(News::Written { path: path.clone(), result: Ok("mine".into()) }))[..], [Out::Go(steps)] if steps == &[AfterWrite::Undo])
+        matches!(&w.update(Msg::News(News::Written { path: path.clone(), result: Ok("mine".into()) }))[..], [Out::Go(steps), Out::Settled(_)] if steps == &[AfterWrite::Undo])
     );
     assert!(!w.waits(&path));
     // The texts of files end with a new line (S74-29).
@@ -550,13 +554,13 @@ fn a_failed_write_tells_its_failure() {
             stopped: false
         }]
     );
-    assert!(
-        writes
-            .update(Msg::News(News::Ended {
-                path: path().into(),
-                done: 1
-            }))
-            .is_empty()
+    // The failed write ends its requests: the writes of the path run no more (S75-12).
+    assert_eq!(
+        writes.update(Msg::News(News::Ended {
+            path: path().into(),
+            done: 1
+        })),
+        [Out::Settled(path().into())]
     );
     assert_eq!(
         writes
@@ -619,4 +623,251 @@ fn a_write_over_a_backup_that_waits_goes_up_from_the_writes() {
         path: path().to_path_buf(),
     }));
     assert_eq!(outs, vec![Out::BackupWaits(path().to_path_buf())]);
+}
+
+#[test]
+fn a_load_marks_the_files_of_failed_writes_that_it_saw() {
+    // S76-17, S76-22, S76-28, COMP-8: the writes take the whole newest load and mark only their
+    // failed texts: a file that the load saw is there, a file that it names as gone is not, and a
+    // file that it could not look at keeps its mark; a path with no failed write gets nothing.
+    let mut writes = Writes::default();
+    go(&mut writes, "F1\n", Some("O\n"));
+    writes.failed(path());
+    writes.ended(path(), 1);
+    let gone = |w: &Writes| w.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>();
+    let other = PathBuf::from("/r/docs/b.md");
+    let saw = |there: &[&Path], gone: &[&Path]| Msg::Saw {
+        there: there.iter().map(|p| p.to_path_buf()).collect(),
+        gone: gone.iter().map(|p| p.to_path_buf()).collect(),
+    };
+    assert_eq!(writes.update(saw(&[], &[path(), &other])), []);
+    assert_eq!(gone(&writes), [true]);
+    writes.update(saw(&[], &[]));
+    assert_eq!(gone(&writes), [true], "not looked at: the mark stays");
+    writes.update(saw(&[path()], &[]));
+    assert_eq!(gone(&writes), [false]);
+    assert!(!writes.waits(&other));
+}
+
+#[test]
+fn the_write_of_a_new_note_whose_write_failed_is_new_again() {
+    // S76-18, COMP-8: a new note whose write failed still has no file, so the next write of its
+    // text is of a new note, as its base tells; a text on a file is not.
+    let mut writes = Writes::default();
+    let first = writes.ask(path(), "N1\n".into(), None);
+    writes.sent(path());
+    writes.failed(path());
+    writes.ended(path(), 1);
+    assert!(!first.new, "the first write");
+    assert!(writes.ask(path(), "N2\n".into(), None).new, "no file yet");
+    let mut writes = Writes::default();
+    go(&mut writes, "F1\n", Some("O\n"));
+    writes.failed(path());
+    writes.ended(path(), 1);
+    assert!(
+        !writes.ask(path(), "F2\n".into(), None).new,
+        "the file is there"
+    );
+}
+
+#[test]
+fn a_text_apart_from_the_chosen_version_waits_for_a_new_backup() {
+    // S74-14, COMP-8: after the choice of a backup that was there, the writes decide on their own
+    // text: a text that the chosen file does not hold waits for a new backup, held; the chosen
+    // text itself releases the path.
+    let mut writes = Writes::default();
+    go(&mut writes, "mine\n", Some("O\n"));
+    let apart = |chosen: &str| Msg::Apart {
+        path: path().to_path_buf(),
+        chosen: Some(chosen.into()),
+    };
+    assert_eq!(
+        writes.update(apart("theirs\n")),
+        [Out::Apart("mine\n".into())]
+    );
+    assert_eq!(writes.held_paths().count(), 1, "held for the new backup");
+    let mut writes = Writes::default();
+    go(&mut writes, "mine\n", Some("O\n"));
+    assert_eq!(
+        writes.update(apart("mine\n")),
+        [Out::Settled(path().to_path_buf())],
+        "the path is free"
+    );
+    assert_eq!(writes.held_paths().count(), 0);
+}
+
+// WRITE-13, COMP-3, COMP-7: at the end of each step of the group, the writes tell the paths whose
+// write waits, sorted, when they changed since the writes told them last: a write that starts, a
+// failed one that still waits, and a write that ends.
+#[test]
+fn the_writes_tell_each_change_of_the_paths_that_wait() {
+    let mut writes = Writes::default();
+    assert_eq!(writes.update(Msg::Settle), [], "none waits, as told");
+    let b = PathBuf::from("/r/docs/b.md");
+    go(&mut writes, "one", None);
+    writes.ask(&b, "two".into(), None);
+    assert_eq!(
+        writes.update(Msg::Settle),
+        [Out::Waiting(vec![path().to_path_buf(), b.clone()])]
+    );
+    assert_eq!(writes.update(Msg::Settle), [], "no change since");
+    let failed = News::Written {
+        path: b.clone(),
+        result: Err("no room".into()),
+    };
+    writes.update(Msg::News(failed));
+    assert_eq!(writes.update(Msg::Settle), [], "a failed write still waits");
+    let written = News::Written {
+        path: path().to_path_buf(),
+        result: Ok("one".into()),
+    };
+    writes.update(Msg::News(written));
+    assert_eq!(writes.update(Msg::Settle), [Out::Waiting(vec![b])]);
+}
+
+// WRITE-3, S74-20, COMP-3: a backup that holds the writes of a file tells the text of zendo that it
+// holds; the writes hold the file, and mark the text that waits as not saved when the backup does
+// not hold it.
+#[test]
+fn a_held_text_that_the_backup_does_not_hold_is_not_saved() {
+    let held = |zendo: Option<&str>| Msg::Held {
+        path: path().to_path_buf(),
+        zendo: zendo.map(str::to_string),
+    };
+    let lost = [Out::NotWritten(path().to_path_buf())];
+    let mut writes = Writes::default();
+    assert_eq!(writes.update(held(None)), [], "no text waits");
+    assert!(writes.held_paths().any(|held| held == path()));
+    let mut writes = Writes::default();
+    go(&mut writes, "mine", Some("old"));
+    assert_eq!(writes.update(held(Some("mine"))), [], "the backup holds it");
+    assert!(writes.held_paths().any(|held| held == path()));
+    assert_eq!(writes.update(held(None)), lost, "a backup not of zendo");
+    assert_eq!(writes.update(held(Some("other"))), lost);
+}
+
+// WRITE-7, S74-26, COMP-3: a command of a backup failed, which tells the text of zendo that the
+// backup holds: the writes tell the failure on only for a held text in no file that kept a quit
+// once.
+#[test]
+fn a_failed_backup_is_told_for_a_held_text_in_no_file_that_kept_a_quit() {
+    let failed = |zendo: Option<&str>| Msg::BackupFailed {
+        path: path().to_path_buf(),
+        zendo: zendo.map(str::to_string),
+    };
+    let told = [Out::BackupFailed(path().to_path_buf())];
+    let mut writes = Writes::default();
+    go(&mut writes, "mine", Some("old"));
+    writes.update(Msg::ExitStopped(path().to_path_buf()));
+    assert_eq!(writes.update(failed(None)), [], "the writes are not held");
+    let held = Msg::Held {
+        path: path().to_path_buf(),
+        zendo: None,
+    };
+    writes.update(held);
+    assert_eq!(
+        writes.update(failed(Some("mine"))),
+        [],
+        "the backup holds it"
+    );
+    assert_eq!(writes.update(failed(None)), told);
+    let mut writes = Writes::default();
+    go(&mut writes, "mine", Some("old"));
+    writes.update(Msg::Held {
+        path: path().to_path_buf(),
+        zendo: None,
+    });
+    assert_eq!(writes.update(failed(None)), [], "no quit stayed for it");
+}
+
+// WRITE-31, S75-12, COMP-3: the writes tell when the writes of a path stop running after a message
+// that can end them, so the loads of its writes go: the last write that ends, and the end of the
+// requests of a failed one;
+// a message that leaves no running write behind it, or a write that still runs, tells nothing.
+#[test]
+fn the_writes_tell_when_the_writes_of_a_path_stop_running() {
+    let settled = Out::Settled(path().to_path_buf());
+    let written = |text: &str| {
+        Msg::News(News::Written {
+            path: path().to_path_buf(),
+            result: Ok(text.into()),
+        })
+    };
+    let mut writes = Writes::default();
+    let hold = Msg::Hold {
+        path: path().to_path_buf(),
+        text: None,
+        disk: None,
+    };
+    assert_eq!(writes.update(hold), [], "no write ran");
+    let mut writes = Writes::default();
+    go(&mut writes, "one", None);
+    go(&mut writes, "two", None);
+    let outs = writes.update(written("one"));
+    assert!(!outs.contains(&settled), "the second write runs: {outs:?}");
+    let outs = writes.update(written("two"));
+    assert_eq!(outs.last(), Some(&settled), "{outs:?}");
+    go(&mut writes, "three", None);
+    let failed = Msg::News(News::Written {
+        path: path().to_path_buf(),
+        result: Err("no room".into()),
+    });
+    let outs = writes.update(failed);
+    assert!(!outs.contains(&settled), "a request is out: {outs:?}");
+    let ended = Msg::News(News::Ended {
+        path: path().to_path_buf(),
+        done: 3,
+    });
+    let outs = writes.update(ended);
+    assert_eq!(
+        outs.last(),
+        Some(&settled),
+        "the failed write ended: {outs:?}"
+    );
+}
+
+// S74-3, S74-17, COMP-3, COMP-4: the writes take the choice of a version of a backup: with no text
+// that waits, the editors take the chosen file; the text that waits goes on the chosen file when it
+// was made on it, with its edits moved onto it, or meets it and waits for a new backup.
+#[test]
+fn the_writes_take_the_choice_of_a_version() {
+    let a = path().to_path_buf();
+    let chosen = |chosen: &str, zendo: Option<&str>| Msg::Chosen {
+        path: a.clone(),
+        chosen: Some(chosen.into()),
+        zendo: zendo.map(str::to_string),
+        typed: None,
+    };
+    let take = |text: &str| Out::Take {
+        path: a.clone(),
+        text: text.into(),
+    };
+    let mut writes = Writes::default();
+    assert_eq!(writes.update(chosen("theirs\n", None)), [take("theirs\n")]);
+    // Made on the text of zendo in the backup, which the user chose: it goes on that file.
+    go(&mut writes, "zendo\nmore\n", Some("old\n"));
+    let outs = writes.update(chosen("zendo\n", Some("zendo\n")));
+    assert!(
+        matches!(&outs[..], [Out::HasText { body, .. }, Out::Again { body: w, base: Some(b) }]
+            if body.as_ref() == "zendo\nmore\n" && w.as_ref() == "zendo\nmore\n" && b.as_ref() == "zendo\n"),
+        "{outs:?}"
+    );
+    // Made on the text of zendo, and the user chose the file: the edits go onto it.
+    let mut writes = Writes::default();
+    go(&mut writes, "a\nb\nmine\n", Some("old\n"));
+    let outs = writes.update(chosen("theirs\na\nb\n", Some("a\nb\n")));
+    assert!(
+        matches!(&outs[..], [Out::Take { text, .. }, Out::HasText { .. }, Out::Again { .. }, Out::Flash(_)]
+            if text == "theirs\na\nb\nmine\n"),
+        "{outs:?}"
+    );
+    // Edits that meet the chosen version wait for a new backup.
+    let mut writes = Writes::default();
+    go(&mut writes, "a\nmine\n", Some("old\n"));
+    let outs = writes.update(chosen("a\ntheirs\n", Some("a\nzendo\n")));
+    assert!(
+        matches!(&outs[..], [Out::KeepBoth { own, .. }, Out::Flash(_)] if own == "a\nmine\n"),
+        "{outs:?}"
+    );
+    assert!(writes.held_paths().any(|held| *held == a));
 }

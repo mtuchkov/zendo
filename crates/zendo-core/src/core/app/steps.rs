@@ -1,7 +1,7 @@
 //! The steps of a turn in the transcript: open a step, open its file, add its result to the
 //! question (docs/zendo/interactivity.md: INTER-2, INTER-9, INTER-10, INTER-15).
-use super::{App, CHAT_MARK, Cmd, Commands, Focus, Place, StepOutput, Ticket, Why, chips};
-use crate::core::app::{Task, events, files, info, overlays};
+use super::{App, Cmd, Commands, Focus, Place, StepOutput, Ticket, Why, chips};
+use crate::core::app::{Task, events, files, info, overlays, side_info};
 use crate::core::screen::side;
 use crate::core::shared::disk::Source;
 use crate::core::{agent, app};
@@ -114,13 +114,17 @@ pub(in crate::core) fn step_read(
 /// `a` on a step without a selection: its title, its input and the end of its output go to the
 /// question as a chip (INTER-10). True when the cursor is on a step.
 pub(in crate::core) fn step_to_chat(app: &mut App, cmds: &mut Commands) -> bool {
-    let Some((title, ctx)) = app.agent.step_chip(&info::key(app)) else {
-        return false;
+    // The agent group finds the step under the cursor and adds its chip (INTER-10).
+    let step = agent::Wish::StepToChat {
+        key: info::key(app),
+        slot: side_info::input_slot(app),
     };
-    let base = format!("{CHAT_MARK} {}", chips::text_label(&title));
-    let label = super::chat::label_of(super::chat::input(app, cmds, |n| {
-        agent::Msg::input_chip(n, base, Some(ctx), None, true)
-    }));
+    let outs = super::chat::input_of(app, cmds, agent::Msg::Wish(step));
+    let added = |o: &agent::Out| matches!(o, agent::Out::Told(agent::Told::StepAdded));
+    if !outs.iter().any(added) {
+        return false;
+    }
+    let label = super::chat::label_of(outs);
     info::flash(
         app,
         format!(

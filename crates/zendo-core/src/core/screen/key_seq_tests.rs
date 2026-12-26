@@ -1,5 +1,5 @@
 //! The sequences of keys as a component (COMP-4): a model and its messages, and what each key is.
-use super::{Key, KeyCode, KeyEvent, KeySeq, Keymap, Msg, Pane, Seq};
+use super::{Key, KeyCode, KeyEvent, KeySeq, Keymap, Msg, Pane, Seq, Shown};
 use crate::keys::KeyConfig;
 use crate::keys::KeyModifiers;
 
@@ -194,15 +194,16 @@ fn a_key_that_does_not_reach_the_sequences_drops_the_one_that_waits() {
     assert_eq!(seqs, KeySeq::default(), "the mouse drops it");
 }
 
-// NAV-19: while the first key of a sequence waits, the status bar shows it with the keys that can
+// NAV-19: while the first key of a sequence waits, the view gives it with the keys that can
 // follow, the keys of `code` first where the layer stands over the pane; in another pane nothing.
+// The status bar draws it (VIEW-1).
 #[test]
-fn the_keys_that_can_follow_the_first_key_show() {
+fn the_view_gives_the_first_key_and_the_keys_that_can_follow() {
     let keys = Keymap::defaults();
     let mut seqs = KeySeq::default();
     assert_eq!(
-        seqs.follows(&keys, Pane::Read, true),
-        None,
+        seqs.view(&keys, Pane::Read, true),
+        Shown { waits: None },
         "no sequence waits"
     );
     assert_eq!(
@@ -210,7 +211,8 @@ fn the_keys_that_can_follow_the_first_key_show() {
         Seq::Waits
     );
     let (first, then) = seqs
-        .follows(&keys, Pane::Read, true)
+        .view(&keys, Pane::Read, true)
+        .waits
         .expect("the sequence that waits");
     assert_eq!(first, Key::from_event(&press('g')));
     let names: Vec<&str> = then.iter().map(|(_, name)| *name).collect();
@@ -221,12 +223,17 @@ fn the_keys_that_can_follow_the_first_key_show() {
     );
     assert!(
         !seqs
-            .follows(&keys, Pane::Read, false)
+            .view(&keys, Pane::Read, false)
+            .waits
             .unwrap()
             .1
             .iter()
             .any(|(_, name)| *name == "definition"),
         "no layer, no keys of `code`"
     );
-    assert_eq!(seqs.follows(&keys, Pane::Tree, true), None, "another pane");
+    assert_eq!(
+        seqs.view(&keys, Pane::Tree, true),
+        Shown { waits: None },
+        "another pane"
+    );
 }

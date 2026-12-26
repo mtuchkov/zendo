@@ -15,22 +15,22 @@ use std::path::PathBuf;
 pub enum Msg {
     /// A message of the library of documents.
     Library(library::Msg),
-    /// What the runtime tells the library, with what the other groups know: the files whose
-    /// write waits (WRITE-13), and the document of the note pane that write mode holds, which the
-    /// library keeps open while its file is gone (TOOLS-16).
+    /// What the runtime tells the library, with what the editors know: the document of the note
+    /// pane that write mode holds, which the library keeps open while its file is gone (TOOLS-16).
     LibraryNews {
         news: library::News,
-        waiting: Vec<PathBuf>,
         held: Option<PathBuf>,
     },
+    /// The files whose write waits changed to these, as the storage group tells them: the library
+    /// keeps them, and a load leaves them out (WRITE-13).
+    WritesWait(Vec<PathBuf>),
     /// The library takes `body` as the text of the document `path`, and tells nothing for it
     /// (WRITE-13, S74-3).
     HasText { path: PathBuf, body: Shared },
     /// The library takes the file `old` as `new` now, and tells nothing for it (FILES-13).
     Moved { old: PathBuf, new: PathBuf },
     /// The save of `body` to `path`, `new` for the first save of a new note, takes its base from
-    /// the text that the library has under the first of `names` that it knows, while the load of
-    /// the library waits (WRITE-13, WRITE-31, S76-27).
+    /// the text that the library has under the first of `names` that it knows (WRITE-13, S76-27).
     SaveBase {
         path: PathBuf,
         body: Shared,
@@ -90,15 +90,26 @@ pub enum Out {
         extra: Vec<PathBuf>,
         open: Option<PathBuf>,
     },
-    /// The save of `body` to `path` on `known`, the text that the library has of it, with the
-    /// load `waiting` of the library: the storage group writes it (WRITE-13, WRITE-31).
+    /// The newest load saw the files `there` and names `gone` as gone: the storage group marks the
+    /// files of its failed writes (S76-17, S76-22).
+    Saw {
+        there: Vec<PathBuf>,
+        gone: Vec<PathBuf>,
+    },
+    /// The save of `body` to `path` on `known`, the text that the library has of it: the storage
+    /// group writes it (WRITE-13).
     SaveOn {
         path: PathBuf,
         body: Shared,
         new: bool,
         known: Option<Shared>,
-        waiting: Option<Ticket>,
     },
+    /// The load of the library that waits changed. The group gives each such change first of its
+    /// outs, in their order, and the docs group routes nothing before it has them, so a change
+    /// that the routing starts comes later: the last one that the storage group gets is the load
+    /// that waits. The updates of the library whose outs the group drops (a text, a move, the
+    /// notes for the tree) change no load (WRITE-31).
+    LoadWaits(Option<Ticket>),
     /// The request `ticket` of `asked` is old: its task is cancelled (TICKET-6, TICKET-7).
     Cancel(Asked, Ticket),
     /// The documents of a load, which the library takes as news with the facts of the other

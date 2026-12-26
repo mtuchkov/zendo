@@ -7,8 +7,18 @@ use std::fs;
 
 #[path = "clippy_files/code_only.rs"]
 mod code_only;
+#[path = "clippy_files/doc_macros.rs"]
+mod doc_macros;
 #[path = "clippy_files/doc_tests.rs"]
 mod doc_tests;
+#[path = "clippy_files/hashes.rs"]
+mod hashes;
+#[path = "clippy_files/macro_tokens.rs"]
+mod macro_tokens;
+#[path = "clippy_files/outside_src.rs"]
+mod outside_src;
+#[path = "clippy_files/rule_statements.rs"]
+mod rule_statements;
 
 /// The keys of the root `clippy.toml` that the file `crate_file` of a crate does not repeat with
 /// the same value, each as `<key>: <what is wrong>`.

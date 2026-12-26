@@ -15,14 +15,15 @@ pub use crate::core::shared::library_io::{Asked, Cmd, News};
 /// A message of the library.
 #[derive(Clone, Debug)]
 pub enum Msg {
-    /// A news of the runtime (COMP-6); `waiting`: the paths whose write waits, which a load leaves
-    /// out of its documents with the reads that a second zendo held; `held`: the document of the
-    /// note pane that write mode holds (TOOLS-16).
+    /// A news of the runtime (COMP-6); `held`: the document of the note pane that write mode
+    /// holds (TOOLS-16).
     News {
         news: News,
-        waiting: Vec<PathBuf>,
         held: Option<PathBuf>,
     },
+    /// The paths whose write waits changed to these, as the storage group tells them: a load
+    /// leaves them out of its documents with the reads that a second zendo held (WRITE-13).
+    WritesWait(Vec<PathBuf>),
     /// A new file or folder from the tree (FILES-17); `works`: a worktree view shows, and the agent
     /// of its worktree answers now, so a popup asks first (FILES-37); `at`: the folder of the
     /// selection of the tree, where a new file or folder starts.
@@ -75,6 +76,9 @@ pub enum Msg {
     /// The answer of the look with the number of the next look makes the screen follow the active
     /// agent session.
     FollowAtLook,
+    /// The tree takes the notes of the notes folder: the library tells them when they or the day
+    /// changed since it told them last (FILES-58, FILES-69).
+    GiveNotes,
     /// The rows of the Notes view are made again, with the date of today (FILES-69).
     NotesView,
     /// The runtime did the file operation `op`, or refused it.

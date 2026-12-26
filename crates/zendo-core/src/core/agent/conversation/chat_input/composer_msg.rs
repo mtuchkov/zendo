@@ -69,11 +69,11 @@ pub enum Msg {
     Load(InputDraft),
     /// The slash commands of the agent; the suggestions follow them at the next `UpdateSlash`.
     Commands(Vec<agent::Command>),
-    /// The chip `old` gets a free label made from `base`: the name of a pasted image came
-    /// (CLAUDE-38).
-    RenameChip {
-        old: String,
-        base: String,
+    /// The name `name` of the pasted image at `path` came: the chip of the image gets a free label
+    /// made from it, while the chip is there (CLAUDE-38, CLAUDE-47).
+    LabelImage {
+        path: PathBuf,
+        name: String,
     },
     /// The slash commands follow the text; a key in them.
     UpdateSlash,
@@ -181,7 +181,7 @@ impl Composer {
             Msg::UpdateSlash => self.update_slash(),
             Msg::Commands(list) => self.set_commands(list),
             Msg::Load(draft) => *self = Composer::from_draft(&draft),
-            Msg::RenameChip { old, base } => self.rename_chip(&old, &base),
+            Msg::LabelImage { path, name } => self.label_image(&path, &name),
             Msg::Commit => self.input_mut().commit(),
             _ => {}
         }

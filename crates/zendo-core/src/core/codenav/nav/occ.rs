@@ -4,7 +4,7 @@
 //! the server (`core::codenav`), and the view gives the marks of the occurrences, which the screen
 //! gives their backgrounds.
 use crate::core::shared::lsp::client::{Access, Occurrence};
-use crate::core::shared::nav::{At, Mark};
+use crate::core::shared::nav::{At, Mark, OccView};
 use std::mem;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -162,13 +162,14 @@ impl Occ {
             .map(|r| r.since + REST)
     }
 
-    /// The marks of the occurrences that show in the text `text` of the note pane, its document
-    /// and the version of its text: none in another text (NAV-28, NAV-31).
-    pub fn marks(&self, text: Option<(&Path, u64)>) -> &[Mark] {
-        match &self.shown {
-            Some((at, marks)) if text == Some((at.doc.as_path(), at.version)) => marks,
+    /// What the screen draws of the occurrences in the text `text` of the note pane, its document
+    /// and the version of its text: their marks, none in another text (VIEW-1, NAV-28, NAV-31).
+    pub fn view(&self, text: Option<(&Path, u64)>) -> OccView<'_> {
+        let marks = match &self.shown {
+            Some((at, marks)) if text == Some((at.doc.as_path(), at.version)) => marks.as_slice(),
             _ => &[],
-        }
+        };
+        OccView { marks }
     }
 }
 

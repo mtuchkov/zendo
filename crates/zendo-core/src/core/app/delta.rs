@@ -3,6 +3,7 @@
 //! messages, while the pane shows and its input changed, the core asks the runtime for the diff,
 //! one ask at a time; an input that changes meanwhile is asked for after the answer. The key of the
 //! input is made of versions and identities, not of the texts (BUDGET-1).
+use crate::core::app::shown;
 use crate::core::app::work::recap;
 use crate::core::app::{App, Commands, Focus, files, fit as app_fit, info, work as app_work};
 use crate::core::{app, docs, ui};
@@ -25,7 +26,8 @@ pub(in crate::core) fn key(app: &mut App, cmds: &mut Commands, act: Option<Delta
         Some(DeltaAct::Base) => switch_base(app, cmds),
         Some(DeltaAct::Ask) => app_work::ask_about_delta(app, cmds),
         Some(DeltaAct::Recap) => recap::recap_now(app, cmds),
-        Some(DeltaAct::Write) if !app.docs.writing() => files::start_write(app, cmds, false),
+        // Write mode in the copy of the routing facts takes the key nowhere (D-R1-2).
+        Some(DeltaAct::Write) if !app.shown.docs.writing => files::start_write(app, cmds, false),
         Some(DeltaAct::Down) => scroll(app, cmds, false, 1),
         Some(DeltaAct::Up) => scroll(app, cmds, true, 1),
         Some(DeltaAct::PageDown) => scroll(app, cmds, false, page),
@@ -55,7 +57,7 @@ pub(in crate::core) fn top(app: &mut App, cmds: &mut Commands) {
 /// The screen shows the delta pane with `max` as the last first row of its text: the scroll stays
 /// in the text (LAYOUT-3).
 pub(in crate::core) fn fit(app: &mut App, max: usize) {
-    let said = app.docs.update(docs::Msg::work_fit(max), app.now);
+    let said = shown::docs(app, docs::Msg::work_fit(max));
     debug_assert!(said.is_empty(), "a fit tells nothing: {said:?}");
 }
 
@@ -83,8 +85,8 @@ pub(in crate::core) fn ask_diff(app: &mut App, cmds: &mut Commands) {
     };
     let width = usize::from(ui::delta_plan(app, area).inner.width);
     let key = diff_key(app, pass, width);
-    let path = app.docs.library_view().current.cloned().unwrap_or_default();
-    app_work::work_msg(app, cmds, docs::Msg::work_want_diff(path, key, width));
+    let want = docs::Wish::WantDiff { key, width };
+    app_work::work_msg(app, cmds, docs::Msg::Wish(want));
 }
 
 /// The work wants the diff of the input `key` of `path` at `width`: the ask takes the base and the

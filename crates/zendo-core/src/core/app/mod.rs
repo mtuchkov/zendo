@@ -86,6 +86,7 @@ pub mod lsp;
 pub mod rekey;
 mod say;
 pub(in crate::core) mod selection;
+mod shown;
 pub(in crate::core) mod side_chat;
 pub mod side_info;
 pub(in crate::core) mod spec;
@@ -181,6 +182,8 @@ pub struct App {
     docs: docs::Docs,
     /// The agent group: the link, the threads, the terminals, the chat inputs, the board (COMP-8).
     agent: Agent,
+    /// The facts that choose a receiver, as the pillars told them last (D-R1-2).
+    shown: shown::Shown,
     /// The keymap of every pane, and what is wrong in `[keys]` of the config.
     pub keys: keys::Keymap,
     /// The run of `tab`s (CLAUDE-36).

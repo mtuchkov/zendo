@@ -22,15 +22,11 @@ fn twins() -> (Library, Library, Ticket) {
 }
 
 /// The news `news` for `library` at the time of the test, with the paths that wait `waiting`.
+/// The library keeps the paths that wait as the storage group tells them (`Msg::WritesWait`).
 fn told(library: &mut Library, news: News, waiting: Vec<PathBuf>) -> Vec<Out> {
-    library.update(
-        Msg::News {
-            news,
-            waiting,
-            held: None,
-        },
-        times::now(),
-    )
+    let kept = library.update(Msg::WritesWait(waiting), times::now());
+    assert!(kept.is_empty(), "{kept:?}");
+    library.update(Msg::News { news, held: None }, times::now())
 }
 
 /// The documents of the load `ticket`: each path with its text.
@@ -56,7 +52,14 @@ fn the_library_takes_a_load_with_the_paths_that_wait() {
         &[(&busy, "# B\nold\n"), (&waits, "# W\nold\n")],
         Vec::new(),
     );
-    assert_eq!(told(&mut library, first, Vec::new())[0], Out::Loaded);
+    let first = told(&mut library, first, Vec::new());
+    assert!(
+        matches!(
+            &first[..],
+            [Out::LoadWaits(None), Out::Saw { .. }, Out::Loaded, ..]
+        ),
+        "the newest load tells what it saw first, after the change of the load that waits: {first:?}"
+    );
     let Out::Load { ticket, .. } = library.reload() else {
         panic!("no load asked")
     };
@@ -65,9 +68,13 @@ fn the_library_takes_a_load_with_the_paths_that_wait() {
         &[(&busy, "# B\nnew\n"), (&waits, "# W\nnew\n")],
         vec![busy.clone()],
     );
-    assert_eq!(
-        told(&mut library, next, vec![waits.clone()])[0],
-        Out::Loaded
+    let next = told(&mut library, next, vec![waits.clone()]);
+    assert!(
+        matches!(
+            &next[..],
+            [Out::LoadWaits(None), Out::Saw { .. }, Out::Loaded, ..]
+        ),
+        "{next:?}"
     );
     assert_eq!(
         library.body_of(&busy),

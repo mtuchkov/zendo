@@ -4,19 +4,18 @@
 //! COMP-3, COMP-7).
 use super::{Agent, Msg, Out};
 use crate::core::agent::background_work as work;
-use crate::core::agent::connection::{self, Connection};
+use crate::core::agent::connection;
 use crate::core::agent::conversation;
 use crate::core::shared::TitleJob;
 use crate::core::shared::agent::api::Asked;
-use crate::core::shared::agent::{self, session_key};
 use crate::core::shared::{At, RECAP_PREFIX};
 
 /// The name of the throwaway session that writes titles.
 const TITLE_KEY: &str = "title";
 
 /// The link did not ask `question`, whose words are `prompt`, since no light model answers: a
-/// name or a title goes to its throwaway session; an image goes to one only where the agent runs
-/// and takes images, else it gets no name, as with no way to ask (CLAUDE-37, CLAUDE-39).
+/// name or a title goes to its throwaway session, and so does an image, which the link gives back
+/// only where the agent runs and takes images (CLAUDE-37, CLAUDE-39).
 pub(super) fn unasked(g: &mut Agent, question: Asked, prompt: String, at: At, out: &mut Vec<Out>) {
     match question {
         Asked::Name { n, id } => {
@@ -30,20 +29,10 @@ pub(super) fn unasked(g: &mut Agent, question: Asked, prompt: String, at: At, ou
             g.ask_throwaway(key, job, prompt, at, out);
         }
         Asked::Image(path) => {
-            if g.connection.running() && g.connection.takes_images() {
-                g.route(
-                    Msg::Conversation(conversation::Msg::image_unasked(path)),
-                    at,
-                    out,
-                );
-            }
+            let unasked = conversation::Msg::image_unasked(path);
+            g.route(Msg::Conversation(unasked), at, out);
         }
     }
-}
-
-/// Nothing names a session, a note or an image in this run, as the link knows (PROFILE-14).
-pub(super) fn naming_off(link: &Connection) -> bool {
-    link.naming_off()
 }
 
 impl Agent {
@@ -60,24 +49,6 @@ impl Agent {
         self.route(Msg::Work(start), at, out);
         let ask = connection::Msg::throwaway(key, prompt, Vec::new());
         self.route(Msg::Connection(ask), at, out);
-    }
-
-    /// The question for the name of agent session `n`, whose Claude session is `id`: its prompt
-    /// names the messages of the thread of the session and the names that the other sessions
-    /// took, `taken`; with no thread, nothing is asked (NAMES-2, NAMES-15, NAMES-16).
-    pub(super) fn name_question(
-        &mut self,
-        (n, id): (usize, String),
-        taken: &[String],
-        at: At,
-    ) -> Vec<Out> {
-        let Some(t) = self.threads().get(&session_key(n)) else {
-            return Vec::new();
-        };
-        let prompt = agent::name_prompt(taken, &t.items);
-        let mut out = Vec::new();
-        self.route(Msg::ask_name(n, id, prompt), at, &mut out);
-        out
     }
 }
 

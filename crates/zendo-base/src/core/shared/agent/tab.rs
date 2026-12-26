@@ -9,6 +9,14 @@ pub const MOST_TABS: usize = 5;
 /// are not committed (FORK-19, HISTORY-12).
 pub const TAB_CONFIRM: Duration = Duration::from_secs(5);
 
+/// What the tab row draws of the side chats of an agent session (ASIDE-9, VIEW-1): its tabs as
+/// facts, in their order, and the key of the tab that shows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SidesView<'a> {
+    pub tabs: Vec<Tab>,
+    pub shown: Option<&'a str>,
+}
+
 /// A tab of the second row: a side chat or a fork of an agent session.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tab {

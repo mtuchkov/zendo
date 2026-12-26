@@ -151,10 +151,9 @@ pub enum Out {
 pub enum Key {
     /// A key with no action typed `c`. In prose, `//` at the start of a word becomes the date of
     /// the update in the format `dates`, and a line longer than `width` breaks at a word; code only
-    /// wraps (TEXT-15).
+    /// wraps (TEXT-15). The editor knows by the file of its text whether it is prose.
     Char {
         c: char,
-        prose: bool,
         width: usize,
         dates: DateFormat,
     },

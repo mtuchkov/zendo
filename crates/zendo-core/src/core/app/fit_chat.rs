@@ -4,6 +4,7 @@
 //! freezes its rows while it has the keys. The session view that waits for a turn shows the end of
 //! the same thread at its own width (HANDOFF-1).
 use super::{App, Focus, Pass};
+use crate::core::app::shown;
 use crate::core::app::{after, info};
 use crate::core::ui::{ScreenLayout, cli};
 use crate::core::{agent, ui};
@@ -41,7 +42,7 @@ pub(in crate::core) fn pane_height(app: &App) -> Option<usize> {
 }
 
 fn view(app: &mut App, msg: agent::Msg) {
-    app.agent.update(msg, app.now);
+    shown::agent(app, msg);
 }
 
 /// The fit of the transcript of the screen `lay`: a cycle of its thread at the width of the pane,

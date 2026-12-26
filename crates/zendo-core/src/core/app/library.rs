@@ -85,7 +85,7 @@ pub(in crate::core) fn when_open(app: &mut App, cmds: &mut Commands, place: Plac
 
 /// The place of the open, which the caller applies now.
 pub(in crate::core) fn take_place(app: &mut App, cmds: &mut Commands) -> Option<Place> {
-    let said = ask(app, cmds, docs::Msg::library_take_place());
+    let said = ask(app, cmds, docs::Msg::Wish(docs::Wish::TakePlace));
     said.into_iter().find_map(|out| {
         if let Out::Place(place) = out {
             Some(place)
@@ -128,11 +128,6 @@ pub(in crate::core) fn keep_as_is(app: &mut App, cmds: &mut Commands, path: Path
 /// The day of the step is today, for the Notes view (FILES-69).
 pub(in crate::core) fn today(app: &mut App, cmds: &mut Commands) {
     send(app, cmds, docs::Msg::library_today());
-}
-
-/// The rows of the Notes view are made again (FILES-69).
-pub(in crate::core) fn notes_view(app: &mut App, cmds: &mut Commands) {
-    send(app, cmds, docs::Msg::library_notes_view());
 }
 
 /// Ask the runtime for the hashes of the texts that wait for one (BUDGET-1).
@@ -256,11 +251,6 @@ pub(in crate::core) fn file_act(
     (works, at): (bool, String),
 ) {
     send(app, cmds, docs::Msg::library_file_act(rel, what, works, at));
-}
-
-/// The answer of the popup before a file action (FILES-37).
-pub(in crate::core) fn confirm(app: &mut App, cmds: &mut Commands, yes: bool, at: String) {
-    send(app, cmds, docs::Msg::library_confirm(yes, at));
 }
 
 /// The worktree `wt` of the worktree view, with its base: the runtime reads its changes for the

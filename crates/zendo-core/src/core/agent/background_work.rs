@@ -97,19 +97,32 @@ pub enum Out {
     /// The turn that the agent group gave went: a question or a job started, or the question that
     /// the titles took had no float any more (FLOAT-18, WORK-2).
     Took,
+    /// The agent can take a job now, or can no more: it runs, told its name, has no job, and no
+    /// input of a recap is read (WORK-9). It comes after the outs of the message that changed it.
+    TakesJob(bool),
 }
 
 impl BackgroundWork {
     /// The message goes to its child; what the child tells goes up as plain data.
     /// `at`: the time of the message (MSG-3); `terminals`: the processes of the terminals of the
     /// user, whose subtrees hold no background process (BG-2); `naming_off`: nothing names in this
-    /// run, so no question for a title is due (PROFILE-14).
+    /// run, so no question for a title is due (PROFILE-14). When the agent starts or stops
+    /// taking a job, the work tells it last.
     pub(in crate::core::agent) fn update(
         &mut self,
         msg: Msg,
         at: At,
-        (terminals, naming_off): (&[u32], bool),
+        facts: (&[u32], bool),
     ) -> Vec<Out> {
+        let was = self.takes_job();
+        let mut outs = self.apply(msg, at, facts);
+        if self.takes_job() != was {
+            outs.push(Out::TakesJob(!was));
+        }
+        outs
+    }
+
+    fn apply(&mut self, msg: Msg, at: At, (terminals, naming_off): (&[u32], bool)) -> Vec<Out> {
         match msg {
             Msg::Jobs(msg) => self.jobs_msg(msg, at),
             Msg::Titles(titles::Msg::Typed { .. } | titles::Msg::Next) if naming_off => Vec::new(),
@@ -155,8 +168,8 @@ impl BackgroundWork {
     }
 
     /// The agent can take a job in the background: it runs, told its name, has no job, and no input
-    /// of a recap is read (WORK-9, ADR 0008).
-    pub(in crate::core::agent) fn takes_job(&self) -> bool {
+    /// of a recap is read (WORK-9, ADR 0008). The group keeps it from `Out::TakesJob`.
+    fn takes_job(&self) -> bool {
         self.jobs.takes_job()
     }
 
@@ -173,7 +186,7 @@ impl BackgroundWork {
 
     /// The agent writes the recap of the file `rel` now (WORK-9).
     pub(in crate::core::agent) fn writes_recap_of(&self, rel: &str) -> bool {
-        self.jobs.writes_recap_of(rel)
+        self.jobs.view().recap == Some(rel)
     }
 
     /// The time at which an automatic recap can start; none while the automatic recaps are off
@@ -224,12 +237,14 @@ impl BackgroundWork {
 
     /// The agent reads the file `rel` for its review: the review waits, or its job runs (WORK-13).
     pub(in crate::core::agent) fn reads_for_review(&self, rel: &str) -> bool {
-        self.jobs.reads_for_review(rel)
+        let jobs = self.jobs.view();
+        jobs.review == Some(rel) || jobs.reviews.waits(rel)
     }
 
     /// The review of the file `rel`, while it shows (WORK-13).
     pub(in crate::core::agent) fn review_of(&self, rel: &str) -> Option<&Review> {
-        self.jobs.review_of(rel)
+        let shown = self.jobs.view().reviews.shown;
+        shown.filter(|r| r.rel == rel)
     }
 
     /// A closed float waits for its title, or a question for one waits (FLOAT-19).

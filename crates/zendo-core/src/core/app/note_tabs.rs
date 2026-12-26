@@ -2,6 +2,7 @@
 //! tab, the actions and a click change the active tab. The tabs are in the state of the repo, by
 //! agent session; each step writes the open document into the active tab (TABS-3, TABS-4, TABS-13).
 use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Target, Why};
+use crate::core::app::shown;
 use crate::core::app::{cmd, docs_calls, files, files_apply, find, info, jumps, version};
 use crate::core::docs;
 use crate::core::shared::disk::Source;
@@ -50,19 +51,17 @@ pub(super) fn tabs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> Op
     said
 }
 
-/// The tabs of the saved state replace the tabs of each session (TABS-13).
-pub(super) fn load_tabs(app: &mut App) {
-    app.docs.update(
-        docs::Msg::tabs_loaded(app.state.session_tabs.clone()),
-        app.now,
-    );
+/// The tabs of the saved state replace the tabs of each session, and their questions that wait end
+/// (TABS-13, TICKET-7).
+pub(super) fn load_tabs(app: &mut App, cmds: &mut Commands) {
+    let msg = docs::Msg::tabs_loaded(app.state.session_tabs.clone());
+    files_apply::docs_msg(app, cmds, msg);
 }
 
 /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the
 /// file, follow it, and the state keeps them (TABS-14).
 pub(super) fn rename_tabs(app: &mut App, old: String, new: String, sessions: Vec<usize>) {
-    app.docs
-        .update(docs::Msg::tabs_renamed(old, new, sessions), app.now);
+    shown::docs(app, docs::Msg::tabs_renamed(old, new, sessions));
     keep_tabs(app);
 }
 
@@ -76,15 +75,21 @@ pub(super) fn keep_tabs(app: &mut App) {
 /// (TABS-4).
 pub(in crate::core) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
     // After the key of a session the screen follows at the answer of a look: until then it shows
-    // the document of the session that the user left, which is no tab of this one (TABS-3).
-    let Some(path) = shown_tab(app, Pass::Front).filter(|_| !app.docs.follows()) else {
+    // the document of the session that the user left, which is no tab of this one; the docs group
+    // decides it (TABS-3).
+    let Some(path) = shown_tab(app, Pass::Front) else {
         return;
     };
     // A tab whose document is missing only in the checkout of this session stays: the document
     // goes into a tab of its own (FILES-51, TABS-19). A deleted document leaves its tab.
     let own_tab = active_tab(app).is_some_and(|d| d.path != path && missing_here(app, &d.path));
-    let msg = docs::Msg::tab_shown(app.state.session, path, own_tab);
-    tabs_msg(app, cmds, msg);
+    let session = app.state.session;
+    let shown = docs::Wish::TabShown {
+        session,
+        path,
+        own_tab,
+    };
+    tabs_msg(app, cmds, docs::Msg::Wish(shown));
 }
 
 /// A document opens: where another tab holds it, that tab becomes active, at its place. The
@@ -163,7 +168,7 @@ pub(in crate::core) fn tab_action(app: &mut App, cmds: &mut Commands, act: keys:
 /// the tab of the nearest hidden tab (TABS-8, TABS-18, TABS-20). True when the click hit a tab.
 pub(in crate::core) fn click_tab(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     // The float of a new note stands over the tab row and takes the press.
-    if app.docs.float_open() {
+    if app.shown.docs.float_open {
         return false;
     }
     let close = p.find(|t| {
@@ -289,8 +294,9 @@ pub(super) fn tab_read(app: &mut App, cmds: &mut Commands, path: &Path, there: b
     }
     if !there {
         info::flash(app, format!("{key} is not here"));
-    } else if !app.docs.is_there(path) {
-        files::reload(app, cmds);
+    } else {
+        let there = docs::Wish::TabThere(path.to_path_buf());
+        files_apply::docs_msg(app, cmds, docs::Msg::Wish(there));
     }
 }
 

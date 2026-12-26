@@ -4,7 +4,6 @@
 use super::{Msg, board_link, names, side_chats, terms_io};
 use crate::core::shared::agent::{ForkPermission, ForkTold};
 use crate::core::shared::board::BoardNews;
-use crate::core::shared::items::Told;
 use crate::core::shared::session::TermNews;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -39,19 +38,19 @@ impl Msg {
 
 /// The names of the agent sessions (NAMES-10).
 impl Msg {
-    /// Agent session `n` has Claude session `id` without a name, and a conversation that `told`
-    /// tells; its turn runs since `busy` (NAMES-1, NAMES-10).
+    /// Agent session `n` has Claude session `id` without a name, and a conversation of `size`
+    /// characters to name, as its thread tells; its turn runs since `busy` (NAMES-1, NAMES-10).
     pub(in crate::core::agent) fn name_check(
         n: usize,
         id: String,
-        told: Told,
+        size: usize,
         busy: Option<Instant>,
         now: Instant,
     ) -> Msg {
         Msg::Names(names::Msg::Check {
             n,
             id,
-            told,
+            size,
             busy,
             now,
         })

@@ -1,6 +1,5 @@
 //! The transcript without an app (COMP-4).
 use super::{At, Choice, Instant, Item, Msg, Out, Outgoing, Threads, ToolState, ToolUse, update};
-use crate::core::agent::sessions::names;
 use crate::core::shared::agent::{self, name_prompt};
 use crate::core::shared::items;
 use crate::core::times;
@@ -786,7 +785,7 @@ fn walks_of_events(n: usize) -> Vec<(&'static str, usize)> {
     ));
     out.push((
         "the size of the conversation",
-        walks(|| names::told(t.items.told(true))),
+        walks(|| t.items.told(true).size_to_name()),
     ));
     out
 }
@@ -845,7 +844,7 @@ fn replay_after_clear(before: bool, at: At) {
         at,
     );
     let items = &th.get("k").unwrap().items;
-    let told = names::told(items.told(true));
+    let told = items.told(true).size_to_name();
     assert!(
         told.is_some(),
         "an item before: {before}: the name is asked while the turn runs"

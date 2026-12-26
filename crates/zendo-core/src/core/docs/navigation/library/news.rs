@@ -8,10 +8,11 @@ use crate::core::shared::note::Note;
 use std::path::PathBuf;
 
 /// The message that the news `news` of the runtime is; `waiting`: the paths whose write waits,
-/// which a load leaves out of its documents with the reads that a second zendo held. The blocks of
-/// an open are for the editor: the group takes them first (`News::take_blocks`). `held`: the
-/// document of the note pane that write mode holds, for a load (TOOLS-16).
-pub(super) fn message(news: News, waiting: Vec<PathBuf>, held: Option<PathBuf>) -> Msg {
+/// which a load leaves out of its documents with the reads that a second zendo held; only a load
+/// copies them (BUDGET-1). The blocks of an open are for the editor: the group takes them first
+/// (`News::take_blocks`). `held`: the document of the note pane that write mode holds, for a load
+/// (TOOLS-16).
+pub(super) fn message(news: News, waiting: &[PathBuf], held: Option<PathBuf>) -> Msg {
     match news {
         News::Loaded {
             ticket,
@@ -68,9 +69,9 @@ fn loaded(
     notes: Vec<Note>,
     gone: Vec<PathBuf>,
     busy: Vec<PathBuf>,
-    (mut waiting, held): (Vec<PathBuf>, Option<PathBuf>),
+    (waiting, held): (&[PathBuf], Option<PathBuf>),
 ) -> Msg {
-    waiting.extend(busy.iter().cloned());
+    let waiting = waiting.iter().chain(&busy).cloned().collect();
     Msg::Loaded {
         ticket,
         notes,

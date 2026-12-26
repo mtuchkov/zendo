@@ -3,6 +3,7 @@
 use super::{Loaded, Msg, Out, Storage, writes};
 use crate::core::shared::Latest;
 use crate::core::shared::file_op::Follow;
+use crate::core::shared::library_io::Cmd as LibraryCmd;
 use crate::core::shared::own_text::Kept;
 use crate::core::shared::writes_io::{Cmd as WritesCmd, News};
 use crate::core::times;
@@ -23,7 +24,6 @@ fn save(path: &Path, body: &str, known: Option<&str>) -> Msg {
         body: body.into(),
         new: false,
         known: known.map(Into::into),
-        waiting: None,
     }
 }
 
@@ -79,6 +79,11 @@ fn a_kept_text_asks_the_backups_and_holds_the_writes() {
     };
     let outs = s.update(keep, times::now());
     assert!(matches!(&outs[..], [Out::Ask(_)]), "{outs:?}");
+    let settled = s.update(Msg::Settle, times::now());
+    assert!(
+        matches!(&settled[..], [Out::Waiting(paths)] if *paths == [a.clone()]),
+        "{settled:?}"
+    );
     assert!(!s.settled(&a), "the writes of the file wait for the choice");
 }
 
@@ -89,13 +94,10 @@ fn a_change_outside_that_meets_the_text_asks_to_keep_both() {
     let mut s = Storage::default();
     let a = note("a.md");
     s.update(save(&a, "a\nmine\n", Some("a\n")), times::now());
-    let outside = Msg::News {
-        news: News::Outside {
-            path: a.clone(),
-            disk: "a\ntheirs\n".into(),
-        },
-        waiting: None,
-    };
+    let outside = Msg::News(News::Outside {
+        path: a.clone(),
+        disk: "a\ntheirs\n".into(),
+    });
     let outs = s.update(outside, times::now());
     assert!(
         matches!(&outs[..], [Out::KeepBoth { path, chosen: false, .. }] if path == &a),
@@ -110,13 +112,10 @@ fn a_failed_write_is_not_saved_and_the_quit_tries_it_again() {
     let mut s = Storage::default();
     let a = note("a.md");
     s.update(save(&a, "mine\n", Some("old\n")), times::now());
-    let failed = Msg::News {
-        news: News::Written {
-            path: a.clone(),
-            result: Err("no room".into()),
-        },
-        waiting: None,
-    };
+    let failed = Msg::News(News::Written {
+        path: a.clone(),
+        result: Err("no room".into()),
+    });
     let outs = s.update(failed, times::now());
     assert!(
         matches!(outs.last(), Some(Out::NotWritten(path)) if path == &a),
@@ -156,38 +155,42 @@ fn a_kept_history_comes_back() {
     );
 }
 
-// WRITE-31 (S75-4): a write asked while a load waits makes that load old, until the write ends.
+// WRITE-31 (S75-4), COMP-3: a write asked while a load waits makes that load old, until the write
+// ends or the load changes: the library tells each change of its load that waits
+// (`Msg::LoadWaits`), so the group keeps no ticket of the library.
 #[test]
 fn a_write_asked_while_a_load_waits_makes_it_old() {
     let mut s = Storage::default();
     let a = note("a.md");
-    let (ticket, _) = Latest::new(()).start();
-    let msg = Msg::SaveOn {
-        path: a.clone(),
-        body: "mine\n".into(),
-        new: false,
-        known: Some("old\n".into()),
-        waiting: Some(ticket),
-    };
-    s.update(msg, times::now());
-    assert!(s.load_from_before(&a, &"mine\n".into(), Some(ticket)));
-    assert!(!s.load_from_before(&a, &"mine\n".into(), None));
+    let mut loads = Latest::new(());
+    let (ticket, _) = loads.start();
+    s.update(save(&a, "before\n", Some("old\n")), times::now());
+    s.update(Msg::LoadWaits(Some(ticket)), times::now());
+    s.update(save(&a, "mine\n", Some("old\n")), times::now());
+    assert!(s.load_from_before(&a, &"mine\n".into()));
+    assert!(
+        !s.load_from_before(&a, &"before\n".into()),
+        "no load waited at that write"
+    );
     // The write is done while that load waits: the documents load again before the news goes on.
-    let news = |waiting| Msg::News {
-        news: News::Written {
+    let news = |text: &str| {
+        Msg::News(News::Written {
             path: a.clone(),
-            result: Ok("mine\n".into()),
-        },
-        waiting,
+            result: Ok(text.into()),
+        })
     };
-    let outs = s.update(news(Some(ticket)), times::now());
+    let outs = s.update(news("mine\n"), times::now());
     assert!(matches!(&outs[..], [Out::Old(_)]), "{outs:?}");
     assert_eq!(
         s.writes_running(),
         slice::from_ref(&a),
         "the news waits for the loads"
     );
-    s.update(news(None), times::now());
+    // A newer load replaces the one that waited: it reads after the write.
+    let (newer, _) = loads.start();
+    s.update(Msg::LoadWaits(Some(newer)), times::now());
+    assert!(!s.load_from_before(&a, &"mine\n".into()));
+    s.update(news("mine\n"), times::now());
     assert!(s.writes_running().is_empty(), "{:?}", s.writes_running());
 }
 
@@ -241,4 +244,76 @@ fn the_newest_load_goes_into_the_editors_or_keeps_both() {
         "{outs:?}"
     );
     assert!(!s.settled(&b), "the writes of b.md wait for the choice");
+}
+
+// WRITE-7 (S76-22), COMP-8: a load that the library asks also looks whether the files of failed
+// writes are there: the storage group adds each that the load does not read yet, so that the docs
+// group reads nothing of the storage.
+#[test]
+fn a_load_looks_at_the_files_of_failed_writes() {
+    let mut s = Storage::default();
+    let (failed, read) = (note("a.md"), note("b.md"));
+    s.update(save(&failed, "mine\n", Some("old\n")), times::now());
+    let written = Msg::News(News::Written {
+        path: failed.clone(),
+        result: Err("no room".into()),
+    });
+    s.update(written, times::now());
+    let ended = Msg::Writes(writes::Msg::News(News::Ended {
+        path: failed.clone(),
+        done: 1,
+    }));
+    s.update(ended, times::now());
+    let (ticket, _) = Latest::new(()).start();
+    let load = |extra: Vec<PathBuf>| Msg::Load((ticket, None, note(""), extra, None));
+    let extra_of = |outs: Vec<Out>| match &outs[..] {
+        [
+            Out::Load {
+                load: LibraryCmd::LoadNotes { extra, .. },
+                replaces: None,
+            },
+        ] => extra.clone(),
+        outs => panic!("one load: {outs:?}"),
+    };
+    let outs = s.update(load(vec![read.clone()]), times::now());
+    assert_eq!(extra_of(outs), [read, failed.clone()]);
+    let outs = s.update(load(vec![failed.clone()]), times::now());
+    assert_eq!(
+        extra_of(outs),
+        [failed],
+        "a file that the load reads is read once"
+    );
+}
+
+// WRITE-13, COMP-3, COMP-7: the group tells the paths whose write waits when the docs group
+// settles it, after the outs of a message and of each update that they started, and only when
+// they changed since it told them last, so the library keeps them with no read of the storage
+// group.
+#[test]
+fn the_group_tells_the_paths_whose_write_waits() {
+    let mut s = Storage::default();
+    let a = note("a.md");
+    let outs = s.update(save(&a, "mine\n", Some("old\n")), times::now());
+    assert!(
+        !outs.iter().any(|o| matches!(o, Out::Waiting(_))),
+        "the paths go up only on the settle: {outs:?}"
+    );
+    let settled = s.update(Msg::Settle, times::now());
+    assert!(
+        matches!(&settled[..], [Out::Waiting(paths)] if *paths == [a.clone()]),
+        "{settled:?}"
+    );
+    s.update(save(&a, "more\n", Some("old\n")), times::now());
+    let settled = s.update(Msg::Settle, times::now());
+    assert!(settled.is_empty(), "no change: {settled:?}");
+    let written = Msg::News(News::Written {
+        path: a.clone(),
+        result: Ok("more\n".into()),
+    });
+    s.update(written, times::now());
+    let settled = s.update(Msg::Settle, times::now());
+    assert!(
+        matches!(&settled[..], [Out::Waiting(paths)] if paths.is_empty()),
+        "{settled:?}"
+    );
 }

@@ -1,7 +1,7 @@
 //! The start after its first answers: the saved state, the first documents and the first look at
 //! the disk.
 use super::{DISK, NOTES, Saved};
-use crate::core::app::note_tabs::colors;
+use crate::core::app::shown;
 use crate::core::app::{
     App, Commands, Focus, PathBuf, events, files, find, forks, info, library, modes, note_tabs,
     theme, tree,
@@ -21,10 +21,11 @@ pub(in crate::core) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: S
     note_tabs::clean_keys(app, &mut state);
     app.state = *state;
     // The tabs of the state replace the tabs of the model, and their questions (TICKET-7).
-    colors::tabs_go(app, cmds);
-    note_tabs::load_tabs(app);
-    app.docs
-        .update(docs::Msg::Logs(docs::LogsMsg::Loaded(logs)), app.now);
+    note_tabs::load_tabs(app, cmds);
+    // What the store of the history tells of its load goes nowhere; the copy keeps what the
+    // group tells of write mode and the float (D-R1-2).
+    let logs = docs::Msg::Logs(docs::LogsMsg::Loaded(logs));
+    shown::docs(app, logs);
     let drafts = app.state.drafts.clone();
     events::agent_msg(app, cmds, agent::Msg::chat_load(drafts));
     library::follow_at_look(app, cmds);

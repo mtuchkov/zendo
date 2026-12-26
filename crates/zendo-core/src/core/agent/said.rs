@@ -2,7 +2,7 @@
 //! out-message for a sibling goes back into the group as its message, the rest goes up to the
 //! root.
 use super::{Agent, Cmd, Msg, Out, asks, background_work, connection, conversation};
-use crate::core::shared::agent::ProcessesOut;
+use crate::core::shared::agent::{NameOut, ProcessesOut};
 use crate::core::shared::{At, agent};
 
 /// What the connection tells: a command goes up as a command of the group, the search for the
@@ -20,7 +20,11 @@ pub(super) fn connection_said(group: &mut Agent, o: connection::Out, at: At, out
         C::Find(light) => out.push(Out::Ask(Cmd::Light(light))),
         C::Log(lines) => out.push(Out::Ask(Cmd::Log(lines))),
         C::Hints(api) => out.push(Out::Hints(api)),
-        C::Light { api, checking } => out.push(Out::Light { api, checking }),
+        C::Light { api, checking } => {
+            (group.api_ready, group.api_pending) = (api.is_some(), checking);
+            out.push(Out::Light { api, checking })
+        }
+        C::Forks(forks) => group.cannot_fork = !forks,
         C::Unasked { question, prompt } => asks::unasked(group, question, prompt, at, out),
         C::Named { n, id, answer } => out.push(Out::Named { n, id, answer }),
         C::Titled {
@@ -71,7 +75,7 @@ pub(super) fn conversation_said(g: &mut Agent, o: conversation::Out, at: At, out
             out.push(Out::StartCli { n, stopped });
         }
         // With the naming off, nothing names an image (PROFILE-14).
-        C::ImageAskApi { .. } if g.connection.naming_off() => {}
+        C::ImageAskApi { .. } if g.naming_off => {}
         C::ImageAskApi { path, prompt } => {
             let question = agent::api::Asked::Image(path.clone());
             let ask = connection::Msg::ask_light(question, prompt, Some(path));
@@ -84,6 +88,9 @@ pub(super) fn conversation_said(g: &mut Agent, o: conversation::Out, at: At, out
         }
         // The news of a thread whose late turn the chat ended is for the group alone.
         C::Late => {}
+        C::Names(NameOut::Ask { n, id, prompt }) => g.route(Msg::ask_name(n, id, prompt), at, out),
+        // Only the settle of the names asks the threads which sessions are due (`name_tick`).
+        C::Names(NameOut::Due(_)) => {}
         o => out.extend(up_said(o)),
     }
 }
@@ -141,6 +148,7 @@ fn up_said(o: conversation::Out) -> Option<Out> {
         | C::HoldStart { .. }
         | C::ImageAskApi { .. }
         | C::ImageAsk { .. }
-        | C::Late => return None,
+        | C::Late
+        | C::Names(_) => return None,
     })
 }

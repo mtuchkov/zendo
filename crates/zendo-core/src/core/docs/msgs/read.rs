@@ -77,7 +77,7 @@ impl Msg {
 
     /// After the action `act` from the place `before`, at the time of the update: a long move stops
     /// softly at a heading.
-    pub fn read_soft_stop(act: &'static str, before: Pos) -> Msg {
+    pub(in crate::core::docs) fn read_soft_stop(act: &'static str, before: Pos) -> Msg {
         Msg::Editing(editing::Msg::read_soft_stop(act, before))
     }
 
@@ -112,7 +112,7 @@ impl Msg {
     /// A click on the row `row` of the document of the note pane, past its head: on an annotation,
     /// its source takes the message of the annotation, and the cursor does not go into it (DOC-22,
     /// DOC-23).
-    pub fn read_click(n: usize) -> Msg {
+    pub(in crate::core::docs) fn read_click(n: usize) -> Msg {
         Msg::Editing(editing::Msg::read_click(n))
     }
 }

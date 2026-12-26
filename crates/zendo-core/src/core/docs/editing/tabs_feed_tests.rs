@@ -131,7 +131,7 @@ fn known(sessions: &Sessions, files: &Files) -> Option<Whose> {
     let (path, file) = &files.tabs[0];
     sessions
         .get(&1)
-        .and_then(|t| t.whose().of(&files.checkout, path, file))
+        .and_then(|t| t.whose().view().of(&files.checkout, path, file))
 }
 
 // TABS-21, TABS-22: the question of the tabs of a session comes with the session; the answer

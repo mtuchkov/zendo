@@ -1,7 +1,6 @@
 //! The facts of the storage group, which the docs group reads to route its messages and to answer
 //! the root and the runtime: the models stay in the group (MODEL-2, PILLAR-4).
 use super::Storage;
-use crate::core::shared::Ticket;
 use crate::text::shared as text_shared;
 use std::path::{Path, PathBuf};
 
@@ -27,19 +26,6 @@ impl Storage {
         self.writes.view().again
     }
 
-    /// The files whose write waits: a load has no news of them (WRITE-13).
-    pub(in crate::core::docs) fn waiting_paths(&self) -> Vec<PathBuf> {
-        self.writes.waiting_paths()
-    }
-
-    /// The files of the texts whose write failed: each load looks whether they are there (S76-22).
-    pub(in crate::core::docs) fn unsaved_paths(&self) -> Vec<PathBuf> {
-        self.writes
-            .unsaved()
-            .map(|(path, ..)| path.clone())
-            .collect()
-    }
-
     /// No write and no backup of `path` waits: the editors take a change of its file (WRITE-12).
     pub(in crate::core::docs) fn settled(&self, path: &Path) -> bool {
         !self.writes.waits(path) && !self.conflicts.holds(path)
@@ -51,24 +37,22 @@ impl Storage {
         self.conflicts.holds(path)
     }
 
-    /// The load `waiting` waited when the model asked for the write of `text` to `path`, and still
-    /// waits: it may have read the file before the write ended (WRITE-31, S75-4, S75-9).
+    /// The load that waited when the model asked for the write of `text` to `path` still waits:
+    /// it may have read the file before the write ended (WRITE-31, S75-4, S75-9).
     pub(in crate::core::docs) fn load_from_before(
         &self,
         path: &Path,
         text: &text_shared::Shared,
-        waiting: Option<Ticket>,
     ) -> bool {
-        self.load_before.before(path, text, waiting)
+        self.load_before.before(path, text)
     }
 
-    /// Each document whose write waits for the choice of a version and whose text no file holds
-    /// (B4B-81).
+    /// Each document whose write waits for the choice of a version and whose text no file holds,
+    /// as the writes judge it with the text of zendo that its backup holds (B4B-81, S74-20).
     pub(in crate::core::docs) fn texts_in_no_file(&self) -> Vec<PathBuf> {
         let lost = |path: &&PathBuf| {
-            self.writes
-                .text_of(path)
-                .is_some_and(|(_, latest)| self.conflicts.text_of_zendo(path) != Some(latest))
+            let zendo = self.conflicts.text_of_zendo(path);
+            self.writes.in_no_file(path, zendo)
         };
         self.writes.held_paths().filter(lost).cloned().collect()
     }

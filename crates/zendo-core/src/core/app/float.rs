@@ -2,6 +2,7 @@
 //! a view of its own, that the writer makes active while the float is open, so every key of write
 //! mode works as in the note pane (ACTIVE-2). The screen behind keeps its own state.
 use super::{App, Commands, KeyEvent};
+use crate::core::app::shown;
 use crate::core::app::{
     count, date_keys, files, files_apply, files_open, find, input, selection, steps, work, write,
 };
@@ -30,20 +31,27 @@ pub fn open_float(app: &mut App, cmds: &mut Commands) {
 /// `esc`: save the note, ask the name model for its title, and give back the screen as it was.
 /// A note without text makes no file (FLOAT-3, FLOAT-12, FLOAT-13, FLOAT-19).
 pub fn close_float(app: &mut App, cmds: &mut Commands) {
-    // PROFILE-16: with the notes off, the float saves no note.
-    if notes_off(app) {
-        files_apply::docs_msg(app, cmds, docs::Msg::editor_close_float());
-        return files_open::place_when_open(app, cmds);
+    // PROFILE-16: with the notes off, the float saves no note, asks for no title and makes no
+    // recent file.
+    let off = notes_off(app);
+    if !off {
+        files::save(app, cmds);
     }
-    files::save(app, cmds);
-    let made = app.docs.edit_path().cloned();
-    if let Some(p) = &made {
-        work::title_on_close(app, cmds, p.clone());
+    // The docs group closes the float that is open and tells its facts (the event of the close).
+    let mut closed = None;
+    for out in shown::docs(app, docs::Msg::Wish(docs::Wish::CloseFloat)) {
+        match out {
+            docs::Out::FloatClosed { opened, path, text } => closed = Some((opened, path, text)),
+            out => files_apply::docs_said(app, cmds, out),
+        }
     }
-    if !app.docs.float_open() {
+    let Some((opened, made, text)) = closed else {
         return;
+    };
+    let made = made.filter(|_| !off);
+    if let Some(p) = &made {
+        work::title_on_close(app, cmds, (opened, p.clone(), text));
     }
-    files_apply::docs_msg(app, cmds, docs::Msg::editor_close_float());
     // A place to open that came while the float had the view (FLOAT-3).
     files_open::place_when_open(app, cmds);
     // The new note is a recent file (FIND-6).

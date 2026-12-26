@@ -193,14 +193,10 @@ pub fn ask_about_delta(app: &mut App, cmds: &mut Commands) {
         return;
     };
     let (label, old) = delta_base(app, app::Pass::Front);
-    let rel = app
-        .docs
-        .library_view()
-        .current
-        .map(|p| info::rel(app, p))
-        .unwrap_or_default();
-    // The diff is a command (ASYNC-4): the chat gets the changes with its answer.
-    work_msg(app, cmds, docs::Msg::work_ask_changes(label, rel, old, new));
+    // The diff is a command (ASYNC-4): the chat gets the changes with its answer; the docs group
+    // names the open document.
+    let ask = docs::Wish::AskChanges { label, old, new };
+    work_msg(app, cmds, docs::Msg::Wish(ask));
 }
 
 /// The text `d` of the changes of the note, against `label`, came: the chat opens with them and
@@ -286,8 +282,8 @@ pub(in crate::core) fn work_said(app: &mut App, cmds: &mut Commands, out: Work) 
     match out {
         Work::Open(open) => app.focus = if open { Focus::Delta } else { Focus::Note },
         Work::Do(ask) => cmds.push(app::Cmd::docs(ask)),
-        Work::Ended(path, interactions, edited) => {
-            visit_ended(app, cmds, &path, (interactions, edited))
+        Work::Ended(path, interactions, edited, text) => {
+            visit_ended(app, cmds, &path, (interactions, edited), text)
         }
         Work::Cancel(ticket) => cmds.push(app::Cmd::Safe(app::SafeCmd::Cancel(Task::Head, ticket))),
         Work::Changes(label, diff) => delta_told(app, cmds, &label, &diff),
@@ -305,11 +301,12 @@ fn visit_ended(
     cmds: &mut Commands,
     path: &Path,
     (interactions, edited): (u32, bool),
+    text: Option<String>,
 ) {
     let rel = info::rel(app, path);
-    // The text of the document as the model has it: the file has it, or gets it with a
+    // The text of the document as the docs group has it: the file has it, or gets it with a
     // write that waits. A document that is gone, as after a delete, keeps no visit.
-    let Some(text) = app.docs.body_of(path).map(str::to_string) else {
+    let Some(text) = text else {
         return;
     };
     let f = app.state.file(&rel);

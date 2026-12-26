@@ -11,7 +11,6 @@ use crate::core::shared::agent;
 use crate::core::shared::agent::JobsOut;
 use crate::core::shared::agent::api::{Api, Light};
 use crate::core::shared::agent::session_key;
-use crate::core::shared::items::Told;
 use crate::core::times;
 use std::path::PathBuf;
 
@@ -260,15 +259,10 @@ fn of_run(naming_off: bool) -> Agent {
 
 /// The check of agent session 0, whose Claude session `c` has no name: a question is due.
 fn check() -> Msg {
-    let told = Told {
-        asked: true,
-        complete: true,
-        size: 100,
-    };
     Msg::Sessions(sessions::Msg::name_check(
         0,
         "c".into(),
-        told,
+        100,
         None,
         times::now().instant,
     ))

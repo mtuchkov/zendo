@@ -2,9 +2,10 @@
 //! the files that it opens, the view that the state keeps, and the questions of the other modules
 //! of the root, which name no message of the tree.
 use super::{App, Commands, Focus, Instant, KeyEvent, Path, PathBuf};
+use crate::core::app::shown;
 use crate::core::app::{
-    base_pick, chat, cmd, count, field_keys, files, files_apply, float, info, jumps, library,
-    modes, work, worktree,
+    base_pick, chat, cmd, count, field_keys, files, files_apply, float, info, jumps, modes, work,
+    worktree,
 };
 use crate::core::shared::field_msg::{FieldAt, FieldMsg};
 use crate::core::shared::tree as docs_tree;
@@ -92,27 +93,6 @@ pub fn load_structure(app: &mut App, cmds: &mut Commands) {
     tree(app, cmds, docs::Msg::tree_load_structure(root));
 }
 
-/// Scan the repository `root`, with the notes outside it and the worktree of the session; `main`:
-/// the session works in the main checkout (FILES-25, FILES-32, SESSIONS-23). The rows of the Notes
-/// view group the notes by their age today (FILES-69).
-pub(in crate::core) fn scan(
-    app: &mut App,
-    cmds: &mut Commands,
-    root: PathBuf,
-    notes: Option<PathBuf>,
-    worktree: Option<PathBuf>,
-    main: bool,
-) {
-    let scan = docs::Msg::tree_scan(root, notes, worktree, main);
-    tree(app, cmds, scan);
-    library::notes_view(app, cmds);
-}
-
-/// Outside a repository: scan the notes folder `under` of `root` alone.
-pub(in crate::core) fn scan_in(app: &mut App, cmds: &mut Commands, root: PathBuf, under: PathBuf) {
-    tree(app, cmds, docs::Msg::tree_scan_in(root, under));
-}
-
 /// The messages of the other modules of the root: the end of a message, after which the tree makes
 /// its rows once for each change (BUDGET-1); the open document shows when it changed (FILES-58);
 /// the row of a file shows; the name filter closes, its text changed, `[.*]`; a click on a row and
@@ -160,9 +140,9 @@ pub(in crate::core) fn own_moves(
 /// What the library did goes to the tree: a move that the runtime did pairs its two places in the
 /// worktree changed view (FILES-87), and a new folder shows in the text view (FILES-17).
 pub(in crate::core) fn moved_here(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
-    if let (Some(old), Some(new)) = (app.docs.in_root(old), app.docs.in_root(target)) {
-        tree(app, cmds, docs::Msg::tree_moved_here(old, new));
-    }
+    let (old, target) = (old.to_path_buf(), target.to_path_buf());
+    let moved = docs::Wish::TreeMovedHere { old, target };
+    tree(app, cmds, docs::Msg::Wish(moved));
 }
 
 pub(in crate::core) fn folder_made(app: &mut App, cmds: &mut Commands) {
@@ -173,7 +153,7 @@ pub(in crate::core) fn folder_made(app: &mut App, cmds: &mut Commands) {
 /// them (FILES-90). A fit tells nothing.
 pub(in crate::core) fn fit(app: &mut App, rows: usize, height: usize) {
     let fit = docs::Msg::tree_fit(rows, height);
-    let said = app.docs.update(fit, app.now);
+    let said = shown::docs(app, fit);
     debug_assert!(said.is_empty(), "a fit tells nothing: {said:?}");
 }
 
@@ -265,7 +245,7 @@ pub(in crate::core) fn tree(app: &mut App, cmds: &mut Commands, msg: docs::Msg) 
 
 fn send(app: &mut App, cmds: &mut Commands, msg: docs::Msg, sent: Sent) -> Vec<TreeOut> {
     let mut answers = Vec::new();
-    for out in app.docs.update(msg, app.now) {
+    for out in shown::docs(app, msg) {
         match out {
             docs::Out::Tree(out) => answers.extend(said(app, cmds, out, sent)),
             // A scan or the read of the structure, and what the library says of the structure.

@@ -22,7 +22,8 @@ use crate::keys::{
 pub fn seq_follows(app: &App) -> Option<(keys::Key, Vec<(keys::Key, &'static str)>)> {
     let pane = key_pane(app);
     app.key_seq
-        .follows(&app.keys, pane, code_nav::layer(app, pane))
+        .view(&app.keys, pane, code_nav::layer(app, pane))
+        .waits
 }
 
 /// The quit key: the text of write mode is saved, and the loop ends.
@@ -124,10 +125,10 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         return;
     }
     match (
-        app.agent.full_screen(),
+        app.shown.agent.full_screen,
         terminal::pane_terminal(app, Pass::Front),
     ) {
-        _ if app.agent.hold().is_some() => return super::hold::key_hold(app, cmds, k),
+        _ if app.shown.agent.held => return super::hold::key_hold(app, cmds, k),
         (Some(n), _) => return cli::key_cli(app, cmds, n, k),
         (None, Some(n)) => return terminal::key_pane_terminal(app, cmds, n, k),
         (None, None) => {}

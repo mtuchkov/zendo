@@ -23,6 +23,7 @@ use crate::core::shared::board::{self, BoardNews};
 use crate::core::shared::input_out::InputOut;
 use crate::core::shared::profile::Kind;
 use crate::core::shared::session::{TERMINALS, TermCmd, TermNews};
+use crate::core::shared::shown::AgentShown;
 use crate::core::times;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -79,7 +80,9 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
                 Out::StartCli {
                     n: 0,
                     stopped: false
-                }
+                },
+                // The hold ended: the root keeps the facts that choose a receiver (D-R1-2).
+                Out::Shown(AgentShown { held: false, .. })
             ]
         ),
         "{out:?}"
@@ -112,7 +115,8 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
                     n: 0,
                     stopped: true
                 },
-                Out::Flash(_)
+                Out::Flash(_),
+                Out::Shown(AgentShown { held: false, .. })
             ]
         ),
         "{out:?}"
@@ -1283,4 +1287,31 @@ fn the_group_tells_when_a_second_hold_comes_after_a_stop() {
     let stop = t + Duration::from_secs(1);
     g.update(Msg::hold_again(stop), times::now());
     assert_eq!(g.hold_again_at(), Some(stop + Duration::from_secs(5)));
+}
+
+/// The facts that choose a receiver, which the outs of one update tell.
+fn told(outs: &[Out]) -> Vec<AgentShown> {
+    let shown = |o: &Out| match o {
+        Out::Shown(shown) => Some(*shown),
+        _ => None,
+    };
+    outs.iter().filter_map(shown).collect()
+}
+
+// D-R1-2: the group tells its panes once after an update that changed them, and nothing after an
+// update that did not; a new group starts as the copy of the root starts.
+#[test]
+fn the_group_tells_its_panes_once_per_change() {
+    let (mut g, at) = (Agent::default(), times::now());
+    assert_eq!(g.shown(), AgentShown::default());
+    let shown = AgentShown {
+        chat: true,
+        ..AgentShown::default()
+    };
+    assert_eq!(told(&g.update(Msg::view_show(), at)), [shown]);
+    assert_eq!(told(&g.update(Msg::view_show(), at)), [], "no change");
+    assert_eq!(
+        told(&g.update(Msg::view_hide(), at)),
+        [AgentShown::default()]
+    );
 }

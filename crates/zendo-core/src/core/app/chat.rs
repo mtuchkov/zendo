@@ -109,7 +109,7 @@ pub fn switch_session(app: &mut App, cmds: &mut Commands, n: usize) {
 
 /// A paste, before the commit of the changes of the editors (`undo.rs`).
 pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
-    if app.agent.hold().is_some() {
+    if app.shown.agent.held {
         return;
     }
     app.tab_run.update(TabMsg::End);
@@ -124,15 +124,16 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
         Panel::Pane(_) => false,
     };
     if let Some(n) = app
+        .shown
         .agent
-        .full_screen()
+        .full_screen
         .or_else(|| terminal::pane_terminal(app, Pass::Front))
         .filter(|_| !float)
     {
         cli::paste_cli(app, cmds, n, &s);
-    } else if !float && app.agent.chat_shown() && app.focus == Focus::Claude {
+    } else if !float && app.shown.agent.chat && app.focus == Focus::Claude {
         paste_into_chat(app, cmds, s);
-    } else if app.docs.writing() {
+    } else if app.shown.docs.writing {
         files_apply::docs_msg(app, cmds, docs::Msg::editor_type_str(s.to_string()));
         files_apply::docs_msg(app, cmds, docs::Msg::editor_touch());
     }
@@ -214,7 +215,7 @@ pub(in crate::core) fn attach_tree_file(app: &mut App, cmds: &mut Commands, rel:
     attach(app, cmds, Attachment::of(app.cfg.root.join(rel)));
     let back = app.focus;
     open_panel(app, cmds);
-    if app.agent.chat_shown() {
+    if app.shown.agent.chat {
         app.focus = back;
     }
 }

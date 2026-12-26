@@ -15,11 +15,11 @@ fn the_chip_window_runs_alone() {
         },
         at,
     );
-    assert!(c.view().is_none(), "one click");
+    assert!(c.chip_view().is_none(), "one click");
     c.window(Msg::ClickMessage { content }, at);
-    assert!(c.view().is_some(), "a double-click opens the window");
+    assert!(c.chip_view().is_some(), "a double-click opens the window");
     c.window(Msg::Close, at);
-    assert!(c.view().is_none());
+    assert!(c.chip_view().is_none());
 }
 
 // INTER-15, CLAUDE-49, TICKET-5: the window shows a text that is no chip, in the style of text
@@ -53,7 +53,7 @@ fn the_window_shows_a_text_that_is_no_chip() {
         },
         at,
     );
-    let v = c.view().expect("the window is open");
+    let v = c.chip_view().expect("the window is open");
     assert_eq!(
         (v.label.as_str(), v.lines.clone(), v.style),
         ("› Read a.md", vec![("kept".to_string(), false)], 1)
@@ -130,7 +130,7 @@ fn the_chip_window_decides_its_scroll_keys() {
             width: 40,
         };
         c.window(key, at);
-        c.view().map(|v| v.scroll)
+        c.chip_view().map(|v| v.scroll)
     };
     assert_eq!(key(Some(ChipAct::Down)), Some(1));
     assert_eq!(key(Some(ChipAct::PageDown)), Some(11));
@@ -141,7 +141,7 @@ fn the_chip_window_decides_its_scroll_keys() {
     assert_eq!(key(Some(ChipAct::Top)), Some(0));
     let mut scroll = |rows| {
         c.window(Msg::ScrollRows { rows, width: 40 }, at);
-        c.view().map(|v| v.scroll)
+        c.chip_view().map(|v| v.scroll)
     };
     assert_eq!(scroll(3), Some(3), "the wheel");
 }

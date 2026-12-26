@@ -1,4 +1,5 @@
-use super::{Classes, Facts, Files, Msg, Nested, Path, PathBuf, Ticket, Whose, whose};
+use super::{Classes, Facts, Files, Msg, Nested, PathBuf, Ticket, Whose, whose};
+use std::path::Path;
 use std::time::SystemTime;
 
 fn files(checkout: &str, tabs: &[&str]) -> Files {
@@ -54,7 +55,7 @@ fn the_answer_gives_whose_each_file_is() {
         "the same files: no second question"
     );
     assert_eq!(
-        classes.of(
+        classes.view().of(
             Path::new("/r"),
             "target/gen.rs",
             Path::new("/r/target/gen.rs")
@@ -69,7 +70,7 @@ fn the_answer_gives_whose_each_file_is() {
         rules: Vec::new(),
     });
     assert_eq!(
-        classes.of(
+        classes.view().of(
             Path::new("/r"),
             "target/gen.rs",
             Path::new("/r/target/gen.rs")
@@ -77,16 +78,20 @@ fn the_answer_gives_whose_each_file_is() {
         Some(Whose::Foreign)
     );
     assert_eq!(
-        classes.of(Path::new("/r"), "src/a.rs", Path::new("/r/src/a.rs")),
+        classes
+            .view()
+            .of(Path::new("/r"), "src/a.rs", Path::new("/r/src/a.rs")),
         Some(Whose::Ours)
     );
     assert_eq!(
-        classes.of(Path::new("/r"), "src/b.rs", Path::new("/r/src/b.rs")),
+        classes
+            .view()
+            .of(Path::new("/r"), "src/b.rs", Path::new("/r/src/b.rs")),
         None,
         "no tab of it was asked"
     );
     assert_eq!(
-        classes.of(
+        classes.view().of(
             Path::new("/r/.worktrees/1"),
             "src/a.rs",
             Path::new("/r/src/a.rs")
@@ -127,12 +132,16 @@ fn a_late_answer_of_an_old_question_does_not_count() {
         rules: Vec::new(),
     });
     assert_eq!(
-        classes.of(Path::new("/r"), "a.md", Path::new("/r/a.md")),
+        classes
+            .view()
+            .of(Path::new("/r"), "a.md", Path::new("/r/a.md")),
         Some(Whose::Ours),
         "the old answer does not count"
     );
     assert_eq!(
-        classes.of(Path::new("/r"), "nested/n.md", Path::new("/r/nested/n.md")),
+        classes
+            .view()
+            .of(Path::new("/r"), "nested/n.md", Path::new("/r/nested/n.md")),
         None
     );
     classes.update(Msg::Found {
@@ -142,7 +151,9 @@ fn a_late_answer_of_an_old_question_does_not_count() {
         rules: Vec::new(),
     });
     assert_eq!(
-        classes.of(Path::new("/r"), "nested/n.md", Path::new("/r/nested/n.md")),
+        classes
+            .view()
+            .of(Path::new("/r"), "nested/n.md", Path::new("/r/nested/n.md")),
         Some(Whose::Outside)
     );
 }
@@ -166,7 +177,9 @@ fn a_tab_of_another_file_asks_again() {
         ..Files::default()
     };
     assert_eq!(
-        classes.of(Path::new("/r"), "target/gen.rs", Path::new("/r/src/gen.rs")),
+        classes
+            .view()
+            .of(Path::new("/r"), "target/gen.rs", Path::new("/r/src/gen.rs")),
         None,
         "another file under the old name"
     );
@@ -204,7 +217,7 @@ fn a_change_of_the_disk_asks_again() {
         rules: Vec::new(),
     });
     assert_eq!(
-        classes.of(
+        classes.view().of(
             Path::new("/r"),
             "target/gen.rs",
             Path::new("/r/target/gen.rs")
@@ -235,7 +248,9 @@ fn an_answer_about_other_files_does_not_count() {
         rules: Vec::new(),
     });
     assert_eq!(
-        classes.of(Path::new("/r"), "a.md", Path::new("/r/a.md")),
+        classes
+            .view()
+            .of(Path::new("/r"), "a.md", Path::new("/r/a.md")),
         None
     );
     assert_eq!(classes.waiting(), Some(ticket), "the question still waits");
@@ -246,7 +261,9 @@ fn an_answer_about_other_files_does_not_count() {
         rules: Vec::new(),
     });
     assert_eq!(
-        classes.of(Path::new("/r"), "b.md", Path::new("/r/b.md")),
+        classes
+            .view()
+            .of(Path::new("/r"), "b.md", Path::new("/r/b.md")),
         Some(Whose::Ours)
     );
 }
@@ -349,4 +366,29 @@ fn the_facts_of_the_disk_give_whose_a_file_is() {
     for (facts, class, why) in cases {
         assert_eq!(whose(&facts), class, "{why}");
     }
+}
+
+// TABS-21, TABS-22, VIEW-1: the view of the classes gives what the tab row draws of them: the files
+// of the last answer and whose each one is; before an answer it names no file.
+#[test]
+fn the_view_gives_the_files_of_the_answer_and_whose_each_is() {
+    let mut classes = Classes::default();
+    let asked = files("/r", &["a.md", "b.md"]);
+    let (ticket, _) = ask(&mut classes, &asked);
+    assert_eq!(classes.view().whose, [], "no answer yet");
+    classes.update(Msg::Found {
+        ticket,
+        files: asked.clone(),
+        facts: of(&[Whose::Outside, Whose::Ours]),
+        rules: Vec::new(),
+    });
+    let view = classes.view();
+    assert_eq!(
+        (view.files, view.whose),
+        (&asked, &[Whose::Outside, Whose::Ours][..])
+    );
+    assert_eq!(
+        view.of(Path::new("/r"), "a.md", Path::new("/r/a.md")),
+        Some(Whose::Outside)
+    );
 }

@@ -108,8 +108,9 @@ impl Hold {
         self.stopped
     }
 
-    /// The hold as a fact (HANDOFF-1).
-    pub fn held(&self) -> Held {
+    /// What the screen draws of the waiting view: the session, the last `ctrl-o` and the stop
+    /// (VIEW-1, HANDOFF-1).
+    pub fn view(&self) -> Held {
         Held {
             n: self.n,
             pressed: self.pressed,

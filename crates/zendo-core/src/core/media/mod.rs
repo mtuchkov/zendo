@@ -7,6 +7,7 @@
 pub mod attention;
 pub mod music;
 
+use crate::core::shared::shown::SoundShown;
 use attention::Attention;
 use music::Music;
 use std::path::PathBuf;
@@ -151,6 +152,9 @@ pub enum Out {
     /// A blink started, or the focus came back: the parent gives what the screen shows at its
     /// next look (ATTN-4, ATTN-11).
     LookAgain,
+    /// The terminal got or lost the focus: the fact that chooses the receiver of a move of the
+    /// pointer, which the root keeps (D-R1-2).
+    Shown(SoundShown),
 }
 
 impl Sound {
@@ -178,7 +182,7 @@ impl Sound {
     pub fn view(&self) -> Shown {
         Shown {
             music: self.music.view().lit,
-            sound: self.attention.sound(),
+            sound: self.attention.view().sound,
         }
     }
 
@@ -189,12 +193,12 @@ impl Sound {
 
     /// Since when the button of slot `n` blinks for an end of its own (ATTN-2).
     pub fn since(&self, n: usize) -> Option<Instant> {
-        self.attention.since(n)
+        self.attention.view().since(n)
     }
 
     /// A slot or a fork blinks: the screen draws again for the pulse (ATTN-3, VIEW-9).
     pub fn blinking(&self) -> bool {
-        self.attention.blinking()
+        self.attention.view().blinking()
     }
 
     /// The slots that blink for an end of their own, whose blinks end once the user sees them
@@ -210,18 +214,31 @@ impl Sound {
 
     /// Since when the fork `fork` blinks (ATTN-13).
     pub fn fork_since(&self, fork: usize) -> Option<Instant> {
-        self.attention.fork_since(fork)
+        self.attention.view().fork_since(fork)
     }
 
     /// Since when the first fork of slot `parent` that blinks blinks (ATTN-13).
     pub fn forks_since(&self, parent: usize) -> Option<Instant> {
-        self.attention.forks_since(parent)
+        self.attention.view().forks_since(parent)
     }
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
-        match msg {
+        let before = self.shown();
+        let mut outs = match msg {
             Msg::Attention(msg) => self.attention_msg(msg),
             Msg::Music(msg) => self.music_msg(msg),
+        };
+        let shown = self.shown();
+        if shown != before {
+            outs.push(Out::Shown(shown));
+        }
+        outs
+    }
+
+    /// The fact of the group that chooses the receiver of a move of the pointer (D-R1-2).
+    fn shown(&self) -> SoundShown {
+        SoundShown {
+            focused: self.attention.focused(),
         }
     }
 

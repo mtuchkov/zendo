@@ -156,6 +156,28 @@ fn drag_copies(name: &str, full: bool) {
     done(root, a);
 }
 
+// D-R1-2, PANES-44, TERM-46: alt at the release of a drag over the terminal in the chat pane puts
+// the text into the chat as a chip from the terminal, as the pane slot of the copy names it.
+#[tokio::test(flavor = "multi_thread")]
+async fn alt_and_a_drag_over_a_terminal_put_its_text_into_the_chat() {
+    let (root, mut a) = terminal("term-drag-chat", false);
+    let screen = draw(&mut a, W, H);
+    let (x, y) = find(&screen, "line-199");
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 7, y);
+    a.on_mouse(MouseEvent {
+        kind: MouseEventKind::Up(MouseButton::Left),
+        column: x + 7,
+        row: y,
+        modifiers: KeyModifiers::ALT,
+    });
+    draw(&mut a, W, H);
+    let texts = common::input::chip_texts(&a);
+    let from = |t: &String| t.starts_with("Text from the terminal:") && t.contains("line-199");
+    assert!(texts.iter().any(from), "{texts:?}");
+    done(root, a);
+}
+
 /// SGR mouse reports: press and release (1000), drag (1002), in the SGR encoding (1006).
 const REPORTS: &str = "\\033[?1000h\\033[?1002h\\033[?1006h";
 

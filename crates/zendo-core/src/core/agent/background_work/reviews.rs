@@ -6,7 +6,7 @@ use crate::core::shared::At;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-pub use crate::core::shared::agent::Review;
+pub use crate::core::shared::agent::{Review, ReviewsView};
 
 /// The second `ctrl-r` must come within this time of the first.
 pub const REVIEW_CHORD: Duration = Duration::from_millis(1500);
@@ -86,10 +86,6 @@ pub enum Out {
 }
 
 impl Reviews {
-    pub fn shown(&self) -> &Option<Review> {
-        &self.shown
-    }
-
     /// The message changes the reviews; `at`: the time of the message (MSG-3).
     pub fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
         match msg {
@@ -146,9 +142,13 @@ impl Reviews {
         Vec::new()
     }
 
-    /// A review of the file waits for the agent.
-    pub fn waits(&self, rel: &str) -> bool {
-        self.queue.iter().any(|r| r == rel)
+    /// What the screen draws of the reviews: the review that shows, and the files whose reviews
+    /// wait for the agent (VIEW-1, WORK-13).
+    pub fn view(&self) -> ReviewsView<'_> {
+        ReviewsView {
+            shown: self.shown.as_ref(),
+            waiting: &self.queue,
+        }
     }
 }
 

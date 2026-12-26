@@ -23,10 +23,15 @@ impl Editing {
             tabs::Msg::OfOpen { session, path } => return self.tab_of_open(session, path),
             msg => msg,
         };
-        route(&mut self.tabs, msg)
-            .into_iter()
-            .map(|(session, out)| Out::Tabs { session, out })
-            .collect()
+        // The tabs of the saved state replace the tabs of each session, and their questions
+        // (TICKET-7).
+        let gone = matches!(msg, tabs::Msg::Loaded(_)).then(|| self.tabs_waiting());
+        let gone = gone.into_iter().flatten();
+        let gone = gone.map(|(session, ticket)| Out::TabsGone { session, ticket });
+        let gone: Vec<Out> = gone.collect();
+        let said = route(&mut self.tabs, msg).into_iter();
+        let said = said.map(|(session, out)| Out::Tabs { session, out });
+        gone.into_iter().chain(said).collect()
     }
 
     /// The note pane shows the document `path`: it goes into the active tab, or into a tab of its

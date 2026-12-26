@@ -28,10 +28,13 @@ impl Docs {
     pub(super) fn editing_said(&mut self, out: editing::Out, at: At) -> Vec<Out> {
         match out {
             editing::Out::Editor(out) => self.editor_told(out, at),
-            editing::Out::Work(out) => vec![work_said(out)],
+            editing::Out::Work(out) => {
+                vec![work_said(out, |p| self.body_of(p).map(str::to_string))]
+            }
             editing::Out::Tabs { session, out } => tabs_said(session, out),
             editing::Out::Large(out) => backups::large_said(self, out, at),
             editing::Out::TabAt(doc) => vec![Out::TabAt(doc)],
+            editing::Out::TabsGone { session, ticket } => vec![Out::TabsCancel { session, ticket }],
         }
     }
 

@@ -34,8 +34,6 @@ pub struct AgentLink {
     down: Option<String>,
     /// The agent takes images in a prompt (from its ACP capabilities).
     images: bool,
-    /// The agent forks sessions; none until it is ready (ASIDE-6).
-    fork: Option<bool>,
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     name_model: Option<String>,
     /// The light model that names sessions and images, or the check of the `claude` login (NAMES-15,
@@ -165,8 +163,11 @@ pub enum Out {
     ImageAnswer { path: PathBuf, answer: String },
     /// The agent came up, running with its name told, or went down (ADR 0008).
     Up(bool),
+    /// The agent is ready, and copies a session, or not (ASIDE-6).
+    Forks(bool),
     /// No light model answers: the link did not ask `question`, whose words were `prompt`
-    /// (NAMES-15, NAMES-16).
+    /// (NAMES-15, NAMES-16). An image comes back only while the agent runs and takes images
+    /// (CLAUDE-39).
     Unasked { question: Question, prompt: String },
 }
 
@@ -221,9 +222,10 @@ impl AgentLink {
                 (self.running, self.down) = (false, Some(why));
                 vec![]
             }
+            // Whether the agent copies a session goes up: the group keeps it (ASIDE-6).
             Msg::Ready { name, images, fork } => {
-                (self.name, self.images, self.fork) = (Some(name), images, Some(fork));
-                vec![]
+                (self.name, self.images) = (Some(name), images);
+                vec![Out::Forks(fork)]
             }
             Msg::NameModel(model) => {
                 self.name_model = model;
@@ -261,7 +263,7 @@ impl AgentLink {
                 question,
                 prompt,
                 image,
-            } => vec![self.ask_api(question, prompt, image)],
+            } => self.ask_api(question, prompt, image).into_iter().collect(),
             Msg::News(news) => self.news(news),
         }
     }
@@ -290,18 +292,27 @@ impl AgentLink {
     }
 
     /// The question goes to the light model while one answers, and is open until its answer;
-    /// else it goes back unasked.
-    fn ask_api(&mut self, question: Question, prompt: String, image: Option<PathBuf>) -> Out {
+    /// else it goes back unasked, to a throwaway session of the agent. An image goes back only
+    /// while the agent runs and takes images; else it gets no name, as with no way to ask
+    /// (CLAUDE-37, CLAUDE-39).
+    fn ask_api(
+        &mut self,
+        question: Question,
+        prompt: String,
+        image: Option<PathBuf>,
+    ) -> Option<Out> {
         let Some(api) = self.api() else {
-            return Out::Unasked { question, prompt };
+            let image = matches!(question, Question::Image(_));
+            let takes = self.running && self.images;
+            return (!image || takes).then_some(Out::Unasked { question, prompt });
         };
         self.open.push(question.clone());
-        Out::Cmd(Cmd::Light(Light::Ask {
+        Some(Out::Cmd(Cmd::Light(Light::Ask {
             api,
             question,
             prompt,
             image,
-        }))
+        })))
     }
 
     /// What the runtime tells. The light model of the names counts after the check of the

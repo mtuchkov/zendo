@@ -20,6 +20,8 @@ pub(in crate::core) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<
     for out in outs {
         match out {
             AgentOut::Flash(text) => info::flash(app, info::names(app).fill(&text)),
+            // `shown::agent` keeps the record and gives it to no caller, so it never comes here (D-R1-2).
+            AgentOut::Shown(_) => {}
             AgentOut::Reload => files::reload(app, cmds),
             out @ AgentOut::OpenStepFile { .. } => steps::step_file_said(app, cmds, out),
             // The threads, their sessions and the drafts of the inputs.
@@ -70,7 +72,7 @@ pub(in crate::core) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<
             AgentOut::ShowSession(n) => chat::switch_session(app, cmds, n),
             // The quit, the open of the terminal of a fork and the mouse read them where they ask.
             AgentOut::QuitReady(_) | AgentOut::QuitStops(_) | AgentOut::ForkSlot(_) => {}
-            AgentOut::MouseTaken { .. } | AgentOut::Wheel { .. } => {}
+            AgentOut::MouseTaken { .. } | AgentOut::Wheel { .. } | AgentOut::Told(_) => {}
             // The callers of the side chats (`side_chat::sides_msg`) and of the chat input
             // (`chat::input`, `chat_input_msg`) read these.
             AgentOut::SideOpened { .. }

@@ -3,7 +3,6 @@ use super::{Msg, Out, Sessions};
 use crate::core::shared::agent::FORK_ASK;
 use crate::core::shared::agent::{NamesOut, Pick, SideOut};
 use crate::core::shared::board::{self, BoardAsk, BoardNews, BoardOut, Cmd as BoardCmd};
-use crate::core::shared::items::Told;
 use crate::core::shared::session::{Fact, News, SLOTS, State, TermNews};
 use crate::core::times;
 
@@ -76,14 +75,7 @@ fn the_sessions_refuse_the_tabs_of_an_agent_that_copies_no_session() {
 // goes up, and the sessions know when they asked.
 #[test]
 fn the_names_ask_only_while_they_do_not_wait() {
-    let check = || {
-        let told = Told {
-            asked: true,
-            complete: true,
-            size: 100,
-        };
-        Msg::name_check(0, "c".into(), told, None, times::now().instant)
-    };
+    let check = || Msg::name_check(0, "c".into(), 100, None, times::now().instant);
     let mut s = Sessions::default();
     assert!(step(&mut s, check(), (false, true)).is_empty());
     assert_eq!(s.name_asked("c"), None);

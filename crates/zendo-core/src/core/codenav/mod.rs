@@ -196,18 +196,10 @@ impl CodeNav {
         );
     }
 
-    /// Ask the hover of a name, of the pointer or of the cursor, while the server of the document
-    /// reads no code: while it does, nothing shows (NAV-15). When the request goes, the hover waits
-    /// for its answer where the user is.
+    /// Ask the hover of a name, of the pointer or of the cursor: the servers send it only while the
+    /// server of the file reads no code, so while it does, nothing shows (NAV-15). When the
+    /// request goes, the hover waits for its answer where the user is.
     fn hover(&mut self, send: lsp::Msg, (name, at, pointer): (Name, Here, bool), to: &mut Route) {
-        if !to
-            .here
-            .doc
-            .as_deref()
-            .is_some_and(|doc| self.lsp.ready(doc))
-        {
-            return;
-        }
         if self.servers(send, to).is_some() {
             self.nav_msg(nav::Msg::Hover(hover::Msg::Asked { name, pointer, at }), to);
         }

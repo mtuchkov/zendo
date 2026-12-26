@@ -7,6 +7,7 @@ use crate::core::shared::backup_io::Light;
 use crate::core::shared::backup_io::{Cmd as BackupCmd, News as BackupNews};
 use crate::core::shared::disk::Stamp;
 use crate::core::shared::file_op::Follow;
+use crate::core::shared::library_io::Cmd as LibraryCmd;
 use crate::core::shared::own_text::{Kept, OwnText};
 use crate::core::shared::writes_io::{Cmd as WritesCmd, News as WritesNews};
 use crate::core::shared::{AfterWrite, Ticket};
@@ -14,19 +15,36 @@ use crate::text::shared::Shared;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+/// A load of the documents as the library asks it: the ticket, the load that it replaces, the
+/// folder, the files that it reads too, and the open note (S76-22, A6W-91).
+pub type Load = (
+    Ticket,
+    Option<Ticket>,
+    PathBuf,
+    Vec<PathBuf>,
+    Option<PathBuf>,
+);
+
 /// A message of the storage group: the message of one child, or a step of the group with the facts
 /// of the library and the editors that it needs (COMP-5, COMP-7).
 #[derive(Debug)]
 pub enum Msg {
     /// A message of the writes.
     Writes(writes::Msg),
-    /// What the runtime tells the writes, while the load `waiting` of the library waits: a write
-    /// ended or failed, the requests of a path ended, the file changed outside, the file of a new
-    /// note, a write that met a backup (WRITE-12, S76-21, NOTE-35, WRITE-26).
-    News {
-        news: WritesNews,
-        waiting: Option<Ticket>,
-    },
+    /// What the runtime tells the writes: a write ended or failed, the requests of a path ended,
+    /// the file changed outside, the file of a new note, a write that met a backup (WRITE-12,
+    /// S76-21, NOTE-35, WRITE-26).
+    News(WritesNews),
+    /// The load of the library that waits changed, as the library tells it: a write asked while
+    /// the load before this change waited is from before no waiting load any more (WRITE-31,
+    /// S75-4). The navigation group gives each change first of its outs, so a change that their
+    /// routing starts comes later, and the last one that the group gets is the load that waits.
+    LoadWaits(Option<Ticket>),
+    /// The docs group routed the outs of a message of the group, and of each update that they
+    /// started: the writes tell the paths whose write waits, when they changed since they told
+    /// them last (`Out::Waiting`). The docs group settles after each message, so the paths that
+    /// the library keeps end equal to the paths of the writes (WRITE-13).
+    Settle,
     /// A message of the undo history of the documents (UNDO-4).
     Logs(logs::Msg),
     /// A message of the backups that wait (WRITE-23).
@@ -45,14 +63,12 @@ pub enum Msg {
         new: bool,
     },
     /// The answer to `Out::Base`: `known` is the text that the library has under the first of its
-    /// names that it knows, and `waiting` the load of the library that waits (WRITE-13, WRITE-31,
-    /// S76-27).
+    /// names that it knows (WRITE-13, S76-27).
     SaveOn {
         path: PathBuf,
         body: Shared,
         new: bool,
         known: Option<Shared>,
-        waiting: Option<Ticket>,
     },
     /// The text of zendo `own` meets the file `path`, whose text the library has as `disk`: it
     /// goes beside the file (WRITE-19); `chosen`: the file holds the version that the user chose
@@ -75,6 +91,9 @@ pub enum Msg {
     /// text in the library, what the editors saved and have, and the file as the library has it
     /// (WRITE-12, WRITE-18).
     Loaded(Vec<Loaded>),
+    /// A load of the documents that the library asks: the group adds the files of its failed
+    /// writes, so that the answer of the load names the ones that are gone (S76-22).
+    Load(Load),
     /// The user quits: the texts whose write failed go once more (WRITE-7, S76-12).
     Retry,
     /// The user quits, after the retries: a text of zendo in no file keeps zendo open once
@@ -230,6 +249,9 @@ pub enum Out {
     NotePlaced { asked: PathBuf, at: PathBuf },
     /// The step waits for the writes of its document (UNDO-12).
     WritesWait,
+    /// The paths whose write waits changed to these, on a settle (`Msg::Settle`): the library
+    /// keeps them, and a load leaves them out (WRITE-13).
+    Waiting(Vec<PathBuf>),
     /// A write of a document for the runtime, which the root sends with its own commands (WRITE-2).
     Write(WritesCmd),
     /// A held write that goes now, as a command in the part of the library, after the moves of the
@@ -276,6 +298,12 @@ pub enum Out {
     /// waits: it may have read the file before the write. The documents load again, after the
     /// write in the ordered lane, and the news goes on after them (WRITE-31, S75-4).
     Old(WritesNews),
+    /// The load of `Msg::Load`, built here so that each load also reads the files of the failed
+    /// writes, and the load that it replaces: the docs group asks the runtime for it (S76-22).
+    Load {
+        load: LibraryCmd,
+        replaces: Option<Ticket>,
+    },
     /// The text of zendo `own` meets the file `path`: the docs group answers with `Msg::Keep` and
     /// the text that the library has (WRITE-19).
     KeepBoth {
@@ -293,8 +321,27 @@ pub enum Out {
     },
 }
 
+/// What the writes tell of the choice of a version of a backup: what the editors and the library
+/// take, the words, and the rest as `writes_said`; the storage group sends the write on the
+/// chosen file (S74-3).
+pub(super) fn chosen_said(out: writes::Out) -> Option<Out> {
+    match out {
+        writes::Out::Take { path, text } => Some(Out::Take { path, text }),
+        writes::Out::HasText { path, body } => Some(Out::HasText { path, body }),
+        writes::Out::Flash(words) => Some(Out::Flash(words)),
+        writes::Out::Reload => Some(Out::Reload),
+        writes::Out::KeepBoth { path, own } => Some(Out::KeepBoth {
+            path,
+            own,
+            chosen: true,
+        }),
+        out => writes_said(out),
+    }
+}
+
 /// What the writes tell the docs group: the steps that go on, a failed write, the file of a new
-/// note, a step that waits; the docs group takes no other out of the writes.
+/// note, a step that waits, the paths whose write waits; the docs group takes no other out of the
+/// writes.
 pub(super) fn writes_said(out: writes::Out) -> Option<Out> {
     match out {
         writes::Out::Go(steps) => Some(Out::Go(steps)),
@@ -309,6 +356,9 @@ pub(super) fn writes_said(out: writes::Out) -> Option<Out> {
         }),
         writes::Out::Placed { asked, at } => Some(Out::NotePlaced { asked, at }),
         writes::Out::Waits => Some(Out::WritesWait),
+        writes::Out::Waiting(paths) => Some(Out::Waiting(paths)),
+        writes::Out::NotWritten(path) => Some(Out::NotWritten(path)),
+        writes::Out::BackupFailed(path) => Some(Out::BackupFailed(path)),
         _ => None,
     }
 }
