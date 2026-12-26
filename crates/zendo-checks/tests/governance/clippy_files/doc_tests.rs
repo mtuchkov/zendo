@@ -3,11 +3,11 @@
 //! clippy does not lint. `doctest = false` keeps them out of `cargo test`, not out of
 //! `cargo test --doc`. So the doc of either crate holds no form that can hold a doc test, by a rule
 //! stricter than rustdoc's: no doc attribute, no block doc comment, no fence that is not `text`,
-//! also in a block quote or a list item, no fence left open, and no line of a doc comment indented
-//! four columns or more past the least indented line of its doc block or past the mark of its block
-//! quote or list item. As rustdoc, a doc block joins the doc lines of an item across its
-//! attributes, plain comments and blank lines. And no rule of a macro writes an attribute that its
-//! call does not hold (`doc_macros`).
+//! also in a list item, no fence in a block quote, no fence left open, and no line of a doc comment
+//! indented four columns or more past the least indented line of its doc block or past the mark of
+//! its block quote or list item. As rustdoc, a doc block joins the doc lines of an item across its
+//! attributes, plain comments and blank lines, but not from `//!` to `///`. And no rule of a macro
+//! writes an attribute that its call does not hold (`doc_macros`).
 
 use super::code_only::{self, Kind};
 use super::doc_macros;
@@ -24,10 +24,13 @@ fn doc_test_forms(text: &str) -> Vec<(usize, &'static str)> {
     let block_docs = blocks
         .filter(|span| block_doc(&text[span.start..span.end]))
         .map(|span| (line_of(span.start), "a block doc comment"));
-    let docs: Vec<(usize, &str)> = spans
+    let docs: Vec<Doc> = spans
         .iter()
         .filter(|span| span.kind == Kind::LineComment)
-        .filter_map(|span| Some((line_of(span.start), line_doc(&text[span.start..span.end])?)))
+        .filter_map(|span| {
+            let (inner, doc) = line_doc(&text[span.start..span.end])?;
+            Some((line_of(span.start), inner, doc))
+        })
         .collect();
     let code = code_only::code_only(text);
     let mut found: Vec<(usize, &'static str)> = doc_attributes(&code)
@@ -47,14 +50,21 @@ fn block_doc(comment: &str) -> bool {
         || (comment.starts_with("/**") && !comment.starts_with("/***") && comment != "/**/")
 }
 
-/// The text of the line comment `comment` after its mark when it is a doc comment: `///` but not
-/// `////`, or `//!`.
-fn line_doc(comment: &str) -> Option<&str> {
-    comment.strip_prefix("//!").or_else(|| {
+/// A doc line: its line, from 1, whether it is an inner doc (`//!`), and its text after the mark.
+type Doc<'a> = (usize, bool, &'a str);
+
+/// Whether the line comment `comment` is an inner doc comment, and its text after its mark, when
+/// it is a doc comment: `///` but not `////`, or `//!`.
+fn line_doc(comment: &str) -> Option<(bool, &str)> {
+    let outer = || {
         comment
             .strip_prefix("///")
             .filter(|rest| !rest.starts_with('/'))
-    })
+    };
+    let inner = comment.strip_prefix("//!");
+    inner
+        .map(|doc| (true, doc))
+        .or_else(|| Some((false, outer()?)))
 }
 
 /// The lines, from 1, where an attribute of the code `code` (no comment, no literal) names `doc`:
@@ -118,23 +128,26 @@ fn names_doc(attribute: &str) -> bool {
         .any(|(at, _)| !attribute[..at].ends_with(word) && !attribute[at + 3..].starts_with(word))
 }
 
-/// The doc blocks of the doc lines `docs`: each run of doc lines with no line of `code` between
-/// them, as rustdoc joins the doc of an item across its attributes.
+/// The doc blocks of the doc lines `docs`: each run of doc lines of one kind, `//!` or `///`, with
+/// no line of `code` between them, as rustdoc joins the doc of an item across its attributes; the
+/// inner doc of a module and the outer doc of its first item are two docs.
 fn doc_blocks<'a>(
-    docs: &[(usize, &'a str)],
+    docs: &[Doc<'a>],
     code: &HashSet<usize>,
 ) -> impl Iterator<Item = Vec<(usize, &'a str)>> {
-    let mut blocks: Vec<Vec<(usize, &str)>> = Vec::new();
+    let mut blocks: Vec<(bool, Vec<(usize, &str)>)> = Vec::new();
     let joined = |last: usize, line: usize| (last + 1..line).all(|gap| !code.contains(&gap));
-    for &(line, text) in docs {
+    for &(line, inner, text) in docs {
         match blocks.last_mut() {
-            Some(block) if block.last().is_some_and(|&(last, _)| joined(last, line)) => {
+            Some((kind, block))
+                if *kind == inner && block.last().is_some_and(|&(last, _)| joined(last, line)) =>
+            {
                 block.push((line, text));
             }
-            _ => blocks.push(vec![(line, text)]),
+            _ => blocks.push((inner, vec![(line, text)])),
         }
     }
-    blocks.into_iter()
+    blocks.into_iter().map(|(_, block)| block)
 }
 
 /// The columns of the indent of `text`, a tab as four.
@@ -192,6 +205,22 @@ fn list_marker(text: &str) -> Option<&str> {
     after.starts_with([' ', '\t']).then_some(after)
 }
 
+/// Where a fence on the doc text `text` stands, with `item`, the column of the text of the last
+/// list item of the block: a line with no mark indented to that column is a continuation line of
+/// the item, so a fence on it stands in the item, also after a lazy line.
+fn continued(within: Within, text: &str, item: &mut Option<usize>) -> Within {
+    match within {
+        Within::List(column) => {
+            *item = Some(column);
+            within
+        }
+        Within::Block => item
+            .filter(|&column| indent(text) >= column)
+            .map_or(Within::Block, Within::List),
+        Within::Quote => within,
+    }
+}
+
 /// Whether the doc text `text` holds text indented four columns or more past `least`.
 fn indented(text: &str, least: usize) -> bool {
     !text.trim().is_empty() && indent(text) >= least + 4
@@ -229,15 +258,16 @@ impl Open {
 }
 
 /// The forms of a doc block that can hold a doc test: a fence that is not tagged `text`, also in
-/// a block quote or a list item; a fence that is still open at the end of the block; a line that
-/// leaves the block quote or the list item of its fence, and so closes it, as for rustdoc; and a
-/// line outside a fence indented four columns or more past the least indented line of the block,
-/// or past the mark of its block quote or list item. A fence indented so is no fence but text of
-/// an indented code block.
+/// a block quote or a list item, or on a continuation line of a list item; a fence in a block
+/// quote, where a list in the quote or a quote in a list hides the line that ends it; a fence
+/// that is still open at the end of the block; a line that leaves the block quote or the list item
+/// of its fence, and so closes it, as for rustdoc; and a line outside a fence indented four
+/// columns or more past the least indented line of the block, or past the mark of its block quote
+/// or list item. A fence indented so is no fence but text of an indented code block.
 fn in_block(block: &[(usize, &str)]) -> Vec<(usize, &'static str)> {
     let filled = block.iter().filter(|(_, text)| !text.trim().is_empty());
     let least = filled.map(|(_, text)| indent(text)).min().unwrap_or(0);
-    let mut open: Option<Open> = None;
+    let (mut open, mut item): (Option<Open>, Option<usize>) = (None, None);
     let mut found = Vec::new();
     for &(line, text) in block {
         let (content, within) = unmarked(text);
@@ -259,16 +289,19 @@ fn in_block(block: &[(usize, &str)]) -> Vec<(usize, &'static str)> {
                         mark,
                         len,
                         line,
-                        within,
+                        within: continued(within, text, &mut item),
                     });
                     if info != "text" {
                         found.push((line, "a fence that is not `text`"));
+                    }
+                    if within == Within::Quote {
+                        found.push((line, "a fence in a block quote"));
                     }
                 }
                 None if code => {
                     found.push((line, "a doc line indented four columns past its block"))
                 }
-                None => {}
+                None => _ = continued(within, text, &mut item),
             },
         }
     }
@@ -295,7 +328,7 @@ fn base_and_the_core_have_no_doc_test() {
         .collect();
     assert!(
         found.is_empty(),
-        "the doc of base or the core holds a form that can hold a doc test: the forbid of the lints of clippy in lib.rs does not cover doc tests, and clippy does not lint them; write the doc with `///` or `//!`, tag each fence `text` and close it, indent no line four columns past the others, and let a macro write only the attributes of its call, bound as `#[$x:meta]` (CORE-1, ADR 0049): {found:#?}"
+        "the doc of base or the core holds a form that can hold a doc test: the forbid of the lints of clippy in lib.rs does not cover doc tests, and clippy does not lint them; write the doc with `///` or `//!`, tag each fence `text`, close it and keep it out of a block quote, indent no line four columns past the others, and let a macro write only the attributes of its call, bound as `#[$x:meta]` (CORE-1, ADR 0049): {found:#?}"
     );
 }
 
@@ -409,10 +442,18 @@ pub fn j() {}
 
 // CORE-1 (form d, the plant L of the critic of round 6 of C6): rustdoc joins the doc lines of an
 // item across its attributes, also over lines, across a plain comment and across a blank line, so
-// a line indented past the doc before them is found; a line of code ends the block.
+// a line indented past the doc before them is found; a line of code ends the block, and so does a
+// change from `//!` to `///` (the plant A of the critic of R1): the doc of the module and the doc
+// of its first item are two docs, so the fence of the item opens a fence of its own.
 #[test]
 fn a_doc_block_joins_across_the_attributes_of_its_item() {
     let text = "\
+//! ```text
+//! x
+
+/// ```
+/// assert!(true); // A the doc of the item after the open text fence of the module
+pub fn a() {}
 /// Text
 ///
 #[allow(dead_code)]
@@ -432,13 +473,15 @@ pub fn n() {}
 ///     Indented, the doc of the next item alone.
 pub fn o() {}
 ";
-    assert_eq!(lines(text), [4, 13]);
+    assert_eq!(lines(text), [1, 4, 4, 10, 19]);
 }
 
-// CORE-1 (form c, the plants M and N2 of the critic of round 6 of C6): a fence after the mark of
-// a block quote or of a list item is a fence: one that is not `text` is found, and so is a fence
-// still open at the end of its block and a line that leaves the quote or the item of its fence; a
-// closed `text` fence in a quote or an item is not.
+// CORE-1 (form c, the plants M and N2 of the critic of round 6 of C6, and B of the critic of R1):
+// a fence after the mark of a list item, or on a continuation line of a list item, is a fence of
+// the item: one that is not `text` is found, and so is a fence still open at the end of its block
+// and a line that leaves the item of its fence; a closed `text` fence in an item is not. Each fence
+// in a block quote is found, by a rule stricter than rustdoc's: a list in a quote or a quote in a
+// list (Q1, Q2) hides the line that ends the fence.
 #[test]
 fn a_fence_in_a_block_quote_or_a_list_item_is_found() {
     let text = "\
@@ -468,8 +511,34 @@ pub fn v() {}
 /// Text
 /// ```text
 pub fn w() {}
+/// - item
+///   ```text
+/// ```
+/// assert!(true); // B a fence on a continuation line of a list item, left by the next line
+pub fn b() {}
+/// - item
+///
+///   ```text
+///   x
+///   ```
+pub fn c() {}
+/// > - item
+/// >   ```text
+/// > ```
+/// > assert!(true); // Q1 a list in a block quote
+pub fn q1() {}
+/// - > ```text
+///   > x
+/// > ```
+/// > assert!(true); // Q2 a block quote in a list
+pub fn q2() {}
 ";
-    assert_eq!(lines(text), [1, 5, 5, 16, 17, 17, 21, 22, 22, 25]);
+    assert_eq!(
+        lines(text),
+        [
+            1, 1, 5, 5, 11, 16, 17, 17, 20, 21, 22, 22, 22, 25, 29, 29, 29, 39, 43
+        ]
+    );
 }
 
 // CORE-1 (form d): a fence indented four columns past its block is the text of an indented code
