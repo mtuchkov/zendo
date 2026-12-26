@@ -161,9 +161,9 @@ pub(in crate::core) fn own_moves(
 /// What the library did goes to the tree: a move that the runtime did pairs its two places in the
 /// worktree changed view (FILES-87), and a new folder shows in the text view (FILES-17).
 pub(in crate::core) fn moved_here(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
-    if let (Some(old), Some(new)) = (app.docs.in_root(old), app.docs.in_root(target)) {
-        tree(app, cmds, docs::Msg::tree_moved_here(old, new));
-    }
+    let (old, target) = (old.to_path_buf(), target.to_path_buf());
+    let moved = docs::Wish::TreeMovedHere { old, target };
+    tree(app, cmds, docs::Msg::Wish(moved));
 }
 
 pub(in crate::core) fn folder_made(app: &mut App, cmds: &mut Commands) {

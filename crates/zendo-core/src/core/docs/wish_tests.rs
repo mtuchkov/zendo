@@ -4,7 +4,8 @@ use super::Wish;
 use crate::core::app::Mode;
 use crate::core::docs::storage::logs;
 use crate::core::docs::{Docs, Msg, Out};
-use crate::core::shared::AfterWrite;
+use crate::core::shared::library_io::Out as LibraryOut;
+use crate::core::shared::{AfterWrite, Place};
 use crate::core::times;
 use crate::text::{loglet::Loglet, ot};
 use std::path::PathBuf;
@@ -191,4 +192,43 @@ fn the_acts_of_a_large_document_need_one() {
     let words =
         |o: &Out| matches!(o, Out::Flash(w) if w.starts_with("select down does not work here: "));
     assert!(matches!(&refused[..], [o] if words(o)), "{refused:?}");
+}
+
+// WRITE-26, WRITE-23, S73-1: a delete or a move of a file that no backup holds goes on: the group tells
+// nothing.
+#[test]
+fn an_op_on_a_file_that_no_backup_holds_goes_on() {
+    let mut d = group();
+    assert!(wish(&mut d, Wish::HoldsOp("/r/docs/a.md".into())).is_empty());
+}
+
+// FILES-58: a move inside the repository reaches the tree by the names in the repository; a move
+// out of it does not.
+#[test]
+fn a_move_outside_the_repository_does_not_reach_the_tree() {
+    let mut d = group();
+    let out = Wish::TreeMovedHere {
+        old: "/elsewhere/a.md".into(),
+        target: "/r/docs/a.md".into(),
+    };
+    assert!(wish(&mut d, out).is_empty());
+}
+
+// FLOAT-3, DOC-12: the place of an open waits while the float has the view, and comes once it
+// closed.
+#[test]
+fn the_place_of_an_open_waits_for_the_float() {
+    let mut d = group();
+    let place = |outs: &[Out]| {
+        outs.iter()
+            .any(|o| matches!(o, Out::Library(LibraryOut::Place(_))))
+    };
+    d.update(Msg::library_when_open(Place::Row(3)), times::now());
+    d.update(Msg::editor_open_float(None), times::now());
+    assert!(
+        !place(&wish(&mut d, Wish::TakePlace)),
+        "the float has the view"
+    );
+    d.update(Msg::editor_close_float(), times::now());
+    assert!(place(&wish(&mut d, Wish::TakePlace)), "the float closed");
 }

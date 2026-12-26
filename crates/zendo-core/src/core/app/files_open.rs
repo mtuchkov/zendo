@@ -145,11 +145,11 @@ pub(in crate::core) fn unsay_no_line(app: &mut App, line: usize) {
 
 /// The place of the open applies, when the document shows.
 pub(in crate::core) fn place_when_open(app: &mut App, cmds: &mut Commands) {
-    // The place is in the open document: it waits while the float has the view, and while the
-    // document opens (the library keeps it, DOC-12); in a large document, until its scan counted
-    // its lines (A6W-92).
+    // The place is in the open document: it waits while the document opens (the library keeps
+    // it, DOC-12), and while the float has the view, which the docs group decides; in a large
+    // document, until its scan counted its lines (A6W-92).
     let large = large::lines(app);
-    if (info::note_facts(app).is_none() && large.is_none()) || app.docs.float_open() {
+    if info::note_facts(app).is_none() && large.is_none() {
         return;
     }
     let place = library::take_place(app, cmds);

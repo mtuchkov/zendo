@@ -7296,11 +7296,14 @@ digraph app {
   "core::app::conflict::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::conflict::fn" -> "core::app::App" [label="reads"];
   "core::app::conflict::fn" -> "core::app::App" [label="uses"];
+  "core::app::conflict::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::conflict::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::conflict::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::conflict::fn" -> "core::app::write_large::fn" [label="uses"];
   "core::app::conflict::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::conflict::fn" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::conflict::fn" -> "core::docs::out::Out" [label="uses"];
+  "core::app::conflict::fn" -> "core::docs::wish::Wish" [label="uses"];
   "core::app::conflict::fn" -> "core::screen::status::Msg" [label="uses"];
   "core::app::conflict::fn" -> "core::shared::agent::api::Api" [label="uses"];
   "core::app::conflict::fn" -> "core::shared::backup::Side" [label="uses"];
@@ -8151,6 +8154,7 @@ digraph app {
   "core::app::library::fn" -> "core::app::App" [label="uses"];
   "core::app::library::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::library::fn" -> "core::docs::out::Out" [label="uses"];
+  "core::app::library::fn" -> "core::docs::wish::Wish" [label="uses"];
   "core::app::library::fn" -> "core::shared::disk::Source" [label="uses"];
   "core::app::library::fn" -> "core::shared::field_msg::FieldMsg" [label="uses"];
   "core::app::library::fn" -> "core::shared::file_op::FileOp" [label="uses"];
@@ -9279,6 +9283,7 @@ digraph app {
   "core::app::tree::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::tree::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::tree::fn" -> "core::docs::out::Out" [label="uses"];
+  "core::app::tree::fn" -> "core::docs::wish::Wish" [label="uses"];
   "core::app::tree::fn" -> "core::shared::field_msg::FieldAt" [label="uses"];
   "core::app::tree::fn" -> "core::shared::field_msg::FieldMsg" [label="uses"];
   "core::app::tree::fn" -> "core::shared::state::State" [label="reads"];

@@ -85,7 +85,7 @@ pub(in crate::core) fn when_open(app: &mut App, cmds: &mut Commands, place: Plac
 
 /// The place of the open, which the caller applies now.
 pub(in crate::core) fn take_place(app: &mut App, cmds: &mut Commands) -> Option<Place> {
-    let said = ask(app, cmds, docs::Msg::library_take_place());
+    let said = ask(app, cmds, docs::Msg::Wish(docs::Wish::TakePlace));
     said.into_iter().find_map(|out| {
         if let Out::Place(place) = out {
             Some(place)

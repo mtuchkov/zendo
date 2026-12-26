@@ -171,6 +171,9 @@ pub enum Out {
     Autosave(Option<Instant>),
     /// Write mode started on the large document that the note pane shows (DOC-32).
     LargeWrites,
+    /// A backup of the file `0` waits for the choice of the version that stays: the delete or the
+    /// move of the file waits, and the root says so (WRITE-23, S73-1).
+    HeldBack(PathBuf),
     /// Write mode or the float changed: the facts that choose the receiver of a key, a click or a
     /// paste, which the root keeps (D-R1-2).
     Shown(DocsShown),

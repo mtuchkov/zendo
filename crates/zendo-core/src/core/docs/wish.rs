@@ -6,7 +6,7 @@ use super::{Docs, Msg, Out};
 use crate::core::app::Mode;
 use crate::core::shared::large_doc::Step;
 use crate::core::shared::{AfterWrite, At};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// An act that the root asks of the docs group.
@@ -53,6 +53,16 @@ pub enum Wish {
     /// The action `0` needs the whole text, which the large document that shows does not hold: the
     /// group tells the words of the refusal of the library (DOC-32).
     LargeRefused(&'static str),
+    /// A delete or a move of the file `0`: while a backup of it waits for the choice of the version
+    /// that stays, the group shows the backup and tells `HeldBack`, and the op waits (WRITE-23,
+    /// WRITE-26, S73-1).
+    HoldsOp(PathBuf),
+    /// The file `old` moved to `target`: the tree follows by their names in the repository; a
+    /// move from or to outside the repository does not reach it (FILES-58).
+    TreeMovedHere { old: PathBuf, target: PathBuf },
+    /// The place of the open that waits goes to the read view: the group tells it, but none while
+    /// the float has the view (FLOAT-3, DOC-12).
+    TakePlace,
 }
 
 impl Docs {
@@ -97,6 +107,10 @@ impl Docs {
                 self.route(Msg::large_reopen(path), at)
             }
             Wish::LargeReopen(_) => Vec::new(),
+            Wish::HoldsOp(path) => self.holds_op(path, at),
+            Wish::TreeMovedHere { old, target } => self.tree_moved_here(&old, &target, at),
+            Wish::TakePlace if self.float_open() => Vec::new(),
+            Wish::TakePlace => self.route(Msg::library_take_place(), at),
             Wish::LargeRefused(act) => {
                 let why = self.library_view().refused.unwrap_or_default().to_string();
                 let act = act.replace('_', " ");
@@ -135,6 +149,24 @@ impl Docs {
         let mut outs = self.route(Msg::editor_type_str(text), at);
         outs.extend(self.route(Msg::editor_touch(), at));
         outs
+    }
+
+    /// A backup of `path` waits for its choice: the op waits, and the backup shows.
+    fn holds_op(&mut self, path: PathBuf, at: At) -> Vec<Out> {
+        if !self.backup_holds(&path) {
+            return Vec::new();
+        }
+        let mut outs = vec![Out::HeldBack(path.clone())];
+        outs.extend(self.route(Msg::backup_show(path), at));
+        outs
+    }
+
+    /// The tree follows a move inside the repository.
+    fn tree_moved_here(&mut self, old: &Path, target: &Path, at: At) -> Vec<Out> {
+        match (self.in_root(old), self.in_root(target)) {
+            (Some(old), Some(new)) => self.route(Msg::tree_moved_here(old, new), at),
+            _ => Vec::new(),
+        }
     }
 
     /// Write mode on the large document that shows, while no key is held over it.

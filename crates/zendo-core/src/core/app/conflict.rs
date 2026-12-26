@@ -1,7 +1,8 @@
 //! The root side of the backups that wait (WRITE-23): the answers of the runtime and the looks of
 //! the disk go to the docs group, and the question of a backup takes the keys of `[question]`
 //! while it shows.
-use super::{App, Commands, FileOp, KeyCode, KeyEvent, PathBuf, Pointed, Target};
+use super::{App, Commands, FileOp, KeyCode, KeyEvent, Path, PathBuf, Pointed, Target};
+use crate::core::app::shown;
 use crate::core::app::{files_apply, info, write_large};
 use crate::core::screen::status;
 use crate::core::shared::agent::api::Api;
@@ -159,9 +160,22 @@ pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {
     let (FileOp::Delete { path } | FileOp::Move { old: path, .. }) = op else {
         return false;
     };
-    if !app.docs.backup_holds(path) {
-        return false;
+    let mut held = false;
+    let ask = docs::Msg::Wish(docs::Wish::HoldsOp(path.clone()));
+    for out in shown::docs(app, ask) {
+        match out {
+            docs::Out::HeldBack(path) => {
+                held = true;
+                held_back(app, &path);
+            }
+            out => files_apply::docs_said(app, cmds, out),
+        }
     }
+    held
+}
+
+/// A backup of `path` waits for its choice: the op waits, and the status bar says so.
+fn held_back(app: &mut App, path: &Path) {
     let name = path
         .file_name()
         .unwrap_or_default()
@@ -171,8 +185,6 @@ pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {
         app,
         format!("{name}: {name}~~ waits for the choice of the version that stays: choose it first"),
     );
-    conflicts_msg(app, cmds, docs::Msg::backup_show(path.clone()));
-    true
 }
 
 /// The quit: the document in write mode is saved first, and the docs group writes each text whose
