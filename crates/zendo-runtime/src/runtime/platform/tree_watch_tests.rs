@@ -6,10 +6,11 @@ use crate::core::app::Msg;
 use crate::core::docs;
 use crate::core::machine::watch_limit::Msg as LimitMsg;
 use crate::core::shared::tree_io;
-use crate::runtime::platform::sink::Sink;
+use crate::core::shared::watches::WatchStop;
 use crate::runtime::platform::tree_watch_hooks::{Gate, HOLDS};
 use crate::runtime::platform::tree_watcher::{Heard, Refused, Watcher};
 use crate::runtime::platform::tree_watching::{Told, Watching, Woke};
+use crate::runtime::sink::Sink;
 use std::fs::Permissions;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, mpsc as std_sync_mpsc};
@@ -89,9 +90,9 @@ fn source(root: &Path, every: Duration, backend: Backend) -> UnboundedReceiver<M
 /// The sinks of a source of the tree into the queue `queue`, as the sources make them.
 fn sinks(queue: &UnboundedSender<Msg>) -> Sinks {
     Sinks {
-        tree: Sink::new(queue),
-        limit: Sink::new(queue),
-        status: Sink::new(queue),
+        tree: Sink::outlet(queue),
+        limit: Sink::outlet(queue),
+        failed: Sink::outlet(queue),
     }
 }
 
@@ -300,10 +301,10 @@ fn the_limit_walks_and_asks_once() {
     let root = repo("limit", &["a.md", "src/main.rs", "docs/b.md"]);
     let mut inbox = source(&root, Duration::from_millis(200), fake::<1>(2));
     let first = until(&mut inbox, WITHIN, |m| {
-        matches!(m, Msg::WatchLimit(LimitMsg::Heard { .. }))
+        matches!(m, Msg::WatchLimit(LimitMsg::Heard(_)))
     });
     assert!(
-        matches!(first.last(), Some(Msg::WatchLimit(LimitMsg::Heard { folders, limit: Some(2) })) if *folders >= 3),
+        matches!(first.last(), Some(Msg::WatchLimit(LimitMsg::Heard(WatchStop { folders, limit: Some(2) }))) if *folders >= 3),
         "{first:?}"
     );
     fs::write(root.join("src/new.rs"), "fn new() {}\n").unwrap();
@@ -318,7 +319,7 @@ fn the_limit_walks_and_asks_once() {
     );
     assert!(
         !got.iter()
-            .any(|m| matches!(m, Msg::WatchLimit(LimitMsg::Heard { .. }))),
+            .any(|m| matches!(m, Msg::WatchLimit(LimitMsg::Heard(_)))),
         "one question: {got:?}"
     );
     assert_eq!(
@@ -334,7 +335,7 @@ fn a_higher_limit_starts_the_watch_again() {
     let root = repo("higher", &["a.md", "src/main.rs"]);
     let mut inbox = source(&root, Duration::from_millis(200), fake::<3>(1));
     until(&mut inbox, WITHIN, |m| {
-        matches!(m, Msg::WatchLimit(LimitMsg::Heard { .. }))
+        matches!(m, Msg::WatchLimit(LimitMsg::Heard(_)))
     });
     with_fake::<3, _>(|f| f.limit = 100);
     wait_until("a higher limit starts the watch again", || {

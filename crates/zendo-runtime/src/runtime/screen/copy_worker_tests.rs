@@ -2,7 +2,7 @@
 use super::{Copier, Copying};
 use crate::core::app::Msg;
 use crate::core::screen::copies;
-use crate::runtime::platform::sink::Sink;
+use crate::runtime::sink::Sink;
 use std::sync::mpsc;
 use tokio::sync::mpsc::unbounded_channel;
 use tokio::time;

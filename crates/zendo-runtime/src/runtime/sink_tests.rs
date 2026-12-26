@@ -1,5 +1,5 @@
 //! The sink of the answers of one component into the queue of the loop (ADR 0043).
-use super::{Owned, Sink};
+use super::{Outlet, Owned, Sink};
 use crate::core::agent;
 use crate::core::app::Msg;
 use crate::core::codenav;
@@ -10,8 +10,10 @@ use crate::core::screen::{copies, pointer, status};
 use crate::core::shared::agent::Event;
 use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
+use crate::core::shared::watches::{WatchFailed, WatchStop};
 use crate::core::shared::writes_io;
 use std::path::PathBuf;
+use std::sync::Arc;
 use tokio::sync::mpsc::{self, UnboundedSender};
 use zendo_core::core::shared::board::BoardNews;
 use zendo_core::core::shared::session::TermNews;
@@ -24,14 +26,15 @@ fn a_sink_wraps_the_answer_of_its_owner_once() {
     let music = Sink::new(&queue);
     let status: Sink<status::Msg> = Sink::new(&queue);
     assert!(music.send(music::Msg::Output(true)));
-    assert!(status.clone().send(status::Msg::WatchFailed("why".into())));
+    let failed = || WatchFailed::Disk("why".into());
+    assert!(status.clone().send(status::Msg::Watch(failed())));
     assert!(matches!(
         loop_end.try_recv(),
         Ok(Msg::Sound(media::Msg::Music(music::Msg::Output(true))))
     ));
     assert!(matches!(
         loop_end.try_recv(),
-        Ok(Msg::Status(status::Msg::WatchFailed(why))) if why == "why"
+        Ok(Msg::Status(status::Msg::Watch(told))) if told == failed()
     ));
     assert!(loop_end.try_recv().is_err(), "one message for each answer");
 }
@@ -61,7 +64,7 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
     };
     let wrapped = [
         agent::Scan::scanned(1, Vec::new(), Vec::new()).wrap(),
-        watch_limit::Msg::Heard {
+        WatchStop {
             folders: 1,
             limit: None,
         }
@@ -80,10 +83,10 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
             &wrapped,
             [
                 Msg::Agent(agent::Msg::Scan(_)),
-                Msg::WatchLimit(watch_limit::Msg::Heard {
+                Msg::WatchLimit(watch_limit::Msg::Heard(WatchStop {
                     folders: 1,
                     limit: None
-                }),
+                })),
                 Msg::Syntax(syntax_ask::Msg::Changed { .. }),
                 Msg::Version(version::Msg::Found(None)),
                 Msg::Copies(copies::Msg::Failed { .. }),
@@ -97,6 +100,57 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
         format!("{:?}", wrapped[6]),
         format!("{:?}", Msg::docs(ended()))
     );
+}
+
+// ADR 0043, PILLAR-18: a watch of the platform tells plain facts, and the sink of each gives it
+// to its owner: the stop at the limit to the question of the limit (FILES-104), a failure to the
+// status bar (FAIL-1).
+#[test]
+fn the_facts_of_a_watch_go_to_their_owners() {
+    let wrapped = [
+        WatchStop {
+            folders: 3,
+            limit: Some(2),
+        }
+        .wrap(),
+        WatchFailed::Tree("tree".into()).wrap(),
+        WatchFailed::Disk("disk".into()).wrap(),
+    ];
+    assert!(
+        matches!(
+            &wrapped,
+            [
+                Msg::WatchLimit(watch_limit::Msg::Heard(WatchStop {
+                    folders: 3,
+                    limit: Some(2)
+                })),
+                Msg::Status(status::Msg::Watch(WatchFailed::Tree(tree))),
+                Msg::Status(status::Msg::Watch(WatchFailed::Disk(disk))),
+            ] if tree == "tree" && disk == "disk"
+        ),
+        "{wrapped:?}"
+    );
+}
+
+// PILLAR-18, ADR 0043: a sink is the outlet of a mechanism of the platform, which names no owner:
+// the answer reaches the queue of the loop, and the outlet is closed when the loop is gone.
+#[test]
+fn a_sink_is_the_outlet_of_a_mechanism() {
+    let (queue, mut loop_end) = mpsc::unbounded_channel();
+    let outlet: Arc<dyn Outlet<WatchStop>> = Sink::outlet(&queue);
+    assert!(outlet.send(WatchStop {
+        folders: 1,
+        limit: None
+    }));
+    assert!(matches!(
+        loop_end.try_recv(),
+        Ok(Msg::WatchLimit(watch_limit::Msg::Heard(WatchStop {
+            folders: 1,
+            ..
+        })))
+    ));
+    drop(loop_end);
+    assert!(outlet.is_closed());
 }
 
 /// The pins of the route of each answer: a sink is built from the queue only (ADR 0043).

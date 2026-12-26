@@ -1,4 +1,5 @@
 use super::{Answer, Ask, GRACE, Instant, Msg, Out, Shown, WatchLimit, new_limit};
+use crate::core::shared::watches::WatchStop;
 use std::sync::OnceLock;
 use zendo_test_support::testing;
 
@@ -12,10 +13,10 @@ fn t0() -> Instant {
 /// The question hears at `T0` that the limit stopped the watch.
 fn heard(q: &mut WatchLimit, folders: usize, limit: u64) -> Vec<Out> {
     q.update(
-        Msg::Heard {
+        Msg::Heard(WatchStop {
             folders,
             limit: Some(limit),
-        },
+        }),
         t0(),
     )
 }
@@ -102,10 +103,10 @@ fn not_now_asks_no_more() {
 fn no_limit_no_question() {
     let mut q = WatchLimit::default();
     let told = q.update(
-        Msg::Heard {
+        Msg::Heard(WatchStop {
             folders: 10,
             limit: None,
-        },
+        }),
         t0(),
     );
     assert!(q.asking().is_none());
@@ -115,10 +116,10 @@ fn no_limit_no_question() {
     );
     assert!(
         q.update(
-            Msg::Heard {
+            Msg::Heard(WatchStop {
                 folders: 10,
                 limit: None
-            },
+            }),
             t0()
         )
         .is_empty(),

@@ -20,6 +20,7 @@ use crate::core::{app, docs};
 use crate::runtime::docs::find;
 use crate::runtime::perform::{Context, keys};
 use crate::runtime::services::Services;
+use crate::runtime::sink::{Owned, Sink};
 use crate::telemetry;
 use crate::text::decor::{Decor, Highlight};
 use std::cell::RefCell;
@@ -77,11 +78,7 @@ impl Executor {
         // A command that panics ends zendo in the hook of the panic, and no command is performed
         // from then on (FAIL-9).
         let does: Does = Arc::new(move |command| unless_stopped(stopped, perform, command, &cx));
-        let writer = Writer::start(
-            Arc::clone(&does),
-            super::sink::Sink::new(&results),
-            keys::WRITES,
-        );
+        let writer = Writer::start(Arc::clone(&does), Sink::new(&results), keys::WRITES);
         let (to_writer, out, aborts) = (
             writer.clone(),
             results.clone(),
@@ -244,8 +241,8 @@ impl Executor {
     /// A message that the loop made itself goes into the queue of the results, as each other
     /// result does (MSG-1): the answer of one component, which its type wraps into the message
     /// of the root, once (COMP-6, ADR 0043).
-    pub fn tell<M: super::sink::Owned>(&self, answer: M) {
-        super::sink::Sink::new(&self.results).send(answer);
+    pub fn tell<M: Owned>(&self, answer: M) {
+        Sink::new(&self.results).send(answer);
     }
 
     /// One record of a measurement of the runtime in the telemetry (BUDGET-7, FRAME-8).

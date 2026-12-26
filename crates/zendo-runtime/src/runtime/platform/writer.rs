@@ -12,8 +12,8 @@ use std::time::Instant;
 
 use tokio::sync::mpsc::UnboundedSender;
 
-use super::sink::Sink;
 use crate::core::app::{Cmd, Msg};
+use crate::runtime::sink::Sink;
 use std::thread::Builder;
 
 /// Does one write and gives its answers.

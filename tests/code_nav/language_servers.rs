@@ -23,7 +23,7 @@ use zendo::procs;
 use zendo::runtime::Driver as App;
 use zendo::runtime::codenav::lsp_servers::Servers;
 use zendo::runtime::platform::clock;
-use zendo::runtime::platform::sink::Sink;
+use zendo::runtime::sink::Sink;
 
 /// True while the process `pid` runs and is no zombie, from `/proc` on Linux and libproc on macOS.
 fn runs(pid: u32) -> bool {

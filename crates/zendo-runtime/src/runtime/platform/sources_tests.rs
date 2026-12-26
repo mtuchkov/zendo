@@ -6,7 +6,9 @@ use super::{
 use crate::core::screen::status;
 use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
+use crate::core::shared::watches::WatchFailed;
 use crate::core::{agent, docs};
+use crate::runtime::platform::outlet::Outlet;
 use crate::runtime::platform::tree_watch;
 use crate::runtime::platform::tree_watcher::Backend;
 use std::fs::Permissions;
@@ -508,7 +510,7 @@ fn a_refused_watch_is_told() {
     sources.sync(&[], &mut Record::default());
     assert_eq!(
         told.iter()
-            .filter(|m| matches!(m, Msg::Status(status::Msg::WatchFailed(_))))
+            .filter(|m| matches!(m, Msg::Status(status::Msg::Watch(WatchFailed::Disk(_)))))
             .count(),
         1,
         "{told:?}"
@@ -543,7 +545,7 @@ fn a_watch_that_does_not_start_is_told() {
     std_fs::set_permissions(root.join("docs"), Permissions::from_mode(0o755)).unwrap();
     assert_eq!(
         told.iter()
-            .filter(|m| matches!(m, Msg::Status(status::Msg::WatchFailed(_))))
+            .filter(|m| matches!(m, Msg::Status(status::Msg::Watch(WatchFailed::Disk(_)))))
             .count(),
         1,
         "{told:?}"
@@ -585,7 +587,7 @@ type Looks = fn(&Look) -> Seen;
 type DiskSinks = (Sink<library_io::News>, Sink<status::Msg>);
 const _: fn(&Told, &Sink<library_io::News>, (&Look, Looks)) -> bool = super::tell_disk;
 const _: fn(Watched<Look>, DiskSinks, (&Told, Looks), Duration) = super::watch_disk;
-const _: fn(&ToldTree, &Sink<tree_io::News>, Scan, bool) = super::tell_tree;
+const _: fn(&ToldTree, &dyn Outlet<tree_io::News>, Scan, bool) = super::tell_tree;
 const _: fn(Watched<Vec<u32>>, Sink<agent::Scan>) = super::watch_procs;
 const _: fn(Watched<BoardWatch>, Sink<BoardNews>) = super::watch_board;
 const _: fn(&mut BoardEye, &BoardWatch) -> Option<BoardNews> = BoardEye::look;

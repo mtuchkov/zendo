@@ -1452,5 +1452,5 @@ async fn a_late_command_is_not_performed_after_the_stop() {
 
 // ADR 0043, COMP-6: a message that the loop makes itself is the answer of one owner, whose type
 // names the wrap: the agent group for a question that did not go. A message of the root is no
-// answer of an owner (the `compile_fail` test of `runtime::platform::sink`).
+// answer of an owner (the `compile_fail` test of `runtime::sink`).
 const _: fn(&Executor, core_agent::NotSent) = Executor::tell;

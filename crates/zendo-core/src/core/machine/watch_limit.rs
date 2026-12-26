@@ -3,6 +3,7 @@
 //! interval and zendo asks once in the run whether to raise the limit. An answer types the command
 //! in the F5 terminal and does not run it: the user runs it and types the password there.
 
+use crate::core::shared::watches::WatchStop;
 use std::time::{Duration, Instant};
 use std::{iter, str};
 
@@ -15,7 +16,7 @@ pub const GRACE: Duration = Duration::from_secs(1);
 pub enum Msg {
     /// The limit stopped the watch of the folders of the tree: their number, and the limit where
     /// the system tells it (FILES-104). The source of the tree in the runtime tells it.
-    Heard { folders: usize, limit: Option<u64> },
+    Heard(WatchStop),
     /// The user answered, with a key or a click (FILES-105).
     Answer(Answer),
 }
@@ -89,11 +90,11 @@ impl WatchLimit {
     /// The question takes a message at `at`, the time that the message of the root brought (MSG-3).
     pub fn update(&mut self, msg: Msg, at: Instant) -> Vec<Out> {
         match msg {
-            Msg::Heard { .. } if self.asked => Vec::new(),
-            Msg::Heard {
+            Msg::Heard(_) if self.asked => Vec::new(),
+            Msg::Heard(WatchStop {
                 folders,
                 limit: Some(limit),
-            } => {
+            }) => {
                 (self.asking, self.asked) = (
                     Some(Ask {
                         folders,
@@ -106,7 +107,7 @@ impl WatchLimit {
                 Vec::new()
             }
             // Without a limit to name there is no question; the walk at the interval is told.
-            Msg::Heard { limit: None, .. } => {
+            Msg::Heard(WatchStop { limit: None, .. }) => {
                 self.asked = true;
                 vec![Out::Tell("the limit of the watches of the system stopped the watch of the file tree: changes show within 5 seconds".to_string())]
             }

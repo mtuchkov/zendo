@@ -11,6 +11,7 @@ use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::{Msg, watch_limit as app_watch_limit};
 use zendo::core::machine::watch_limit::{self as core_watch_limit, GRACE};
+use zendo::core::shared::watches::WatchStop;
 use zendo::core::{agent, app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::Driver as App;
@@ -32,10 +33,10 @@ fn asked(name: &str) -> (PathBuf, App) {
         ..common::config(&root)
     })
     .unwrap();
-    a.send(Msg::WatchLimit(core_watch_limit::Msg::Heard {
+    a.send(Msg::WatchLimit(core_watch_limit::Msg::Heard(WatchStop {
         folders: 10_474,
         limit: Some(8_192),
-    }));
+    })));
     // The keys of the first second answer nothing (FILES-105): the second passes on the clock of
     // the driver.
     a.pass(GRACE + Duration::from_millis(100));
@@ -165,10 +166,10 @@ fn not_now_closes_and_asks_no_more() {
     assert!(
         app_watch_limit::limit_question(&a).is_none() && query::agent(&a).pane_slot().is_none()
     );
-    a.send(Msg::WatchLimit(core_watch_limit::Msg::Heard {
+    a.send(Msg::WatchLimit(core_watch_limit::Msg::Heard(WatchStop {
         folders: 10_474,
         limit: Some(8_192),
-    }));
+    })));
     assert!(
         !screen(&mut a).contains("Raise it to"),
         "no second question"
@@ -185,10 +186,10 @@ fn a_key_typed_as_the_question_opens_answers_nothing() {
         &[("docs/notes/2026-11-12-a.md", "# A\n")],
     );
     let mut a = App::new(common::config(&root)).unwrap();
-    a.send(Msg::WatchLimit(core_watch_limit::Msg::Heard {
+    a.send(Msg::WatchLimit(core_watch_limit::Msg::Heard(WatchStop {
         folders: 10_474,
         limit: Some(8_192),
-    }));
+    })));
     a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
     assert!(
         app_watch_limit::limit_question(&a).is_some() && query::agent(&a).pane_slot().is_none()

@@ -13,16 +13,15 @@ use zendo_core::core::shared::board::BoardNews;
 
 use tokio::sync::mpsc::UnboundedSender;
 
-use super::sink::Sink;
+use super::outlet::Outlet;
 pub use super::sources_polled::{BoardEye, scan};
 use super::sources_polled::{watch_board, watch_procs};
-use crate::core::agent;
 use crate::core::app::{Msg, Sub};
-use crate::core::machine::syntax_ask;
-use crate::core::screen::status;
-use crate::core::shared::library_io;
 use crate::core::shared::tree::{Scan, Scanned};
+use crate::core::shared::{library_io, watches::WatchFailed};
+use crate::core::{agent, machine::syntax_ask, screen::status};
 use crate::runtime::machine::syntax_watch;
+use crate::runtime::sink::Sink;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::thread;
@@ -90,15 +89,14 @@ struct Sinks {
 impl Sinks {
     /// The sinks of the sources into the queue of the loop `queue`.
     fn new(queue: UnboundedSender<Msg>) -> Self {
-        let status = Sink::new(&queue);
         let tree = super::tree_watch::Sinks {
-            tree: Sink::new(&queue),
-            limit: Sink::new(&queue),
-            status: Sink::clone(&status),
+            tree: Sink::outlet(&queue),
+            limit: Sink::outlet(&queue),
+            failed: Sink::outlet(&queue),
         };
         Self {
             seen: Sink::new(&queue),
-            status,
+            status: Sink::new(&queue),
             tree,
             procs: Sink::new(&queue),
             board: Sink::new(&queue),
@@ -181,8 +179,9 @@ impl Sources {
     /// the tree, so an older scan never comes after a newer fact (SUB-3, TICKET-1). It runs on a
     /// thread of its own.
     pub fn scan_now(&self, scan: Scan) {
-        let (told, sink) = (Arc::clone(&self.told_tree), self.sinks.tree.tree.clone());
-        thread::spawn(move || tell_tree(&told, &sink, scan, true));
+        let told = Arc::clone(&self.told_tree);
+        let tree = Arc::clone(&self.sinks.tree.tree);
+        thread::spawn(move || tell_tree(&told, &*tree, scan, true));
     }
 
     /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens.
@@ -295,7 +294,7 @@ fn watch_disk(
         ));
         // A watch that does not start is told once; the look goes on (FAIL-1, S75-7).
         if let Some(why) = folders.failure() {
-            status.send(status::Msg::WatchFailed(why));
+            status.send(status::Msg::Watch(WatchFailed::Disk(why)));
         }
         tell_disk(told, &sink, (&look, does));
         folders.wait(every);
@@ -369,7 +368,7 @@ impl HeldLooks {
 pub const TREE_EVERY: Duration = Duration::from_secs(5);
 
 /// One scan: its fact goes to the core when `always`, else when it is new.
-fn tell_tree(told: &ToldTree, sink: &Sink<tree_io::News>, scan: Scan, always: bool) {
+fn tell_tree(told: &ToldTree, sink: &dyn Outlet<tree_io::News>, scan: Scan, always: bool) {
     #[cfg(test)]
     super::tree_watch::held(&scan);
     tell_found(told, sink, always, || (super::tree_git::answer(scan), ()));
@@ -381,7 +380,7 @@ fn tell_tree(told: &ToldTree, sink: &Sink<tree_io::News>, scan: Scan, always: bo
 /// of it, and makes that only for a fact that goes.
 pub(in crate::runtime) fn tell_found<T>(
     told: &ToldTree,
-    sink: &Sink<tree_io::News>,
+    sink: &dyn Outlet<tree_io::News>,
     always: bool,
     find: impl FnOnce() -> (Scanned, T),
 ) -> T {

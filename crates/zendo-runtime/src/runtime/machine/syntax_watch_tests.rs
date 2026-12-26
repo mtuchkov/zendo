@@ -1,8 +1,8 @@
 use super::{Duration, PathBuf, Watched, stamp, watch_from};
 use crate::core::app::Msg;
 use crate::core::machine::syntax_ask;
-use crate::runtime::platform::sink::Sink;
 use crate::runtime::platform::syntax_load::Loader;
+use crate::runtime::sink::Sink;
 use crate::text::syntaxes::Syntaxes;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;

@@ -1,9 +1,9 @@
 //! The sources that look on a clock: the process tree each second, and the message board four
 //! times a second (SUB-3). Each runs on a thread of its own while its subscription stays, and
 //! sends the answers of its owner through a sink of that owner (ADR 0043).
-use super::sink::Sink;
 use super::sources::{EVERY, Watched, watched};
 use crate::procs;
+use crate::runtime::sink::Sink;
 use std::time::{Duration, Instant};
 use std::{process, thread};
 use zendo_core::core::agent;

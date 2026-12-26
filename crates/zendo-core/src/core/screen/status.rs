@@ -3,6 +3,7 @@
 //! says the failures that the runtime tells the root (FAIL-1). The time comes from the message of
 //! the root, which the parent gives to `update` beside each message: the component reads no clock
 //! (MSG-3).
+use crate::core::shared::watches::WatchFailed;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
@@ -40,12 +41,10 @@ pub enum Msg {
     /// The message that shows goes when it is this one, no longer true, and the next that waits
     /// shows.
     Unsay(String),
-    /// The watch of the folders of the documents did not start, for this reason: the look of
-    /// each second goes on (FAIL-1).
-    WatchFailed(String),
-    /// The watch of the folders of the tree did not start, for this reason: the tree walks at its
-    /// interval (FAIL-1).
-    TreeWatchFailed(String),
+    /// A watch did not start, for this reason (FAIL-1): of the folders of the documents, and the
+    /// look of each second goes on; of the folders of the tree, and the tree walks at its
+    /// interval.
+    Watch(WatchFailed),
 }
 
 impl Status {
@@ -66,12 +65,12 @@ impl Status {
             Msg::Tick if self.over(at) => self.next(at),
             Msg::Unsay(text) if self.shows(&text) => self.next(at),
             Msg::Tick | Msg::Unsay(_) => {}
-            Msg::WatchFailed(why) => {
+            Msg::Watch(WatchFailed::Disk(why)) => {
                 let text =
                     format!("the watch of {why} did not start: changes show within a second");
                 self.flash = Some((text, at));
             }
-            Msg::TreeWatchFailed(why) => {
+            Msg::Watch(WatchFailed::Tree(why)) => {
                 let text = format!(
                     "the watch of the folders of the tree did not start ({why}): changes show within 5 seconds"
                 );

@@ -6,7 +6,7 @@ use super::{Cursor, JournalWorker};
 use crate::board;
 use crate::board::Journal;
 use crate::core::shared::board::{self as shared_board, Event, Kind, Line};
-use crate::runtime::platform::sink::Sink;
+use crate::runtime::sink::Sink;
 use std::time::Instant;
 use std::{fs, mem, process};
 use zendo_core::core::shared::board::BoardNews;
