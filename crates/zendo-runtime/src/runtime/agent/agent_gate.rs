@@ -7,8 +7,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use tokio::sync::Notify;
 
-use crate::core::app::Cmd;
+use crate::core::agent::NotSent;
+use crate::core::app::{Cmd, Msg};
 use crate::core::shared::agent::Cmd as AgentCmd;
+use crate::core::shared::agent::Event;
+use crate::runtime::platform::gate::{Gate, Let};
 use crate::runtime::platform::writer::Writer;
 use std::path::{Path, PathBuf};
 use std::thread::Builder;
@@ -17,51 +20,53 @@ use std::thread::Builder;
 /// thread sets it when they end.
 type Outcome = Arc<OnceLock<Result<(), String>>>;
 
-/// What the executor does with a command for the agent.
-#[derive(Debug)]
-pub(in crate::runtime) enum Release {
-    /// The command goes to the agent now.
-    Send(Cmd),
-    /// The question of the thread did not go: the write of a note that it reads failed.
-    NotSent { key: String, why: String },
-    /// The question of the thread did not go: the user stopped it while it waited (S72-3).
-    Stopped(String),
-}
-
-#[derive(Default)]
+/// The gate of the commands for the agent that the router gives the executor (COMMAND-7): over
+/// the writer of the documents, whose writes a question waits for; the loop wakes by `wake` when
+/// they end.
 pub(in crate::runtime) struct AgentGate {
     /// The commands of each thread that wait, in order; a question with the end of its writes.
     held: HashMap<String, VecDeque<(Option<Outcome>, Cmd)>>,
+    writer: Writer,
+    wake: Arc<Notify>,
 }
 
 impl AgentGate {
+    pub fn new(writer: Writer, wake: Arc<Notify>) -> Self {
+        Self {
+            held: HashMap::new(),
+            writer,
+            wake,
+        }
+    }
+}
+
+impl Gate for AgentGate {
     /// A command for the agent: what goes now. A question waits for the writes of the notes that
-    /// it reads, and the loop wakes by `wake` when they end.
-    pub fn hold(&mut self, command: Cmd, writer: &Writer, wake: Arc<Notify>) -> Vec<Release> {
+    /// it reads.
+    fn hold(&mut self, command: Cmd) -> Vec<Let> {
         let Some(key) = key_of(&command).map(str::to_string) else {
-            return vec![Release::Send(command)];
+            return vec![Let::Go(command)];
         };
         let stopped = self.stop(&key, &command);
         if !stopped.is_empty() && matches!(for_agent(&command), Some(AgentCmd::Cancel { .. })) {
             return stopped;
         }
+        let writer = &self.writer;
         let waits = reads(&command)
             .filter_map(|path| Some((path.to_path_buf(), writer.pending(path)?)))
             .collect::<Vec<_>>();
         let queue = self.held.entry(key).or_default();
-        let outcome = (!waits.is_empty()).then(|| watch(waits, writer, wake));
+        let outcome = (!waits.is_empty()).then(|| watch(waits, writer, Arc::clone(&self.wake)));
         if outcome.is_none() && queue.is_empty() {
-            return stopped
-                .into_iter()
-                .chain([Release::Send(command)])
-                .collect();
+            return stopped.into_iter().chain([Let::Go(command)]).collect();
         }
         queue.push_back((outcome, command));
         stopped
     }
 
-    /// The commands from the front of each thread whose writes ended, in order.
-    pub fn ready(&mut self) -> Vec<Release> {
+    /// The commands from the front of each thread whose writes ended, in order. A question whose
+    /// note was not written does not go: the core hears why (S72-3).
+    fn ready(&mut self) -> Vec<Let> {
         let mut out = Vec::new();
         for queue in self.held.values_mut() {
             while let Some(end) = queue.front().and_then(|(outcome, _)| {
@@ -73,18 +78,21 @@ impl AgentGate {
                     _ => None,
                 };
                 out.push(match (end, question) {
-                    (Err(why), Some(key)) => Release::NotSent { key, why },
-                    _ => Release::Send(command),
+                    (Err(why), Some(key)) => Let::Tell(Msg::agent(NotSent::because(key, why))),
+                    _ => Let::Go(command),
                 });
             }
         }
         self.held.retain(|_, queue| !queue.is_empty());
         out
     }
+}
 
+impl AgentGate {
     /// A Cancel or a Forget of the thread `key` drops the questions of the thread that wait: the
-    /// agent never gets them (S72-3).
-    fn stop(&mut self, key: &str, command: &Cmd) -> Vec<Release> {
+    /// agent never gets them, and the core hears each as a turn that the user stopped, as the agent
+    /// tells a stopped turn (S72-3).
+    fn stop(&mut self, key: &str, command: &Cmd) -> Vec<Let> {
         let Some(queue) = self.held.get_mut(key).filter(|_| {
             matches!(
                 for_agent(command),
@@ -96,13 +104,19 @@ impl AgentGate {
         let before = queue.len();
         queue.retain(|(_, c)| !matches!(for_agent(c), Some(AgentCmd::Prompt { .. })));
         (0..before - queue.len())
-            .map(|_| Release::Stopped(key.to_string()))
+            .map(|_| {
+                Let::Tell(Msg::agent(Event::TurnEnd {
+                    key: key.to_string(),
+                    stop: "cancelled".into(),
+                }))
+            })
             .collect()
     }
 }
 
-/// The command for the agent that `command` of the link holds (ADR 0010).
-fn for_agent(command: &Cmd) -> Option<&AgentCmd> {
+/// The command for the agent that `command` of the link holds (ADR 0010): the commands of the
+/// gate.
+pub(in crate::runtime) fn for_agent(command: &Cmd) -> Option<&AgentCmd> {
     match command {
         Cmd::Agent(ask) => ask.to_agent(),
         _ => None,
@@ -157,3 +171,7 @@ fn watch(waits: Vec<(PathBuf, u64)>, writer: &Writer, wake: Arc<Notify>) -> Outc
     }
     outcome
 }
+
+#[cfg(test)]
+#[path = "agent_gate_tests.rs"]
+mod tests;

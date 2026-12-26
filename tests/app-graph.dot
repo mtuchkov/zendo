@@ -3172,7 +3172,6 @@ digraph app {
   }
   subgraph "cluster_runtime::agent::agent_gate" {
     label="runtime::agent::agent_gate";
-    "runtime::agent::agent_gate::Release" [label="Release"];
     "runtime::agent::agent_gate::AgentGate" [label="AgentGate"];
     "runtime::agent::agent_gate::fn" [label="fn", shape=note];
   }
@@ -3470,6 +3469,11 @@ digraph app {
     "runtime::platform::frames::Bytes" [label="Bytes"];
     "runtime::platform::frames::fn" [label="fn", shape=note];
     "runtime::platform::frames::Drew" [label="Drew"];
+  }
+  subgraph "cluster_runtime::platform::gate" {
+    label="runtime::platform::gate";
+    "runtime::platform::gate::Let" [label="Let"];
+    "runtime::platform::gate::Gate" [label="Gate"];
   }
   subgraph "cluster_runtime::platform::given_paths" {
     label="runtime::platform::given_paths";
@@ -13181,12 +13185,17 @@ digraph app {
   "responsiveness::Responsiveness" -> "responsiveness::Held" [label="has"];
   "responsiveness::Responsiveness" -> "responsiveness::Held" [label="reads"];
   "responsiveness::Responsiveness" -> "responsiveness::Held" [label="uses"];
-  "runtime::agent::agent_gate::Release" -> "core::app::cmd::Cmd" [label="has"];
+  "runtime::agent::agent_gate::AgentGate" -> "core::agent::answers::NotSent" [label="uses"];
   "runtime::agent::agent_gate::AgentGate" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::agent::agent_gate::AgentGate" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::agent::agent_gate::AgentGate" -> "core::app::msg::Msg" [label="uses"];
   "runtime::agent::agent_gate::AgentGate" -> "core::shared::agent::Cmd" [label="uses"];
-  "runtime::agent::agent_gate::AgentGate" -> "runtime::agent::agent_gate::Release" [label="uses"];
+  "runtime::agent::agent_gate::AgentGate" -> "core::shared::agent::Event" [label="uses"];
   "runtime::agent::agent_gate::AgentGate" -> "runtime::agent::agent_gate::fn" [label="uses"];
+  "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::gate::Let" [label="uses"];
+  "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::gate::Gate" [label="implements"];
+  "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::writer::Writer" [label="has"];
+  "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::writer::Writer" [label="reads"];
   "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::writer::Writer" [label="uses"];
   "runtime::agent::agent_gate::fn" -> "core::agent::cmd::Cmd" [label="reads"];
   "runtime::agent::agent_gate::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -13899,7 +13908,11 @@ digraph app {
   "runtime::perform::keys::fn" -> "core::shared::tree_io::Cmd" [label="uses"];
   "runtime::perform::keys::fn" -> "core::shared::writes_io::Cmd" [label="uses"];
   "runtime::perform::keys::fn" -> "core::shared::writes_io::News" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::agent::agent_gate::AgentGate" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::agent::agent_gate::fn" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::platform::gate::Gate" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::writer::Keys" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::platform::writer::Writer" [label="uses"];
   "runtime::platform::abort::Aborts" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::abort::Aborts" -> "core::app::task::Task" [label="has"];
   "runtime::platform::abort::Aborts" -> "core::app::task::Task" [label="uses"];
@@ -13936,8 +13949,6 @@ digraph app {
   "runtime::platform::disk_look::fn" -> "text::zendo_dir::fn" [label="uses"];
   "runtime::platform::executor::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::executor::Executor" -> "atomic::stop::fn" [label="uses"];
-  "runtime::platform::executor::Executor" -> "core::agent::answers::NotSent" [label="uses"];
-  "runtime::platform::executor::Executor" -> "core::agent::cmd::Cmd" [label="reads"];
   "runtime::platform::executor::Executor" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::platform::executor::Executor" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::executor::Executor" -> "core::app::cmd::SafeCmd" [label="uses"];
@@ -13945,11 +13956,8 @@ digraph app {
   "runtime::platform::executor::Executor" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::executor::Executor" -> "core::app::sub::Sub" [label="uses"];
   "runtime::platform::executor::Executor" -> "core::docs::cmd::Cmd" [label="uses"];
-  "runtime::platform::executor::Executor" -> "core::shared::agent::Event" [label="uses"];
   "runtime::platform::executor::Executor" -> "core::shared::library_io::Cmd" [label="uses"];
   "runtime::platform::executor::Executor" -> "core::shared::tree_io::Cmd" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::agent::agent_gate::Release" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::agent::agent_gate::AgentGate" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::perform::Context" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::perform::Context" [label="reads"];
   "runtime::platform::executor::Executor" -> "runtime::perform::Context" [label="uses"];
@@ -13965,6 +13973,8 @@ digraph app {
   "runtime::platform::executor::Executor" -> "runtime::platform::digest::Minutes" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::executor::fn" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::executor::stop::fn" [label="uses"];
+  "runtime::platform::executor::Executor" -> "runtime::platform::gate::Let" [label="uses"];
+  "runtime::platform::executor::Executor" -> "runtime::platform::gate::Gate" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="reads"];
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="uses"];
@@ -14041,6 +14051,10 @@ digraph app {
   "runtime::platform::frames::fn" -> "runtime::platform::tty::Shared" [label="uses"];
   "runtime::platform::frames::fn" -> "runtime::platform::tty::Hold" [label="uses"];
   "runtime::platform::frames::Drew" -> "runtime::platform::frames::Written" [label="has"];
+  "runtime::platform::gate::Let" -> "core::app::cmd::Cmd" [label="has"];
+  "runtime::platform::gate::Let" -> "core::app::msg::Msg" [label="has"];
+  "runtime::platform::gate::Gate" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::platform::gate::Gate" -> "runtime::platform::gate::Let" [label="uses"];
   "runtime::platform::given_paths::Given" -> "runtime::platform::given_paths::Root" [label="has"];
   "runtime::platform::given_paths::Given" -> "runtime::platform::given_paths::Root" [label="uses"];
   "runtime::platform::lane::State" -> "core::app::cmd::Cmd" [label="has"];

@@ -7,8 +7,12 @@ use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
 use crate::core::shared::writes_io;
 use crate::core::{agent, docs};
-use crate::runtime::platform::writer;
+use crate::runtime::agent::agent_gate::{self, AgentGate};
+use crate::runtime::platform::gate::Gate;
+use crate::runtime::platform::writer::{self, Writer};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use tokio::sync::Notify;
 use zendo_core::core::shared::agent::ChatAsk as ChatCmd;
 
 /// What the user loses when `command` is not done: its name for a message. None: the command
@@ -41,6 +45,17 @@ pub(in crate::runtime) fn change_of(command: &Cmd) -> Option<&'static str> {
         Cmd::Agent(agent::Cmd::Stop { .. } | agent::Cmd::Log(_)) => "the signals of the quit",
         _ => "a command",
     })
+}
+
+/// The gate of the commands for the agent that wait for the writes of their step (COMMAND-7):
+/// over the writer of the documents `writer`; the loop wakes by `wake` when the writes end.
+pub(in crate::runtime) fn gate(writer: Writer, wake: Arc<Notify>) -> Box<dyn Gate + Send> {
+    Box::new(AgentGate::new(writer, wake))
+}
+
+/// A command of the gate: a command for the agent (COMMAND-7).
+pub(in crate::runtime) fn to_gate(command: &Cmd) -> bool {
+    agent_gate::for_agent(command).is_some()
 }
 
 /// What the router tells the writer of the documents (WRITE-1, WRITE-2): which commands go to

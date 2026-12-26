@@ -7,16 +7,15 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::UnboundedSender;
 
+use super::gate::{Gate, Let};
 use super::lane::Lane;
 use super::writer::{Does, Writer};
 #[cfg(test)]
 use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg, SafeCmd};
-use crate::core::shared::agent::Event;
 #[cfg(test)]
 use crate::core::shared::disk::{Look, Seen};
-use crate::core::{agent as core_agent, app, docs};
-use crate::runtime::agent::agent_gate::{AgentGate, Release};
+use crate::core::{app, docs};
 #[cfg(test)]
 use crate::runtime::docs::find;
 use crate::runtime::perform::{Context, keys};
@@ -46,8 +45,9 @@ pub struct Executor {
     writer: Writer,
     /// The workers that live as long as the program; only the loop uses them.
     services: RefCell<Services>,
-    /// The commands for the agent that wait for the writes of their step (COMMAND-7).
-    gate: RefCell<AgentGate>,
+    /// The commands for the agent that wait for the writes of their step (COMMAND-7): the gate
+    /// that the router gives.
+    gate: RefCell<Box<dyn Gate + Send>>,
     /// The sources of the subscriptions of the core.
     sources: RefCell<super::sources::Sources>,
     /// The time budget of the cycle that runs (BUDGET-2), and the digest of the writes of the
@@ -104,6 +104,7 @@ impl Executor {
         let lane = Lane::start(work, keys::change_of);
         let services = RefCell::new(Services::new(results.clone(), context.locks.clone()));
         services.borrow_mut().copying.tools = context.copy_tools;
+        let gate = RefCell::new(keys::gate(writer.clone(), services.borrow().wake()));
         let sources = RefCell::new(super::sources::Sources::new(results.clone()));
         #[cfg(test)]
         let senders = results.strong_count();
@@ -115,7 +116,7 @@ impl Executor {
             lane,
             writer,
             services,
-            gate: Default::default(),
+            gate,
             sources,
             budget: Default::default(),
             minutes: Default::default(),
@@ -187,44 +188,34 @@ impl Executor {
         });
     }
 
-    /// A write of a document gets its number, by the path that the router gives; a command for
-    /// the agent goes, or waits for the last writes of the notes that its question reads
-    /// (COMMAND-7).
+    /// A write of a document gets its number, by the path that the router gives; a command of
+    /// the gate goes, or waits for the last writes of the notes that it reads (COMMAND-7).
     fn gated(&self, command: Cmd) -> Option<Cmd> {
         self.release();
         if let Some(path) = keys::write_of(&command) {
             self.writer.expect(path);
         }
-        if let Cmd::Agent(ask) = &command
-            && ask.to_agent().is_some()
-        {
-            let releases = self
-                .gate
-                .borrow_mut()
-                .hold(command, &self.writer, self.wake());
-            self.apply(releases);
-            return None;
+        if !keys::to_gate(&command) {
+            return Some(command);
         }
-        Some(command)
+        let lets = self.gate.borrow_mut().hold(command);
+        self.apply(lets);
+        None
     }
 
-    /// The commands for the agent whose writes ended go to it (COMMAND-7).
+    /// The commands of the gate whose writes ended go (COMMAND-7).
     fn release(&self) {
         let ready = self.gate.borrow_mut().ready();
         self.apply(ready);
     }
 
-    /// A command goes to the agent; a question that did not go is told to the core: a note that
-    /// it reads was not written, or the user stopped it, as the agent tells a stopped turn (S72-3).
-    fn apply(&self, releases: Vec<Release>) {
-        for release in releases {
-            match release {
-                Release::Send(command) => drop(self.services.borrow_mut().take(command)),
-                Release::NotSent { key, why } => self.tell(core_agent::NotSent::because(key, why)),
-                Release::Stopped(key) => self.tell(Event::TurnEnd {
-                    key,
-                    stop: "cancelled".into(),
-                }),
+    /// A command that the gate let go goes to its service; one that did not go is told to the
+    /// core, with the answer that the gate gives (S72-3).
+    fn apply(&self, lets: Vec<Let>) {
+        for let_go in lets {
+            match let_go {
+                Let::Go(command) => drop(self.services.borrow_mut().take(command)),
+                Let::Tell(answer) => send(&self.results, vec![answer]),
             }
         }
     }
