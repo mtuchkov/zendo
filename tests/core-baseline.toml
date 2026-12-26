@@ -58,8 +58,10 @@ model_changers = 0
 # takes its parents from the graph of the app, each model that holds a model of another component,
 # in place of a list of five: the doors of the parents of the docs group count too. It reads the
 # files of the component of each parent alone, so a type of the same name in a sibling
-# (`find::list::Library`) counts no door.
-parent_doors = 24
+# (`find::list::Library`) counts no door. R1 made `disk`, `field`, `new` and `ops`, parts of the
+# library with no model of their own, private modules of `library.rs`: their methods of `Library`
+# reach no further than the library (24 → 4).
+parent_doors = 4
 
 # Fields of a struct or of a variant of an enum, type aliases and statics (of a thread with any
 # `pub`, or of the process) of the core, outside the view (`src/core/ui`), that hold a `Cell`, a
