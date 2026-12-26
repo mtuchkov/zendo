@@ -1667,6 +1667,7 @@ fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
     }) else {
         panic!("the room goes up: {asked:?}")
     };
+    assert_eq!(d.spare_wanted(), Some(bytes), "the editor wants the room");
     assert!(
         d.update(
             Msg::News(News::Editor(EditorNews::Spare(text_shared::spare(bytes)))),

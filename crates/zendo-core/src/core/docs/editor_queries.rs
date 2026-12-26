@@ -203,7 +203,7 @@ impl Docs {
 impl Docs {
     /// The room in bytes that the editor in front still wants for the first save of a large
     /// document; none once the room came (BUDGET-1).
-    pub(in crate::core) fn spare_wanted(&self) -> Option<usize> {
+    pub(in crate::core::docs) fn spare_wanted(&self) -> Option<usize> {
         self.editing.spare_wanted()
     }
 }
