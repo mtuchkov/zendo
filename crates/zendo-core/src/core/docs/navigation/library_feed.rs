@@ -5,7 +5,6 @@
 //! followed by the editors and the writes (COMP-3).
 use super::{Cmd, Navigation, Out};
 use crate::core::docs::navigation::library::{Msg, News, Out as LibraryOut};
-use crate::core::shared::note::Note;
 use crate::core::shared::{At, Changed};
 use std::mem;
 use std::path::PathBuf;
@@ -15,17 +14,6 @@ impl Navigation {
     pub(super) fn library_update(&mut self, msg: Msg, at: At) -> Vec<Out> {
         let outs = self.library.update(msg, at);
         self.library_told(outs, at)
-    }
-
-    /// What a save of the document whose names since the last write are `names` goes on, as the
-    /// library tells it: the note that it knows under one of them (WRITE-13, S76-27). The
-    /// library tells nothing else on it.
-    pub(super) fn save_base(&mut self, names: Vec<PathBuf>, at: At) -> Option<Note> {
-        let outs = self.library.update(Msg::SaveBase { names }, at);
-        outs.into_iter().find_map(|out| match out {
-            LibraryOut::SaveBase { known } => known,
-            _ => None,
-        })
     }
 
     /// What the library told on a message or a news: it goes on.
@@ -162,12 +150,10 @@ impl Navigation {
             LibraryOut::Do(cmd) => vec![Out::Do(Cmd::Library(cmd))],
             // The group gives them to the backups, and a large document that shows to its view,
             // before it asks this (`library_told`).
-            // The base of a save goes on with the save (`save_base`), the notes to the tree
-            // (`give_tree`).
-            LibraryOut::Backups(_)
-            | LibraryOut::Large { .. }
-            | LibraryOut::SaveBase { .. }
-            | LibraryOut::Notes { .. } => Vec::new(),
+            // The notes go to the tree (`give_tree`).
+            LibraryOut::Backups(_) | LibraryOut::Large { .. } | LibraryOut::Notes { .. } => {
+                Vec::new()
+            }
             out @ (LibraryOut::Flash(_)
             | LibraryOut::Deleted(_)
             | LibraryOut::Moved { .. }

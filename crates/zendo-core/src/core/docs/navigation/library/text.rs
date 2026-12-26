@@ -141,17 +141,6 @@ impl Library {
         })
     }
 
-    /// What a save goes on: the note that the library has under the first of `names` that it
-    /// knows (WRITE-13, S76-27).
-    pub(super) fn save_base(&self, names: &[PathBuf]) -> Out {
-        let known = names
-            .iter()
-            .find_map(|name| self.notes().iter().find(|note| note.path == *name));
-        Out::SaveBase {
-            known: known.cloned(),
-        }
-    }
-
     /// The whole text of the document `path`, as `body_of`, shared with no copy (BUDGET-1).
     pub fn shared_body_of(&self, path: &Path) -> Option<&text_shared::Shared> {
         self.notes()

@@ -256,10 +256,6 @@ pub enum Out {
         there: Vec<PathBuf>,
         gone: Vec<PathBuf>,
     },
-    /// What the save that the library was asked about goes on: `known`, the note that the library
-    /// has under the first name of the save that it knows (WRITE-13, S76-27). The navigation
-    /// group gives it on with the save.
-    SaveBase { known: Option<Note> },
     /// The load of the documents that waits for its answer changed: a new load, or none after the
     /// answer or the failure of the newest one. The library tells each change after the outs of
     /// the message that made it; the storage group keeps it (WRITE-31, S75-4).

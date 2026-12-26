@@ -146,7 +146,6 @@ impl Library {
                 base,
             }),
             Msg::Reload => Some(self.reload()),
-            Msg::SaveBase { names } => Some(self.save_base(&names)),
             Msg::GiveNotes => self.notes_due(),
             Msg::ReloadSoon if !self.notes.is_waiting() => Some(self.reload()),
             // The open document again asks for nothing, and shows at its top (DOC-9).
@@ -323,7 +322,6 @@ impl Library {
             | Msg::Recap { .. }
             | Msg::WorktreeDiff { .. }
             | Msg::Reload
-            | Msg::SaveBase { .. }
             | Msg::GiveNotes
             | Msg::Open { .. }
             | Msg::MayWrite

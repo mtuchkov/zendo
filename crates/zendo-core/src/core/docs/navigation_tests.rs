@@ -129,3 +129,42 @@ fn a_text_and_a_move_go_to_the_library_quietly() {
     let moved = Msg::Moved { old: a, new: b };
     assert!(n.update(moved, times::now()).is_empty());
 }
+
+// WRITE-13, S76-27: a save goes on the text that the library has under the first of the names of
+// the save that it knows; a name that it does not know gives none.
+#[test]
+fn a_save_goes_on_the_text_that_the_library_has() {
+    let mut n = Navigation::default();
+    let (gone, a) = (
+        PathBuf::from("/r/docs/notes/gone.md"),
+        PathBuf::from("/r/docs/notes/a.md"),
+    );
+    let ticket = load(&mut n);
+    let news = Msg::LibraryNews {
+        news: News::Loaded {
+            ticket,
+            notes: vec![note("/r/docs/notes/a.md", "disk")],
+            gone: vec![],
+            busy: vec![],
+        },
+        held: None,
+    };
+    n.update(news, times::now());
+    let save = |names| Msg::SaveBase {
+        path: a.clone(),
+        body: "mine".into(),
+        new: false,
+        names,
+    };
+    let outs = n.update(save(vec![gone.clone(), a.clone()]), times::now());
+    assert!(
+        matches!(&outs[..], [Out::SaveOn { path, known: Some(k), .. }]
+            if *path == a && k.as_ref() == "disk"),
+        "{outs:?}"
+    );
+    let outs = n.update(save(vec![gone]), times::now());
+    assert!(
+        matches!(&outs[..], [Out::SaveOn { known: None, .. }]),
+        "a name that the library does not know: {outs:?}"
+    );
+}

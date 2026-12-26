@@ -88,11 +88,6 @@ pub enum Msg {
     },
     /// Read the documents again.
     Reload,
-    /// A save of the document whose names since the last write are `names`: the library tells
-    /// what it goes on (WRITE-13, WRITE-31, S76-27).
-    SaveBase {
-        names: Vec<PathBuf>,
-    },
     /// Read the documents again after the load that waits, or now when none waits: a look that
     /// saw a change asks no second load in the ordered lane (S75-1).
     ReloadSoon,

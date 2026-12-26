@@ -91,13 +91,17 @@ impl Navigation {
                 new,
                 names,
             } => {
-                let known = self.save_base(names, at);
-                let known = known.map(|note| note.shared_body().clone());
+                // An open item of rule 2 (ADR 0048), counted: the group reads the text of the
+                // library. The library cannot tell it as an out: `library_io::Out` is plain data of
+                // zendo-base, and the text in it is a new pair `library_io::Out` →
+                // `text::shared::Shared` of `graph_cross_edges`.
+                let library = &self.library;
+                let known = names.iter().find_map(|name| library.shared_body_of(name));
                 vec![Out::SaveOn {
                     path,
                     body,
                     new,
-                    known,
+                    known: known.cloned(),
                 }]
             }
             Msg::LoadAgain => {

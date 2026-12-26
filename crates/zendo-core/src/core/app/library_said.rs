@@ -75,7 +75,6 @@ pub(in crate::core) fn library_said(app: &mut App, cmds: &mut Commands, out: Out
         // of the backups, and a large document that shows to the view of the large documents
         // (`docs::navigation`).
         Out::Load { .. }
-        | Out::SaveBase { .. }
         | Out::LoadWaits(_)
         | Out::Notes { .. }
         | Out::Saw { .. }

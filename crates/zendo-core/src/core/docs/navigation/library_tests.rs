@@ -2268,33 +2268,6 @@ fn a_load_names_the_open_note() {
     fake_disk::remove_dir_all(&root);
 }
 
-// WRITE-13, WRITE-31, S76-27, COMP-8: the library tells what a save goes on: the note that it has
-// under the first of the names that it knows, and the load that waits, so the parent asks for the
-// write with no read of the library.
-#[test]
-fn a_save_goes_on_the_text_that_the_library_has() {
-    let (root, mut f) = repo("save-base");
-    let (gone, note) = (root.join("docs/gone.md"), root.join("docs/a.md"));
-    let save = library::Msg::SaveBase {
-        names: vec![gone, note.clone()],
-    };
-    let outs = f.update(save, times::now());
-    assert!(
-        matches!(&outs[..], [Out::SaveBase { known: Some(k) }]
-            if k.path == note && k.body() == "# A\n\nfirst\n"),
-        "{outs:?}"
-    );
-    let save = library::Msg::SaveBase {
-        names: vec![root.join("docs/gone.md")],
-    };
-    let outs = f.update(save, times::now());
-    assert!(
-        matches!(&outs[..], [Out::SaveBase { known: None }]),
-        "a name that the library does not know: {outs:?}"
-    );
-    fake_disk::remove_dir_all(&root);
-}
-
 // S76-17, S76-22, S76-28, COMP-8: the newest load tells the files that it saw, read or busy, and
 // the files that it names as gone, for the marks of the failed writes; an older load tells
 // nothing, so the parent asks no read of the library.
