@@ -56,9 +56,20 @@ pub struct Executor<R: Route> {
 impl<R: Route> Executor<R> {
     /// As `start_with`; `stopped` says whether zendo ends by a panic.
     pub(crate) fn start_stopping(
+        doing: (Perform<R>, Stopped),
+        context: R::Context,
+        results: UnboundedSender<R::Msg>,
+    ) -> Self {
+        let services = R::services(results.clone(), &context);
+        Self::start_served(doing, context, results, services)
+    }
+
+    /// As `start_stopping`, with the services `services`, which the router or a test gives.
+    pub(crate) fn start_served(
         (perform, stopped): (Perform<R>, Stopped),
         context: R::Context,
         results: UnboundedSender<R::Msg>,
+        services: R::Services,
     ) -> Self {
         let context = Arc::new(context);
         let cx = Arc::clone(&context);
@@ -90,7 +101,7 @@ impl<R: Route> Executor<R> {
             }
         };
         let lane = Lane::start(work, R::change, R::write_of);
-        let services = RefCell::new(R::services(results.clone(), &context));
+        let services = RefCell::new(services);
         let gate = RefCell::new(R::gate(writer.clone(), services.borrow().wake()));
         let sources = RefCell::new(R::sources(results.clone()));
         #[cfg(any(test, feature = "testing"))]

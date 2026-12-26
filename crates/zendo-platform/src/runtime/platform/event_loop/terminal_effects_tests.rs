@@ -3,7 +3,8 @@
 use super::run_to;
 use crate::runtime::platform::Executor;
 use crate::runtime::platform::test_program::TestProgram;
-use crate::runtime::platform::test_route::{Cmd, Msg, TestRoute};
+use crate::runtime::platform::test_route::{Cmd, Msg, Services, TestRoute};
+use std::sync::Arc;
 use tokio::sync::mpsc::unbounded_channel;
 use tokio::time;
 use zendo_test_support::testing::waits::WITHIN;
@@ -24,7 +25,9 @@ fn silent() -> bool {
 #[tokio::test]
 async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
     let (results, mut answers) = unbounded_channel();
-    let executor = Executor::<TestRoute>::start_with(names, (), results);
+    let services = Services::default();
+    let taken = Arc::clone(&services.taken);
+    let executor = Executor::<TestRoute>::start_serving(names, (), results, services);
     let mut terminal: Vec<u8> = Vec::new();
     let commands = vec![
         Cmd::Bytes("\x1b[1m".into()),
@@ -43,7 +46,7 @@ async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
         "\x1b[1mcopy:hello\x07",
         "written before `run_to` returns"
     );
-    let taken = executor.services_mut().taken.lock().unwrap().clone();
+    let taken = taken.lock().unwrap().clone();
     assert_eq!(taken, ["hello"], "a service takes the copy");
     drop(executor);
     assert!(

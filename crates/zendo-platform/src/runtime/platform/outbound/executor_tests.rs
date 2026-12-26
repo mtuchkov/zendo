@@ -393,8 +393,8 @@ fn a_command_of_a_backup_waits_only_for_the_writes_of_its_file() {
 /// The records of the kind `kind` that the services of the test program took.
 fn records(executor: &Executor, kind: &str) -> Vec<serde_json::Value> {
     let services = executor.services.borrow();
-    services
-        .records
+    let records = services.records.lock().unwrap();
+    records
         .iter()
         .filter(|record| record["kind"] == kind)
         .cloned()

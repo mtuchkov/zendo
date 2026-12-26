@@ -19,7 +19,7 @@ use crate::core::shared::telemetry as shared_telemetry;
 use crate::core::{agent as core_agent, app, docs};
 use crate::keys;
 use crate::runtime::Executor;
-use crate::runtime::executor_hooks::Hooks;
+use crate::runtime::executor_hooks;
 use crate::runtime::perform::Context;
 use crate::runtime::sink::Sink;
 use crate::telemetry;
@@ -502,9 +502,8 @@ fn with_agent() -> (
     UnboundedReceiver<Msg>,
 ) {
     let (results, answers) = unbounded_channel();
-    let executor = Executor::start_with(held_notes, Context::default(), results);
     let (agent, asked) = AgentHandle::fake();
-    executor.adopt_agent(agent);
+    let executor = executor_hooks::start_with_agent(held_notes, results, agent);
     (executor, asked, answers)
 }
 
@@ -965,7 +964,7 @@ async fn a_cancelled_read_of_the_file_of_a_step_gives_no_answer() {
 
 // COMMAND-9: a command that only changes the memory of the runtime, or hands its work over to a
 // worker, gets no answer: the cancel of a ticket (whose abort the test of the platform checks),
-// the core follows the file of a new note, and the writer of the telemetry holds the event.
+// the core follows the file of a new note, and the writer of the telemetry takes the event.
 #[tokio::test]
 async fn a_safe_command_gets_no_answer() {
     use crate::core::app::SafeCmd;
@@ -999,15 +998,19 @@ async fn a_safe_command_gets_no_answer() {
         asked: asked.clone(),
     }));
     executor.run(Cmd::Safe(SafeCmd::Record(event.clone())));
-    let held = executor.services_mut().telemetry.waiting().to_vec();
     executor.finish(LIMIT);
+    let quit = |events: &[serde_json::Value]| events.iter().any(|e| e["action"] == event.action);
+    let logged = telemetry::read_when(&data, WITHIN, quit);
     let _ = fs::remove_dir_all(&data);
     assert_eq!(
         executor.context().real(asked.clone()),
         asked,
         "the placed name is gone"
     );
-    assert_eq!(held, [event], "the writer of the telemetry holds the event");
+    assert!(
+        quit(&logged),
+        "the writer of the telemetry took the event: {logged:?}"
+    );
     assert!(answers.try_recv().is_err(), "no message comes");
 }
 

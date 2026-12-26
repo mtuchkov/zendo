@@ -37,4 +37,17 @@ impl<R: Route> Executor<R> {
     ) -> Self {
         Self::start_stopping((perform, stopped), context, results)
     }
+
+    /// As `start_with`, with the services `services` in place of the ones of the router: a test
+    /// gives its own at the start, with a fake agent or a slow walk, and keeps what it reads of
+    /// them (ADR 0049).
+    #[doc(hidden)]
+    pub fn start_serving(
+        perform: Perform<R>,
+        context: R::Context,
+        results: UnboundedSender<R::Msg>,
+        services: R::Services,
+    ) -> Self {
+        Self::start_served((perform, stopped), context, results, services)
+    }
 }

@@ -249,12 +249,15 @@ impl Start<()> for NoSources {
     fn sync(&mut self, _: &[()]) {}
 }
 
+/// The records of the measurements that the services of the test program took.
+pub(crate) type Records = Arc<Mutex<Vec<serde_json::Value>>>;
+
 /// The services of the test program: they take each `Cmd::Serve` and keep it, with each record
-/// of a measurement.
+/// of a measurement; a test that gives them at the start keeps a clone of each.
 #[derive(Default)]
 pub(crate) struct Services {
     pub(crate) taken: Arc<Mutex<Vec<String>>>,
-    pub(crate) records: Vec<serde_json::Value>,
+    pub(crate) records: Records,
     wake: Arc<Notify>,
 }
 
@@ -294,7 +297,7 @@ impl Serve<TestRoute> for Services {
     }
 
     fn measure(&mut self, record: serde_json::Value) {
-        self.records.push(record);
+        self.records.lock().unwrap().push(record);
     }
 
     fn set_telemetry(&mut self, _: ()) {}
