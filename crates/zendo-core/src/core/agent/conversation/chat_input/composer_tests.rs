@@ -6,6 +6,7 @@ use crate::core::shared::history::{SavedChip, Sent};
 use crate::keys;
 use crate::keys::{ChatAct, GlobalAct};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
+use std::collections::BTreeSet;
 use zendo_test_support::testing;
 
 fn key(code: KeyCode) -> KeyEvent {
@@ -398,4 +399,17 @@ fn slash_key(c: &mut Composer, code: KeyCode) -> bool {
 fn at_key(c: &mut Composer, code: KeyCode) -> AtKey {
     let (keys, k) = (keys::Keymap::defaults(), key(code));
     c.key_at(&k, keys.get(&k), keys.get(&k) == Some(GlobalAct::NextPane))
+}
+
+// VIEW-1, TEXT-1, CLAUDE-57: the view of the composer gives the box of its input: the rows around
+// the cursor in a width and a height, their whole lines, and the place of the cursor in the box.
+#[test]
+fn the_view_gives_the_box_of_the_input() {
+    let mut c = Composer::default();
+    c.input_mut().type_str("one\ntwo three four");
+    let v = c.view(6, 2, &BTreeSet::new());
+    assert_eq!(v.rows.len(), 2, "two rows of the box");
+    assert_eq!(v.lines[&1], "two three four", "the whole line");
+    assert_eq!(v.cursor.0, 1, "the cursor on the last row of the box");
+    assert!(v.gone.is_empty() && v.hot.is_none());
 }

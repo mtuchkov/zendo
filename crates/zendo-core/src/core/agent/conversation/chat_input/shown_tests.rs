@@ -22,7 +22,7 @@ fn the_view_of_the_input_gives_the_rows_that_show() {
         0,
         ComposerMsg::TypeStr("one\ntwo three four".into()),
     );
-    let v = p.input_view(0, 6, 2, &BTreeSet::new());
+    let v = p.view(0, 6, 2, &BTreeSet::new());
     assert_eq!(v.rows.len(), 2, "two rows of the box");
     let last = *v.rows.last().expect("a row");
     assert_eq!(last.0, 1, "the box follows the cursor on the last line");
@@ -41,7 +41,7 @@ fn the_view_of_the_input_gives_the_rows_that_show() {
             at_end: true,
         },
     );
-    let v = p.input_view(1, 40, 3, &BTreeSet::from([file]));
+    let v = p.view(1, 40, 3, &BTreeSet::from([file]));
     assert_eq!(v.gone, ["⟦gone.md⟧"]);
     assert_eq!(v.rows, [(0, 0, "⟦gone.md⟧ ".chars().count())]);
 }
@@ -137,4 +137,19 @@ fn the_view_of_the_chip_window_gives_its_rows() {
         .map(|(l, _)| l)
         .collect();
     assert_eq!(shown, ["01234", "56789"]);
+}
+
+// VIEW-1, COMP-1: the view of the chat pane for a slot is the view of the composer of that slot,
+// which the pane composes.
+#[test]
+fn the_view_of_a_slot_is_the_view_of_its_composer() {
+    let mut p = ChatPane::default();
+    input(&mut p, 1, ComposerMsg::TypeStr("a b c d e f".into()));
+    let absent = BTreeSet::new();
+    assert_eq!(p.view(1, 4, 2, &absent), p.composer(1).view(4, 2, &absent));
+    assert_ne!(
+        p.view(1, 4, 2, &absent),
+        p.view(0, 4, 2, &absent),
+        "another slot"
+    );
 }

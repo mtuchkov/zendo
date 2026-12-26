@@ -200,10 +200,13 @@ fn the_answers_of_the_runtime_go_to_the_input_or_up() {
         opened: Opened::Failed("gone".into()),
     }));
     assert!(failed.is_empty(), "{failed:?}");
-    let view = p.composer(1).view().expect("the window shows the error");
+    let view = p
+        .composer(1)
+        .chip_view()
+        .expect("the window shows the error");
     assert_eq!(view.lines, [("gone".to_string(), false)]);
     assert!(
-        p.composer(0).view().is_none(),
+        p.composer(0).chip_view().is_none(),
         "only the window of its slot"
     );
     p.up(Msg::Window {
