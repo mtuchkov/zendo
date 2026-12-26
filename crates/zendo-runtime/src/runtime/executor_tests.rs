@@ -125,11 +125,10 @@ async fn a_blocking_call_does_not_hold_the_executor() {
         "the answer of the agent comes first: {first:?}"
     );
     READ_GATE.set();
-    assert_eq!(
-        text(answers.recv().await),
-        "read",
-        "the read ends after the gate opens"
-    );
+    let read = time::timeout(WITHIN, answers.recv())
+        .await
+        .unwrap_or_else(|_| panic!("not within {WITHIN:?}: the read ends after the gate opens"));
+    assert_eq!(text(read), "read", "the read ends after the gate opens");
     executor.finish(LIMIT);
 }
 
@@ -267,9 +266,10 @@ async fn the_highlight_of_a_window_starts_a_parse_only_when_the_cache_needs_one(
     kept.update(&markdown::plain(&lines), 80, None);
     let ask = || Cmd::Highlight(Box::new(Highlight::Frame(asks(&kept, 1_950..2_000))));
     executor.run(ask());
+    let colored = time::timeout(WITHIN, answers.recv()).await;
     assert!(
-        matches!(answers.recv().await, Some(Msg::Highlighted)),
-        "the window has its colors"
+        matches!(colored, Ok(Some(Msg::Highlighted))),
+        "not within {WITHIN:?}: the window has its colors: {colored:?}"
     );
     executor.run(ask());
     // Each command that the ask started ended, and none answered.
