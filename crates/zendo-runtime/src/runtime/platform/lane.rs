@@ -146,7 +146,7 @@ impl<C: Send + 'static> Lane<C> {
     }
 
     /// No command waits in the lane, and none runs.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     pub(in crate::runtime) fn idle(&self) -> bool {
         let state = self.shared.lock();
         state.queue.is_empty() && state.running.is_none()

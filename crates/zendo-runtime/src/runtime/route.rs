@@ -183,3 +183,7 @@ impl writer::Told<Msg> for Sink<writes_io::News> {
         Sink::queue(self)
     }
 }
+
+#[cfg(test)]
+#[path = "executor_tests.rs"]
+mod executor_tests;

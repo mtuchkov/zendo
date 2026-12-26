@@ -223,7 +223,7 @@ impl<H> Writes<H> {
 
     /// A frame that the loop built waits for the report of its write: its report still wakes the
     /// loop. A test waits for a loop that has nothing on its way (ASYNC-1).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     pub(super) fn on_way(&self) -> bool {
         !self.on_way.is_empty()
     }

@@ -19,7 +19,7 @@ use crate::runtime::Executor;
 use crate::runtime::perform;
 use crate::runtime::platform::abort;
 use crate::runtime::platform::clock;
-use crate::runtime::platform::test_app;
+use crate::runtime::test_app;
 use crate::text::decor::Decor;
 use crate::text::windows;
 use crate::text::windows::{Kind, Read};

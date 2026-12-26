@@ -102,12 +102,14 @@ pub async fn run_on<B: Backend<Error: 'static> + Send + 'static, P: Program>(
         let due = executor
             .due()
             .map(|at| time::Instant::from_std(at).max(kept + TIMER_GAP));
-        #[cfg(test)]
-        loop_tests::waits(
-            [wake, due, frame_at, screens_at],
-            kept,
-            screen.writes.on_way(),
-        );
+        #[cfg(any(test, feature = "testing"))]
+        if let Some(watch) = testing::watcher() {
+            watch.waits(
+                [wake, due, frame_at, screens_at],
+                kept,
+                screen.writes.on_way(),
+            );
+        }
         tokio::select! {
             Some(msg) = results.recv() => dirty = on_results(app, &executor, msg, &mut results),
             report = screen.reports.recv() => dirty = reported(app, &executor, &mut screen.writes, report),
@@ -143,8 +145,10 @@ pub async fn run_on<B: Backend<Error: 'static> + Send + 'static, P: Program>(
 /// The sources follow the subscriptions of the model as it is now (SUB-2).
 fn subscribe<P: Program>(app: &P, executor: &Executor<P::Route>) {
     let subs = app.subscriptions();
-    #[cfg(test)]
-    scenario::record(|| scenario::Did::Subs(subs.iter().map(|sub| format!("{sub:?}")).collect()));
+    #[cfg(any(test, feature = "testing"))]
+    if let Some(watch) = testing::recorder() {
+        watch.subs(subs.iter().map(|sub| format!("{sub:?}")).collect());
+    }
     executor.subscribe(&subs);
 }
 
@@ -239,12 +243,14 @@ fn send<P: Program>(app: &mut P, executor: &Executor<P::Route>, msg: MsgOf<P>) {
 /// A message with its time: each `update` of the loop goes through here, the one place that
 /// measures it (BUDGET-2).
 fn send_at<P: Program>(app: &mut P, executor: &Executor<P::Route>, msg: MsgOf<P>, at: At) {
-    #[cfg(test)]
-    let seen = scenario::recording().then(|| (format!("{msg:?}"), scenario::state_of(app)));
+    #[cfg(any(test, feature = "testing"))]
+    let seen = testing::recorder().map(|watch| (format!("{msg:?}"), watch.state_of(app)));
     let (kind, started) = (<P::Route as Route>::kind(&msg), budget::start());
     let commands = of_core(app.update(msg, at));
-    #[cfg(test)]
-    scenario::updated(app, seen, kind);
+    #[cfg(any(test, feature = "testing"))]
+    if let Some(watch) = testing::watcher() {
+        watch.updated(app, seen, kind);
+    }
     executor.updated(kind, (started, budget::end()));
     executor_run(app, executor, commands, P::ring);
 }
@@ -252,8 +258,10 @@ fn send_at<P: Program>(app: &mut P, executor: &Executor<P::Route>, msg: MsgOf<P>
 /// The commands that a step of the core returned, as they leave the core: a test records them
 /// there, so that a command that the runtime adds after it is not one of the core (CORE-3).
 fn of_core<C: Debug>(commands: Vec<C>) -> Vec<C> {
-    #[cfg(test)]
-    scenario::asked(&commands);
+    #[cfg(any(test, feature = "testing"))]
+    if let Some(watch) = testing::recorder() {
+        watch.asked(commands.iter().map(|cmd| format!("{cmd:?}")).collect());
+    }
     commands
 }
 
@@ -327,7 +335,6 @@ fn told_the_terminal<P: Program>(app: &mut P, executor: &Executor<P::Route>, siz
     send(app, executor, keyboard);
 }
 
-/// The recorder of the scenario tests of the loop with the app, which the loop tells what it did,
-/// and the waits of the loop, which the tests of the loop with the app read.
-#[cfg(test)]
-use crate::runtime::terminal::{scenario, tests as loop_tests};
+/// What watches the loop in a test of the program: the recorder of the scenarios and the waits.
+#[cfg(any(test, feature = "testing"))]
+use super::testing;

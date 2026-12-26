@@ -9,7 +9,7 @@ use crate::core::screen::{copies, look, pointer};
 use crate::runtime::Engine;
 use crate::runtime::Executor;
 use crate::runtime::perform::Context;
-use crate::runtime::platform::test_app;
+use crate::runtime::test_app;
 use crate::text::select::{Region, Selection};
 use ratatui::layout::Rect;
 use std::fs;

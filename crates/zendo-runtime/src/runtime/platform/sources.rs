@@ -18,8 +18,6 @@ use crate::core::shared::{library_io, watches::WatchFailed};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::thread;
-#[cfg(test)]
-use zendo_test_support::testing::waits::{self, Signal};
 
 /// What a source watches now; none: the subscription is gone, and the thread of the source ends.
 pub(in crate::runtime) type Watched<T> = Arc<Mutex<Option<T>>>;
@@ -130,8 +128,8 @@ pub struct Sources<S> {
     /// The source of the disk looks this often, and at each change of a watched folder.
     disk_every: Duration,
     /// The hold of a test on the looks of the core: the source of the disk can look first.
-    #[cfg(test)]
-    held: Option<Arc<HeldLooks>>,
+    #[cfg(any(test, feature = "testing"))]
+    held: Option<Around>,
 }
 
 impl<S> Sources<S> {
@@ -157,21 +155,22 @@ impl<S> Sources<S> {
             tree_every: TREE_EVERY,
             tree_backend: super::tree_watcher::Backend::system(),
             disk_every: EVERY,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "testing"))]
             held: None,
         }
     }
 
-    /// The look at the disk is `look`: a slow one of a test.
-    #[cfg(test)]
-    pub(crate) fn set_look(&mut self, look: fn(&Look) -> Seen) {
+    /// The look at the disk is `look`: a slow one of a test of the program (ADR 0049).
+    #[cfg(any(test, feature = "testing"))]
+    pub fn set_look(&mut self, look: fn(&Look) -> Seen) {
         self.knows.look = look;
     }
 
-    /// Each look of the core waits until the hold that comes back opens (`HeldLooks`).
-    #[cfg(test)]
-    pub(crate) fn hold_looks(&mut self) -> Arc<HeldLooks> {
-        Arc::clone(self.held.insert(Arc::default()))
+    /// Each look of the core runs inside `around`, a hook of a test of the program (ADR 0049):
+    /// the test holds the look at a point that it knows, and keeps whether it sent its fact.
+    #[cfg(any(test, feature = "testing"))]
+    pub fn hold_looks(&mut self, around: Around) {
+        self.held = Some(around);
     }
 
     /// What the core asked of a source, which the router gives: a look or a scan.
@@ -190,12 +189,15 @@ impl<S> Sources<S> {
             Arc::clone(&self.sinks.seen),
             self.knows.look,
         );
-        #[cfg(test)]
+        #[cfg(any(test, feature = "testing"))]
         let held = self.held.clone();
         thread::spawn(move || {
             let tell = || tell_disk(&told, &*sink, (&look, does));
-            #[cfg(test)]
-            let tell = || held.as_deref().map_or_else(tell, |held| held.around(tell));
+            #[cfg(any(test, feature = "testing"))]
+            let tell = || match held.as_deref() {
+                Some(around) => around(&tell),
+                None => tell(),
+            };
             tell();
         });
     }
@@ -350,38 +352,10 @@ fn tell_disk(
     tells
 }
 
-/// The hold of a test on the looks of the core of one `Sources`: each waits until the hold opens,
-/// at most twice `WITHIN`, so that a test that never opens it ends, and fails; then the hold
-/// keeps whether the look sent its fact to the core.
-#[cfg(test)]
-#[derive(Default)]
-pub(crate) struct HeldLooks {
-    gate: Signal,
-    sent: Mutex<Vec<bool>>,
-}
-
-#[cfg(test)]
-impl HeldLooks {
-    /// The looks of the core go on.
-    pub(crate) fn open(&self) {
-        self.gate.set();
-    }
-
-    /// Whether each of the first `n` looks of the core that ended sent its fact, once they ended.
-    pub(crate) fn sent(&self, n: usize) -> Vec<bool> {
-        let sent = || self.sent.lock().unwrap().clone();
-        waits::wait_until("the looks of the core end", || sent().len() >= n);
-        sent()
-    }
-
-    /// The look `tell` after the hold opens; the hold keeps whether it sent its fact.
-    fn around(&self, tell: impl FnOnce() -> bool) -> bool {
-        let _ = self.gate.set_within(waits::WITHIN * 2);
-        let sent = tell();
-        self.sent.lock().unwrap().push(sent);
-        sent
-    }
-}
+/// The hook of a test around each look of the core (`Sources::hold_looks`): it runs the look that
+/// it gets and gives back whether the look sent its fact.
+#[cfg(any(test, feature = "testing"))]
+pub type Around = Arc<dyn Fn(&dyn Fn() -> bool) -> bool + Send + Sync>;
 
 /// Without a watch, the source of the tree walks this often (FILES-104).
 pub const TREE_EVERY: Duration = Duration::from_secs(5);

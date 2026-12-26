@@ -5,16 +5,14 @@ use super::super::route::Route;
 use super::{Executor, send, unless_stopped};
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 use std::time::Duration;
 use std::time::Instant;
 use std::{iter, thread};
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 use tokio::sync::mpsc::UnboundedReceiver;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 use tokio::time;
-#[cfg(test)]
-use zendo_test_support::testing::waits;
 
 impl<R: Route> Executor<R> {
     /// The documents of the writes that the lane held to the end of the exit, behind a command
@@ -71,7 +69,12 @@ impl<R: Route> Executor<R> {
     }
 }
 
-#[cfg(test)]
+/// The longest wait of a hook of a test for the commands to end (`WITHIN` of the tests).
+#[cfg(any(test, feature = "testing"))]
+const WITHIN: Duration = Duration::from_secs(30);
+
+/// The hooks of a test of a program over the executor (ADR 0049).
+#[cfg(any(test, feature = "testing"))]
 impl<R: Route> Executor<R> {
     /// No command runs or waits: no command in the lane, no write of a document, and no thread of
     /// a command or of a look of the core that holds a sender of the results. Each answer that
@@ -82,19 +85,19 @@ impl<R: Route> Executor<R> {
     /// stays false, and `drain` fails at its deadline. A test that drains has no subscription.
     /// So does the journal worker of the board once its first ask started it: `idle` then stays
     /// false for as long as the worker lives.
-    pub(crate) fn idle(&self) -> bool {
+    pub fn idle(&self) -> bool {
         self.lane.idle() && self.writer.idle() && self.results.strong_count() == self.senders
     }
 
     /// Gives each answer in `results` to `take`, which can run more commands, until the executor
     /// is idle and no answer waits: the test then has each answer of its commands (in place of a
     /// time with no answer). At most `WITHIN`.
-    pub(crate) async fn drain(
+    pub async fn drain(
         &self,
         results: &mut UnboundedReceiver<R::Msg>,
         mut take: impl FnMut(R::Msg),
     ) {
-        let end = Instant::now() + waits::WITHIN;
+        let end = Instant::now() + WITHIN;
         loop {
             while let Ok(msg) = results.try_recv() {
                 take(msg);
@@ -104,8 +107,7 @@ impl<R: Route> Executor<R> {
             }
             assert!(
                 Instant::now() < end,
-                "not within {:?}: the commands end",
-                waits::WITHIN
+                "not within {WITHIN:?}: the commands end"
             );
             if let Ok(Some(msg)) = time::timeout(Duration::from_millis(10), results.recv()).await {
                 take(msg);

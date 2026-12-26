@@ -198,3 +198,7 @@ impl Program for Engine {
 #[cfg(test)]
 #[path = "engine_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "exit_tests.rs"]
+mod exit_tests;

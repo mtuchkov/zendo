@@ -78,7 +78,7 @@ the result comes, the view shows the old result from the cache or a placeholder
 - When the agent sends 50 parts of text before the loop takes the next message.
 - Then `update` gets 50 messages, and the loop draws one frame with all the text.
 
-**`a_blocking_call_does_not_hold_the_executor`** (scenario test with fake services, `crates/zendo-runtime/src/runtime/platform/executor_tests.rs`; verifies ASYNC-3)
+**`a_blocking_call_does_not_hold_the_executor`** (scenario test with fake services, `crates/zendo-runtime/src/runtime/executor_tests.rs`; verifies ASYNC-3)
 
 - Given the executor with one thread of the asynchronous runtime, and a fake disk whose read blocks
   its thread until the test lets it go.

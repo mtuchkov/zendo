@@ -7,6 +7,7 @@ use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
 use crate::core::shared::watches::WatchFailed;
 use crate::runtime::docs::disk_look;
+use crate::runtime::executor_hooks::HeldLooks;
 use crate::runtime::platform::outlet::Outlet;
 use crate::runtime::platform::tree_watch;
 use crate::runtime::platform::tree_watcher::Backend;
@@ -331,7 +332,7 @@ fn a_fact_of_the_disk_goes_to_the_core_once() {
     let (sink, mut inbox) = mpsc::unbounded_channel();
     let mut sources = starter::sources(sink);
     (sources.knows.look, sources.disk_every) = (numbered, WITHIN * 4);
-    let held = sources.hold_looks();
+    let held = HeldLooks::hold(&mut sources);
     let first = Look {
         number: 1,
         ..Look::default()
@@ -367,7 +368,7 @@ fn an_older_look_of_the_core_tells_nothing_after_a_newer_fact() {
     let (sink, mut inbox) = mpsc::unbounded_channel();
     let mut sources = starter::sources(sink);
     (sources.knows.look, sources.disk_every) = (numbered, WITHIN * 4);
-    let held = sources.hold_looks();
+    let held = HeldLooks::hold(&mut sources);
     let newer = Look {
         number: 2,
         ..Look::default()

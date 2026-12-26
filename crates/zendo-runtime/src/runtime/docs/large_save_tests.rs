@@ -23,7 +23,7 @@ use crate::keys::KeyEvent;
 use crate::runtime::docs::range_scan::scan;
 use crate::runtime::perform::{Context, perform};
 use crate::runtime::platform::clock;
-use crate::runtime::platform::test_app;
+use crate::runtime::test_app;
 use std::collections::VecDeque;
 use zendo_test_support::test_folder;
 

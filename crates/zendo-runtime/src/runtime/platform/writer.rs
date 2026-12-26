@@ -202,7 +202,7 @@ impl<R: Route> Writer<R> {
     }
 
     /// No write runs or waits.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     pub(in crate::runtime) fn idle(&self) -> bool {
         !self.shared.lock().values().any(|q| q.busy)
     }

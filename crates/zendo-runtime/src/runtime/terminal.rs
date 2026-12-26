@@ -16,6 +16,8 @@ use crate::core::app::Msg;
 use crate::runtime::Engine;
 use crate::runtime::Executor;
 use crate::runtime::platform::event_loop;
+#[cfg(test)]
+use crate::runtime::platform::testing;
 use crate::runtime::platform::{frames, tty};
 use crate::runtime::sink::Sink;
 use anyhow::Result;
@@ -67,6 +69,8 @@ pub(in crate::runtime) async fn run_on<B: Backend<Error: 'static> + Send + 'stat
         tell_the_sync(start, Sink::new(&results));
         (begin(app, start, results), started(music))
     };
+    #[cfg(test)]
+    testing::watch(&scenario::Watcher);
     let ran = event_loop::run_on(terminal, app, keys, begun, &mut given_up).await;
     start.given_up = given_up;
     ran

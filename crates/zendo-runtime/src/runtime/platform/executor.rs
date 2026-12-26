@@ -49,7 +49,7 @@ pub struct Executor<R: Route> {
     /// The abort handles of the tasks of requests with a ticket (TICKET-8).
     aborts: super::abort::Aborts<R::Key>,
     /// The senders of the results at the start: each thread of a command holds one more.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     senders: usize,
 }
 
@@ -93,7 +93,7 @@ impl<R: Route> Executor<R> {
         let services = RefCell::new(R::services(results.clone(), &context));
         let gate = RefCell::new(R::gate(writer.clone(), services.borrow().wake()));
         let sources = RefCell::new(R::sources(results.clone()));
-        #[cfg(test)]
+        #[cfg(any(test, feature = "testing"))]
         let senders = results.strong_count();
         Self {
             perform,
@@ -110,7 +110,7 @@ impl<R: Route> Executor<R> {
             finished: false,
             given_up: false,
             aborts,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "testing"))]
             senders,
         }
     }
@@ -333,7 +333,7 @@ pub(crate) use stop::{Stopped, unless_stopped};
 mod late;
 #[path = "executor_news.rs"]
 mod news;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 #[path = "executor_hooks.rs"]
 mod test_hooks;
 

@@ -12,6 +12,8 @@ mod driver;
 mod driver_msgs;
 mod driver_screen;
 pub mod engine;
+#[cfg(test)]
+mod executor_hooks;
 mod exit_words;
 mod machine;
 pub mod media;
@@ -23,6 +25,8 @@ mod services;
 pub mod sink;
 pub mod starter;
 pub mod terminal;
+#[cfg(test)]
+pub(crate) mod test_app;
 
 pub use driver::Driver;
 pub use engine::Engine;

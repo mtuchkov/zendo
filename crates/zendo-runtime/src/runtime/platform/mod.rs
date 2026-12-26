@@ -20,7 +20,11 @@ pub mod route;
 pub mod sources;
 pub mod syntax_load;
 #[cfg(test)]
-pub(crate) mod test_app;
+mod test_program;
+#[cfg(test)]
+mod test_route;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 pub(crate) mod tree_walk;
 pub(crate) mod tree_watch;
 #[cfg(test)]

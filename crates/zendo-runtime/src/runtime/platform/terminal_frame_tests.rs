@@ -14,7 +14,7 @@ use crate::runtime::terminal::tests::{Flushes, Odd, WITHIN, held};
 
 /// The elements of a frame that the engine names.
 type Hits = <Engine as Program>::Hits;
-use crate::runtime::platform::test_app;
+use crate::runtime::test_app;
 use crate::telemetry;
 use ratatui::buffer::Buffer;
 use ratatui::{backend, buffer};

@@ -17,11 +17,12 @@ use crate::core::shared::library_io;
 use crate::core::shared::state::State;
 use crate::core::{agent as core_agent, docs};
 use crate::runtime::Engine;
+use crate::runtime::executor_hooks::{HeldLooks, Hooks};
 use crate::runtime::perform::Context;
 use crate::runtime::platform::frames::Hold;
-use crate::runtime::platform::sources::HeldLooks;
-use crate::runtime::platform::test_app;
+use crate::runtime::platform::testing::Watch;
 use crate::runtime::platform::tree_watch;
+use crate::runtime::test_app;
 use crate::text::decor::Decor;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
@@ -116,11 +117,6 @@ pub(in crate::runtime) fn updated(
     }
 }
 
-/// A step of the core outside `update` returned `commands`.
-pub(in crate::runtime) fn asked<C: Debug>(commands: &[C]) {
-    record(|| Did::Asked(texts(commands)));
-}
-
 /// What the check "only `update` changes the model" compares: the screen of the model at its
 /// size and its time, with no cache, and the parts of the model that a screen may not show: the
 /// focus, the overlays, the saved state, the size and the quit.
@@ -149,6 +145,36 @@ pub(in crate::runtime) fn state_of(app: &dyn Any) -> Vec<String> {
         format!("{:?} quit {}", query::screen(app), query::quit(app)),
     ]);
     state
+}
+
+/// What watches the loops of the tests of the app: the recorder of the scenarios, and the waits
+/// that the tests of the loop read.
+pub(in crate::runtime) struct Watcher;
+
+impl Watch for Watcher {
+    fn waits(&self, timers: [Option<time::Instant>; 4], kept: time::Instant, on_way: bool) {
+        super::tests::waits(timers, kept, on_way);
+    }
+
+    fn recording(&self) -> bool {
+        recording()
+    }
+
+    fn subs(&self, subs: Vec<String>) {
+        record(|| Did::Subs(subs));
+    }
+
+    fn state_of(&self, app: &dyn Any) -> Vec<String> {
+        state_of(app)
+    }
+
+    fn updated(&self, app: &dyn Any, seen: Option<(String, Vec<String>)>, kind: &'static str) {
+        updated(app, seen, kind);
+    }
+
+    fn asked(&self, commands: Vec<String>) {
+        record(|| Did::Asked(commands));
+    }
 }
 
 /// The commands that the core returned.

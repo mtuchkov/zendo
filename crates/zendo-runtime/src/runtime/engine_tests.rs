@@ -3,7 +3,7 @@ use super::Engine;
 use crate::core::app::{Msg, leaving_group};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::runtime::platform::program::{Program, Told};
-use crate::runtime::platform::test_app;
+use crate::runtime::test_app;
 use ratatui::crossterm::event::{self as term, Event};
 
 // MSG-1, VIEW-11, MSG-8, FRAME-7, WRITE-7, FAIL-6: each thing that the loop tells the program is
