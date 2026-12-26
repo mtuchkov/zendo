@@ -106,7 +106,7 @@ async fn the_float_hides_the_panes_and_the_hints() {
     a.open_file(root.join(NOTE));
     key(&mut a, KeyCode::Char('c'));
     let before = draw(&mut a, 120, 40);
-    let hint = a.keys.first(Pane::Chat, "send");
+    let hint = query::key_text(&a, Pane::Chat, "send");
     assert!(
         before[38].contains(&hint) || before[39].contains(&hint),
         "the chat shows its hints first:\n{}",

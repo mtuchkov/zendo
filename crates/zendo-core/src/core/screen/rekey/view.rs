@@ -4,7 +4,7 @@
 use super::{Choice, FloatButton, KeyFloat, KeyTarget, Rekey, hints};
 use crate::core::shared::profile::Names;
 use crate::keys;
-use crate::keys::{KEYS_APART, Keymap};
+use crate::keys::KEYS_APART;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
@@ -30,12 +30,13 @@ pub struct Look {
 }
 
 /// What the screen shows of the change of a key: the key that a click made a button, which the
-/// status bar and the help show as one (REKEY-1), and the rows of the open float, 0 while it is
-/// closed.
+/// status bar and the help show as one (REKEY-1), the rows of the open float, 0 while it is
+/// closed, and the key of the open float, whose keys the float draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shown {
     pub button: Option<KeyTarget>,
     pub rows: u16,
+    pub float: Option<KeyTarget>,
 }
 
 /// A row of the key float with buttons: its index, and the column, the width and the button of
@@ -62,18 +63,19 @@ impl<A> Rekey<A> {
         Shown {
             button: self.button.as_ref().map(|(t, _)| *t),
             rows: self.float.as_ref().map_or(0, rows),
+            float: self.float.as_ref().map(|f| f.target),
         }
     }
 
-    /// Draw the open float in the area `r` of its layer at `now`, over everything, with the keys
-    /// of `keys` and the names of the agent in the help of the action. It gives the places of its
-    /// buttons; only the rows inside the float take a click.
+    /// Draw the open float in the area `r` of its layer at `now`, over everything, with `keys`, the
+    /// keys of its action in the keymap, and the names of the agent in the help of the action. It
+    /// gives the places of its buttons; only the rows inside the float take a click.
     pub fn draw(
         &self,
         f: &mut Frame,
         r: Rect,
         look: &Look,
-        keys: &Keymap,
+        keys: &[keys::KeySeq],
         names: &Names,
         now: Instant,
     ) -> Vec<(Rect, FloatButton)> {
@@ -106,19 +108,20 @@ impl<A> Rekey<A> {
     }
 }
 
-/// The lines of the key float, and the buttons of each row that has some. The row of a message is
-/// there from the start, so that the float does not grow when the hint comes (`late`).
+/// The lines of the key float, with `of_action`, the keys of its action in the keymap, and the
+/// buttons of each row that has some. The row of a message is there from the start, so that the
+/// float does not grow when the hint comes (`late`).
 pub(super) fn lines(
     kf: &KeyFloat,
     t: &Look,
-    map: &Keymap,
+    of_action: &[keys::KeySeq],
     help: &str,
     late: bool,
 ) -> (Vec<Line<'static>>, Vec<ButtonRow>) {
     let tg = kf.target;
     let dim = Style::new().fg(t.dim);
     let mut keys = vec![Span::raw("  keys: ")];
-    for (i, k) in map.keys_of(tg.pane, tg.action).into_iter().enumerate() {
+    for (i, &k) in of_action.iter().enumerate() {
         let style = if k == tg.key {
             Style::new().fg(t.bg).bg(t.acc2)
         } else {

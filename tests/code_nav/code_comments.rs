@@ -73,7 +73,7 @@ fn cell(rows: &[String], text: &str) -> (u16, u16) {
 
 /// The action `name` of the pane `pane`, by its first key.
 fn act(a: &mut App, pane: Pane, name: &str) {
-    let k = a.keys.keys_of(pane, name).first().unwrap().first;
+    let k = query::key_seqs(a, pane, name).first().unwrap().first;
     a.on_key(KeyEvent::new(k.code, rekey::mods(k)));
     a.tick();
 }

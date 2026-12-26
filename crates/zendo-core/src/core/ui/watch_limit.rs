@@ -3,6 +3,7 @@
 use super::{
     App, Block, Clear, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown,
 };
+use crate::core::app::query;
 use crate::core::app::watch_limit;
 use crate::core::machine::watch_limit::Answer;
 use crate::keys::Pane;
@@ -19,8 +20,7 @@ const ANSWERS: [(Answer, &str, &str); 3] = [
 
 fn labels(app: &App) -> Vec<String> {
     let key = |act: &str| {
-        app.keys
-            .key(Pane::Question, act)
+        query::key(app, Pane::Question, act)
             .map(|key| format!(" · {key}"))
             .unwrap_or_default()
     };

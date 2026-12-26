@@ -50,16 +50,17 @@ model_changers = 0
 # The fields of the parents of the core (the root `App`, agent, docs, jobs, the chat pane) that are
 # not private, and their functions that are not private and give a `&mut` or take `&mut self`,
 # other than `update` (S13B-1): ways into a child past its messages (COMP-11). S13b counted `App`
-# too: 47 then. The view, the runtime and the tests read the other fields of `App` through the
-# queries of `core::app::query` (CORE-3, steps 9 to 12 of #188). Left: `keys`, whose type lives
-# outside the core (it names `KeyCode::`, KEYMAP-5) and whose query would add a pair to
-# `keys::Keymap`. Phase 3 ended at 3: `agent` and `Agent::board_mut` (the fuse test, #160), and
-# `keys`; S6 made `agent` private and deleted `Agent::board_mut`. From #363 the check
+# too: 47 then. The view, the runtime and the tests read the fields of `App` through the queries
+# of `core::app::query` (CORE-3, steps 9 to 12 of #188); R1 made `keys` private: the view and the
+# tests get the labels and the sequences of the keys of an action from the queries, and the test
+# writers give the keymap by the message of a write of the keys (KEYMAP-11, MODEL-3). Phase 3
+# ended at 3: `agent` and `Agent::board_mut` (the fuse test, #160), and `keys`; S6 made `agent`
+# private and deleted `Agent::board_mut`. From #363 the check
 # takes its parents from the graph of the app, each model that holds a model of another component,
 # in place of a list of five: the doors of the parents of the docs group count too. It reads the
 # files of the component of each parent alone, so a type of the same name in a sibling
 # (`find::list::Library`) counts no door.
-parent_doors = 24
+parent_doors = 23
 
 # Fields of a struct or of a variant of an enum, type aliases and statics (of a thread with any
 # `pub`, or of the process) of the core, outside the view (`src/core/ui`), that hold a `Cell`, a
@@ -85,5 +86,5 @@ model_cells = 2
 # crates/zendo-checks/tests/governance/exceptions.rs).
 [numbers]
 frame_reads = { reason = "the wrapper of the view, `fit::draw`, gives the places of the frame to the runtime", issue = 160 }
-parent_doors = { reason = "the field `keys` of `App`: `keys` is typed outside the core (KEYMAP-5), and its query would add a pair to `keys::Keymap`; by_design stands in for an issue, because the user forbade new issues", by_design = "2026-12-16" }
+parent_doors = { reason = "the `pub(super)` methods of `Library` in the four modules that `library.rs` declares `pub(in crate::core::docs)` (20), and three methods of `Document`, which counts as a parent because it holds `Kept` of base (R1 parts 3.1 and 3.2 remove both)", by_design = "2026-12-16" }
 model_cells = { reason = "the thread-local count `WALKED` of the budget tests (always on, ADR 0049), and `Wanted` of the find list", issue = 160 }

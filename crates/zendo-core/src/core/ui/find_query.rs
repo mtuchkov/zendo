@@ -22,7 +22,7 @@ pub(super) fn draw_query_line(f: &mut Frame, app: &App, fr: &mut Cache, t: &Them
         None => "recent files".to_string(),
         Some('?') if find.notes => format!(
             "{}asks {}",
-            app.keys.hint(Pane::List, "open", " "),
+            query::key_hint(app, Pane::List, "open", " "),
             info::names(app).agent
         ),
         Some('?') => format!("? asks {} in Notes", info::names(app).agent),

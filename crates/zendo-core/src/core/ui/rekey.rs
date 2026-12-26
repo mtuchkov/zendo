@@ -47,7 +47,7 @@ pub(super) fn hint_targets(
                 height: 1,
             };
             cx += part.width() as u16 + 1;
-            target(*p, a, app.keys.keys_of(*p, a).first().copied(), rect)
+            target(*p, a, query::key_seqs(app, *p, a).first().copied(), rect)
         })
         .collect()
 }
@@ -66,7 +66,7 @@ pub(super) fn help_keys(
 ) -> Vec<Span<'static>> {
     let mut cx = x;
     let mut spans = Vec::new();
-    for (i, k) in app.keys.keys_of(pane, action).into_iter().enumerate() {
+    for (i, k) in query::key_seqs(app, pane, action).into_iter().enumerate() {
         if i > 0 {
             spans.push(Span::styled(KEYS_APART, Style::new().fg(t.dim)));
             cx += KEYS_APART.width() as u16;
@@ -124,6 +124,9 @@ pub(in crate::core) fn draw_key_float(
         panel: t.panel,
     };
     let names = info::names(app);
-    let buttons = query::rekey(app).draw(f, r, &look, &app.keys, &names, fr.now().instant);
+    // The keys of the action of the open float, which it draws (REKEY-1).
+    let target = query::rekey(app).view().float;
+    let keys = target.map_or_else(Vec::new, |t| query::key_seqs(app, t.pane, t.action));
+    let buttons = query::rekey(app).draw(f, r, &look, &keys, &names, fr.now().instant);
     fr.float_buttons.extend(buttons);
 }

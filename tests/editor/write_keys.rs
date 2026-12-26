@@ -43,7 +43,8 @@ async fn writing_saves_after_a_pause() {
     draw(&mut a, 120, 30);
     typ(&mut a, "New ");
     assert_eq!(
-        a.keys.action(
+        query::key_action(
+            &a,
             Pane::Write,
             &KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL)
         ),

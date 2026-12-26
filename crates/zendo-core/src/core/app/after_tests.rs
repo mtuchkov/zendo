@@ -6,7 +6,7 @@ use crate::core::app::new::tests;
 use crate::core::app::{At, Msg, events, files_apply, step};
 use crate::core::{agent, docs};
 use crate::keys;
-use crate::keys::{KeyConfig, Pane};
+use crate::keys::Pane;
 use std::time::Duration;
 
 // SESSIONS-20, VIEW-8 (review W54X-3): the row of the Claude Code session of the chat names it as
@@ -54,9 +54,8 @@ fn the_facts_name_no_key_that_the_keymap_lacks() {
     let mut app = tests::app();
     let key = facts(&app, Pass::Front).handoff_key;
     assert!(key.is_some(), "the default keymap has a key");
-    assert_eq!(key, app.keys.key(Pane::Chat, "handoff"));
-    let cfg: KeyConfig = toml::from_str("[chat]\nhandoff = []\n").expect("toml");
-    app.keys = keys::Keymap::new(None, &cfg).0;
+    assert_eq!(key, keys::Keymap::defaults().key(Pane::Chat, "handoff"));
+    tests::rekeyed(&mut app, "[chat]\nhandoff = []\n");
     assert_eq!(
         facts(&app, Pass::Front).handoff_key,
         None,

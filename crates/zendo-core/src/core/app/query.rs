@@ -1,8 +1,7 @@
 //! The queries of the root (CORE-3): free functions that read the model and change nothing, which
 //! the runtime calls in place of a function of the core past `update`, and in place of a read of
-//! a field of `App`. A public field of `App` has the query of its name, but for two whose types
-//! live outside the core: the keymap and the timing of the actions. A query that
-//! names one would add a pair of the graph (`graph_cross_edges`).
+//! a field of `App`. The keymap has no query of its name: the view and the tests get the labels and
+//! the sequences of the keys of an action, facts, and no keymap leaves the root (COMP-2, KEYMAP-11).
 use super::{App, Config, Facts, Focus, KeyHelp, TabRun, Update};
 use super::{At, Pointer, cli, conflict, count, find, overlays, rekey, status, tips};
 use crate::core::agent::Agent;
@@ -12,6 +11,7 @@ use crate::core::media::Sound;
 use crate::core::screen::look::Look;
 use crate::core::screen::rekey::Rekey;
 use crate::core::shared::state::State;
+use crate::keys::{KeyEvent, KeySeq, Pane};
 use ratatui::layout::Size;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -198,6 +198,40 @@ pub fn texts_in_no_file(app: &App) -> Vec<PathBuf> {
     app.docs.texts_in_no_file()
 }
 
+/// The key of the action `action` of the pane `pane` as the screen shows it, as `^o`; none where
+/// the keymap has no key for it (KEYMAP-11).
+pub fn key(app: &App, pane: Pane, action: &str) -> Option<String> {
+    app.keys.key(pane, action)
+}
+
+/// The key of the action, or no text where the keymap has none.
+pub fn key_text(app: &App, pane: Pane, action: &str) -> String {
+    key(app, pane, action).unwrap_or_default()
+}
+
+/// The key of the action and `text` after it, as `^o open`, or no text where the keymap has no key
+/// for it.
+pub fn key_hint(app: &App, pane: Pane, action: &str, text: &str) -> String {
+    key(app, pane, action)
+        .map(|k| format!("{k}{text}"))
+        .unwrap_or_default()
+}
+
+/// The keys of the action, each a sequence, in the order of the keymap (NAV-19, REKEY-1).
+pub fn key_seqs(app: &App, pane: Pane, action: &str) -> Vec<KeySeq> {
+    app.keys.keys_of(pane, action)
+}
+
+/// The keymap gives the action its default key, as the screen names the key of a terminal.
+pub fn default_key(app: &App, pane: Pane, action: &str) -> bool {
+    app.keys.has_default_key(pane, action)
+}
+
+/// The action that the key `k` does in the pane `pane`, or in every pane; none for a key that the
+/// keymap does not name (KEYMAP-5).
+pub fn key_action(app: &App, pane: Pane, k: &KeyEvent) -> Option<&'static str> {
+    app.keys.action(pane, k)
+}
 #[cfg(test)]
 #[path = "query_tests.rs"]
 mod tests;

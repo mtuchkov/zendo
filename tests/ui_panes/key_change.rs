@@ -63,7 +63,7 @@ fn a_free_key_goes_to_the_keymap_file_and_the_hints() {
         "{text}"
     );
     assert!(text.starts_with("# my keys\n"), "{text}");
-    assert_eq!(a.keys.first(Pane::Global, "toggle_tree"), "alt-t");
+    assert_eq!(query::key_text(&a, Pane::Global, "toggle_tree"), "alt-t");
     let buf = frame(&mut a);
     assert!(
         find(&buf, "alt-t", Some(status_row(&buf))).is_some(),
@@ -112,7 +112,7 @@ fn a_suggested_key_is_taken() {
     let k = query::rekey(&a).float().unwrap().suggestions()[0];
     a.on_key(KeyEvent::new(k.first.code, mods(k.first)));
     assert!(query::rekey(&a).float().is_none());
-    assert_eq!(a.keys.keys_of(Pane::Global, "toggle_tree")[0], k);
+    assert_eq!(query::key_seqs(&a, Pane::Global, "toggle_tree")[0], k);
 }
 
 /// REKEY-14, REKEY-28: `esc` closes the float and changes nothing; `esc` is never a key to click.
@@ -148,7 +148,7 @@ fn add_puts_the_new_key_first() {
     click(&mut a, at);
     press(&mut a, KeyCode::Char('t'), KeyModifiers::ALT);
     assert_eq!(
-        a.keys.keys_of(Pane::Global, "toggle_tree"),
+        query::key_seqs(&a, Pane::Global, "toggle_tree"),
         vec![key("alt-t"), key("alt-b"), key("ctrl-shift-b")]
     );
 }
@@ -160,7 +160,7 @@ fn remove_takes_the_key_away_but_not_the_last_of_a_frequent_action() {
     let buf = open_float(&mut a);
     click(&mut a, find(&buf, "[remove]", None).expect("[remove]"));
     assert_eq!(
-        a.keys.keys_of(Pane::Global, "toggle_tree"),
+        query::key_seqs(&a, Pane::Global, "toggle_tree"),
         vec![key("ctrl-shift-b")]
     );
     // An hour passes: the message of the status bar is over.
@@ -178,7 +178,7 @@ fn remove_takes_the_key_away_but_not_the_last_of_a_frequent_action() {
     let buf = frame(&mut a);
     click(&mut a, find(&buf, "[remove]", None).expect("[remove]"));
     assert_eq!(
-        a.keys.keys_of(Pane::Global, "toggle_tree"),
+        query::key_seqs(&a, Pane::Global, "toggle_tree"),
         vec![key("ctrl-shift-b")],
         "the last key stays"
     );
@@ -240,7 +240,7 @@ fn the_float_takes_a_sequence_of_two_keys() {
     assert!(query::rekey(&a).float().is_none(), "the float closes");
     let text = fs::read_to_string(root.join("keymap.toml")).unwrap();
     assert!(text.contains("\"g t\""), "{text}");
-    assert_eq!(a.keys.first(Pane::Read, "top"), "g t");
+    assert_eq!(query::key_text(&a, Pane::Read, "top"), "g t");
 }
 
 /// NAV-38, REKEY-3: the float of a global key waits for no second key, though `g` starts sequences
