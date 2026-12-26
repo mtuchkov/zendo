@@ -47,13 +47,12 @@ impl Storage {
         self.load_before.before(path, text)
     }
 
-    /// Each document whose write waits for the choice of a version and whose text no file holds
-    /// (B4B-81).
+    /// Each document whose write waits for the choice of a version and whose text no file holds,
+    /// as the writes judge it with the text of zendo that its backup holds (B4B-81, S74-20).
     pub(in crate::core::docs) fn texts_in_no_file(&self) -> Vec<PathBuf> {
         let lost = |path: &&PathBuf| {
-            self.writes
-                .text_of(path)
-                .is_some_and(|(_, latest)| self.conflicts.text_of_zendo(path) != Some(latest))
+            let zendo = self.conflicts.text_of_zendo(path);
+            self.writes.in_no_file(path, zendo)
         };
         self.writes.held_paths().filter(lost).cloned().collect()
     }
