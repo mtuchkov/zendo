@@ -1,7 +1,6 @@
 //! The executor of the UI loop (chapter 11 of the zendo book): each command runs away from the
 //! loop, and its result comes back as a message (ASYNC-1, ASYNC-5).
-use crate::core::shared::library_io;
-use crate::core::shared::tree_io;
+use std::ops::ControlFlow;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -12,15 +11,16 @@ use super::lane::Lane;
 use super::writer::{Does, Writer};
 #[cfg(test)]
 use crate::agent::AgentHandle;
+use crate::core::app;
 use crate::core::app::{Cmd, Msg, SafeCmd};
 #[cfg(test)]
 use crate::core::shared::disk::{Look, Seen};
-use crate::core::{app, docs};
 #[cfg(test)]
 use crate::runtime::docs::find;
 use crate::runtime::perform::{Context, keys};
 use crate::runtime::services::Services;
 use crate::runtime::sink::{Owned, Sink};
+use crate::runtime::starter;
 use crate::telemetry;
 use crate::text::decor::{Decor, Highlight};
 use std::cell::RefCell;
@@ -102,7 +102,7 @@ impl Executor {
         let services = RefCell::new(Services::new(results.clone(), context.locks.clone()));
         services.borrow_mut().copying.tools = context.copy_tools;
         let gate = RefCell::new(keys::gate(writer.clone(), services.borrow().wake()));
-        let sources = RefCell::new(super::sources::Sources::new(results.clone()));
+        let sources = RefCell::new(starter::sources(results.clone()));
         #[cfg(test)]
         let senders = results.strong_count();
         Self {
@@ -144,14 +144,9 @@ impl Executor {
         };
         // A look of the core is in the sequence of the facts of the source of the disk (SUB-3).
         // So is a scan of the tree in the sequence of the source of the tree.
-        let command = match command {
-            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LookAtDisk(look))) => {
-                return self.sources.borrow().look_now(look);
-            }
-            Cmd::Docs(docs::Cmd::Tree(tree_io::Cmd::ScanTree(scan))) => {
-                return self.sources.borrow().scan_now(scan);
-            }
-            other => other,
+        let command = match keys::to_sources(command) {
+            ControlFlow::Break(asked) => return self.sources.borrow().now(asked),
+            ControlFlow::Continue(command) => command,
         };
         if command.in_order() {
             return self.lane.push(command);

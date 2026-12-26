@@ -19,7 +19,6 @@ pub mod line_scan;
 pub mod outlet;
 pub(super) mod placed;
 pub mod sources;
-pub(super) mod sources_polled;
 pub mod syntax_load;
 pub mod terminal;
 pub mod tree_git;

@@ -41,7 +41,7 @@ pub struct Driver {
     /// The time at which the input thread read the next input event, when a test gives it.
     read: Option<Instant>,
     /// The source of the board, which the driver steps at a tick.
-    board: super::platform::sources::BoardEye,
+    board: super::agent::sources_polled::BoardEye,
     /// The place in the journal of the board: the driver does each ask at once, as a batch.
     journal: perform_board::Cursor,
     /// The sources of the screens of the terminals that show.

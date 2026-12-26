@@ -1,8 +1,13 @@
 //! The keys of the router for the platform, alone.
-use super::{WRITES, change_of};
+use super::{WRITES, change_of, to_sources};
 use crate::core::app::{BaseHash, Cmd, Msg, Own, SafeCmd};
 use crate::core::docs;
+use crate::core::shared::disk::Look;
+use crate::core::shared::tree::{Scan, Want};
 use crate::core::shared::{backup_io, writes_io};
+use crate::core::shared::{library_io, tree_io};
+use crate::runtime::platform::sources::Asked;
+use std::ops::ControlFlow;
 use std::path::Path;
 
 // WRITE-7, FAIL-7 (S76-2): the router names what the user loses when a command of the lane is not
@@ -29,6 +34,31 @@ fn the_router_names_what_a_command_of_the_lane_changes() {
         Some("the write of the undo history")
     );
     assert_eq!(change_of(&followed), Some("the write of a document"));
+}
+
+// SUB-3, TICKET-1, PILLAR-18: the router gives a look at the disk and a scan of the tree that the
+// core asked for to the sources, which tell each in the sequence of their facts; each other
+// command goes on.
+#[test]
+fn the_router_gives_the_looks_and_the_scans_to_the_sources() {
+    let look = Look::default();
+    let scan = Scan {
+        root: "/keys".into(),
+        want: Want::Text { worktree: None },
+        notes: None,
+        named: Vec::new(),
+    };
+    let asked = to_sources(Cmd::docs(library_io::Cmd::LookAtDisk(look.clone())));
+    assert!(matches!(asked, ControlFlow::Break(Asked::Look(l)) if l == look));
+    let asked = to_sources(Cmd::docs(tree_io::Cmd::ScanTree(scan.clone())));
+    assert!(matches!(asked, ControlFlow::Break(Asked::Scan(s)) if s == scan));
+    let load = Cmd::LoadState {
+        root: "/keys".into(),
+    };
+    assert!(matches!(
+        to_sources(load),
+        ControlFlow::Continue(Cmd::LoadState { .. })
+    ));
 }
 
 /// A write of `body` to `path` that the core built on the file with the text `base`; `queued`:

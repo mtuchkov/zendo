@@ -1,6 +1,7 @@
 //! The keys that the router gives the mechanisms of the platform, so that the platform matches no
 //! command of a pillar (PILLAR-18): what the user loses when a command of the lane is not done at
-//! the exit (WRITE-7), and what the writer of the documents queues (WRITE-1, WRITE-2).
+//! the exit (WRITE-7), what the writer of the documents queues (WRITE-1, WRITE-2), the gate of the
+//! agent (COMMAND-7), and what goes to the sources (SUB-3).
 use crate::core::app::{Cmd, Msg, Own, SafeCmd};
 use crate::core::screen::rekey;
 use crate::core::shared::library_io;
@@ -9,7 +10,9 @@ use crate::core::shared::writes_io;
 use crate::core::{agent, docs};
 use crate::runtime::agent::agent_gate::{self, AgentGate};
 use crate::runtime::platform::gate::Gate;
+use crate::runtime::platform::sources::Asked;
 use crate::runtime::platform::writer::{self, Writer};
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::Notify;
@@ -56,6 +59,20 @@ pub(in crate::runtime) fn gate(writer: Writer, wake: Arc<Notify>) -> Box<dyn Gat
 /// A command of the gate: a command for the agent (COMMAND-7).
 pub(in crate::runtime) fn to_gate(command: &Cmd) -> bool {
     agent_gate::for_agent(command).is_some()
+}
+
+/// A look at the disk or a scan of the tree that the core asked for goes to the sources, in the
+/// sequence of the facts of their source (SUB-3, TICKET-1); each other command goes on.
+pub(in crate::runtime) fn to_sources(command: Cmd) -> ControlFlow<Asked, Cmd> {
+    match command {
+        Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LookAtDisk(look))) => {
+            ControlFlow::Break(Asked::Look(look))
+        }
+        Cmd::Docs(docs::Cmd::Tree(tree_io::Cmd::ScanTree(scan))) => {
+            ControlFlow::Break(Asked::Scan(scan))
+        }
+        other => ControlFlow::Continue(other),
+    }
 }
 
 /// What the router tells the writer of the documents (WRITE-1, WRITE-2): which commands go to

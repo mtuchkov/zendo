@@ -1,8 +1,8 @@
 //! The sources that look on a clock: the process tree each second, and the message board four
 //! times a second (SUB-3). Each runs on a thread of its own while its subscription stays, and
 //! sends the answers of its owner through a sink of that owner (ADR 0043).
-use super::sources::{EVERY, Watched, watched};
 use crate::procs;
+use crate::runtime::platform::sources::{EVERY, Watched, watched};
 use crate::runtime::sink::Sink;
 use std::time::{Duration, Instant};
 use std::{process, thread};
@@ -85,3 +85,7 @@ pub fn scan(groups: &[u32]) -> agent::Scan {
         .collect();
     agent::Scan::scanned(process::id(), procs::list(), exist)
 }
+
+#[cfg(test)]
+#[path = "sources_polled_tests.rs"]
+mod tests;

@@ -77,7 +77,6 @@ macro_rules! owned {
 
 owned! {
     music::Msg => Msg::sound,
-    status::Msg => Msg::Status,
     WatchStop => |fact| Msg::WatchLimit(watch_limit::Msg::Heard(fact)),
     WatchFailed => |fact| Msg::Status(status::Msg::Watch(fact)),
     syntax_ask::Msg => Msg::Syntax,

@@ -7,7 +7,8 @@ use crate::core::app::query;
 use crate::core::app::{Msg, sub};
 use crate::core::shared::library_io;
 use crate::core::{agent, app};
-use crate::runtime::platform::{disk_look, sources};
+use crate::runtime::agent::sources_polled;
+use crate::runtime::platform::disk_look;
 use std::time::{Duration, Instant};
 use tokio::time;
 
@@ -27,7 +28,7 @@ impl Driver {
         self.settle();
         self.poll_terminals();
         let groups = query::process_groups(&self.app);
-        self.send(Msg::agent(sources::scan(&groups)));
+        self.send(Msg::agent(sources_polled::scan(&groups)));
     }
 
     /// The subscription of the process scans, as the source of the program serves it: no scan
@@ -46,7 +47,7 @@ impl Driver {
         let since = *self.scanned.get_or_insert(now);
         if now.duration_since(since) >= Duration::from_secs(1) {
             self.scanned = Some(now);
-            self.send(Msg::agent(sources::scan(&groups)));
+            self.send(Msg::agent(sources_polled::scan(&groups)));
         }
     }
 

@@ -1,16 +1,16 @@
 //! The sources with real threads and a real folder.
-use super::{
-    Arc, BoardEye, BoardWatch, Duration, Look, Msg, Mutex, PtySubs, Ptys, Scan, Seen, Sink, Sinks,
-    Sources, Sub, Told, ToldTree, Watched,
-};
+use super::{Arc, Duration, Look, Mutex, PtySubs, Ptys, Scan, Seen, Sub, Told, ToldTree, Watched};
+use crate::core::app::Msg;
+use crate::core::docs;
 use crate::core::screen::status;
 use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
 use crate::core::shared::watches::WatchFailed;
-use crate::core::{agent, docs};
 use crate::runtime::platform::outlet::Outlet;
 use crate::runtime::platform::tree_watch;
 use crate::runtime::platform::tree_watcher::Backend;
+use crate::runtime::sink::Sink;
+use crate::runtime::starter;
 use std::fs::Permissions;
 use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
@@ -19,7 +19,6 @@ use std::time::Instant;
 use std::{env, fs as std_fs, iter, thread};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
-use zendo_core::core::shared::board::BoardNews;
 use zendo_test_support::test_folder;
 use zendo_test_support::testing::waits::{WITHIN, wait_until};
 use zendo_test_support::testing::within_three_runs_now;
@@ -83,7 +82,7 @@ fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
     let _ = std_fs::remove_dir_all(&root);
     std_fs::create_dir_all(root.join("docs")).unwrap();
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = Sources::new(sink);
+    let mut sources = starter::sources(sink);
     // The senders that the sources keep: the sinks of the owners.
     let kept = inbox.sender_strong_count();
     (sources.look, sources.disk_every) = (counted::<0>, Duration::from_millis(100));
@@ -129,7 +128,7 @@ fn the_watch_of_the_folder_tells_a_change_at_once() {
     let _ = std_fs::remove_dir_all(&root);
     std_fs::create_dir_all(root.join("docs")).unwrap();
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = Sources::new(sink);
+    let mut sources = starter::sources(sink);
     sources.disk_every = Duration::from_secs(60);
     sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
     // The source watches the folder before its first look.
@@ -174,7 +173,13 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
     let (sink, mut inbox) = mpsc::unbounded_channel();
     let watched: Watched<Scan> = Arc::new(Mutex::new(Some(scan)));
     let theirs = Arc::clone(&watched);
-    let sinks = Sinks::new(sink).tree;
+    let sinks = tree_watch::Sinks {
+        tree: Sink::outlet(&sink),
+        limit: Sink::outlet(&sink),
+        failed: Sink::outlet(&sink),
+    };
+    // The thread of the source holds the only senders.
+    drop(sink);
     thread::spawn(move || {
         tree_watch::watch_tree(
             Duration::from_millis(100),
@@ -244,7 +249,7 @@ fn a_scan_of_the_core_and_the_source_of_the_tree_tell_one_sequence() {
         }
     };
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = Sources::new(sink);
+    let mut sources = starter::sources(sink);
     // The scans of the source are two seconds apart: the steps below fit between two of them.
     sources.tree_every = Duration::from_secs(2);
     sources.sync(&[Sub::Tree(scan.clone())], &mut Record::default());
@@ -323,7 +328,7 @@ fn number_of(msg: Option<Msg>) -> Option<u64> {
 #[test]
 fn a_fact_of_the_disk_goes_to_the_core_once() {
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = Sources::new(sink);
+    let mut sources = starter::sources(sink);
     (sources.look, sources.disk_every) = (numbered, WITHIN * 4);
     let held = sources.hold_looks();
     let first = Look {
@@ -359,7 +364,7 @@ fn a_fact_of_the_disk_goes_to_the_core_once() {
 #[test]
 fn an_older_look_of_the_core_tells_nothing_after_a_newer_fact() {
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = Sources::new(sink);
+    let mut sources = starter::sources(sink);
     (sources.look, sources.disk_every) = (numbered, WITHIN * 4);
     let held = sources.hold_looks();
     let newer = Look {
@@ -403,7 +408,7 @@ fn a_busy_folder_gives_few_looks() {
         let _ = std_fs::remove_dir_all(&root);
         std_fs::create_dir_all(root.join("docs")).unwrap();
         let (sink, mut inbox) = mpsc::unbounded_channel();
-        let mut sources = Sources::new(sink);
+        let mut sources = starter::sources(sink);
         sources.disk_every = Duration::from_secs(60);
         sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
         assert!(matches!(
@@ -462,7 +467,7 @@ fn the_folder_of_the_open_document_is_watched() {
         ("away/link.md", "real/target.md"),
     ] {
         let (sink, mut inbox) = mpsc::unbounded_channel();
-        let mut sources = Sources::new(sink);
+        let mut sources = starter::sources(sink);
         sources.disk_every = Duration::from_secs(60);
         let look = Look {
             open: Some(root.join(open)),
@@ -499,7 +504,7 @@ fn a_refused_watch_is_told() {
     std_fs::create_dir_all(root.join("docs")).unwrap();
     super::super::folder_watch::refuse(&root.join("docs"));
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = Sources::new(sink);
+    let mut sources = starter::sources(sink);
     (sources.look, sources.disk_every) = (counted::<2>, Duration::from_millis(100));
     sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
     // Each look of the source comes after its try of the watch: three looks, three tries.
@@ -533,7 +538,7 @@ fn a_watch_that_does_not_start_is_told() {
     std_fs::create_dir_all(root.join("docs")).unwrap();
     std_fs::set_permissions(root.join("docs"), Permissions::from_mode(0o000)).unwrap();
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = Sources::new(sink);
+    let mut sources = starter::sources(sink);
     (sources.look, sources.disk_every) = (counted::<1>, Duration::from_millis(100));
     sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
     // Each look of the source comes after its try of the watch: three looks, three tries.
@@ -553,42 +558,13 @@ fn a_watch_that_does_not_start_is_told() {
     let _ = std_fs::remove_dir_all(&root);
 }
 
-// COMP-5, COMP-6, BOARD-1, ADR 0043: the source of the board tells a change of the journal as the
-// news of the board, which the sink of the board of the sources wraps into the message of the agent
-// group; it is quiet while nothing changes.
-#[test]
-fn the_board_source_tells_the_board_link_through_the_agent_group() {
-    let dir = test_folder::temp("zendo-sources-board");
-    let _ = std_fs::remove_dir_all(&dir);
-    std_fs::create_dir_all(&dir).unwrap();
-    let watch = BoardWatch {
-        dir: dir.clone(),
-        repo: "repo".into(),
-        posts: Vec::new(),
-        sessions: Vec::new(),
-    };
-    let mut eye = BoardEye::default();
-    let told = eye.look(&watch).expect("the first look tells the journal");
-    assert!(
-        matches!(&told, BoardNews::Stirred(alive) if alive.is_empty()),
-        "the first look tells the journal: {told:?}"
-    );
-    assert!(eye.look(&watch).is_none(), "nothing changed: no message");
-    let (queue, mut inbox) = mpsc::unbounded_channel();
-    Sinks::new(queue).board.send(told);
-    let wrapped = inbox.try_recv();
-    assert!(matches!(&wrapped, Ok(Msg::Agent(_))), "{wrapped:?}");
-}
-
-// ADR 0043, COMP-6: each source tells the answers of its owner through the sink of that owner:
-// the disk the library and the status bar, the tree its facts, the process tree the background
-// processes, the board its link.
+// ADR 0043, COMP-6, PILLAR-18: each source tells its answers through the outlet that the root
+// gives, the sink of their owner: the disk the library and the status bar, the tree its facts.
 type Looks = fn(&Look) -> Seen;
-type DiskSinks = (Sink<library_io::News>, Sink<status::Msg>);
-const _: fn(&Told, &Sink<library_io::News>, (&Look, Looks)) -> bool = super::tell_disk;
+type DiskSinks = (
+    Arc<dyn Outlet<library_io::News>>,
+    Arc<dyn Outlet<WatchFailed>>,
+);
+const _: fn(&Told, &dyn Outlet<library_io::News>, (&Look, Looks)) -> bool = super::tell_disk;
 const _: fn(Watched<Look>, DiskSinks, (&Told, Looks), Duration) = super::watch_disk;
 const _: fn(&ToldTree, &dyn Outlet<tree_io::News>, Scan, bool) = super::tell_tree;
-const _: fn(Watched<Vec<u32>>, Sink<agent::Scan>) = super::watch_procs;
-const _: fn(Watched<BoardWatch>, Sink<BoardNews>) = super::watch_board;
-const _: fn(&mut BoardEye, &BoardWatch) -> Option<BoardNews> = BoardEye::look;
-const _: fn(&[u32]) -> agent::Scan = super::scan;

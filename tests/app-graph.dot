@@ -3198,6 +3198,11 @@ digraph app {
     label="runtime::agent::perform_forks";
     "runtime::agent::perform_forks::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_runtime::agent::sources_polled" {
+    label="runtime::agent::sources_polled";
+    "runtime::agent::sources_polled::fn" [label="fn", shape=note];
+    "runtime::agent::sources_polled::BoardEye" [label="BoardEye"];
+  }
   subgraph "cluster_runtime::codenav::lsp_client" {
     label="runtime::codenav::lsp_client";
     "runtime::codenav::lsp_client::Server" [label="Server"];
@@ -3510,12 +3515,9 @@ digraph app {
     "runtime::platform::sources::Ptys" [label="Ptys"];
     "runtime::platform::sources::PtySubs" [label="PtySubs"];
     "runtime::platform::sources::Sinks" [label="Sinks"];
+    "runtime::platform::sources::Start" [label="Start"];
+    "runtime::platform::sources::Asked" [label="Asked"];
     "runtime::platform::sources::Sources" [label="Sources"];
-  }
-  subgraph "cluster_runtime::platform::sources_polled" {
-    label="runtime::platform::sources_polled";
-    "runtime::platform::sources_polled::fn" [label="fn", shape=note];
-    "runtime::platform::sources_polled::BoardEye" [label="BoardEye"];
   }
   subgraph "cluster_runtime::platform::syntax_load" {
     label="runtime::platform::syntax_load";
@@ -3656,6 +3658,11 @@ digraph app {
   subgraph "cluster_runtime::sink::sealed" {
     label="runtime::sink::sealed";
     "runtime::sink::sealed::Sealed" [label="Sealed"];
+  }
+  subgraph "cluster_runtime::starter" {
+    label="runtime::starter";
+    "runtime::starter::fn" [label="fn", shape=note];
+    "runtime::starter::Starter" [label="Starter"];
   }
   subgraph "cluster_session" {
     label="session";
@@ -13261,6 +13268,20 @@ digraph app {
   "runtime::agent::perform_forks::fn" -> "setup::fonts::recipe::fn" [label="uses"];
   "runtime::agent::perform_forks::fn" -> "text::answers::fn" [label="uses"];
   "runtime::agent::perform_forks::fn" -> "text::session_ids::fn" [label="uses"];
+  "runtime::agent::sources_polled::fn" -> "core::agent::answers::Scan" [label="uses"];
+  "runtime::agent::sources_polled::fn" -> "core::shared::board::news::BoardNews" [label="uses"];
+  "runtime::agent::sources_polled::fn" -> "core::shared::board::watch::BoardWatch" [label="uses"];
+  "runtime::agent::sources_polled::fn" -> "procs::fn" [label="uses"];
+  "runtime::agent::sources_polled::fn" -> "runtime::agent::sources_polled::BoardEye" [label="uses"];
+  "runtime::agent::sources_polled::fn" -> "runtime::platform::sources::fn" [label="uses"];
+  "runtime::agent::sources_polled::fn" -> "runtime::sink::Sink" [label="uses"];
+  "runtime::agent::sources_polled::BoardEye" -> "board::beats::Beat" [label="uses"];
+  "runtime::agent::sources_polled::BoardEye" -> "board::journal::Journal" [label="uses"];
+  "runtime::agent::sources_polled::BoardEye" -> "board::fn" [label="uses"];
+  "runtime::agent::sources_polled::BoardEye" -> "core::shared::board::news::BoardNews" [label="uses"];
+  "runtime::agent::sources_polled::BoardEye" -> "core::shared::board::watch::BoardWatch" [label="reads"];
+  "runtime::agent::sources_polled::BoardEye" -> "core::shared::board::watch::BoardWatch" [label="uses"];
+  "runtime::agent::sources_polled::BoardEye" -> "runtime::platform::sources::fn" [label="uses"];
   "runtime::codenav::lsp_client::Server" -> "core::shared::lsp::client::Cmd" [label="has"];
   "runtime::codenav::lsp_client::Server" -> "core::shared::lsp::client::Cmd" [label="uses"];
   "runtime::codenav::lsp_client::fn" -> "core::shared::lsp::client::Event" [label="uses"];
@@ -13646,6 +13667,9 @@ digraph app {
   "runtime::driver::Driver" -> "keys::mouse::MouseEvent" [label="uses"];
   "runtime::driver::Driver" -> "runtime::agent::perform_board::Cursor" [label="has"];
   "runtime::driver::Driver" -> "runtime::agent::perform_board::Cursor" [label="reads"];
+  "runtime::driver::Driver" -> "runtime::agent::sources_polled::fn" [label="uses"];
+  "runtime::driver::Driver" -> "runtime::agent::sources_polled::BoardEye" [label="has"];
+  "runtime::driver::Driver" -> "runtime::agent::sources_polled::BoardEye" [label="reads"];
   "runtime::driver::Driver" -> "runtime::driver_screen::Screen" [label="uses"];
   "runtime::driver::Driver" -> "runtime::driver::steps::Terminal" [label="has"];
   "runtime::driver::Driver" -> "runtime::driver::steps::Terminal" [label="reads"];
@@ -13659,9 +13683,6 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::platform::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::sources::PtySubs" [label="has"];
   "runtime::driver::Driver" -> "runtime::platform::sources::PtySubs" [label="reads"];
-  "runtime::driver::Driver" -> "runtime::platform::sources_polled::fn" [label="uses"];
-  "runtime::driver::Driver" -> "runtime::platform::sources_polled::BoardEye" [label="has"];
-  "runtime::driver::Driver" -> "runtime::platform::sources_polled::BoardEye" [label="reads"];
   "runtime::driver::Driver" -> "runtime::platform::syntax_load::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::terminal::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::screen::pointer::Mouse" [label="reads"];
@@ -13925,6 +13946,7 @@ digraph app {
   "runtime::perform::keys::fn" -> "runtime::agent::agent_gate::AgentGate" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::agent::agent_gate::fn" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::gate::Gate" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::platform::sources::Asked" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::writer::Keys" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::writer::Writer" [label="uses"];
   "runtime::platform::abort::Aborts" -> "core::app::cmd::Cmd" [label="uses"];
@@ -13969,9 +13991,6 @@ digraph app {
   "runtime::platform::executor::Executor" -> "core::app::msg::Msg" [label="has"];
   "runtime::platform::executor::Executor" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::executor::Executor" -> "core::app::sub::Sub" [label="uses"];
-  "runtime::platform::executor::Executor" -> "core::docs::cmd::Cmd" [label="uses"];
-  "runtime::platform::executor::Executor" -> "core::shared::library_io::Cmd" [label="uses"];
-  "runtime::platform::executor::Executor" -> "core::shared::tree_io::Cmd" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::perform::Context" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::perform::Context" [label="reads"];
   "runtime::platform::executor::Executor" -> "runtime::perform::Context" [label="uses"];
@@ -13993,7 +14012,6 @@ digraph app {
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="reads"];
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::sources::Sources" [label="has"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::sources::Sources" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="reads"];
   "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="uses"];
@@ -14001,6 +14019,7 @@ digraph app {
   "runtime::platform::executor::Executor" -> "runtime::services::Services" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::sink::Owned" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::sink::Sink" [label="uses"];
+  "runtime::platform::executor::Executor" -> "runtime::starter::fn" [label="uses"];
   "runtime::platform::executor::Executor" -> "telemetry::Telemetry" [label="uses"];
   "runtime::platform::executor::Executor" -> "text::decor::Decor" [label="uses"];
   "runtime::platform::executor::Executor" -> "text::decor::run::Highlight" [label="uses"];
@@ -14087,7 +14106,6 @@ digraph app {
   "runtime::platform::line_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
   "runtime::platform::fn" -> "core::app::new::Machine" [label="uses"];
   "runtime::platform::fn" -> "text::editor::date::DateFormat" [label="uses"];
-  "runtime::platform::sources::fn" -> "core::screen::status::Msg" [label="uses"];
   "runtime::platform::sources::fn" -> "core::shared::disk::Look" [label="uses"];
   "runtime::platform::sources::fn" -> "core::shared::disk::Seen" [label="uses"];
   "runtime::platform::sources::fn" -> "core::shared::library_io::News" [label="uses"];
@@ -14099,24 +14117,16 @@ digraph app {
   "runtime::platform::sources::fn" -> "runtime::platform::folder_watch::FolderWatch" [label="uses"];
   "runtime::platform::sources::fn" -> "runtime::platform::outlet::Outlet" [label="uses"];
   "runtime::platform::sources::fn" -> "runtime::platform::tree_git::fn" [label="uses"];
-  "runtime::platform::sources::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::platform::sources::PtySubs" -> "core::app::sub::Sub" [label="uses"];
   "runtime::platform::sources::PtySubs" -> "runtime::platform::sources::Ptys" [label="uses"];
-  "runtime::platform::sources::Sinks" -> "core::agent::answers::Scan" [label="has"];
-  "runtime::platform::sources::Sinks" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::platform::sources::Sinks" -> "core::machine::syntax_ask::Msg" [label="has"];
-  "runtime::platform::sources::Sinks" -> "core::screen::status::Msg" [label="has"];
-  "runtime::platform::sources::Sinks" -> "core::shared::board::news::BoardNews" [label="has"];
   "runtime::platform::sources::Sinks" -> "core::shared::library_io::News" [label="has"];
+  "runtime::platform::sources::Sinks" -> "core::shared::watches::WatchFailed" [label="has"];
+  "runtime::platform::sources::Sinks" -> "runtime::platform::outlet::Outlet" [label="has"];
   "runtime::platform::sources::Sinks" -> "runtime::platform::tree_watch::Sinks" [label="has"];
-  "runtime::platform::sources::Sinks" -> "runtime::platform::tree_watch::Sinks" [label="uses"];
-  "runtime::platform::sources::Sinks" -> "runtime::sink::Sink" [label="has"];
-  "runtime::platform::sources::Sinks" -> "runtime::sink::Sink" [label="uses"];
-  "runtime::platform::sources::Sources" -> "core::agent::board::Sub" [label="uses"];
-  "runtime::platform::sources::Sources" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::platform::sources::Start" -> "core::app::sub::Sub" [label="uses"];
+  "runtime::platform::sources::Asked" -> "core::shared::disk::Look" [label="has"];
+  "runtime::platform::sources::Asked" -> "core::shared::tree::scan::Scan" [label="has"];
   "runtime::platform::sources::Sources" -> "core::app::sub::Sub" [label="uses"];
-  "runtime::platform::sources::Sources" -> "core::shared::board::watch::BoardWatch" [label="has"];
-  "runtime::platform::sources::Sources" -> "core::shared::board::watch::BoardWatch" [label="reads"];
   "runtime::platform::sources::Sources" -> "core::shared::disk::Look" [label="has"];
   "runtime::platform::sources::Sources" -> "core::shared::disk::Look" [label="reads"];
   "runtime::platform::sources::Sources" -> "core::shared::disk::Look" [label="uses"];
@@ -14127,8 +14137,6 @@ digraph app {
   "runtime::platform::sources::Sources" -> "core::shared::tree::scan::Scan" [label="uses"];
   "runtime::platform::sources::Sources" -> "core::shared::tree::scan::Scanned" [label="has"];
   "runtime::platform::sources::Sources" -> "core::shared::tree::scan::Scanned" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::machine::syntax_watch::fn" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::disk_look::fn" [label="uses"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::fn" [label="uses"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::Ptys" [label="uses"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::PtySubs" [label="has"];
@@ -14137,26 +14145,13 @@ digraph app {
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::Sinks" [label="has"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::Sinks" [label="reads"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::Sinks" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sources_polled::fn" [label="uses"];
+  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Start" [label="has"];
+  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Start" [label="uses"];
+  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Asked" [label="uses"];
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watch::fn" [label="uses"];
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watch::Sinks" [label="reads"];
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watcher::Backend" [label="has"];
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watcher::Backend" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::sink::Sink" [label="reads"];
-  "runtime::platform::sources_polled::fn" -> "core::agent::answers::Scan" [label="uses"];
-  "runtime::platform::sources_polled::fn" -> "core::shared::board::news::BoardNews" [label="uses"];
-  "runtime::platform::sources_polled::fn" -> "core::shared::board::watch::BoardWatch" [label="uses"];
-  "runtime::platform::sources_polled::fn" -> "procs::fn" [label="uses"];
-  "runtime::platform::sources_polled::fn" -> "runtime::platform::sources::fn" [label="uses"];
-  "runtime::platform::sources_polled::fn" -> "runtime::platform::sources_polled::BoardEye" [label="uses"];
-  "runtime::platform::sources_polled::fn" -> "runtime::sink::Sink" [label="uses"];
-  "runtime::platform::sources_polled::BoardEye" -> "board::beats::Beat" [label="uses"];
-  "runtime::platform::sources_polled::BoardEye" -> "board::journal::Journal" [label="uses"];
-  "runtime::platform::sources_polled::BoardEye" -> "board::fn" [label="uses"];
-  "runtime::platform::sources_polled::BoardEye" -> "core::shared::board::news::BoardNews" [label="uses"];
-  "runtime::platform::sources_polled::BoardEye" -> "core::shared::board::watch::BoardWatch" [label="reads"];
-  "runtime::platform::sources_polled::BoardEye" -> "core::shared::board::watch::BoardWatch" [label="uses"];
-  "runtime::platform::sources_polled::BoardEye" -> "runtime::platform::sources::fn" [label="uses"];
   "runtime::platform::syntax_load::fn" -> "runtime::platform::syntax_load::Loader" [label="uses"];
   "runtime::platform::syntax_load::fn" -> "setup::config::paths::fn" [label="uses"];
   "runtime::platform::syntax_load::fn" -> "text::highlight::Config" [label="uses"];
@@ -14521,6 +14516,27 @@ digraph app {
   "runtime::sink::Sink" -> "core::app::msg::Msg" [label="uses"];
   "runtime::sink::Sink" -> "runtime::platform::outlet::Outlet" [label="implements"];
   "runtime::sink::Sink" -> "runtime::platform::outlet::Outlet" [label="uses"];
+  "runtime::starter::fn" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::starter::fn" -> "runtime::platform::disk_look::fn" [label="uses"];
+  "runtime::starter::fn" -> "runtime::platform::sources::Sinks" [label="uses"];
+  "runtime::starter::fn" -> "runtime::platform::sources::Sources" [label="uses"];
+  "runtime::starter::fn" -> "runtime::platform::tree_watch::Sinks" [label="uses"];
+  "runtime::starter::fn" -> "runtime::sink::Sink" [label="uses"];
+  "runtime::starter::fn" -> "runtime::starter::Starter" [label="uses"];
+  "runtime::starter::Starter" -> "core::agent::answers::Scan" [label="has"];
+  "runtime::starter::Starter" -> "core::agent::board::Sub" [label="uses"];
+  "runtime::starter::Starter" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::starter::Starter" -> "core::app::sub::Sub" [label="uses"];
+  "runtime::starter::Starter" -> "core::machine::syntax_ask::Msg" [label="has"];
+  "runtime::starter::Starter" -> "core::shared::board::news::BoardNews" [label="has"];
+  "runtime::starter::Starter" -> "core::shared::board::watch::BoardWatch" [label="has"];
+  "runtime::starter::Starter" -> "core::shared::board::watch::BoardWatch" [label="reads"];
+  "runtime::starter::Starter" -> "runtime::agent::sources_polled::fn" [label="uses"];
+  "runtime::starter::Starter" -> "runtime::machine::syntax_watch::fn" [label="uses"];
+  "runtime::starter::Starter" -> "runtime::platform::sources::fn" [label="uses"];
+  "runtime::starter::Starter" -> "runtime::platform::sources::Start" [label="implements"];
+  "runtime::starter::Starter" -> "runtime::sink::Sink" [label="has"];
+  "runtime::starter::Starter" -> "runtime::sink::Sink" [label="uses"];
   "session::echo::Row" -> "session::echo::fn" [label="uses"];
   "session::echo::fn" -> "session::echo::Row" [label="uses"];
   "session::echo::fn" -> "session::output::fn" [label="uses"];

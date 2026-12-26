@@ -3,29 +3,20 @@
 //! subscription that is gone stops it, and one that stays keeps its source, with what it
 //! watches as the model says it now (SUB-2, SUB-4). A source runs on a thread of its own and
 //! pushes its events into the queue of the loop; nothing asks it for news (SUB-3, SUB-7,
-//! SUB-10). The runtime keeps the sources (SUB-8). Each source sends the answers of their owner
-//! through a sink of that owner (ADR 0043).
+//! SUB-10). The runtime keeps the sources (SUB-8). Each source sends its answers through the
+//! outlet that the root gives, the sink of their owner (ADR 0043); the starter of the root keeps the
+//! sources of the pillars beside them (PILLAR-18).
 use crate::core::shared::disk::{Look, Seen};
 use crate::core::shared::tree_io;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use zendo_core::core::shared::board::BoardNews;
-
-use tokio::sync::mpsc::UnboundedSender;
 
 use super::outlet::Outlet;
-pub use super::sources_polled::{BoardEye, scan};
-use super::sources_polled::{watch_board, watch_procs};
-use crate::core::app::{Msg, Sub};
+use crate::core::app::Sub;
 use crate::core::shared::tree::{Scan, Scanned};
 use crate::core::shared::{library_io, watches::WatchFailed};
-use crate::core::{agent, machine::syntax_ask, screen::status};
-use crate::runtime::machine::syntax_watch;
-use crate::runtime::sink::Sink;
 use std::collections::BTreeSet;
-use std::path::PathBuf;
 use std::thread;
-use zendo_core::core::shared::board::BoardWatch;
 #[cfg(test)]
 use zendo_test_support::testing::waits::{self, Signal};
 
@@ -74,35 +65,29 @@ type Told = Arc<Mutex<Option<Seen>>>;
 /// as `Told` for the disk.
 pub(in crate::runtime) type ToldTree = Arc<Mutex<Option<Scanned>>>;
 
-/// The sinks of the sources, each typed by the owner of the answers of its source (ADR 0043).
+/// The outlets of the sources of the platform, each the sink of the owner of the answers of its
+/// source, which the root gives (ADR 0043): the facts of the disk, a watch of the disk that fails,
+/// and the outlets of the source of the tree.
 #[derive(Clone)]
-struct Sinks {
-    seen: Sink<library_io::News>,
+pub(in crate::runtime) struct Sinks {
+    pub(in crate::runtime) seen: Arc<dyn Outlet<library_io::News>>,
     /// The status bar, for a watch of the disk that fails.
-    status: Sink<status::Msg>,
-    tree: super::tree_watch::Sinks,
-    procs: Sink<agent::Scan>,
-    board: Sink<BoardNews>,
-    syntaxes: Sink<syntax_ask::Msg>,
+    pub(in crate::runtime) failed: Arc<dyn Outlet<WatchFailed>>,
+    pub(in crate::runtime) tree: super::tree_watch::Sinks,
 }
 
-impl Sinks {
-    /// The sinks of the sources into the queue of the loop `queue`.
-    fn new(queue: UnboundedSender<Msg>) -> Self {
-        let tree = super::tree_watch::Sinks {
-            tree: Sink::outlet(&queue),
-            limit: Sink::outlet(&queue),
-            failed: Sink::outlet(&queue),
-        };
-        Self {
-            seen: Sink::new(&queue),
-            status: Sink::new(&queue),
-            tree,
-            procs: Sink::new(&queue),
-            board: Sink::new(&queue),
-            syntaxes: Sink::new(&queue),
-        }
-    }
+/// The starter that the root keeps beside the sources of the platform: the sources of the
+/// pillars, each with the sink of the owner of its answers (PILLAR-18).
+pub(in crate::runtime) trait Start {
+    /// Start, keep or stop each of its sources for the subscriptions `wanted` (SUB-2, SUB-4).
+    fn sync(&mut self, wanted: &[Sub]);
+}
+
+/// What the core asked of a source, in the sequence of its facts (SUB-3, TICKET-1): a look at the
+/// disk, or a scan of the tree. The router names the command.
+pub(in crate::runtime) enum Asked {
+    Look(Look),
+    Scan(Scan),
 }
 
 pub struct Sources {
@@ -110,12 +95,11 @@ pub struct Sources {
     ptys: PtySubs,
     disk: Option<Watched<Look>>,
     told: Told,
-    /// The look at the disk; a test gives its own.
+    /// The look at the disk, which the root gives; a test gives its own.
     look: fn(&Look) -> Seen,
-    procs: Option<Watched<Vec<u32>>>,
-    board: Option<Watched<BoardWatch>>,
+    /// The sources of the pillars.
+    start: Box<dyn Start + Send>,
     tree: Option<Watched<Scan>>,
-    syntaxes: Option<Watched<PathBuf>>,
     told_tree: ToldTree,
     /// The source of the tree walks this often without a watch.
     tree_every: Duration,
@@ -129,17 +113,21 @@ pub struct Sources {
 }
 
 impl Sources {
-    pub fn new(queue: UnboundedSender<Msg>) -> Self {
+    /// The sources over the outlets `sinks`, beside the sources of the pillars of `start`; `look`
+    /// looks at the disk.
+    pub(in crate::runtime) fn new(
+        sinks: Sinks,
+        start: Box<dyn Start + Send>,
+        look: fn(&Look) -> Seen,
+    ) -> Self {
         Self {
-            sinks: Sinks::new(queue),
+            sinks,
             ptys: PtySubs::default(),
             disk: None,
             told: Told::default(),
-            look: super::disk_look::look,
-            procs: None,
-            board: None,
+            look,
+            start,
             tree: None,
-            syntaxes: None,
             told_tree: ToldTree::default(),
             tree_every: TREE_EVERY,
             tree_backend: super::tree_watcher::Backend::system(),
@@ -161,14 +149,26 @@ impl Sources {
         Arc::clone(self.held.insert(Arc::default()))
     }
 
+    /// What the core asked of a source, which the router gives: a look or a scan.
+    pub(in crate::runtime) fn now(&self, asked: Asked) {
+        match asked {
+            Asked::Look(look) => self.look_now(look),
+            Asked::Scan(scan) => self.scan_now(scan),
+        }
+    }
+
     /// A look at the disk that the core asked for: its fact is in the sequence of the source of
     /// the disk (SUB-3, TICKET-1). It runs on a thread of its own.
     pub fn look_now(&self, look: Look) {
-        let (told, sink, does) = (Arc::clone(&self.told), self.sinks.seen.clone(), self.look);
+        let (told, sink, does) = (
+            Arc::clone(&self.told),
+            Arc::clone(&self.sinks.seen),
+            self.look,
+        );
         #[cfg(test)]
         let held = self.held.clone();
         thread::spawn(move || {
-            let tell = || tell_disk(&told, &sink, (&look, does));
+            let tell = || tell_disk(&told, &*sink, (&look, does));
             #[cfg(test)]
             let tell = || held.as_deref().map_or_else(tell, |held| held.around(tell));
             tell();
@@ -184,15 +184,12 @@ impl Sources {
         thread::spawn(move || tell_tree(&told, &*tree, scan, true));
     }
 
-    /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens.
+    /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens,
+    /// and the starter the sources of the pillars.
     pub fn sync(&mut self, wanted: &[Sub], ptys: &mut dyn Ptys) {
         self.ptys.sync(wanted, ptys);
         let look = wanted.iter().find_map(|sub| match sub {
             Sub::Disk(look) => Some(look.clone()),
-            _ => None,
-        });
-        let groups = wanted.iter().find_map(|sub| match sub {
-            Sub::Procs(groups) => Some(groups.clone()),
             _ => None,
         });
         let (told, does, every, sinks) = (
@@ -204,25 +201,10 @@ impl Sources {
         follow(
             &mut self.disk,
             look,
-            &(sinks.seen.clone(), sinks.status.clone()),
+            &(Arc::clone(&sinks.seen), Arc::clone(&sinks.failed)),
             move |look, sinks| watch_disk(look, sinks, (&told, does), every),
         );
-        let board = wanted.iter().find_map(|sub| match sub {
-            Sub::Agent(agent::Sub::Board(watch)) => Some(watch.clone()),
-            _ => None,
-        });
-        follow(&mut self.procs, groups, &sinks.procs, watch_procs);
-        follow(&mut self.board, board, &sinks.board, watch_board);
-        let syntaxes = wanted.iter().find_map(|sub| match sub {
-            Sub::Syntaxes(dir) => Some(dir.clone()),
-            _ => None,
-        });
-        follow(
-            &mut self.syntaxes,
-            syntaxes,
-            &sinks.syntaxes,
-            syntax_watch::watch_syntaxes,
-        );
+        self.start.sync(wanted);
         let tree = wanted.iter().find_map(|sub| match sub {
             Sub::Tree(scan) => Some(scan.clone()),
             _ => None,
@@ -241,7 +223,10 @@ impl Sources {
 /// One source: start its thread for a new subscription, with a clone of the sinks `sink` of the
 /// owners of its answers, tell a running one what to watch now, and let it end when the
 /// subscription is gone.
-fn follow<T: Clone + PartialEq + Send + 'static, S: Clone + Send + 'static>(
+pub(in crate::runtime) fn follow<
+    T: Clone + PartialEq + Send + 'static,
+    S: Clone + Send + 'static,
+>(
     source: &mut Option<Watched<T>>,
     wanted: Option<T>,
     sink: &S,
@@ -279,7 +264,10 @@ pub(in crate::runtime) fn watched<T: Clone>(watched: &Watched<T>) -> Option<T> {
 /// pull, another editor.
 fn watch_disk(
     look: Watched<Look>,
-    (sink, status): (Sink<library_io::News>, Sink<status::Msg>),
+    (sink, status): (
+        Arc<dyn Outlet<library_io::News>>,
+        Arc<dyn Outlet<WatchFailed>>,
+    ),
     (told, does): (&Told, fn(&Look) -> Seen),
     every: Duration,
 ) {
@@ -294,9 +282,9 @@ fn watch_disk(
         ));
         // A watch that does not start is told once; the look goes on (FAIL-1, S75-7).
         if let Some(why) = folders.failure() {
-            status.send(status::Msg::Watch(WatchFailed::Disk(why)));
+            status.send(WatchFailed::Disk(why));
         }
-        tell_disk(told, &sink, (&look, does));
+        tell_disk(told, &*sink, (&look, does));
         folders.wait(every);
     }
 }
@@ -316,7 +304,7 @@ fn watch_disk(
 /// A second fact would only wake the loop.
 fn tell_disk(
     told: &Told,
-    sink: &Sink<library_io::News>,
+    sink: &dyn Outlet<library_io::News>,
     (look, does): (&Look, fn(&Look) -> Seen),
 ) -> bool {
     let mut last = told.lock().unwrap();

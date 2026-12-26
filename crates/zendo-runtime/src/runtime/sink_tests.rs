@@ -24,10 +24,10 @@ use zendo_core::core::shared::session::TermNews;
 fn a_sink_wraps_the_answer_of_its_owner_once() {
     let (queue, mut loop_end) = mpsc::unbounded_channel();
     let music = Sink::new(&queue);
-    let status: Sink<status::Msg> = Sink::new(&queue);
+    let status: Sink<WatchFailed> = Sink::new(&queue);
     assert!(music.send(music::Msg::Output(true)));
     let failed = || WatchFailed::Disk("why".into());
-    assert!(status.clone().send(status::Msg::Watch(failed())));
+    assert!(status.clone().send(failed()));
     assert!(matches!(
         loop_end.try_recv(),
         Ok(Msg::Sound(media::Msg::Music(music::Msg::Output(true))))
