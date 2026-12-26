@@ -98,6 +98,60 @@ user; the documents stay `status: draft`.
   user writes them; no agent does. G1 blocks only part 12b of R1 (the graph removal) and the
   merge of the gate PR; the rest of R1 goes on without it.
 
+## From P1 (the platform crate)
+
+Each item is auto-approved for the final review of the user.
+
+- **The rule changes of the user of 2026-12-25, evening**, recorded as the user's decision for
+  this work, auto-approved for the final review of the user (AGENTS.md still says five rounds):
+  (1) inside a part, only the tip of the part gets the full check; a middle commit gets `cargo
+  check`, fmt, the tests of the touched crates, `zendo-checks` and the baseline check; (2) R1
+  parts 6–10 are two parts, never more than two merged into one, each with one critic; (3) from
+  critic round 4 on, low findings go to the handoff, and medium or high findings get a round, up
+  to round 5; a check that misses a planted violation is at least medium.
+- **`project-structure.toml`**, not applied, auto-approved for the final review of the user: the
+  entry of `crates/zendo-runtime/src/runtime/platform` moves to the crate
+  (`/data0/tmp-s4/s6/p1-project-structure.diff`). Critic-p1d I3: the path should be
+  `crates/zendo-platform`, and the `about` should add "and the writes of user data", because
+  `atomic` (FAIL-2) lives in the crate outside `src/runtime/platform`.
+- **The writer service sits in `inbound`** (critic-p1d I4), auto-approved for the final review of
+  the user: its answers come through the queue of the loop, but it does the write commands that
+  leave the core.
+- **The hooks of the tests at the crate boundary** (critic-p1d I1), auto-approved for the final
+  review of the user: existing hooks whose form changed, std only, behind `testing`:
+  `atomic::pause_by`, `budget::without_stalls`, `platform::testing::{Watch, watch}`,
+  `Sources::hold_looks` and `set_look`, `Executor::idle` and `drain`, `Writer::idle` and
+  `waiting`, `Lane::idle`, `on_way`, `on_first_pause`, `pauses`. The forms of `p1f-report.txt`:
+  F2, the executor takes the services of a test at the start through the ungated
+  `#[doc(hidden)] pub fn Executor::start_serving`, which the program also goes through, and no
+  accessor hands out the services or the sources; F3, `tree_watch_hooks` is a `pub(crate)` module
+  behind `testing`, and `tree_watch` gives the runtime only `hold`.
+- **Critic-p1g L1**, low, auto-approved for the final review of the user: no check keeps
+  `start_serving` on the production path; an ungated `pub` item that only tests call is not
+  checked.
+- **Critic-p1g L2**, low and older than P1, auto-approved for the final review of the user: the
+  S81-31 and CORE-3 tests do not observe the slow walk that they inject.
+- **The documents and decisions of P1** (critic-int-p1 L2), auto-approved for the final review of
+  the user: the new requirement PILLAR-18 in `pillars.md` revision 7 (draft); the IO line of
+  `AGENTS.md` (Architecture) that adds "or `crates/zendo-platform/src`"; the `zendo-platform` row
+  and the planted-path note of ADR 0049; the decisions D-A1..D-A5, D-B1..D-B5, D-C1..D-C19 and
+  D-D1..D-D10 (reports `p1a`..`p1f`, `/data0/tmp-s4/s6/p1<x>-report.txt`); and the departures from
+  the layout of the plan: the assembly of the app at the runtime root, `event_loop`, and
+  `tree_git` in the documents.
+
+## Pending records of R1
+
+Each item is auto-approved for the final review of the user.
+
+- **N13 of critic-r1afix4**, low: the check of `rule_statements` takes any form as `passed`.
+- **L1 of critic-r1afix5**, low: ADR 0049 Limitations and `c0-details.md` say "a separator of
+  several tokens"; the words should be "a separator whose end the check cannot read".
+- **R1 part 4:** 8 shapes are kept, because no draw reads them.
+- **R1 part 5:** 11 decision items stay (D-RC3, D-RC4, D-RC6); the count is 198, where the plan
+  said 187.
+- **N1 of critic-r1bfix:** `side_shown` builds the whole `SidesView`, a note on performance.
+- **The k1 gap:** the badge in another pane has no flow test; the gap is older than R1.
+
 ## For the plan (no new tickets)
 
 - The chip column layout chooses by the shape of the text (rows with different leading empty

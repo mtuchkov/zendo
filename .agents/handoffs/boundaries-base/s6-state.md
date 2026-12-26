@@ -272,12 +272,62 @@ reports: `/data0/tmp-s4/s6/s6rm-report.txt`, `s6rm2-report.txt`, `s6rm3-report.t
 - Left for R1: the large removal (`app_graph`, `core_update`, the rest of `core_source`,
   `pillars`, `graph_changes`).
 
+## P1, the platform crate
+
+Branch `p1-platform` in the clone `p1`, on `36bcd19a`, plan revision 3
+([critics/p1-plan.md](critics/p1-plan.md)), saved as `wip/p1-platform-3` (`e32a71fa`). On
+`boundaries/base` as one squashed commit, `5b5286b8` on `f9f299dd` (the third integration,
+2026-12-26): one three-way merge of `36bcd19a..e32a71fa` (33 commits), checked only at the tip.
+The reports: `/data0/tmp-s4/s6/p1a-report.txt` to `p1f-report.txt` and
+`integrate-p1-report.txt`.
+
+| Part | Plan commits | Critic report |
+|---|---|---|
+| A | 0–5 | [critic-p1a.md](critics/critic-p1a.md), accepted (F1–F4 fixed in part B) |
+| B | 6–10 | [critic-p1b.md](critics/critic-p1b.md), accepted (P1 fixed in part D) |
+| C | 11–15 | [critic-p1c.md](critics/critic-p1c.md), accepted (F1, F3 fixed in part D; F2, the `DerefMut` of the engine, dropped in `a78a3cf7`) |
+| D | 16–21 | [critic-p1d.md](critics/critic-p1d.md), changes requested (F1–F7, fixed) |
+| D fixes | F1–F7 | [critic-p1f.md](critics/critic-p1f.md), changes requested (N1, N2, fixed) |
+| D fixes 2 | N1, N2 | [critic-p1g.md](critics/critic-p1g.md), accepted, L1 and L2 low (to the review of the user) |
+
+State after P1:
+
+- The crate `crates/zendo-platform` depends on `zendo-base` only (`MAY_USE`) and holds
+  `runtime::platform` and `atomic`, which the runtime re-exports by name. Its groups:
+  `event_loop`, `inbound`, `outbound`, `files`. PILLAR-18 (new, pillars.md revision 7, draft)
+  and its test hold the rule; a planted path into the core or a pillar fails with E0433.
+- The runtime root holds the driver, the router (`perform` and its keys), the services, the sink
+  behind the platform `Outlet`, the starter of the sources and the binding: `Engine` owns the
+  `App`, implements `Program` and keeps `Deref` only.
+- The loop, the executor, the lane, the writer and the gate are generic over `Route`; the sources
+  over `Start` and `Knows`. `tree_git`, `disk_look` and the other document helpers are in
+  `runtime/docs`, `terminal_sound` in `runtime/media`; `line_scan` is deleted.
+- Platform -> `core::app`/`ui` 0, -> the runtime root 0, -> libraries 18 (base 14, `atomic` 4).
+- Decisions D-A1..D-A5, D-B1..D-B5, D-C1..D-C19 and D-D1..D-D10 of the reports, auto-approved for
+  the final review of the user; the open items are in
+  [review-of-the-user.md](review-of-the-user.md).
+- The squash keeps both sides: `exit_tests` reads the mode as the documents passes do
+  (`writing()`) with the `run` helper of P1; pillars.md keeps "Retired identifiers are never
+  reused." of the documents passes, the open point on `screen`, `machine` and `media` drops five
+  words that said the same thing again, so the document stays at 1,000 words, and the retired
+  line holds each range on one line.
+
+Baselines of the squash, against `f9f299dd`; no number rose:
+
+| Number | `f9f299dd` | `5b5286b8` |
+|---|---|---|
+| `graph_platform_to_pillar` | 92 | 0 (strict line kept, D-S6-3) |
+| `graph_cross_edges` | 1189 | 1179 |
+| `graph_top_cycle_cut` | 23 | 22 |
+| `governance_exceptions` | 85 | 84 |
+
 ## The saved branches
 
 On 2026-12-25 the head of each clone was pushed to origin, without force, as `wip/s6-<clone>`. The
 heads are in the columns "Head" and "Head in the clone" of the tables above; `wip/s6-agent11` was
 later updated to `43ef7840`, and `wip/s6-agent12` is `25c36bc5`, the head of pass 13. `wip/s6-docs8b` is `aecc1967` (pass 8),
-`wip/s6-docs9` is `ea39b20c` (pass 10) and `wip/s6-removal` is `780b1ed2`; `wip/s6-docs8`
+`wip/s6-docs9` is `ea39b20c` (pass 10), `wip/s6-removal` is `780b1ed2` and `wip/p1-platform-3`
+is `e32a71fa` (P1); `wip/s6-docs8`
 (`98006acd`) is an earlier head of the clone `docs8`. Agents still
 ran in `agent11` and `docs7`, so a clone can hold newer commits than its `wip/` branch. Before you
 use a branch, compare it with `git -C /data0/tmp-s4/s6/<clone> log -1`. IF the scratch disk is gone,
@@ -298,4 +348,4 @@ commits `cc3397a5` and `dae773e9`; its findings are fixed in the same integratio
   The S6 line of the plan holds the state of the documents pillar and of the agent pillar after
   pass 13. The integration of passes 12–13 fixes H1 of the critic of pass 13: this file and the
   plan record pass 13. The second integration records the S6 removal and documents passes 8–10
-  here and in the plan.
+  here and in the plan. The third integration records P1 here and in the plan.

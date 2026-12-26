@@ -564,6 +564,17 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
       clipboard (IO)                                           → root or screen
       the document knowledge in writer, exit, tree_watch       → documents (the mechanism stays)
     ```
+  - **Done** (2026-12-26): one squashed commit, `5b5286b8` on `f9f299dd`, from `36bcd19a..e32a71fa`
+    (33 commits, plan revision 3, six critics). The crate `zendo-platform` depends on base only
+    and holds `runtime::platform` (groups `event_loop`, `inbound`, `outbound`, `files`) and
+    `atomic`; PILLAR-18 is new (draft). The driver, the router, the services, the sink, the
+    starter and the binding (`Engine`) went to the runtime root; the loop, the executor, the
+    writer and the sources are generic. `graph_platform_to_pillar` 92 -> 0 (strict),
+    `graph_cross_edges` 1189 -> 1179, `graph_top_cycle_cut` 23 -> 22, `governance_exceptions`
+    85 -> 84. Departures from this layout (app assembly at the runtime root, `event_loop`, the
+    writer in `inbound`, `tree_git` in the documents) and the decisions D-A1..D-D10 wait for the
+    final review of the user ([s6-state.md](s6-state.md),
+    [review-of-the-user.md](review-of-the-user.md)).
 - **R1. Ratchets to zero** (after P1). Bring `graph_decisions_outside_owner`,
   `tea_components_without_shape` and `parent_doors` to 0. Each fix is a real change: a decision
   moves to its data, a component gets its full shape, a door closes through a message or a query.
