@@ -12,7 +12,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::outlet::Outlet;
-use crate::core::app::Sub;
 use crate::core::shared::tree::{Scan, Scanned};
 use crate::core::shared::{library_io, watches::WatchFailed};
 use std::collections::BTreeSet;
@@ -33,23 +32,25 @@ pub trait Ptys {
     fn stop(&mut self, n: usize);
 }
 
-/// The sources of the screens that run: one for each `Sub::Pty` of the model.
+/// A subscription that a source of the platform follows, which the root finds in a subscription
+/// of the program: the screen of a terminal, the disk, or the file tree.
+pub enum Own {
+    Pty(usize),
+    Disk(Look),
+    Tree(Scan),
+}
+
+/// The sources of the screens that run: one for each screen that the program subscribes to.
 #[derive(Default)]
 pub struct PtySubs {
     on: BTreeSet<usize>,
 }
 
 impl PtySubs {
-    /// Start the source of each new subscription, stop the one of each subscription that is
-    /// gone, and do not touch the others (SUB-2, SUB-4).
-    pub fn sync(&mut self, wanted: &[Sub], ptys: &mut dyn Ptys) {
-        let now: BTreeSet<usize> = wanted
-            .iter()
-            .filter_map(|sub| match sub {
-                Sub::Pty(n) => Some(*n),
-                _ => None,
-            })
-            .collect();
+    /// Start the source of each new screen of `wanted`, stop the one of each screen that is gone,
+    /// and do not touch the others (SUB-2, SUB-4).
+    pub fn sync(&mut self, wanted: impl IntoIterator<Item = usize>, ptys: &mut dyn Ptys) {
+        let now: BTreeSet<usize> = wanted.into_iter().collect();
         self.on.difference(&now).for_each(|n| ptys.stop(*n));
         now.difference(&self.on).for_each(|n| ptys.start(*n));
         self.on = now;
@@ -78,9 +79,9 @@ pub(in crate::runtime) struct Sinks {
 
 /// The starter that the root keeps beside the sources of the platform: the sources of the
 /// pillars, each with the sink of the owner of its answers (PILLAR-18).
-pub(in crate::runtime) trait Start {
+pub(in crate::runtime) trait Start<S> {
     /// Start, keep or stop each of its sources for the subscriptions `wanted` (SUB-2, SUB-4).
-    fn sync(&mut self, wanted: &[Sub]);
+    fn sync(&mut self, wanted: &[S]);
 }
 
 /// What the core asked of a source, in the sequence of its facts (SUB-3, TICKET-1): a look at the
@@ -90,15 +91,18 @@ pub enum Asked {
     Scan(Scan),
 }
 
-pub struct Sources {
+/// The sources of the subscriptions `S` of a program.
+pub struct Sources<S> {
     sinks: Sinks,
+    /// What a source of the platform follows in a subscription, which the root gives.
+    own: fn(&S) -> Option<Own>,
     ptys: PtySubs,
     disk: Option<Watched<Look>>,
     told: Told,
     /// The look at the disk, which the root gives; a test gives its own.
     look: fn(&Look) -> Seen,
     /// The sources of the pillars.
-    start: Box<dyn Start + Send>,
+    start: Box<dyn Start<S> + Send>,
     tree: Option<Watched<Scan>>,
     told_tree: ToldTree,
     /// The source of the tree walks this often without a watch.
@@ -112,16 +116,19 @@ pub struct Sources {
     held: Option<Arc<HeldLooks>>,
 }
 
-impl Sources {
+impl<S> Sources<S> {
     /// The sources over the outlets `sinks`, beside the sources of the pillars of `start`; `look`
-    /// looks at the disk.
+    /// looks at the disk, and `own` finds what a source of the platform follows in a
+    /// subscription.
     pub(in crate::runtime) fn new(
         sinks: Sinks,
-        start: Box<dyn Start + Send>,
+        start: Box<dyn Start<S> + Send>,
+        own: fn(&S) -> Option<Own>,
         look: fn(&Look) -> Seen,
     ) -> Self {
         Self {
             sinks,
+            own,
             ptys: PtySubs::default(),
             disk: None,
             told: Told::default(),
@@ -186,10 +193,15 @@ impl Sources {
 
     /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens,
     /// and the starter the sources of the pillars.
-    pub fn sync(&mut self, wanted: &[Sub], ptys: &mut dyn Ptys) {
-        self.ptys.sync(wanted, ptys);
-        let look = wanted.iter().find_map(|sub| match sub {
-            Sub::Disk(look) => Some(look.clone()),
+    pub fn sync(&mut self, wanted: &[S], ptys: &mut dyn Ptys) {
+        let own: Vec<Own> = wanted.iter().filter_map(self.own).collect();
+        let screens = own.iter().filter_map(|own| match own {
+            Own::Pty(n) => Some(*n),
+            _ => None,
+        });
+        self.ptys.sync(screens, ptys);
+        let look = own.iter().find_map(|own| match own {
+            Own::Disk(look) => Some(look.clone()),
             _ => None,
         });
         let (told, does, every, sinks) = (
@@ -205,8 +217,8 @@ impl Sources {
             move |look, sinks| watch_disk(look, sinks, (&told, does), every),
         );
         self.start.sync(wanted);
-        let tree = wanted.iter().find_map(|sub| match sub {
-            Sub::Tree(scan) => Some(scan.clone()),
+        let tree = own.into_iter().find_map(|own| match own {
+            Own::Tree(scan) => Some(scan),
             _ => None,
         });
         let (told, every, backend) = (

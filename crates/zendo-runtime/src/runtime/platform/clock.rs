@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use chrono::Local;
 
-use crate::core::app::At;
+use crate::core::shared::At;
 
 /// The time now, for a message.
 pub fn now() -> At {

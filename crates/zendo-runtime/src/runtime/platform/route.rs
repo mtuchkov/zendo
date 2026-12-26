@@ -24,7 +24,7 @@ pub trait Route: Sized + 'static {
     /// A message of the program: the answer of a command comes as one.
     type Msg: Debug + Send + 'static;
     /// A subscription of the program.
-    type Sub: Debug;
+    type Sub: Debug + 'static;
     /// What the commands of the program need to run: the folder, the locks, the caches.
     type Context: Send + Sync + 'static;
     /// The key of the abort handle of the task of a request with a ticket (TICKET-8).
@@ -70,9 +70,13 @@ pub trait Route: Sized + 'static {
     /// The services of the program, which answer into `results`.
     fn services(results: UnboundedSender<Self::Msg>, context: &Self::Context) -> Self::Services;
     /// The sources of the subscriptions, which tell into `results`.
-    fn sources(results: UnboundedSender<Self::Msg>) -> Sources;
+    fn sources(results: UnboundedSender<Self::Msg>) -> Sources<Self::Sub>;
     /// The sources and the services follow the subscriptions `wanted` (SUB-2).
-    fn subscribe(sources: &mut Sources, services: &mut Self::Services, wanted: &[Self::Sub]);
+    fn subscribe(
+        sources: &mut Sources<Self::Sub>,
+        services: &mut Self::Services,
+        wanted: &[Self::Sub],
+    );
 }
 
 /// The workers that live as long as the program, as the executor uses them.

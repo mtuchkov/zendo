@@ -114,11 +114,11 @@ impl Route for Router {
         services
     }
 
-    fn sources(results: UnboundedSender<Msg>) -> Sources {
+    fn sources(results: UnboundedSender<Msg>) -> Sources<Sub> {
         starter::sources(results)
     }
 
-    fn subscribe(sources: &mut Sources, services: &mut Services, wanted: &[Sub]) {
+    fn subscribe(sources: &mut Sources<Sub>, services: &mut Services, wanted: &[Sub]) {
         sources.sync(wanted, services);
         services.servers(wanted);
     }

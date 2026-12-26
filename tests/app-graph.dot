@@ -3569,6 +3569,7 @@ digraph app {
     label="runtime::platform::sources";
     "runtime::platform::sources::fn" [label="fn", shape=note];
     "runtime::platform::sources::Ptys" [label="Ptys"];
+    "runtime::platform::sources::Own" [label="Own"];
     "runtime::platform::sources::PtySubs" [label="PtySubs"];
     "runtime::platform::sources::Sinks" [label="Sinks"];
     "runtime::platform::sources::Start" [label="Start"];
@@ -3671,6 +3672,7 @@ digraph app {
   subgraph "cluster_runtime::starter" {
     label="runtime::starter";
     "runtime::starter::fn" [label="fn", shape=note];
+    "runtime::starter::PtySubs" [label="PtySubs"];
     "runtime::starter::Starter" [label="Starter"];
   }
   subgraph "cluster_runtime::terminal" {
@@ -13717,13 +13719,13 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::perform::keys::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::clock::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::program::Told" [label="uses"];
-  "runtime::driver::Driver" -> "runtime::platform::sources::PtySubs" [label="has"];
-  "runtime::driver::Driver" -> "runtime::platform::sources::PtySubs" [label="reads"];
   "runtime::driver::Driver" -> "runtime::platform::syntax_load::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::screen::pointer::Mouse" [label="reads"];
   "runtime::driver::Driver" -> "runtime::services::Services" [label="has"];
   "runtime::driver::Driver" -> "runtime::services::Services" [label="reads"];
   "runtime::driver::Driver" -> "runtime::services::Services" [label="uses"];
+  "runtime::driver::Driver" -> "runtime::starter::PtySubs" [label="has"];
+  "runtime::driver::Driver" -> "runtime::starter::PtySubs" [label="reads"];
   "runtime::driver::Driver" -> "runtime::terminal::start::fn" [label="uses"];
   "runtime::driver::Driver" -> "setup::config::layers::Layered" [label="reads"];
   "runtime::driver::Driver" -> "setup::config::layers::fn" [label="uses"];
@@ -14174,28 +14176,28 @@ digraph app {
   "runtime::platform::sources::fn" -> "runtime::platform::folder_watch::FolderWatch" [label="uses"];
   "runtime::platform::sources::fn" -> "runtime::platform::outlet::Outlet" [label="uses"];
   "runtime::platform::sources::fn" -> "runtime::platform::tree_git::fn" [label="uses"];
-  "runtime::platform::sources::PtySubs" -> "core::app::sub::Sub" [label="uses"];
+  "runtime::platform::sources::Own" -> "core::shared::disk::Look" [label="has"];
+  "runtime::platform::sources::Own" -> "core::shared::tree::scan::Scan" [label="has"];
   "runtime::platform::sources::PtySubs" -> "runtime::platform::sources::Ptys" [label="uses"];
   "runtime::platform::sources::Sinks" -> "core::shared::library_io::News" [label="has"];
   "runtime::platform::sources::Sinks" -> "core::shared::watches::WatchFailed" [label="has"];
   "runtime::platform::sources::Sinks" -> "runtime::platform::outlet::Outlet" [label="has"];
   "runtime::platform::sources::Sinks" -> "runtime::platform::tree_watch::Sinks" [label="has"];
-  "runtime::platform::sources::Start" -> "core::app::sub::Sub" [label="uses"];
   "runtime::platform::sources::Asked" -> "core::shared::disk::Look" [label="has"];
   "runtime::platform::sources::Asked" -> "core::shared::tree::scan::Scan" [label="has"];
-  "runtime::platform::sources::Sources" -> "core::app::sub::Sub" [label="uses"];
   "runtime::platform::sources::Sources" -> "core::shared::disk::Look" [label="has"];
   "runtime::platform::sources::Sources" -> "core::shared::disk::Look" [label="reads"];
   "runtime::platform::sources::Sources" -> "core::shared::disk::Look" [label="uses"];
   "runtime::platform::sources::Sources" -> "core::shared::disk::Seen" [label="has"];
   "runtime::platform::sources::Sources" -> "core::shared::disk::Seen" [label="uses"];
   "runtime::platform::sources::Sources" -> "core::shared::tree::scan::Scan" [label="has"];
-  "runtime::platform::sources::Sources" -> "core::shared::tree::scan::Scan" [label="reads"];
   "runtime::platform::sources::Sources" -> "core::shared::tree::scan::Scan" [label="uses"];
   "runtime::platform::sources::Sources" -> "core::shared::tree::scan::Scanned" [label="has"];
   "runtime::platform::sources::Sources" -> "core::shared::tree::scan::Scanned" [label="uses"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::fn" [label="uses"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::Ptys" [label="uses"];
+  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Own" [label="has"];
+  "runtime::platform::sources::Sources" -> "runtime::platform::sources::Own" [label="uses"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::PtySubs" [label="has"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::PtySubs" [label="reads"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::PtySubs" [label="uses"];
@@ -14521,12 +14523,20 @@ digraph app {
   "runtime::sink::Sink" -> "runtime::platform::outlet::Outlet" [label="uses"];
   "runtime::sink::Sink" -> "runtime::platform::writer::Told" [label="implements"];
   "runtime::starter::fn" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::starter::fn" -> "core::app::sub::Sub" [label="uses"];
+  "runtime::starter::fn" -> "core::shared::disk::Look" [label="reads"];
+  "runtime::starter::fn" -> "core::shared::tree::scan::Scan" [label="reads"];
   "runtime::starter::fn" -> "runtime::docs::disk_look::fn" [label="uses"];
+  "runtime::starter::fn" -> "runtime::platform::sources::Own" [label="uses"];
   "runtime::starter::fn" -> "runtime::platform::sources::Sinks" [label="uses"];
   "runtime::starter::fn" -> "runtime::platform::sources::Sources" [label="uses"];
   "runtime::starter::fn" -> "runtime::platform::tree_watch::Sinks" [label="uses"];
   "runtime::starter::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::starter::fn" -> "runtime::starter::Starter" [label="uses"];
+  "runtime::starter::PtySubs" -> "core::app::sub::Sub" [label="uses"];
+  "runtime::starter::PtySubs" -> "runtime::platform::sources::Ptys" [label="uses"];
+  "runtime::starter::PtySubs" -> "runtime::platform::sources::PtySubs" [label="has"];
+  "runtime::starter::PtySubs" -> "runtime::platform::sources::PtySubs" [label="reads"];
   "runtime::starter::Starter" -> "core::agent::answers::Scan" [label="has"];
   "runtime::starter::Starter" -> "core::agent::board::Sub" [label="uses"];
   "runtime::starter::Starter" -> "core::app::msg::Msg" [label="uses"];

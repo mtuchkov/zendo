@@ -45,7 +45,7 @@ pub struct Driver {
     /// The place in the journal of the board: the driver does each ask at once, as a batch.
     journal: perform_board::Cursor,
     /// The sources of the screens of the terminals that show.
-    ptys: super::platform::sources::PtySubs,
+    ptys: super::starter::PtySubs,
     /// What the terminal of the test has: its last frame, and its clipboard.
     pub(in crate::runtime) terminal: steps::Terminal,
     /// The commands of the messages of a test that the executor still works on (`send_waiting`).

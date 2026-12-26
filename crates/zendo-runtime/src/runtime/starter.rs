@@ -9,7 +9,7 @@ use crate::core::shared::board::{BoardNews, BoardWatch};
 use crate::runtime::agent::sources_polled::{watch_board, watch_procs};
 use crate::runtime::docs::disk_look;
 use crate::runtime::machine::syntax_watch;
-use crate::runtime::platform::sources::{Sinks, Sources, Start, Watched, follow};
+use crate::runtime::platform::sources::{self, Own, Ptys, Sinks, Sources, Start, Watched, follow};
 use crate::runtime::platform::tree_watch;
 use crate::runtime::sink::Sink;
 use std::path::PathBuf;
@@ -18,7 +18,7 @@ use tokio::sync::mpsc::UnboundedSender;
 /// The sources of the subscriptions of the core into the queue of the loop `queue`: the sources of
 /// the platform, the starter of the sources of the pillars, and the look at the disk of the
 /// documents.
-pub fn sources(queue: UnboundedSender<Msg>) -> Sources {
+pub fn sources(queue: UnboundedSender<Msg>) -> Sources<Sub> {
     let sinks = Sinks {
         seen: Sink::outlet(&queue),
         failed: Sink::outlet(&queue),
@@ -28,7 +28,35 @@ pub fn sources(queue: UnboundedSender<Msg>) -> Sources {
             failed: Sink::outlet(&queue),
         },
     };
-    Sources::new(sinks, Box::new(Starter::new(&queue)), disk_look::look)
+    let start = Box::new(Starter::new(&queue));
+    Sources::new(sinks, start, own, disk_look::look)
+}
+
+/// What a source of the platform follows in the subscription `sub`: a screen, the disk or the
+/// tree; none for a source of a pillar or of a service.
+pub fn own(sub: &Sub) -> Option<Own> {
+    match sub {
+        Sub::Pty(n) => Some(Own::Pty(*n)),
+        Sub::Disk(look) => Some(Own::Disk(look.clone())),
+        Sub::Tree(scan) => Some(Own::Tree(scan.clone())),
+        _ => None,
+    }
+}
+
+/// The sources of the screens of the terminals, each while the model subscribes to its screen.
+#[derive(Default)]
+pub struct PtySubs(sources::PtySubs);
+
+impl PtySubs {
+    /// Start the source of each new `Sub::Pty` of `wanted`, stop the one of each that is gone,
+    /// and do not touch the others (SUB-2, SUB-4).
+    pub fn sync(&mut self, wanted: &[Sub], ptys: &mut dyn Ptys) {
+        let screens = wanted.iter().filter_map(|sub| match sub {
+            Sub::Pty(n) => Some(*n),
+            _ => None,
+        });
+        self.0.sync(screens, ptys);
+    }
 }
 
 /// The sources of the pillars, each while its subscription stays.
@@ -50,7 +78,7 @@ impl Starter {
     }
 }
 
-impl Start for Starter {
+impl Start<Sub> for Starter {
     /// The process tree for `Sub::Procs`, the board for the board of the agent, and the plugin
     /// folder of the syntaxes for `Sub::Syntaxes` (SUB-2, SUB-4).
     fn sync(&mut self, wanted: &[Sub]) {

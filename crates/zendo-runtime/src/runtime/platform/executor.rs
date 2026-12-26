@@ -38,7 +38,7 @@ pub struct Executor<R: Route> {
     /// that the router gives.
     gate: RefCell<Box<dyn Gate<R> + Send>>,
     /// The sources of the subscriptions of the core.
-    sources: RefCell<super::sources::Sources>,
+    sources: RefCell<super::sources::Sources<R::Sub>>,
     /// The time budget of the cycle that runs (BUDGET-2), and the digest of the writes of the
     /// frames of this minute (FRAME-9).
     budget: RefCell<super::budget::Budget>,

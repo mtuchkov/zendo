@@ -877,7 +877,7 @@ fn claude() -> session::Command {
 // started again when the session closes.
 #[test]
 fn the_model_decides_which_sources_run() {
-    use zendo::runtime::platform::sources::PtySubs;
+    use zendo::runtime::starter::PtySubs;
     let (mut core, at, root) = bare("sources");
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
     let terminal = text_terminal::shell(0);
@@ -915,7 +915,7 @@ fn the_model_decides_which_sources_run() {
 // one output, one message comes, and the model has the screen.
 #[test]
 fn a_source_pushes_its_events() {
-    use zendo::runtime::platform::sources::PtySubs;
+    use zendo::runtime::starter::PtySubs;
     let (mut core, at, root) = bare("push");
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
     agent(

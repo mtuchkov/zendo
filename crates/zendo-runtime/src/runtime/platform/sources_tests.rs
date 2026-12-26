@@ -1,6 +1,6 @@
 //! The sources with real threads and a real folder.
-use super::{Arc, Duration, Look, Mutex, PtySubs, Ptys, Scan, Seen, Sub, Told, ToldTree, Watched};
-use crate::core::app::Msg;
+use super::{Arc, Duration, Look, Mutex, Ptys, Scan, Seen, Told, ToldTree, Watched};
+use crate::core::app::{Msg, Sub};
 use crate::core::docs;
 use crate::core::screen::status;
 use crate::core::shared::library_io;
@@ -11,7 +11,7 @@ use crate::runtime::platform::outlet::Outlet;
 use crate::runtime::platform::tree_watch;
 use crate::runtime::platform::tree_watcher::Backend;
 use crate::runtime::sink::Sink;
-use crate::runtime::starter;
+use crate::runtime::starter::{self, PtySubs};
 use std::fs::Permissions;
 use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
