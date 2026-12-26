@@ -230,9 +230,10 @@ fn the_parent_routes_an_out_message() {
     app.cfg.root = PathBuf::from("/r");
     let path = PathBuf::from("/r/notes/a.md");
     let key = info::rel(&app, &path);
-    drop(app.agent.update(
+    let now = app.now;
+    drop(tests::agent_in(&mut app).update(
         agent::Msg::thread_item(key.clone(), app::Item::Info("a line".into())),
-        app.now,
+        now,
     ));
     super::file_done(&mut app, &mut cmds, FileOp::Delete { path }, Ok(None));
     assert!(
@@ -1671,7 +1672,7 @@ fn open_then_move(app: &mut App, (open, old, target): (&Path, &Path, &Path)) -> 
             instant: app_start(),
             ..app.now
         };
-        app.docs
+        tests::docs_in(app)
             .update(open, at)
             .into_iter()
             .for_each(|out| super::docs_said(app, &mut cmds, out));
@@ -2042,9 +2043,9 @@ fn a_command_of_the_editor_goes_in_the_order_of_the_root() {
     let mut app = tests::app();
     let mut cmds = app::Commands::default();
     let text = "a line of the note\n".repeat(SPARE_FROM / 19 + 1);
-    let outs = app
-        .docs
-        .update(docs::Msg::editor_start_on(text, "/r/a.md".into()), app.now);
+    let now = app.now;
+    let outs =
+        tests::docs_in(&mut app).update(docs::Msg::editor_start_on(text, "/r/a.md".into()), now);
     let read = docs::Cmd::Work(work_io::Cmd::Read {
         rel: "a.md".into(),
         ticket: app::Latest::<()>::default().start().0,

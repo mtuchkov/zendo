@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::iter::successors;
 
 use super::Graph;
-use super::nodes::{Index, Kind, inner_path};
+use super::nodes::{Index, Kind, self_path};
 use super::tea::{children, owner, parents};
 use crate::core_update::of_tests;
 
@@ -109,7 +109,7 @@ pub fn functions<'a>(index: &Index, item: &'a syn::Item, module: &[String]) -> V
             vec![(fun, None, &f.sig, &*f.block)]
         }
         syn::Item::Impl(block) => {
-            let path = inner_path(&block.self_ty);
+            let path = self_path(&block.self_ty);
             let Some(this) = path.and_then(|p| index.resolve(module, &p, None)) else {
                 return Vec::new();
             };

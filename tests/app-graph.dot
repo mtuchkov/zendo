@@ -1051,8 +1051,12 @@ digraph app {
   }
   subgraph "cluster_core::app::shown" {
     label="core::app::shown";
-    "core::app::shown::Shown" [label="Shown"];
     "core::app::shown::fn" [label="fn", shape=note];
+    "core::app::shown::Shown" [label="Shown"];
+  }
+  subgraph "cluster_core::app::shown::kept" {
+    label="core::app::shown::kept";
+    "core::app::shown::kept::Kept" [label="Kept"];
   }
   subgraph "cluster_core::app::side_chat" {
     label="core::app::side_chat";
@@ -7452,8 +7456,8 @@ digraph app {
   "core::app::delta::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::delta::fn" -> "core::app::App" [label="reads"];
   "core::app::delta::fn" -> "core::app::App" [label="uses"];
-  "core::app::delta::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::delta::fn" -> "core::app::shown::fn" [label="uses"];
+  "core::app::delta::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::delta::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::delta::fn" -> "core::app::work::recap::fn" [label="uses"];
   "core::app::delta::fn" -> "core::docs::Docs" [label="reads"];
@@ -7787,8 +7791,8 @@ digraph app {
   "core::app::find::fn" -> "core::app::overlays::Msg" [label="uses"];
   "core::app::find::fn" -> "core::app::pointer::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::selection::fn" [label="uses"];
-  "core::app::find::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::find::fn" -> "core::app::shown::fn" [label="uses"];
+  "core::app::find::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::find::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::find::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::version::fn" [label="uses"];
@@ -8328,6 +8332,7 @@ digraph app {
   "core::app::App" -> "core::app::overlays::Overlay" [label="has"];
   "core::app::App" -> "core::app::overlays::Overlays" [label="has"];
   "core::app::App" -> "core::app::shown::Shown" [label="has"];
+  "core::app::App" -> "core::app::shown::kept::Kept" [label="has"];
   "core::app::App" -> "core::app::steps::model::StepWait" [label="has"];
   "core::app::App" -> "core::app::tab::model::TabRun" [label="has"];
   "core::app::App" -> "core::app::wake::Wakes" [label="has"];
@@ -8527,6 +8532,7 @@ digraph app {
   "core::app::new::fn" -> "core::app::new::Machine" [label="reads"];
   "core::app::new::fn" -> "core::app::new::Machine" [label="uses"];
   "core::app::new::fn" -> "core::app::rekey::fn" [label="uses"];
+  "core::app::new::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::step::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::syntax_question::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::terminal::fn" [label="uses"];
@@ -8597,8 +8603,8 @@ digraph app {
   "core::app::note_tabs::fn" -> "core::app::App" [label="reads"];
   "core::app::note_tabs::fn" -> "core::app::App" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::note_tabs::TabChange" [label="uses"];
-  "core::app::note_tabs::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::note_tabs::fn" -> "core::app::shown::fn" [label="uses"];
+  "core::app::note_tabs::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::note_tabs::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::version::fn" [label="uses"];
@@ -8854,8 +8860,8 @@ digraph app {
   "core::app::selection::fn" -> "core::app::App" [label="reads"];
   "core::app::selection::fn" -> "core::app::App" [label="uses"];
   "core::app::selection::fn" -> "core::app::pointer::fn" [label="uses"];
-  "core::app::selection::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::selection::fn" -> "core::app::shown::fn" [label="uses"];
+  "core::app::selection::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::selection::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::selection::fn" -> "core::app::target::Pointed" [label="reads"];
   "core::app::selection::fn" -> "core::app::target::Pointed" [label="uses"];
@@ -8895,21 +8901,31 @@ digraph app {
   "core::app::selection::copy::fn" -> "keys::event::KeyEvent" [label="uses"];
   "core::app::selection::copy::fn" -> "keys::Keymap" [label="reads"];
   "core::app::selection::copy::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::app::shown::Shown" -> "core::shared::shown::DocsShown" [label="has"];
-  "core::app::shown::Shown" -> "core::shared::shown::AgentShown" [label="has"];
-  "core::app::shown::Shown" -> "core::shared::shown::SoundShown" [label="has"];
-  "core::app::shown::Shown" -> "core::shared::shown::LookShown" [label="has"];
   "core::app::shown::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::shown::fn" -> "core::agent::out::Out" [label="uses"];
   "core::app::shown::fn" -> "core::app::App" [label="reads"];
   "core::app::shown::fn" -> "core::app::App" [label="uses"];
   "core::app::shown::fn" -> "core::app::shown::Shown" [label="reads"];
+  "core::app::shown::fn" -> "core::app::shown::kept::Kept" [label="uses"];
   "core::app::shown::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::shown::fn" -> "core::docs::out::Out" [label="uses"];
   "core::app::shown::fn" -> "core::media::Msg" [label="uses"];
   "core::app::shown::fn" -> "core::media::Out" [label="uses"];
   "core::app::shown::fn" -> "core::screen::look::Msg" [label="uses"];
   "core::app::shown::fn" -> "core::screen::look::Out" [label="uses"];
+  "core::app::shown::Shown" -> "core::shared::shown::DocsShown" [label="has"];
+  "core::app::shown::Shown" -> "core::shared::shown::AgentShown" [label="has"];
+  "core::app::shown::Shown" -> "core::shared::shown::SoundShown" [label="has"];
+  "core::app::shown::Shown" -> "core::shared::shown::LookShown" [label="has"];
+  "core::app::shown::kept::Kept" -> "core::agent::Msg" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::agent::out::Out" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::docs::out::Out" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::media::Msg" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::media::Out" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::screen::look::Msg" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::screen::look::Out" [label="uses"];
+  "core::app::shown::kept::Kept" -> "core::shared::At" [label="uses"];
   "core::app::side_chat::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::side_chat::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::side_chat::fn" -> "core::agent::Msg" [label="uses"];

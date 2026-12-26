@@ -27,7 +27,7 @@
 
 use std::collections::BTreeMap;
 
-use super::nodes::{Index, Kind, Source, inner_path, walk};
+use super::nodes::{Index, Kind, Source, inner_path, self_path, walk};
 use super::reads::Reads;
 use crate::core_update::of_tests;
 
@@ -82,7 +82,7 @@ impl Returns {
 
     /// The methods of an `impl` block that take `self`, but those of the unit tests.
     fn block(&mut self, index: &Index, block: &syn::ItemImpl, module: &[String]) {
-        let this = inner_path(&block.self_ty).and_then(|p| index.resolve(module, &p, None));
+        let this = self_path(&block.self_ty).and_then(|p| index.resolve(module, &p, None));
         let Some(this) = this else { return };
         let methods = block.items.iter().filter_map(|item| match item {
             syn::ImplItem::Fn(f) if !of_tests(&f.attrs) && f.sig.receiver().is_some() => {

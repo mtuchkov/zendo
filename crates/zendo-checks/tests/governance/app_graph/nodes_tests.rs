@@ -3,7 +3,7 @@
 //! issue #304 (issue #254).
 
 use super::edges::EdgeKind;
-use super::nodes::{Index, Source};
+use super::nodes::{Index, Source, inner_path, self_path};
 use super::tea_tests::pairs_of;
 use super::{edges_of, fixture};
 
@@ -154,4 +154,17 @@ fn a_visibility_path_gives_no_edge() {
         ("a::b::c", c),
     ]);
     assert_eq!(edges_of(&graph, EdgeKind::Uses), Vec::<String>::new());
+}
+
+// D-R1-2: a field of `App` that keeps a pillar (`shown::Kept<Docs>`) holds the pillar, as a `Box`
+// does, so a read through it is a read of the pillar; the methods of an `impl Kept<Docs>` block
+// are those of `Kept`.
+#[test]
+fn a_kept_pillar_is_the_pillar_for_a_field_and_itself_for_an_impl() {
+    let ty: syn::Type = syn::parse_str("shown::Kept<docs::Docs>").unwrap();
+    let boxed: syn::Type = syn::parse_str("&mut Box<Agent>").unwrap();
+    assert_eq!(inner_path(&ty), Some(vec!["docs".into(), "Docs".into()]));
+    assert_eq!(inner_path(&boxed), Some(vec!["Agent".into()]));
+    assert_eq!(self_path(&ty), Some(vec!["shown".into(), "Kept".into()]));
+    assert_eq!(self_path(&boxed), Some(vec!["Agent".into()]));
 }
