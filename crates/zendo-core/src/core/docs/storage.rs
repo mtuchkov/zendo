@@ -45,14 +45,6 @@ impl Storage {
     /// group (COMP-3). `at`: the time of the message of the root, whose local time the undo
     /// history keeps (MSG-3).
     pub(in crate::core::docs) fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
-        let mut outs = self.apply(msg, at);
-        // The paths whose write waits go up when they changed, last (WRITE-13).
-        let told = self.writes.update(writes::Msg::Settle);
-        outs.extend(told.into_iter().filter_map(msg::writes_said));
-        outs
-    }
-
-    fn apply(&mut self, msg: Msg, at: At) -> Vec<Out> {
         match msg {
             Msg::Writes(msg) => self.writes_msg(msg),
             Msg::News(news) => saves::news(self, news),
@@ -60,6 +52,8 @@ impl Storage {
                 self.load_before.load_changed(waiting.is_some());
                 Vec::new()
             }
+            // The paths whose write waits go up when they changed (WRITE-13).
+            Msg::Settle => self.writes_msg(writes::Msg::Settle),
             Msg::Logs(msg) => self.logs_msg(msg, at),
             Msg::Conflicts(msg) => backups::conflicts_msg(self, msg),
             Msg::Saw { there, gone } => {

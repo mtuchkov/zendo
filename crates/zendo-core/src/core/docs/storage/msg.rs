@@ -37,8 +37,15 @@ pub enum Msg {
     News(WritesNews),
     /// The load of the library that waits changed, as the library tells it: a write asked while
     /// the load before this change waited is from before no waiting load any more (WRITE-31,
-    /// S75-4).
+    /// S75-4). The library tells each change before the other outs of its update, so a change of
+    /// an update that they start comes later, and the last one that the group gets is the load
+    /// that waits.
     LoadWaits(Option<Ticket>),
+    /// The docs group routed the outs of a message of the group, and of each update that they
+    /// started: the writes tell the paths whose write waits, when they changed since they told
+    /// them last (`Out::Waiting`). The docs group settles after each message, so the paths that
+    /// the library keeps end equal to the paths of the writes (WRITE-13).
+    Settle,
     /// A message of the undo history of the documents (UNDO-4).
     Logs(logs::Msg),
     /// A message of the backups that wait (WRITE-23).
@@ -243,8 +250,8 @@ pub enum Out {
     NotePlaced { asked: PathBuf, at: PathBuf },
     /// The step waits for the writes of its document (UNDO-12).
     WritesWait,
-    /// The paths whose write waits changed to these: the library keeps them, and a load leaves
-    /// them out (WRITE-13).
+    /// The paths whose write waits changed to these, on a settle (`Msg::Settle`): the library
+    /// keeps them, and a load leaves them out (WRITE-13).
     Waiting(Vec<PathBuf>),
     /// A write of a document for the runtime, which the root sends with its own commands (WRITE-2).
     Write(WritesCmd),

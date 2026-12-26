@@ -9,8 +9,17 @@ use crate::core::shared::library_io::Out as LibraryOut;
 use std::path::PathBuf;
 
 impl Docs {
-    /// A message of the storage group: what it tells goes on.
+    /// A message of the storage group: what it tells goes on, and then the group settles: the
+    /// paths whose write waits go to the library when they changed. An update that the outs start
+    /// settles before this one does, so the library ends with the paths of the writes (WRITE-13).
     pub(super) fn storage_update(&mut self, msg: storage::Msg, at: At) -> Vec<Out> {
+        let mut said = self.storage_routed(msg, at);
+        said.extend(self.storage_routed(storage::Msg::Settle, at));
+        said
+    }
+
+    /// A message of the storage group, with what it tells routed.
+    fn storage_routed(&mut self, msg: storage::Msg, at: At) -> Vec<Out> {
         let outs = self.storage.update(msg, at);
         outs.into_iter()
             .flat_map(|out| self.storage_said(out, at))

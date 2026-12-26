@@ -75,6 +75,7 @@ fn the_newest_load_keeps_a_waiting_text_and_asks_for_the_editors() {
         matches!(
             &outs[..],
             [
+                Out::LoadWaits(None),
                 Out::Saw { .. },
                 Out::Loaded,
                 Out::Library(library::Out::Loaded),
@@ -96,7 +97,7 @@ fn a_load_names_the_load_that_it_replaces() {
     assert!(
         matches!(
             &outs[..],
-            [Out::Load { replaces: Some(old), open: None, .. }, Out::LoadWaits(_)] if *old == first
+            [Out::LoadWaits(_), Out::Load { replaces: Some(old), open: None, .. }] if *old == first
         ),
         "{outs:?}"
     );
@@ -109,7 +110,7 @@ fn a_reload_of_the_storage_group_goes_up_as_the_load() {
     let mut n = Navigation::default();
     let outs = n.update(Msg::LoadAgain, times::now());
     assert!(
-        matches!(&outs[..], [Out::Load { ticket, .. }, Out::LoadWaits(Some(w))] if w == ticket),
+        matches!(&outs[..], [Out::LoadWaits(Some(w)), Out::Load { ticket, .. }] if w == ticket),
         "{outs:?}"
     );
 }

@@ -15,6 +15,7 @@ use crate::core::shared::disk::{Seen, Stamp, StructureNow};
 use crate::core::shared::field_msg::{FieldAt, FieldMsg};
 use crate::core::shared::file_op::Follow;
 use crate::core::shared::find_grep;
+use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
 use crate::core::shared::tree as docs_tree;
 use crate::core::shared::writes_io;
@@ -29,6 +30,7 @@ use crate::text::markdown::Annotation;
 use crate::text::windows::LineIndex;
 use crate::text::{ink, markdown, ot, shared as text_shared, windows};
 use std::path::{Path, PathBuf};
+use std::slice;
 use std::time::{Duration, SystemTime};
 use zendo_test_support::testing;
 use zendo_test_support::testing::files;
@@ -805,6 +807,83 @@ fn a_write_done_before_a_waiting_load_loads_again_once_and_ends() {
         "the writes took the news: {:?}",
         d.storage.writes_running()
     );
+}
+
+/// The write of `body` to `path`, through the editors and the storage group.
+fn write_text(d: &mut Docs, path: &Path, body: &str) {
+    let write = Msg::Write {
+        path: path.to_path_buf(),
+        body: body.into(),
+        new: false,
+    };
+    d.update(write, times::now());
+}
+
+/// The news that the runtime wrote `text` to `path`.
+fn written_news(path: &Path, text: &str) -> Msg {
+    Msg::News(News::Writes(writes::News::Written {
+        path: path.to_path_buf(),
+        result: Ok(text.into()),
+    }))
+}
+
+/// The loads of the documents that `outs` ask for.
+fn loads_in(outs: &[Out]) -> usize {
+    let load = |o: &&Out| {
+        matches!(
+            o,
+            Out::Do(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+        )
+    };
+    outs.iter().filter(load).count()
+}
+
+// WRITE-13, WRITE-31 (S75-4, S75-12), COMP-3: a cascade whose outs start nested updates of the
+// library and of the storage group ends with each kept copy equal to its owner: the storage group
+// keeps whether the load of the library waits, and the library keeps the paths whose write waits.
+#[test]
+fn the_kept_facts_equal_their_owners_after_a_nested_cascade() {
+    let mut d = Docs::default();
+    let notes = PathBuf::from("/r/docs/notes");
+    let (a, b, c) = (notes.join("a.md"), notes.join("b.md"), notes.join("c.md"));
+    load(&mut d);
+    write_text(&mut d, &a, "a-mine\n");
+    // The write is done while the load that waited at its ask waits: the documents load again,
+    // a nested change of the load of the library, and the writes take the news, a nested change
+    // of the paths whose write waits.
+    let outs = d.update(written_news(&a, "a-mine\n"), times::now());
+    assert_eq!(loads_in(&outs), 1, "{outs:?}");
+    assert!(
+        d.storage.writes_running().is_empty(),
+        "the write of a.md ended"
+    );
+    // The storage group keeps that a load waits: a write asked now is from before it.
+    write_text(&mut d, &b, "b-mine\n");
+    let outs = d.update(written_news(&b, "b-mine\n"), times::now());
+    assert_eq!(
+        loads_in(&outs),
+        1,
+        "the load is from before the write: {outs:?}"
+    );
+    // The library keeps the paths whose write waits: the load leaves out only c.md.
+    write_text(&mut d, &c, "c-mine\n");
+    assert_eq!(d.storage.writes_running(), slice::from_ref(&c));
+    let ticket = d.waiting_load().expect("a load waits");
+    let disk = |path: &Path| Note::of(path, "disk".to_string(), testing::clock().1);
+    let loaded = library_io::News::Loaded {
+        ticket,
+        notes: vec![disk(&a), disk(&b), disk(&c)],
+        gone: vec![],
+        busy: vec![],
+    };
+    d.update(Msg::News(News::Library(loaded)), times::now());
+    let bodies: Vec<Option<&str>> = [&a, &b, &c].map(|p| d.navigation.body_of(p)).into();
+    assert_eq!(bodies, [Some("disk"), Some("disk"), Some("c-mine\n")]);
+    // No load waits now, as the storage group keeps it: a write asked now loads nothing again.
+    assert_eq!(d.waiting_load(), None);
+    write_text(&mut d, &c, "c-more\n");
+    let outs = d.update(written_news(&c, "c-more\n"), times::now());
+    assert_eq!(loads_in(&outs), 0, "no load waited at the write: {outs:?}");
 }
 
 // WRITE-7 (S76-22): a load looks whether the files of failed writes are there, so that its answer

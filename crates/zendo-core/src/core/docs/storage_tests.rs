@@ -41,7 +41,6 @@ fn a_save_asks_the_library_the_read_view_and_the_runtime() {
                 Out::HasText { path: has, body },
                 Out::Rebase { path: shown, .. },
                 Out::Write(WritesCmd::Write { path: written, .. }),
-                Out::Waiting(_),
             ] if has == &a && shown == &a && written == &a && body.as_ref() == "new\n"
         ),
         "{outs:?}"
@@ -79,9 +78,11 @@ fn a_kept_text_asks_the_backups_and_holds_the_writes() {
         disk: Some("theirs\n".into()),
     };
     let outs = s.update(keep, times::now());
+    assert!(matches!(&outs[..], [Out::Ask(_)]), "{outs:?}");
+    let settled = s.update(Msg::Settle, times::now());
     assert!(
-        matches!(&outs[..], [Out::Ask(_), Out::Waiting(paths)] if *paths == [a.clone()]),
-        "{outs:?}"
+        matches!(&settled[..], [Out::Waiting(paths)] if *paths == [a.clone()]),
+        "{settled:?}"
     );
     assert!(!s.settled(&a), "the writes of the file wait for the choice");
 }
@@ -239,7 +240,7 @@ fn the_newest_load_goes_into_the_editors_or_keeps_both() {
     ];
     let outs = s.update(Msg::Loaded(loaded), times::now());
     assert!(
-        matches!(&outs[..], [Out::External { path, .. }, Out::Ask(_), Out::Waiting(_)] if *path == a),
+        matches!(&outs[..], [Out::External { path, .. }, Out::Ask(_)] if *path == a),
         "{outs:?}"
     );
     assert!(!s.settled(&b), "the writes of b.md wait for the choice");
@@ -284,29 +285,35 @@ fn a_load_looks_at_the_files_of_failed_writes() {
     );
 }
 
-// WRITE-13, COMP-3, COMP-7: the group tells the paths whose write waits, last, after each message
-// that changed them, so the library keeps them with no read of the storage group.
+// WRITE-13, COMP-3, COMP-7: the group tells the paths whose write waits when the docs group
+// settles it, after the outs of a message and of each update that they started, and only when
+// they changed since it told them last, so the library keeps them with no read of the storage
+// group.
 #[test]
 fn the_group_tells_the_paths_whose_write_waits() {
     let mut s = Storage::default();
     let a = note("a.md");
     let outs = s.update(save(&a, "mine\n", Some("old\n")), times::now());
     assert!(
-        matches!(outs.last(), Some(Out::Waiting(paths)) if *paths == [a.clone()]),
-        "{outs:?}"
-    );
-    let outs = s.update(save(&a, "more\n", Some("old\n")), times::now());
-    assert!(
         !outs.iter().any(|o| matches!(o, Out::Waiting(_))),
-        "no change: {outs:?}"
+        "the paths go up only on the settle: {outs:?}"
     );
+    let settled = s.update(Msg::Settle, times::now());
+    assert!(
+        matches!(&settled[..], [Out::Waiting(paths)] if *paths == [a.clone()]),
+        "{settled:?}"
+    );
+    s.update(save(&a, "more\n", Some("old\n")), times::now());
+    let settled = s.update(Msg::Settle, times::now());
+    assert!(settled.is_empty(), "no change: {settled:?}");
     let written = Msg::News(News::Written {
         path: a.clone(),
         result: Ok("more\n".into()),
     });
-    let outs = s.update(written, times::now());
+    s.update(written, times::now());
+    let settled = s.update(Msg::Settle, times::now());
     assert!(
-        matches!(outs.last(), Some(Out::Waiting(paths)) if paths.is_empty()),
-        "{outs:?}"
+        matches!(&settled[..], [Out::Waiting(paths)] if paths.is_empty()),
+        "{settled:?}"
     );
 }

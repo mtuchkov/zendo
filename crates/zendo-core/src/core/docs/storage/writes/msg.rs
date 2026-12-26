@@ -86,8 +86,10 @@ pub enum Msg {
         zendo: Option<String>,
         typed: Option<(String, String)>,
     },
-    /// The step of the group ended: the writes tell the paths whose write waits, when they changed
-    /// since they told them last (WRITE-13).
+    /// The step of the group ended, with the outs of each update that it started: the writes tell
+    /// the paths whose write waits, when they changed since they told them last (WRITE-13). The
+    /// docs group settles after each message of the storage group, so the paths that the library
+    /// keeps end equal to these.
     Settle,
     /// The write of `body` to `path` goes to the runtime, on the file that holds `base`; `queued`
     /// and `new` as the command says (S76-25).

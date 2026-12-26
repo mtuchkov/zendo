@@ -54,8 +54,11 @@ fn the_library_takes_a_load_with_the_paths_that_wait() {
     );
     let first = told(&mut library, first, Vec::new());
     assert!(
-        matches!(&first[..], [Out::Saw { .. }, Out::Loaded, ..]),
-        "the newest load tells what it saw first: {first:?}"
+        matches!(
+            &first[..],
+            [Out::LoadWaits(None), Out::Saw { .. }, Out::Loaded, ..]
+        ),
+        "the newest load tells what it saw first, after the change of the load that waits: {first:?}"
     );
     let Out::Load { ticket, .. } = library.reload() else {
         panic!("no load asked")
@@ -67,7 +70,10 @@ fn the_library_takes_a_load_with_the_paths_that_wait() {
     );
     let next = told(&mut library, next, vec![waits.clone()]);
     assert!(
-        matches!(&next[..], [Out::Saw { .. }, Out::Loaded, ..]),
+        matches!(
+            &next[..],
+            [Out::LoadWaits(None), Out::Saw { .. }, Out::Loaded, ..]
+        ),
         "{next:?}"
     );
     assert_eq!(

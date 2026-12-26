@@ -21,7 +21,9 @@ impl Library {
 
     /// The message changes the model; what the parent does with it comes back. `now` is the time
     /// of the message of the root: each part takes the form of it that it needs (MSG-3). A load
-    /// names the open note as the library has it after the message (A6W-91).
+    /// names the open note as the library has it after the message (A6W-91). The load that waits
+    /// goes up when it changed, first: an update of the library that the other outs start comes
+    /// after it, so the last change that the parent gets is the load that waits (WRITE-31).
     pub fn update(&mut self, msg: Msg, now: At) -> Vec<Out> {
         let was = self.waiting_load();
         let mut outs = self.apply(msg, now);
@@ -31,9 +33,10 @@ impl Library {
                 named.clone_from(&open);
             }
         }
-        // The load that waits goes up when it changed, last (WRITE-31).
         let waiting = self.waiting_load();
-        outs.extend((waiting != was).then_some(Out::LoadWaits(waiting)));
+        if waiting != was {
+            outs.insert(0, Out::LoadWaits(waiting));
+        }
         outs
     }
 

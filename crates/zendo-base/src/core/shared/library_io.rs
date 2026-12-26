@@ -257,8 +257,9 @@ pub enum Out {
         gone: Vec<PathBuf>,
     },
     /// The load of the documents that waits for its answer changed: a new load, or none after the
-    /// answer or the failure of the newest one. The library tells each change after the outs of
-    /// the message that made it; the storage group keeps it (WRITE-31, S75-4).
+    /// answer or the failure of the newest one. The library tells each change before the other
+    /// outs of the message that made it, so a change of an update that they start comes later:
+    /// the storage group keeps the last one, which is the load that waits (WRITE-31, S75-4).
     LoadWaits(Option<Ticket>),
     /// The notes of the notes folder, the newest first, for the Notes view of the tree: the path
     /// of each from the root of the repository, its title and the day of its last change, with

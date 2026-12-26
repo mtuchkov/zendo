@@ -104,7 +104,8 @@ pub enum Out {
         new: bool,
         known: Option<Shared>,
     },
-    /// The load of the library that waits changed: the storage group keeps it (WRITE-31).
+    /// The load of the library that waits changed, first of the outs of the update that changed
+    /// it: the storage group keeps the last one that it gets (WRITE-31).
     LoadWaits(Option<Ticket>),
     /// The request `ticket` of `asked` is old: its task is cancelled (TICKET-6, TICKET-7).
     Cancel(Asked, Ticket),
