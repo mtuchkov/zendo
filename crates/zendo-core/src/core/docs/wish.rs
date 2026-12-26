@@ -6,6 +6,7 @@ use super::{Docs, Msg, Out};
 use crate::core::app::Mode;
 use crate::core::shared::large_doc::Step;
 use crate::core::shared::{AfterWrite, At};
+use std::path::PathBuf;
 use std::time::Duration;
 
 /// An act that the root asks of the docs group.
@@ -34,6 +35,24 @@ pub enum Wish {
     /// The delta pane wants the diff of the input `key` at `width` for the document of the note
     /// pane (ASYNC-4, VIEW-4).
     WantDiff { key: u64, width: usize },
+    /// Read → write: the editor cursor goes to the source char of the read cursor, as the rows of
+    /// `key` map it (DOC-4, #290).
+    CursorToEditor { key: Option<u64> },
+    /// A click on the row `row` of the read view of `key`: on an annotation, the read view takes
+    /// the click past the rows of the head; on another row, nothing (DOC-22, DOC-23).
+    ClickRow { key: Option<u64>, row: usize },
+    /// A key of read mode starts its action: the group marks the read cursor, where the soft stop
+    /// of the key starts (PANES-42).
+    ReadMark,
+    /// The action `0` of a key of read mode ended: a long move stops softly from the mark
+    /// (PANES-42).
+    SoftStop(&'static str),
+    /// An open of `0` is asked: the large document that the note pane shows is scanned again, so
+    /// that the place of the open waits for that scan (A6W-120).
+    LargeReopen(PathBuf),
+    /// The action `0` needs the whole text, which the large document that shows does not hold: the
+    /// group tells the words of the refusal of the library (DOC-32).
+    LargeRefused(&'static str),
 }
 
 impl Docs {
@@ -56,6 +75,32 @@ impl Docs {
             Wish::WantDiff { key, width } => {
                 let path = self.library_view().current.cloned().unwrap_or_default();
                 self.route(Msg::work_want_diff(path, key, width), at)
+            }
+            Wish::CursorToEditor { key } => {
+                let (line, col) = self.read_to_source(key, self.edit_lines(), self.read_cursor());
+                self.route(Msg::editor_cursor(line, col), at)
+            }
+            Wish::ClickRow { key, row } if self.read_row_is_note(key, row) => {
+                let n = row - self.read_head_rows(key);
+                self.route(Msg::read_click(n), at)
+            }
+            Wish::ClickRow { .. } => Vec::new(),
+            Wish::ReadMark => {
+                self.read_mark = Some(self.read_cursor());
+                Vec::new()
+            }
+            Wish::SoftStop(act) => {
+                let before = self.read_mark.take().unwrap_or_else(|| self.read_cursor());
+                self.route(Msg::read_soft_stop(act, before), at)
+            }
+            Wish::LargeReopen(path) if self.large_shows() => {
+                self.route(Msg::large_reopen(path), at)
+            }
+            Wish::LargeReopen(_) => Vec::new(),
+            Wish::LargeRefused(act) => {
+                let why = self.library_view().refused.unwrap_or_default().to_string();
+                let act = act.replace('_', " ");
+                vec![Out::Flash(format!("{act} does not work here: {why}"))]
             }
         }
     }

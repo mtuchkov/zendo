@@ -23,10 +23,8 @@ pub fn read_cursor(app: &App) -> Option<(usize, usize)> {
 /// The lines of the editor are read in place: no copy of the note (BUDGET-1).
 pub(in crate::core) fn cursor_to_editor(app: &mut App, cmds: &mut Commands) {
     let key = fit::shown_key(app, Pass::Front);
-    let (line, col) = app
-        .docs
-        .read_to_source(key, app.docs.edit_lines(), app.docs.read_cursor());
-    files_apply::docs_msg(app, cmds, docs::Msg::editor_cursor(line, col));
+    let to_editor = docs::Wish::CursorToEditor { key };
+    files_apply::docs_msg(app, cmds, docs::Msg::Wish(to_editor));
 }
 
 /// Write → read: the read cursor on the char of the editor cursor, in the text as it is now: the

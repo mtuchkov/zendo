@@ -7342,6 +7342,7 @@ digraph app {
   "core::app::cursor_map::fn" -> "core::app::App" [label="uses"];
   "core::app::cursor_map::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::cursor_map::fn" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::cursor_map::fn" -> "core::docs::wish::Wish" [label="uses"];
   "core::app::cursor_map::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::cursor_map::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::date_keys::fn" -> "core::app::chat::inputs::fn" [label="uses"];
@@ -8690,6 +8691,7 @@ digraph app {
   "core::app::read::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::read::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::read::fn" -> "core::docs::out::Out" [label="uses"];
+  "core::app::read::fn" -> "core::docs::wish::Wish" [label="uses"];
   "core::app::read::fn" -> "core::machine::version::Msg" [label="uses"];
   "core::app::read::fn" -> "core::screen::look::Msg" [label="uses"];
   "core::app::read::fn" -> "core::screen::pointer::msg::Msg" [label="uses"];
@@ -8703,7 +8705,6 @@ digraph app {
   "core::app::read::large::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::read::large::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::read::large::fn" -> "core::app::files_open::fn" [label="uses"];
-  "core::app::read::large::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::read::large::fn" -> "core::app::library::fn" [label="uses"];
   "core::app::read::large::fn" -> "core::app::App" [label="reads"];
   "core::app::read::large::fn" -> "core::app::App" [label="uses"];
@@ -8711,6 +8712,7 @@ digraph app {
   "core::app::read::large::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::read::large::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::read::large::fn" -> "core::docs::navigation::library::view::View" [label="reads"];
+  "core::app::read::large::fn" -> "core::docs::wish::Wish" [label="uses"];
   "core::app::read::large::fn" -> "core::shared::large_doc::Move" [label="uses"];
   "core::app::read::large::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::read::large::fn" -> "core::ui::read_plan::fn" [label="uses"];

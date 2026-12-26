@@ -27,6 +27,9 @@ pub struct Docs {
     /// waited for them, the moves that wait for their answers, the undo history and the backups
     /// that wait for the choice of the user (WRITE-13, WRITE-31, S76-26, UNDO-4, WRITE-23).
     storage: storage::Storage,
+    /// The read cursor when the action of a key of read mode started: its soft stop starts there
+    /// (PANES-42).
+    read_mark: Option<(usize, usize)>,
 }
 
 mod msg;

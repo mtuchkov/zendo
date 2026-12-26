@@ -210,7 +210,7 @@ digraph app_top {
   "core/root" -> "core/codex_trust" [label="12"];
   "core/root" -> "core/composer" [label="2"];
   "core/root" -> "core/copies" [label="5"];
-  "core/root" -> "core/docs" [label="172"];
+  "core/root" -> "core/docs" [label="175"];
   "core/root" -> "core/find" [label="9"];
   "core/root" -> "core/help" [label="6"];
   "core/root" -> "core/key_seq" [label="7"];

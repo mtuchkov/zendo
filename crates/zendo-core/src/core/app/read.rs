@@ -46,9 +46,10 @@ pub(in crate::core) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<
     if act.name().starts_with("select_") {
         files_apply::docs_msg(app, cmds, docs::Msg::read_select());
     }
-    let before = app.docs.read_cursor();
+    files_apply::docs_msg(app, cmds, docs::Msg::Wish(docs::Wish::ReadMark));
     read_action(app, cmds, act, page);
-    files_apply::docs_msg(app, cmds, docs::Msg::read_soft_stop(act.name(), before));
+    let stop = docs::Wish::SoftStop(act.name());
+    files_apply::docs_msg(app, cmds, docs::Msg::Wish(stop));
 }
 
 fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
@@ -147,10 +148,7 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
 /// rows of the head are no rows of the document.
 pub(in crate::core) fn click_annotation(app: &mut App, cmds: &mut Commands, row: usize) -> bool {
     let key = fit::shown_key(app, Pass::Front);
-    if !app.docs.read_row_is_note(key, row) {
-        return false;
-    }
-    let click = docs::Msg::read_click(row - app.docs.read_head_rows(key));
+    let click = docs::Msg::Wish(docs::Wish::ClickRow { key, row });
     let outs = docs_calls::docs_update(app, cmds, click);
     let on = |o: &docs::Out| matches!(o, docs::Out::Editor(editor_io::Out::OnAnnotation { .. }));
     let (on, said): (Vec<_>, Vec<_>) = outs.into_iter().partition(on);

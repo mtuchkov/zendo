@@ -147,3 +147,48 @@ fn the_delta_wants_the_diff_of_the_document_of_the_note_pane() {
         "{outs:?}"
     );
 }
+
+// DOC-4 (#290): read → write: the editor cursor goes to the source char of the read cursor, as
+// the rows of the key map it.
+#[test]
+fn the_editor_cursor_takes_the_place_of_the_read_cursor() {
+    let mut d = editing("/r/a.md", "one\ntwo\nthree", false);
+    d.update(Msg::read_place(1, 2), times::now());
+    let want = d.read_to_source(None, d.edit_lines(), d.read_cursor());
+    wish(&mut d, Wish::CursorToEditor { key: None });
+    assert_eq!(d.edit_cursor(), want);
+}
+
+// DOC-22, DOC-23: a click on a row that holds no annotation is no click on one.
+#[test]
+fn a_click_on_a_row_of_text_is_no_click_on_an_annotation() {
+    let mut d = editing("/r/a.md", "one\ntwo", false);
+    assert!(wish(&mut d, Wish::ClickRow { key: None, row: 1 }).is_empty());
+}
+
+// PANES-42: the soft stop of a key starts at the place of the read cursor before the action of the
+// key, which the group marks; the stop takes the mark.
+#[test]
+fn the_soft_stop_of_a_key_starts_at_the_mark_of_the_group() {
+    let mut d = editing("/r/a.md", "one\ntwo\nthree", false);
+    d.update(Msg::read_place(1, 1), times::now());
+    wish(&mut d, Wish::ReadMark);
+    assert_eq!(d.read_mark, Some((1, 1)));
+    d.update(Msg::read_place(2, 0), times::now());
+    wish(&mut d, Wish::SoftStop("down"));
+    assert_eq!(d.read_mark, None, "the stop takes the mark");
+    assert_eq!(d.read_cursor(), (2, 0), "no selection: no stop");
+}
+
+// A6W-120, DOC-32: with no large document, an open scans nothing again; the words of a refusal of
+// an action that needs the whole text come from the library.
+#[test]
+fn the_acts_of_a_large_document_need_one() {
+    let mut d = group();
+    let reopen = Wish::LargeReopen("/r/big.log".into());
+    assert!(wish(&mut d, reopen).is_empty(), "reopen");
+    let refused = wish(&mut d, Wish::LargeRefused("select_down"));
+    let words =
+        |o: &Out| matches!(o, Out::Flash(w) if w.starts_with("select down does not work here: "));
+    assert!(matches!(&refused[..], [o] if words(o)), "{refused:?}");
+}
