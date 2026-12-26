@@ -126,7 +126,11 @@ async fn a_command_does_not_hold_its_caller() {
     started("caller");
     assert!(answers.try_recv().is_err(), "the command ended at once");
     let_go("caller");
-    assert_eq!(text(answers.recv().await), "held:caller");
+    let answer = time::timeout(WITHIN, answers.recv()).await;
+    assert_eq!(
+        text(answer.expect("the answer of the held save comes")),
+        "held:caller"
+    );
     executor.finish(LIMIT);
 }
 
@@ -142,11 +146,13 @@ async fn writes_end_in_the_order_of_their_requests() {
         .for_each(|text| executor.run(save(text)));
     started("order");
     let_go("order");
-    let order = [
-        text(answers.recv().await),
-        text(answers.recv().await),
-        text(answers.recv().await),
-    ];
+    let mut order = Vec::new();
+    for name in ["held:order", "second", "third"] {
+        let answer = time::timeout(WITHIN, answers.recv()).await;
+        order.push(text(
+            answer.unwrap_or_else(|_| panic!("the answer of {name} comes")),
+        ));
+    }
     assert_eq!(order, ["held:order", "second", "third"]);
     executor.finish(LIMIT);
 }
