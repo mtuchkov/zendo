@@ -33,13 +33,13 @@ fn a_blink_keeps_its_start() {
     at.start(3, then);
     at.start(3, testing::now());
     assert_eq!(
-        at.since(3),
+        at.view().since(3),
         Some(then),
         "a second end does not start the pulse again"
     );
     at.stop(3);
-    assert_eq!(at.since(3), None);
-    assert!(!at.blinking());
+    assert_eq!(at.view().since(3), None);
+    assert!(!at.view().blinking());
 }
 
 // COMP-4, ATTN-1, ATTN-2, ATTN-4, ATTN-8: the attention alone: an end that the user does not see
@@ -63,9 +63,9 @@ fn the_attention_runs_alone() {
         }),
         [Out::Call, Out::LookAgain]
     );
-    assert!(at.since(2).is_some());
+    assert!(at.view().since(2).is_some());
     at.update(Msg::Seen(vec![2]));
-    assert!(!at.blinking());
+    assert!(!at.view().blinking());
     assert_eq!(
         at.update(Msg::ToggleSound),
         [Out::Save {
@@ -110,7 +110,10 @@ fn each_slot_blinks_on_its_own() {
         at: now,
     });
     assert_eq!(at.blinks().collect::<Vec<_>>(), [0, SLOTS - 1]);
-    assert_eq!((at.since(SLOTS - 1), at.since(5)), (Some(now), None));
+    assert_eq!(
+        (at.view().since(SLOTS - 1), at.view().since(5)),
+        (Some(now), None)
+    );
     at.update(Msg::Seen(vec![SLOTS - 1, SLOTS + 3]));
     assert_eq!(at.blinks().collect::<Vec<_>>(), [0]);
 }
@@ -134,7 +137,7 @@ fn a_slot_past_the_count_calls_and_does_not_blink() {
         shown: false,
         at: now,
     });
-    assert_eq!((at.since(fork), at.blinking()), (None, false));
+    assert_eq!((at.view().since(fork), at.view().blinking()), (None, false));
 }
 
 // COMP-4, ATTN-13: the end of the turn of a fork that the user does not see blinks through the
@@ -162,11 +165,15 @@ fn a_fork_blinks_through_the_slot_of_its_parent() {
         at: later,
     });
     assert_eq!(
-        (at.fork_since(fork), at.forks_since(0)),
+        (at.view().fork_since(fork), at.view().forks_since(0)),
         (Some(now), Some(now))
     );
     assert_eq!(
-        (at.forks_since(1), at.blinks().count(), at.blinking()),
+        (
+            at.view().forks_since(1),
+            at.blinks().count(),
+            at.view().blinking()
+        ),
         (None, 0, true),
         "no slot of its own, and the screen moves"
     );
@@ -174,7 +181,10 @@ fn a_fork_blinks_through_the_slot_of_its_parent() {
         seen: vec![fork],
         open: vec![fork],
     });
-    assert_eq!((at.fork_since(fork), at.blinking()), (None, false));
+    assert_eq!(
+        (at.view().fork_since(fork), at.view().blinking()),
+        (None, false)
+    );
     at.update(Msg::Fork {
         fork,
         parent: SLOTS,
@@ -182,7 +192,7 @@ fn a_fork_blinks_through_the_slot_of_its_parent() {
         at: now,
     });
     assert_eq!(
-        (at.forks().count(), at.blinking()),
+        (at.forks().count(), at.view().blinking()),
         (0, false),
         "no new slot"
     );
@@ -274,7 +284,7 @@ fn the_attention_decides_with_its_own_focus() {
         open: vec![a],
     });
     assert!(
-        !at.blinking(),
+        !at.view().blinking(),
         "with the focus, what the screen shows ends the blinks"
     );
     assert_eq!(
@@ -302,4 +312,42 @@ fn a_board_message_blinks_a_slot_that_the_user_does_not_see() {
     at.update(Msg::Focus(false));
     assert_eq!(at.update(blink(1, true)), [Out::LookAgain], "no focus");
     assert_eq!(at.blinks().collect::<Vec<_>>(), [1, 2]);
+}
+
+// ATTN-2, ATTN-3, ATTN-8, ATTN-13, VIEW-1: the view of the attention gives what the screen draws of
+// it: the sound, since when each slot blinks, since when each fork blinks and the first fork of a
+// slot, and whether anything blinks.
+#[test]
+fn the_view_gives_the_sound_and_the_blinks() {
+    let (mut at, now) = (attention(), testing::now());
+    let fork = ids::fork(0, 0);
+    let view = at.view();
+    assert!(view.sound && !view.blinking() && view.since(2).is_none());
+    at.update(Msg::Blink {
+        slot: 2,
+        shown: false,
+        at: now,
+    });
+    let later = now + Duration::from_secs(1);
+    at.update(Msg::Fork {
+        fork,
+        parent: 1,
+        seen: false,
+        at: later,
+    });
+    at.update(Msg::ToggleSound);
+    let view = at.view();
+    assert_eq!(
+        (view.sound, view.since(2), view.since(3)),
+        (false, Some(now), None)
+    );
+    assert_eq!(
+        (
+            view.fork_since(fork),
+            view.forks_since(1),
+            view.forks_since(0)
+        ),
+        (Some(later), Some(later), None)
+    );
+    assert!(view.blinking());
 }

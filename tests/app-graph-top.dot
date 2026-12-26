@@ -103,6 +103,7 @@ digraph app_top {
   "core/agent" -> "core/transcript" [label="2"];
   "core/agent" -> "keys" [label="1"];
   "core/agent_log" -> "core/shared" [label="2"];
+  "core/attention" -> "core/shared" [label="1"];
   "core/background" -> "core/shared" [label="6"];
   "core/background_work" -> "core/background" [label="5"];
   "core/background_work" -> "core/jobs" [label="7"];
@@ -181,6 +182,7 @@ digraph app_top {
   "core/lsp" -> "core/shared" [label="23"];
   "core/media" -> "core/attention" [label="5"];
   "core/media" -> "core/music" [label="6"];
+  "core/media" -> "core/shared" [label="1"];
   "core/names" -> "core/shared" [label="3"];
   "core/nav" -> "core/comments" [label="3"];
   "core/nav" -> "core/hover" [label="3"];
@@ -221,7 +223,7 @@ digraph app_top {
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/status" [label="12"];
   "core/root" -> "core/syntax_ask" [label="8"];
-  "core/root" -> "core/tips" [label="12"];
+  "core/root" -> "core/tips" [label="14"];
   "core/root" -> "core/transcript" [label="21"];
   "core/root" -> "core/version" [label="11"];
   "core/root" -> "core/watch_limit" [label="11"];

@@ -115,7 +115,7 @@ fn a_task_without_a_target_of_a_hidden_fork_blinks_its_parent() {
         "the kept default: no bell"
     );
     assert!(
-        app.sound.attention().fork_since(fork).is_some(),
+        app.sound.attention().view().fork_since(fork).is_some(),
         "the fork blinks through its parent"
     );
 }
@@ -137,7 +137,7 @@ fn a_board_message_to_a_hidden_fork_blinks_its_parent() {
         "no bell, as for a session"
     );
     assert!(
-        app.sound.attention().fork_since(fork).is_some(),
+        app.sound.attention().view().fork_since(fork).is_some(),
         "the fork blinks through its parent"
     );
 }
@@ -158,7 +158,7 @@ fn a_held_delivery_to_a_hidden_fork_blinks_its_parent() {
         "no bell, as at the end of a fork's answer"
     );
     assert!(
-        app.sound.attention().fork_since(fork).is_some(),
+        app.sound.attention().view().fork_since(fork).is_some(),
         "the fork blinks through its parent"
     );
 }
@@ -171,7 +171,7 @@ fn a_held_delivery_to_a_hidden_session_rings_and_blinks() {
     step::run(&mut app, |app, cmds| board_held(app, cmds, 2));
     assert_eq!(app.sound.attention().bells(), 1, "one bell");
     assert!(
-        app.sound.attention().since(2).is_some(),
+        app.sound.attention().view().since(2).is_some(),
         "the button blinks"
     );
 }
@@ -190,7 +190,7 @@ fn a_board_message_or_a_held_delivery_to_a_seen_fork_does_not_blink() {
     assert_eq!(
         (
             app.sound.attention().bells(),
-            app.sound.attention().blinking()
+            app.sound.attention().view().blinking()
         ),
         (0, false),
         "the user sees the fork"
@@ -221,12 +221,15 @@ fn a_board_message_blinks_only_a_session_that_the_user_does_not_see() {
         board_send(app, cmds, 1, &[task_to(1)])
     });
     assert_eq!(
-        app.sound.attention().since(1),
+        app.sound.attention().view().since(1),
         None,
         "the user sees session 1"
     );
     step::run(&mut app, |app, cmds| {
         board_send(app, cmds, 2, &[task_to(2)])
     });
-    assert!(app.sound.attention().since(2).is_some(), "session 2 blinks");
+    assert!(
+        app.sound.attention().view().since(2).is_some(),
+        "session 2 blinks"
+    );
 }

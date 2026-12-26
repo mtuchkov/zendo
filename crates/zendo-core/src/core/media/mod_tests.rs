@@ -59,7 +59,10 @@ fn the_group_gives_the_call_of_the_attention_to_the_music() {
         (1, 0),
         "one chime, no bell"
     );
-    assert!(sound.attention().since(1).is_some(), "the slot blinks");
+    assert!(
+        sound.attention().view().since(1).is_some(),
+        "the slot blinks"
+    );
 }
 
 // COMP-8, LOFI-13, ATTN-12: a call that the music cannot chime goes back to the attention inside

@@ -53,17 +53,26 @@ pub enum Out {
     SaveOff(PathBuf),
 }
 
+/// What the screen draws of the tips (VIEW-1): the option `Do not show tips at start` of the menu
+/// (TIPS-4), and the tip of the status bar (TIPS-8).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shown {
+    pub off: bool,
+    pub status: &'static str,
+}
+
 impl Tips {
     pub fn open(&self) -> bool {
         self.open
     }
 
-    pub fn off(&self) -> bool {
-        self.off
-    }
-
-    pub fn tip(&self) -> usize {
-        self.tip
+    /// What the screen draws of the tips: the option of the menu and the tip of the status bar
+    /// (VIEW-1, TIPS-4, TIPS-8).
+    pub fn view(&self) -> Shown {
+        Shown {
+            off: self.off,
+            status: TIPS[self.tip % TIPS.len()],
+        }
     }
 
     pub fn config(&self) -> &PathBuf {
@@ -77,11 +86,6 @@ impl Tips {
             tip: nanos as usize % TIPS.len().max(1),
             ..self
         }
-    }
-
-    /// The tip of the status bar.
-    pub fn status(&self) -> &'static str {
-        TIPS[self.tip % TIPS.len()]
     }
 
     /// The model that saves its setting in the file `config` (TIPS-7).
