@@ -12,7 +12,7 @@ Written by `crates/zendo-checks/tests/governance/app_graph.rs` with `ZENDO_UPDAT
 | `graph_split_structs` | 52 |
 | `graph_foreign_reads` (information) | 451 |
 | `graph_public_model_fields` | 130 |
-| `graph_decisions_outside_owner` | 194 |
+| `graph_decisions_outside_owner` | 193 |
 | `graph_platform_to_pillar` | 92 |
 | `graph_shared_models_and_decisions` | 0 |
 | `graph_root_fan_out` | 22 |
@@ -3594,7 +3594,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `core::docs::Docs::loaded_into_editors → core/navigation` (Navigation.body_of, Navigation.text_of)
 - `core::docs::Docs::storage_said → core/editing` (Editing.unsaved_of)
 - `core::docs::storage::Storage::chosen → core/writes` (Writes.text_of)
-- `core::docs::storage::Storage::conflict_said → core/writes` (Writes.stopped_for)
 - `core::docs::storage::Storage::writes_update → core/writes` (Writes.runs)
 
 ### `graph_platform_to_pillar`

@@ -97,7 +97,7 @@ impl Conflicts {
     /// not saved, and the next write tries the keep again (S74-1). Else the question stays.
     fn failed(&mut self, path: PathBuf, why: &str) -> Vec<Out> {
         let mut outs = self.failure(&path, why);
-        outs.push(Out::Failed(path));
+        outs.push(Out::Failed { path, zendo: None });
         outs
     }
 
