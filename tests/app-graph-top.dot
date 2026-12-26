@@ -205,7 +205,7 @@ digraph app_top {
   "core/rekey" -> "core/shared" [label="4"];
   "core/rekey" -> "keys" [label="25"];
   "core/reviews" -> "core/shared" [label="3"];
-  "core/root" -> "core/agent" [label="149"];
+  "core/root" -> "core/agent" [label="150"];
   "core/root" -> "core/codenav" [label="21"];
   "core/root" -> "core/codex_trust" [label="12"];
   "core/root" -> "core/composer" [label="2"];

@@ -9564,6 +9564,7 @@ digraph app {
   "core::app::work::review::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::work::title::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::work::title::fn" -> "core::agent::Msg" [label="uses"];
+  "core::app::work::title::fn" -> "core::agent::wish::Wish" [label="uses"];
   "core::app::work::title::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::work::title::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::work::title::fn" -> "core::app::commands::Commands" [label="uses"];

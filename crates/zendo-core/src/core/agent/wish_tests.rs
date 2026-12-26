@@ -109,3 +109,30 @@ fn a_question_waits_while_claude_code_runs_in_the_slot() {
     );
     assert!(told(&wish(&mut g, blocks(1))), "Claude Code runs in slot 1");
 }
+
+// FLOAT-19, FLOAT-21: a closed float asks for its title quietly while zendo is offline: the titles
+// then wait for no question.
+#[test]
+fn a_closed_float_asks_quietly_offline() {
+    let at = chrono::DateTime::UNIX_EPOCH.with_timezone(&chrono::Local);
+    let closed = |offline| Wish::TitleClosed {
+        opened: at,
+        path: "/r/n.md".into(),
+        text: "body".into(),
+        offline,
+    };
+    let waits = |offline| {
+        let mut g = Agent::default();
+        wish(&mut g, closed(offline));
+        g.titles_wait()
+    };
+    let quiet = |quiet| {
+        let mut g = Agent::default();
+        let msg = Msg::title_closed(at, "/r/n.md".into(), "body".into(), quiet);
+        g.update(msg, times::now());
+        g.titles_wait()
+    };
+    assert_ne!(quiet(false), quiet(true), "a quiet close waits otherwise");
+    assert_eq!(waits(false), quiet(false), "online");
+    assert_eq!(waits(true), quiet(true), "offline");
+}

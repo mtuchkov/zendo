@@ -4,6 +4,8 @@
 use super::{Agent, Msg, Out, Told};
 use crate::core::shared::At;
 use crate::core::shared::Item;
+use chrono::{DateTime, Local};
+use std::path::PathBuf;
 
 /// An act that the root asks of the agent group.
 #[derive(Debug)]
@@ -19,6 +21,15 @@ pub enum Wish {
     /// The selection of the transcript is final: its rows get the counts of their render, and the
     /// group tells the selected text, or the message under the cursor (`Told::Selected`).
     Select,
+    /// The float that opened at `opened` closed with its note in `path` and the text `text`: the
+    /// titles decide whether a title is asked, quietly while zendo is `offline` or a question for
+    /// this float runs (FLOAT-19, FLOAT-21).
+    TitleClosed {
+        opened: DateTime<Local>,
+        path: PathBuf,
+        text: String,
+        offline: bool,
+    },
     /// Claude Code runs in the slot `slot` of the thread `key`: another question of its chat does
     /// not go, the thread says so with `words`, and the group tells `Told::CliBlocks` (SESSIONS-4).
     CliBlocks {
@@ -48,6 +59,15 @@ impl Agent {
             Wish::Select => {
                 self.route(Msg::view_settle_selection(), at, out);
                 out.push(Out::Told(Told::Selected(self.transcript_text())));
+            }
+            Wish::TitleClosed {
+                opened,
+                path,
+                text,
+                offline,
+            } => {
+                let quiet = offline || self.asks_title(opened);
+                self.route(Msg::title_closed(opened, path, text, quiet), at, out);
             }
             Wish::CliBlocks { slot, .. } if !self.slot_runs(slot) => {}
             Wish::CliBlocks { key, words, .. } => {
