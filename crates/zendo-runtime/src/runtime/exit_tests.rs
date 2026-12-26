@@ -1,7 +1,7 @@
 //! The exit with a fake disk: the writes of documents that it holds, lets go, never ends or fails.
 use crate::core::app::leaving_group;
 use crate::core::app::testing;
-use crate::core::app::{App, Cmd, Config, Msg, fit, overlays, query, step};
+use crate::core::app::{App, Cmd, Config, Msg, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
 use crate::core::screen::rekey::{KeysNow, Msg as RekeyMsg};
 use crate::core::screen::status;
@@ -10,6 +10,7 @@ use crate::core::shared::backup_io;
 use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
 use crate::core::shared::writes_io;
+use crate::core::ui;
 use crate::core::{app, docs};
 use crate::keys::KeyConfig;
 use crate::runtime::Engine;
@@ -326,7 +327,7 @@ fn screen(app: &App) -> String {
     let mut term = ratatui::Terminal::new(TestBackend::new(100, 20)).unwrap();
     let context = Context::default();
     let decor = context.decor.lock().unwrap();
-    term.draw(|f| drop(fit::draw(app, f, clock::now(), &decor)))
+    term.draw(|f| drop(ui::draw_screen(f, app, clock::now(), &decor)))
         .unwrap();
     let buffer = term.backend().buffer().clone();
     (0..20)

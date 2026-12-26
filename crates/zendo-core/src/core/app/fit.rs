@@ -1,7 +1,7 @@
 //! The corrections that follow the geometry of the screen. They run at the end of each `update`,
 //! with the same `layout` that the view draws into, so the model is correct before the draw
 //! (LAYOUT-3).
-use super::{App, At, Commands, Focus, Pass, Rect, Target, overlays, rekey};
+use super::{App, Commands, Focus, Pass, Rect, overlays, rekey};
 use crate::core::app::read::large;
 use crate::core::app::shown;
 use crate::core::app::work::review;
@@ -9,26 +9,6 @@ use crate::core::app::{delta, events, files_open, find, input, tree, work};
 use crate::core::screen::{rekey as core_rekey, side};
 use crate::core::ui::{ScreenLayout, WritePlan};
 use crate::core::{agent, docs, ui};
-use crate::text::decor::Decor;
-
-/// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8),
-/// with the cache of the view `decor`, which the runtime fills (DOC-3).
-/// The result names the elements of the frame for the mouse: the runtime keeps them, and
-/// the model holds no place of a frame (MOUSE-2). A frame of another size than the model
-/// has stays empty: the message with the new size is on its way (LAYOUT-4).
-pub fn draw(app: &App, f: &mut ratatui::Frame, at: At, decor: &Decor) -> Vec<(Rect, Target)> {
-    if f.area().as_size() != app.screen {
-        return Vec::new();
-    }
-    // The screen: its editor is the note pane. With a float open it is the screen behind the
-    // float, without the float and its mouse selection, and the float is the pass in front. The
-    // view changes nothing: each pass reads the editor that it draws (VIEW-1, FLOAT-8).
-    let screen = ui::draw(f, app, at, Pass::Screen, decor);
-    if !app.docs.float_open() {
-        return screen.hits();
-    }
-    ui::draw_over(f, app, screen).hits()
-}
 
 /// Correct the model for the screen as it is now. With a float open, the screen behind it
 /// has a state of its own, which gets the same corrections.

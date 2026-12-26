@@ -219,7 +219,7 @@ digraph app_top {
   "core/root" -> "core/media" [label="20"];
   "core/root" -> "core/pointer" [label="21"];
   "core/root" -> "core/rekey" [label="21"];
-  "core/root" -> "core/shared" [label="692"];
+  "core/root" -> "core/shared" [label="691"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/status" [label="12"];
   "core/root" -> "core/syntax_ask" [label="8"];
@@ -229,7 +229,7 @@ digraph app_top {
   "core/root" -> "core/watch_limit" [label="11"];
   "core/root" -> "keys" [label="158"];
   "core/root" -> "responsiveness" [label="5"];
-  "core/root" -> "text" [label="103"];
+  "core/root" -> "text" [label="102"];
   "core/sessions" -> "core/board_link" [label="4"];
   "core/sessions" -> "core/names" [label="3"];
   "core/sessions" -> "core/shared" [label="29"];

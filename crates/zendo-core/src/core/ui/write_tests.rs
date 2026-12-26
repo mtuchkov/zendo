@@ -1,6 +1,6 @@
 //! Write mode of the app before the fit of a move of the cursor: the view takes no live block of
 //! another cursor line and renders no block (DOC-7, DOC-10, VIEW-4, VIEW-7, BUDGET-1).
-use crate::core::app::{App, Msg, fit, new, query, step};
+use crate::core::app::{App, Msg, new, query, step};
 use crate::core::docs::{self, EditorPlain, PlainMsg};
 use crate::core::shared::read_place::Pass;
 use crate::core::times;
@@ -18,7 +18,7 @@ fn body_rows(app: &App) -> Vec<String> {
         .expect("write mode shows");
     let plan = ui::write_plan(app, Pass::Front, area);
     let mut term = test_terminal(80, 50);
-    term.draw(|f| drop(fit::draw(app, f, times::now(), Decor::none())))
+    term.draw(|f| drop(ui::draw_screen(f, app, times::now(), Decor::none())))
         .expect("a draw");
     let buf = term.backend().buffer();
     let top = plan.head.saturating_sub(query::docs(app).read_scroll());

@@ -14,15 +14,14 @@ use super::{Graph, Item, top};
 use syn::visit;
 
 /// The functions of the root of the core that the runtime may call, each with its module: `init`,
-/// `update`, the view and the subscriptions. The view is `ui::draw` with its wrapper `fit::draw`,
-/// which the runtime calls: it draws with `ui::draw` and gives the places of the frame to the
-/// runtime (`frame_reads` of tests/core-baseline.toml).
+/// `update`, the view and the subscriptions. The view is `ui::draw` with its wrapper
+/// `ui::draw_screen`, which the runtime calls: it draws with `ui::draw` and gives the places of the
+/// frame to the runtime (MOUSE-2).
 const SEAM: [(&str, &str); 5] = [
     ("core::app::new", "init"),
     ("core::app::step", "update"),
     ("core::ui", "draw"),
-    // The wrapper of the view leaves the seam with `frame_reads` (#160).
-    ("core::app::fit", "draw"),
+    ("core::ui", "draw_screen"),
     ("core::app::sub", "subscriptions"),
 ];
 

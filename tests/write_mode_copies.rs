@@ -12,8 +12,9 @@ use std::cell::Cell;
 use std::path::PathBuf;
 use std::{array, fs};
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, Msg, fit};
+use zendo::core::app::{Focus, Mode, Msg};
 use zendo::core::docs::{EditorPlain, PlainMsg};
+use zendo::core::ui;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 use zendo::runtime::Driver as App;
@@ -180,7 +181,7 @@ fn bytes_of_the_view(a: &App, (width, height): (u16, u16)) -> usize {
     let mut terminal = ratatui::Terminal::new(TestBackend::new(width, height)).unwrap();
     let mut view = || {
         terminal
-            .draw(|frame| drop(fit::draw(a, frame, a.now(), &decor)))
+            .draw(|frame| drop(ui::draw_screen(frame, a, a.now(), &decor)))
             .unwrap();
     };
     view();

@@ -3,11 +3,12 @@
 //! saved state (S12 step 3). A test changes the model only through these and the steps.
 use super::Driver;
 use crate::core::app::query;
-use crate::core::app::{fit, side_info};
+use crate::core::app::side_info;
 use crate::core::docs;
 use crate::core::docs::PlainMsg;
 use crate::core::media::{attention, music};
 use crate::core::screen::{status, tips};
+use crate::core::ui;
 use crate::core::{agent, app};
 use crate::text::decor::Decor;
 use ratatui::layout::Rect;
@@ -118,7 +119,7 @@ impl Driver {
     /// The draw of the view alone, at `at`: no message of the runtime comes first, and the
     /// elements of the frame go to the caller.
     pub fn draw_alone(&self, frame: &mut ratatui::Frame, at: app::At) -> Vec<(Rect, app::Target)> {
-        fit::draw(self, frame, at, &self.context.decor.lock().unwrap())
+        ui::draw_screen(frame, self, at, &self.context.decor.lock().unwrap())
     }
 
     /// The cache of the view that the highlight commands of the driver fill (DOC-3).

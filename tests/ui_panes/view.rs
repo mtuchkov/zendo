@@ -13,7 +13,7 @@ use ratatui::style::{Color, Style};
 use std::path::{Path, PathBuf};
 use std::{env, fs, time};
 use zendo::core::app::query;
-use zendo::core::app::{App, Focus, Msg, fit, info, new, step};
+use zendo::core::app::{App, Focus, Msg, info, new, step};
 use zendo::core::media::attention;
 use zendo::core::shared::agent;
 use zendo::core::shared::note::Note;
@@ -358,7 +358,7 @@ fn visited(root: &Path, at: core_app::At, select: bool) -> App {
 fn screen_at(core: &App, at: core_app::At) -> Buffer {
     let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
     terminal
-        .draw(|f| drop(fit::draw(core, f, at, Decor::none())))
+        .draw(|f| drop(ui::draw_screen(f, core, at, Decor::none())))
         .unwrap();
     terminal.backend().buffer().clone()
 }
