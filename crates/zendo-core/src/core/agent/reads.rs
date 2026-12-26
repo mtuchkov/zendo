@@ -53,22 +53,23 @@ impl Agent {
     }
 
     /// The agent told that it copies no session, so it has no side chats and no forks (ASIDE-6).
+    /// The group keeps what the connection told (`connection::Out::Forks`).
     pub fn cannot_fork(&self) -> bool {
-        self.connection.cannot_fork()
+        self.cannot_fork
     }
 
     /// A light model of the names answers (NAMES-15, NAMES-21). Only the tests read it: the group
     /// decides with it when it settles.
     #[cfg(test)]
     pub fn light_ready(&self) -> bool {
-        self.connection.api_ready()
+        self.api_ready
     }
 
     /// zendo checks the login of the light model, so it does not know yet whether there is one
     /// (NAMES-21). Only the tests read it: the sessions decide with it (`Sessions::update`).
     #[cfg(test)]
     pub fn light_pending(&self) -> bool {
-        self.connection.api_pending()
+        self.api_pending
     }
 
     /// A question to the light model has no answer yet. The tests of the program wait for it
@@ -79,7 +80,7 @@ impl Agent {
 
     /// Nothing names a session, a note or an image in this run (PROFILE-14).
     pub fn naming_off(&self) -> bool {
-        self.connection.naming_off()
+        self.naming_off
     }
 
     /// A question for the title of the float that opened at `opened` runs: to the light model, or
@@ -89,10 +90,10 @@ impl Agent {
     }
 
     /// The agent can take a job in the background: it runs, told its name, has no job, and no
-    /// input of a recap is read; the jobs know it (WORK-9, ADR 0008). The group decides with it
-    /// when it settles.
+    /// input of a recap is read; the group keeps what the work told (`work::Out::TakesJob`)
+    /// (WORK-9, ADR 0008). The group decides with it when it settles.
     pub(super) fn takes_job(&self) -> bool {
-        self.work.takes_job()
+        self.takes_job
     }
 
     /// The agent can take the recap of a worktree: it told its name, as the link knows, and has no

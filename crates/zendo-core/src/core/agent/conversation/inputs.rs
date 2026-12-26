@@ -142,7 +142,7 @@ impl Conversation {
         height: usize,
         absent: &BTreeSet<PathBuf>,
     ) -> InputView {
-        self.chat.input_view(n, width, height, absent)
+        self.chat.view(n, width, height, absent)
     }
 
     /// The page of the suggestions under the input of slot `n`, while some show: those of `@`

@@ -1,5 +1,6 @@
 //! The undo history of the documents alone (COMP-4; docs/zendo/panes/text-input/undo-documents.md).
 use super::{Kept, Logs, MAX_DOCS, Msg, Out};
+use crate::core::shared::own_text::OwnText;
 use crate::text::loglet::Loglet;
 use crate::text::ot::Op;
 use zendo_test_support::testing;
@@ -20,10 +21,15 @@ fn put(rel: &str) -> Msg {
     }
 }
 
+/// True for the one out of a change of the history.
+fn changed(outs: Vec<Out>) -> bool {
+    matches!(&outs[..], [Out::Changed(_)])
+}
+
 /// The history with the loglet of `rel`.
 fn with(rel: &str) -> Logs {
     let mut logs = Logs::default();
-    assert_eq!(logs.update(put(rel), testing::clock().1), [Out::Changed]);
+    assert!(changed(logs.update(put(rel), testing::clock().1)));
     logs
 }
 
@@ -33,7 +39,7 @@ fn with(rel: &str) -> Logs {
 fn the_history_takes_the_time_of_its_update() {
     let mut logs = Logs::default();
     let at = testing::clock().1 - chrono::Duration::days(3);
-    assert_eq!(logs.update(put("docs/a.md"), at), [Out::Changed]);
+    assert!(changed(logs.update(put("docs/a.md"), at)));
     assert_eq!(logs.get("docs/a.md").map(|doc| doc.at), Some(at));
 }
 
@@ -52,14 +58,13 @@ fn a_save_keeps_the_loglet_and_the_file_is_written() {
 #[test]
 fn the_history_of_a_deleted_document_goes() {
     let mut logs = with("docs/a.md");
-    assert_eq!(
-        logs.update(Msg::Remove("docs/b.md".into()), testing::clock().1),
-        []
+    assert!(
+        logs.update(Msg::Remove("docs/b.md".into()), testing::clock().1)
+            .is_empty()
     );
-    assert_eq!(
-        logs.update(Msg::Remove("docs/a.md".into()), testing::clock().1),
-        [Out::Changed]
-    );
+    assert!(changed(
+        logs.update(Msg::Remove("docs/a.md".into()), testing::clock().1)
+    ));
     assert!(logs.get("docs/a.md").is_none());
 }
 
@@ -72,14 +77,13 @@ fn the_history_follows_a_new_name() {
         old: old.into(),
         new: new.into(),
     };
-    assert_eq!(
-        logs.update(rename("docs/b.md", "docs/c.md"), testing::clock().1),
-        []
+    assert!(
+        logs.update(rename("docs/b.md", "docs/c.md"), testing::clock().1)
+            .is_empty()
     );
-    assert_eq!(
-        logs.update(rename("docs/a.md", "docs/d.md"), testing::clock().1),
-        [Out::Changed]
-    );
+    assert!(changed(
+        logs.update(rename("docs/a.md", "docs/d.md"), testing::clock().1)
+    ));
     assert!(logs.get("docs/a.md").is_none() && logs.get("docs/d.md").is_some());
 }
 
@@ -89,9 +93,9 @@ fn the_history_follows_a_new_name() {
 fn the_saved_histories_come_at_the_start() {
     let mut logs = with("docs/a.md");
     let saved = with("docs/b.md").view();
-    assert_eq!(
-        logs.update(Msg::Loaded(Box::new(saved)), testing::clock().1),
-        []
+    assert!(
+        logs.update(Msg::Loaded(Box::new(saved)), testing::clock().1)
+            .is_empty()
     );
     assert!(logs.get("docs/a.md").is_none() && logs.get("docs/b.md").is_some());
 }
@@ -110,7 +114,7 @@ fn the_oldest_documents_go() {
                 text: "x".into(),
             },
         };
-        assert_eq!(logs.update(msg, at), [Out::Changed]);
+        assert!(changed(logs.update(msg, at)));
     }
     assert_eq!(logs.view().len(), MAX_DOCS);
     assert!(
@@ -129,7 +133,7 @@ fn an_empty_loglet_goes() {
             text: "ab".into(),
         },
     };
-    assert_eq!(logs.update(empty, testing::clock().1), [Out::Changed]);
+    assert!(changed(logs.update(empty, testing::clock().1)));
     assert!(logs.get("docs/a.md").is_none());
 }
 
@@ -143,10 +147,10 @@ fn the_history_gives_back_the_loglet_of_a_document() {
         log: loglet("a", "ab"),
         text: "ab".into(),
     };
-    assert_eq!(
-        logs.update(Msg::Resume("docs/a.md".into()), now),
-        [Out::Resume(kept)]
-    );
+    assert!(matches!(
+        &logs.update(Msg::Resume("docs/a.md".into()), now)[..],
+        [Out::Resume(k)] if *k == kept
+    ));
     assert!(logs.update(Msg::Resume("docs/b.md".into()), now).is_empty());
 }
 
@@ -157,4 +161,18 @@ fn the_history_tells_whether_it_keeps_a_document() {
     let logs = with("docs/a.md");
     assert!(logs.has("docs/a.md"), "the document with a loglet");
     assert!(!logs.has("docs/b.md"), "a document with no loglet");
+}
+
+// UNDO-4, COMP-3: a change of the history tells the history of its file with it, which the parent
+// gives the root to write with no read of the history; a resume changes nothing.
+#[test]
+fn a_change_of_the_history_tells_its_file() {
+    let mut logs = with("docs/a.md");
+    let outs = logs.update(put("docs/b.md"), testing::clock().1);
+    let [Out::Changed(OwnText::Logs(file))] = &outs[..] else {
+        panic!("{outs:?}")
+    };
+    assert!(file.get("docs/a.md").is_some() && file.get("docs/b.md").is_some());
+    let resumed = logs.update(Msg::Resume("docs/a.md".into()), testing::clock().1);
+    assert!(matches!(&resumed[..], [Out::Resume(_)]), "{resumed:?}");
 }

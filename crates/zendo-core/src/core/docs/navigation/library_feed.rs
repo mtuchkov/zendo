@@ -66,29 +66,16 @@ impl Navigation {
             .collect()
     }
 
-    /// What the runtime tells the library goes to it, with `waiting`, the files whose write waits,
-    /// and `held`, the document of the note pane that write mode holds, and the group routes what
+    /// What the runtime tells the library goes to it, with `held`, the document of the note pane
+    /// that write mode holds, and the group routes what
     /// the library told: the editors see the documents of a load, and the blocks of an open that
     /// shows go to the editor before the root takes the open (DOC-9).
-    pub(super) fn library_news(
-        &mut self,
-        news: News,
-        (waiting, held): (Vec<PathBuf>, Option<PathBuf>),
-        at: At,
-    ) -> Vec<Out> {
+    pub(super) fn library_news(&mut self, news: News, held: Option<PathBuf>, at: At) -> Vec<Out> {
         let (load, open) = (
             matches!(news, News::Loaded { .. }),
             matches!(news, News::Opened { .. }),
         );
-        let waiting = if load { waiting } else { Vec::new() };
-        let outs = self.library.update(
-            Msg::News {
-                news,
-                waiting,
-                held,
-            },
-            at,
-        );
+        let outs = self.library.update(Msg::News { news, held }, at);
         match (load, open) {
             (true, _) => self.loaded(outs),
             (_, true) => self.opened(outs),
@@ -138,12 +125,10 @@ impl Navigation {
         self.said(effect).into_iter().chain(followed).collect()
     }
 
-    /// What the library said goes on; a load goes on with the open note, which keeps its mode
-    /// while it is open: the load reads it whatever its size, so that it does not leave the
-    /// library when it grows past the budget (A6W-91). The open note is the one of the library
-    /// when the group builds the load, before the docs group gives the editors the load that came
-    /// with it. The docs group adds the files of the failed writes. A command of the library goes
-    /// up as a command of the group.
+    /// What the library said goes on; a load goes on with the open note that the library names,
+    /// which keeps its mode while it is open: the load reads it whatever its size, so that it does
+    /// not leave the library when it grows past the budget (A6W-91). The docs group adds the files
+    /// of the failed writes. A command of the library goes up as a command of the group.
     pub(super) fn said(&self, out: LibraryOut) -> Vec<Out> {
         match out {
             LibraryOut::Load {
@@ -151,18 +136,24 @@ impl Navigation {
                 replaces,
                 dir,
                 extra,
+                open,
             } => vec![Out::Load {
                 ticket,
                 replaces,
                 dir,
                 extra,
-                open: self.library.open_note(),
+                open,
             }],
             LibraryOut::Cancel(asked, ticket) => vec![Out::Cancel(asked, ticket)],
+            LibraryOut::Saw { there, gone } => vec![Out::Saw { there, gone }],
+            LibraryOut::LoadWaits(waiting) => vec![Out::LoadWaits(waiting)],
             LibraryOut::Do(cmd) => vec![Out::Do(Cmd::Library(cmd))],
             // The group gives them to the backups, and a large document that shows to its view,
             // before it asks this (`library_told`).
-            LibraryOut::Backups(_) | LibraryOut::Large { .. } => Vec::new(),
+            // The notes go to the tree (`give_tree`).
+            LibraryOut::Backups(_) | LibraryOut::Large { .. } | LibraryOut::Notes { .. } => {
+                Vec::new()
+            }
             out @ (LibraryOut::Flash(_)
             | LibraryOut::Deleted(_)
             | LibraryOut::Moved { .. }

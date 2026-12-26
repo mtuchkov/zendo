@@ -214,6 +214,6 @@ pub(in crate::core) fn go(app: &mut App, cmds: &mut Commands, forward: bool) -> 
 /// A press on the back button (JUMP-2). True when it hit the button. The float over the screen
 /// takes the press.
 pub(in crate::core) fn click_back(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
-    let on = p.on(&Target::JumpBack) && info::reads(app, Pass::Front) && !app.docs.float_open();
+    let on = p.on(&Target::JumpBack) && info::reads(app, Pass::Front) && !app.shown.docs.float_open;
     on && go(app, cmds, false)
 }

@@ -3,6 +3,7 @@
 //! board with the names of the sessions, delivers what the board won, and writes into the chats
 //! what it tells (COMP-3, COMP-7).
 use super::{App, Cmd, Commands, Sub};
+use crate::core::app::shown;
 use crate::core::shared::board::SessionInfo;
 
 use crate::core::agent;
@@ -33,7 +34,7 @@ pub(in crate::core) fn board_sub(app: &App) -> Option<Sub> {
 /// them, as context of its next question (BOARD-17).
 pub fn board_posts_context(app: &mut App, n: usize) -> String {
     let now = app.now.local.timestamp_millis().max(0) as u64;
-    let outs = app.agent.update(agent::Msg::board_context(n, now), app.now);
+    let outs = shown::agent(app, agent::Msg::board_context(n, now));
     let context = |out| {
         if let agent::Out::BoardContext(text) = out {
             Some(text)

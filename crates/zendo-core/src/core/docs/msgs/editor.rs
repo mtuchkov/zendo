@@ -11,8 +11,8 @@ use std::path::PathBuf;
 
 impl Msg {
     /// A new line: prose goes on with the list and closes a fence; code keeps the indent.
-    pub fn editor_newline(prose: bool) -> Msg {
-        Msg::Editing(editing::Msg::editor_newline(prose))
+    pub fn editor_newline() -> Msg {
+        Msg::Editing(editing::Msg::editor_newline())
     }
 
     /// A key that the editor takes as text: a typed char, or a key of the date selector (TEXT-15,
@@ -62,7 +62,8 @@ impl Msg {
         Msg::Editing(editing::Msg::editor_place(row, col, want_x))
     }
 
-    /// The selection starts at `at` (a selection by rows).
+    /// The selection starts at `at` (a selection by rows). The root sends `Wish::Anchor`; this
+    /// stays public for the flow tests, which set the anchor of a selection.
     pub fn editor_anchor(at: (usize, usize)) -> Msg {
         Msg::Editing(editing::Msg::editor_anchor(at))
     }
@@ -89,19 +90,20 @@ impl Msg {
     }
 
     /// The text, the head or the width of the read view changed: the blocks that changed render
-    /// again (DOC-2, DOC-7).
+    /// again (DOC-2, DOC-7). The root sends `Fit::Read`; this stays public for the flow tests,
+    /// which give the read view a document of their own.
     pub fn editor_document(change: Box<DocumentChange>) -> Msg {
         Msg::Editing(editing::Msg::editor_document(change))
     }
 
     /// Write mode: the document of the read view takes the lines of the editor, with the key, the
     /// width and the limit of the change; its `src` is empty (DOC-7).
-    pub fn editor_written(change: Box<DocumentChange>) -> Msg {
+    pub(in crate::core::docs) fn editor_written(change: Box<DocumentChange>) -> Msg {
         Msg::Editing(editing::Msg::editor_written(change))
     }
 
     /// Write mode: the live block follows the cursor line, which shows as source or not (DOC-7).
-    pub fn editor_live(line: (usize, bool)) -> Msg {
+    pub(in crate::core::docs) fn editor_live(line: (usize, bool)) -> Msg {
         Msg::Editing(editing::Msg::editor_live(line))
     }
 
@@ -122,7 +124,8 @@ impl Msg {
         Msg::Editing(editing::Msg::editor_no_document())
     }
 
-    /// Read mode: the note pane holds the open document `path` with `text` (DOC-1).
+    /// Read mode: the note pane holds the open document `path` with `text` (DOC-1). The root sends
+    /// `Fit::Hold`; this stays public for the tests of the view and of the driver.
     pub fn editor_hold(path: PathBuf, text: String) -> Msg {
         Msg::Editing(editing::Msg::editor_hold(path, text))
     }
@@ -209,13 +212,14 @@ impl Msg {
         Msg::Editing(editing::Msg::editor_open_float(error))
     }
 
-    /// The message `CloseFloat` of the editor.
+    /// The message `CloseFloat` of the editor. The root sends `Wish::CloseFloat`; this stays public
+    /// for the flow tests, which close a float of their own.
     pub fn editor_close_float() -> Msg {
         Msg::Editing(editing::Msg::editor_close_float())
     }
 
     /// The float stands over this area of the screen (FLOAT-8).
-    pub fn editor_float_rect(rect: Rect) -> Msg {
+    pub(in crate::core::docs) fn editor_float_rect(rect: Rect) -> Msg {
         Msg::Editing(editing::Msg::editor_float_rect(rect))
     }
 
@@ -238,7 +242,7 @@ impl Msg {
     /// Write mode begins on the document `rel`, the one that the editor holds: the editor asks for
     /// its stored history, which comes back as `Resume` (UNDO-4, UNDO-6). The editor does not check
     /// `rel`: the sender names the document of the editor.
-    pub fn editor_resume_log(rel: String) -> Msg {
+    pub(in crate::core::docs) fn editor_resume_log(rel: String) -> Msg {
         Msg::Editing(editing::Msg::editor_resume_log(rel))
     }
 

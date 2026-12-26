@@ -31,7 +31,10 @@ fn the_root_gives_the_bell_of_the_attention_to_the_runtime() {
         (1, 1),
         "one bell: {cmds:?}"
     );
-    assert!(app.sound.attention().since(1).is_some(), "the slot blinks");
+    assert!(
+        app.sound.attention().view().since(1).is_some(),
+        "the slot blinks"
+    );
 }
 
 /// The answer of the agent of `fork` ends in its chat.
@@ -63,7 +66,7 @@ fn the_end_of_a_hidden_fork_blinks_its_parent() {
         0,
         "the answer of a fork rings nothing"
     );
-    let since = app.sound.attention().fork_since(fork);
+    let since = app.sound.attention().view().fork_since(fork);
     assert!(since.is_some(), "the fork blinks");
     assert_eq!(
         button_since(&app, 0),
@@ -71,7 +74,7 @@ fn the_end_of_a_hidden_fork_blinks_its_parent() {
         "the button of the parent blinks"
     );
     assert_eq!(
-        app.sound.attention().since(0),
+        app.sound.attention().view().since(0),
         None,
         "the parent has no end of its own"
     );
@@ -90,7 +93,7 @@ fn the_end_of_a_hidden_fork_blinks_its_parent() {
         "the end in the terminal rings"
     );
     assert_eq!(
-        app.sound.attention().fork_since(fork),
+        app.sound.attention().view().fork_since(fork),
         since,
         "the blink keeps its start"
     );
@@ -118,8 +121,8 @@ fn a_terminal_turn_of_an_open_fork_rings_and_does_not_blink() {
     assert_eq!(app.sound.attention().bells(), 1, "the terminal rings");
     assert_eq!(
         (
-            app.sound.attention().fork_since(fork),
-            app.sound.attention().blinking()
+            app.sound.attention().view().fork_since(fork),
+            app.sound.attention().view().blinking()
         ),
         (None, false),
         "the user sees the fork"
@@ -145,7 +148,7 @@ fn a_shown_parent_blinks_the_tab_of_the_fork() {
     );
     step(&mut app, attention_tick);
     assert!(
-        app.sound.attention().fork_since(fork).is_some(),
+        app.sound.attention().view().fork_since(fork).is_some(),
         "the thread tab shows, not the fork"
     );
     step(&mut app, |app, cmds| chat::switch_session(app, cmds, 1));
@@ -167,8 +170,8 @@ fn a_shown_parent_blinks_the_tab_of_the_fork() {
     step(&mut app, attention_tick);
     assert_eq!(
         (
-            app.sound.attention().fork_since(fork),
-            app.sound.attention().blinking()
+            app.sound.attention().view().fork_since(fork),
+            app.sound.attention().view().blinking()
         ),
         (None, false)
     );
@@ -191,7 +194,7 @@ fn a_closed_fork_ends_its_blink() {
         attention_tick(app, cmds);
     });
     assert_eq!(
-        app.sound.attention().fork_since(fork),
+        app.sound.attention().view().fork_since(fork),
         None,
         "the fork closed"
     );
@@ -236,7 +239,7 @@ fn a_question_of_a_hidden_fork_blinks_its_parent_and_then_its_tab() {
         0,
         "the kept default: no bell"
     );
-    let since = app.sound.attention().fork_since(fork);
+    let since = app.sound.attention().view().fork_since(fork);
     assert!(since.is_some(), "the fork blinks");
     assert_eq!(
         button_since(&app, 0),
@@ -261,8 +264,8 @@ fn a_question_of_a_hidden_fork_blinks_its_parent_and_then_its_tab() {
     assert!(shown_fork(&app, fork), "the user sees the fork");
     assert_eq!(
         (
-            app.sound.attention().fork_since(fork),
-            app.sound.attention().blinking()
+            app.sound.attention().view().fork_since(fork),
+            app.sound.attention().view().blinking()
         ),
         (None, false),
         "the open tab ends the blink"
@@ -288,7 +291,7 @@ fn a_question_of_a_seen_fork_does_not_blink() {
     assert_eq!(
         (
             app.sound.attention().bells(),
-            app.sound.attention().blinking()
+            app.sound.attention().view().blinking()
         ),
         (0, false),
         "the user sees the fork"
@@ -307,11 +310,12 @@ fn a_tick_keeps_the_blinks_that_the_user_does_not_see() {
     step(&mut app, |app, cmds| turn_ended(app, cmds, 2));
     fork_answer_ends(&mut app, fork);
     let attention = app.sound.attention();
-    let since = (attention.since(2), attention.fork_since(fork));
+    let since = (attention.view().since(2), attention.view().fork_since(fork));
     assert!(since.0.is_some() && since.1.is_some(), "both blink");
     step(&mut app, attention_tick);
     let attention = app.sound.attention();
-    assert_eq!((attention.since(2), attention.fork_since(fork)), since);
+    let view = attention.view();
+    assert_eq!((view.since(2), view.fork_since(fork)), since);
 }
 
 // ATTN-4, seam 5: the root gives the sound group what the screen shows only when it changed, or

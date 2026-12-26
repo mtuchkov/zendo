@@ -1,7 +1,7 @@
 //! What the docs group gives the storage group and takes from it (COMP-3, COMP-7): its messages,
 //! with what the library and the editors know as facts, and what it asks of them, which the group
 //! gives to them; the rest goes to the root as the outs of the group.
-use super::{Cmd, Docs, Out, editing, navigation, storage};
+use super::{Cmd, Docs, Out, editing, loads, navigation, storage};
 use crate::core::app;
 use crate::core::shared::At;
 use crate::core::shared::file_op::FileOp;
@@ -9,8 +9,17 @@ use crate::core::shared::library_io::Out as LibraryOut;
 use std::path::PathBuf;
 
 impl Docs {
-    /// A message of the storage group: what it tells goes on.
+    /// A message of the storage group: what it tells goes on, and then the group settles: the
+    /// paths whose write waits go to the library when they changed. An update that the outs start
+    /// settles before this one does, so the library ends with the paths of the writes (WRITE-13).
     pub(super) fn storage_update(&mut self, msg: storage::Msg, at: At) -> Vec<Out> {
+        let mut said = self.storage_routed(msg, at);
+        said.extend(self.storage_routed(storage::Msg::Settle, at));
+        said
+    }
+
+    /// A message of the storage group, with what it tells routed.
+    fn storage_routed(&mut self, msg: storage::Msg, at: At) -> Vec<Out> {
         let outs = self.storage.update(msg, at);
         outs.into_iter()
             .flat_map(|out| self.storage_said(out, at))
@@ -34,6 +43,7 @@ impl Docs {
             Said::NotWritten(path) => self.give_editor(editing::Msg::editor_not_written(path), at),
             Said::Take { path, text } => self.take(path, text, at),
             Said::Resume(kept) => self.editing_update(editing::Msg::editor_resume(kept), at),
+            Said::Waiting(paths) => self.navigation_update(navigation::Msg::WritesWait(paths), at),
             Said::Reload => self.navigation_update(navigation::Msg::LoadAgain, at),
             Said::KeepBoth { path, own, chosen } => self.keep_both(path, own, chosen, at),
             Said::Chose {
@@ -144,6 +154,7 @@ fn to_root(out: storage::Out) -> Vec<Out> {
         Said::BackupFailed(path) => vec![Out::BackupFailed(path)],
         Said::Stays(words) => vec![Out::Flash(words), Out::Stays],
         Said::Logs(text) => vec![Out::Logs(text)],
+        Said::Load { load, replaces } => loads::load(load, replaces),
         // `Docs::storage_said` gives these to the library and the editors.
         Said::HasText { .. }
         | Said::Rebase { .. }
@@ -151,6 +162,7 @@ fn to_root(out: storage::Out) -> Vec<Out> {
         | Said::NotWritten(_)
         | Said::Take { .. }
         | Said::Resume(_)
+        | Said::Waiting(_)
         | Said::Reload
         | Said::KeepBoth { .. }
         | Said::Chose { .. }

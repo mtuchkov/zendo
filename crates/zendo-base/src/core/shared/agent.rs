@@ -28,11 +28,11 @@ pub use keys::{
     side_key, strip_fork, strip_side,
 };
 pub use name_prompt::name_prompt;
-pub use names_out::NamesOut;
+pub use names_out::{NameMsg, NameOut, NamesOut};
 pub use questions::{Pick, Question};
-pub use review::Review;
+pub use review::{JobsView, Review, ReviewsView};
 pub use side_out::SideOut;
-pub use tab::{MOST_TABS, TAB_CONFIRM, Tab};
+pub use tab::{MOST_TABS, SidesView, TAB_CONFIRM, Tab};
 pub use tool::{ToolInfo, ToolState};
 pub use work_out::{JobsOut, ProcessesOut, TitlesOut};
 

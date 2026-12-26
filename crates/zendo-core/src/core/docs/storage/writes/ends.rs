@@ -3,6 +3,8 @@
 //! stand for several requests; the runtime counts each request that it ended, and the core knows
 //! that none is out when the counts are equal (S76-21).
 use super::{Out, Writes};
+use crate::core::shared::Ticket;
+use crate::core::shared::library_io::Cmd as LibraryCmd;
 use crate::text::shared;
 use std::collections::HashMap;
 use std::mem;
@@ -120,14 +122,6 @@ impl Writes {
         self.again.retain(|again| again != path);
     }
 
-    /// The last write of `path` failed and found no file: the next one is of a new note, which
-    /// a file that came meanwhile does not take (NOTE-35, S76-18).
-    pub fn new_again(&self, path: &Path) -> bool {
-        self.waiting
-            .get(path)
-            .is_some_and(|waiting| waiting.failed && waiting.disk.is_none())
-    }
-
     /// The texts whose last write failed, by path, and whether the last load found their file
     /// gone (WRITE-7, S76-12, S76-17).
     pub fn unsaved(&self) -> impl Iterator<Item = (&PathBuf, &shared::Shared, bool)> {
@@ -135,6 +129,29 @@ impl Writes {
             .iter()
             .filter(|(_, waiting)| waiting.failed)
             .map(|(path, waiting)| (path, &waiting.latest, waiting.gone))
+    }
+
+    /// A load of the documents in `dir` that reads `extra` too also reads the file of each failed
+    /// write that it does not read yet, so that its answer names the ones that are gone (S76-22).
+    pub(in crate::core::docs::storage) fn load(
+        &self,
+        ticket: Ticket,
+        dir: PathBuf,
+        mut extra: Vec<PathBuf>,
+        open: Option<PathBuf>,
+    ) -> LibraryCmd {
+        let failed = self.unsaved().map(|(path, ..)| path);
+        let failed: Vec<_> = failed
+            .filter(|path| !extra.contains(path))
+            .cloned()
+            .collect();
+        extra.extend(failed);
+        LibraryCmd::LoadNotes {
+            ticket,
+            dir,
+            extra,
+            open,
+        }
     }
 
     /// The user quits: each text whose write failed goes once more (WRITE-7, S76-12).
@@ -156,6 +173,23 @@ impl Writes {
         let stays = !lost.is_empty();
         lost.into_iter().for_each(|path| self.stop_exit(path));
         stays.then_some(Out::Stays)
+    }
+
+    /// The newest load read or found busy the files `there` and names `gone` as gone: each file of
+    /// a failed write that it names is there or not; another file keeps its mark (S76-17, S76-22,
+    /// S76-28).
+    pub(super) fn saw(&mut self, there: &[PathBuf], gone: &[PathBuf]) {
+        let failed: Vec<PathBuf> = self.unsaved().map(|(path, ..)| path.clone()).collect();
+        let seen = failed.into_iter().filter_map(|path| {
+            match (there.contains(&path), gone.contains(&path)) {
+                (true, _) => Some((path, true)),
+                (false, true) => Some((path, false)),
+                (false, false) => None,
+            }
+        });
+        seen.collect::<Vec<_>>()
+            .into_iter()
+            .for_each(|(path, there)| self.seen(&path, there));
     }
 
     /// A load found the file of `path` (`there`), or did not (S76-17).

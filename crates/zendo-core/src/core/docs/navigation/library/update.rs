@@ -20,14 +20,32 @@ impl Library {
     }
 
     /// The message changes the model; what the parent does with it comes back. `now` is the time
-    /// of the message of the root: each part takes the form of it that it needs (MSG-3).
+    /// of the message of the root: each part takes the form of it that it needs (MSG-3). A load
+    /// names the open note as the library has it after the message (A6W-91). The load that waits
+    /// goes up when it changed, first of the outs of the message; the navigation group gives each
+    /// such change first of its own outs (WRITE-31).
     pub fn update(&mut self, msg: Msg, now: At) -> Vec<Out> {
+        let was = self.waiting_load();
+        let mut outs = self.apply(msg, now);
+        let open = self.open_note();
+        for out in &mut outs {
+            if let Out::Load { open: named, .. } = out {
+                named.clone_from(&open);
+            }
+        }
+        let waiting = self.waiting_load();
+        if waiting != was {
+            outs.insert(0, Out::LoadWaits(waiting));
+        }
+        outs
+    }
+
+    fn apply(&mut self, msg: Msg, now: At) -> Vec<Out> {
         match msg {
-            Msg::News {
-                news,
-                waiting,
-                held,
-            } => self.update(super::news::message(news, waiting, held), now),
+            Msg::News { news, held } => {
+                let msg = super::news::message(news, &self.writes_wait, held);
+                self.apply(msg, now)
+            }
             Msg::Done { op, result } => self.done(op, result, now.local),
             Msg::Loaded {
                 ticket,
@@ -36,7 +54,11 @@ impl Library {
                 waiting,
                 busy,
                 held,
-            } => self.load_came(ticket, notes, (gone, waiting, busy), held),
+            } => {
+                let saw = self.saw(ticket, (&notes, &gone, &busy));
+                let came = self.load_came(ticket, notes, (gone, waiting, busy), held);
+                saw.into_iter().chain(came).collect()
+            }
             Msg::LoadFailed { ticket, error } => self.load_failed(ticket, &error),
             Msg::Seen(seen) => {
                 // An older look tells the backups nothing (TICKET-1).
@@ -127,6 +149,7 @@ impl Library {
                 base,
             }),
             Msg::Reload => Some(self.reload()),
+            Msg::GiveNotes => self.notes_due(),
             Msg::ReloadSoon if !self.notes.is_waiting() => Some(self.reload()),
             // The open document again asks for nothing, and shows at its top (DOC-9).
             Msg::Open { path } => {
@@ -263,6 +286,7 @@ impl Library {
             Msg::Moved { old, new } => self.moved(&old, &new),
             Msg::KeepAsIs(path) => self.keep_as_is(path),
             Msg::Sync(label) => self.sync = label,
+            Msg::WritesWait(paths) => self.writes_wait = paths,
             Msg::Marked { ticket, marks } => self.mark_changed(ticket, marks),
             Msg::Folders { parent, names } => self.folders_listed(parent, names),
             Msg::HasText { path, body } => self.has_text(path, &body, now.local),
@@ -301,6 +325,7 @@ impl Library {
             | Msg::Recap { .. }
             | Msg::WorktreeDiff { .. }
             | Msg::Reload
+            | Msg::GiveNotes
             | Msg::Open { .. }
             | Msg::MayWrite
             | Msg::WrapOpen { .. }

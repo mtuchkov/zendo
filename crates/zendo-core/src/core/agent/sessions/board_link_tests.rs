@@ -401,7 +401,11 @@ fn the_fuse_marks_the_sessions_whose_deliveries_it_holds() {
     });
     let tick_all = |b: &mut BoardLink| tick_with(b, sessions.clone(), false);
     b.turns = FUSE;
-    let marks = |b: &BoardLink| (0..fork + 1).filter(|n| b.holds(*n)).collect::<Vec<_>>();
+    let marks = |b: &BoardLink| {
+        (0..fork + 1)
+            .filter(|n| b.view().holds(*n))
+            .collect::<Vec<_>>()
+    };
     assert!(marks(&b).is_empty(), "nothing is held before a tick");
     let first = tick_all(&mut b);
     assert_eq!(marks(&b), [2, fork], "the fuse holds both");
@@ -438,4 +442,17 @@ fn the_fuse_marks_the_sessions_whose_deliveries_it_holds() {
         "the deliveries go: {next:?}"
     );
     assert!(marks(&b).is_empty());
+}
+
+// BOARD-37, VIEW-1: the view of the board gives what the screen draws of it: the sessions whose
+// deliveries the fuse holds, none before the fuse holds one.
+#[test]
+fn the_view_gives_the_sessions_whose_deliveries_the_fuse_holds() {
+    let mut b = question_and_task();
+    assert!(b.view().held.is_empty(), "the fuse holds nothing");
+    b.turns = FUSE;
+    tick_with(&mut b, ready(), false);
+    let view = b.view();
+    assert_eq!(view.held, [2]);
+    assert!(view.holds(2) && !view.holds(1));
 }

@@ -5,7 +5,7 @@
 //! user, a child of the group (BG-2). The root gets the rest: the outs of the jobs and the titles,
 //! the groups to place in a thread, the lines for the status bar, the answers of the quit and the
 //! commands for the runtime.
-use super::{Agent, Cmd, Msg, Out, asks, connection};
+use super::{Agent, Cmd, Msg, Out, connection};
 use crate::core::agent::background_work::{self as work, BackgroundWork};
 use crate::core::shared::agent;
 use crate::core::shared::agent::ProcessesOut as Said;
@@ -61,8 +61,7 @@ impl Agent {
     /// A message of the background work at the time of the step (MSG-3).
     pub(super) fn work_msg(&mut self, msg: work::Msg, at: At, out: &mut Vec<Out>) {
         let terminals = self.terminal_pids();
-        let naming_off = asks::naming_off(&self.connection);
-        let outs = self.work.update(msg, at, (&terminals, naming_off));
+        let outs = self.work.update(msg, at, (&terminals, self.naming_off));
         self.work_said(outs, at, out);
     }
 
@@ -70,8 +69,7 @@ impl Agent {
     /// (`work::Out::Took`).
     pub(super) fn work_turn(&mut self, msg: work::Msg, at: At, out: &mut Vec<Out>) -> bool {
         let terminals = self.terminal_pids();
-        let naming_off = asks::naming_off(&self.connection);
-        let outs = self.work.update(msg, at, (&terminals, naming_off));
+        let outs = self.work.update(msg, at, (&terminals, self.naming_off));
         let took = outs.iter().any(|o| matches!(o, work::Out::Took));
         self.work_said(outs, at, out);
         took
@@ -115,6 +113,7 @@ impl Agent {
                 W::MayQuit(may) => out.push(Out::Processes(Said::MayQuit(may))),
                 W::QuitNow => out.push(Out::Processes(Said::Answered)),
                 W::Took => {}
+                W::TakesJob(takes) => self.takes_job = takes,
             }
         }
     }

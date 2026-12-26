@@ -38,7 +38,10 @@ impl Conflicts {
             ),
             0,
         );
-        let mut outs = vec![Out::Hold(path.clone())];
+        let mut outs = vec![Out::Hold {
+            path: path.clone(),
+            zendo: None,
+        }];
         // A keep that met a backup that was there, or a backup of zendo that changed by hand
         // since: that backup is no text of zendo (S74-14, S74-22).
         let same = waiting
@@ -94,7 +97,7 @@ impl Conflicts {
     /// not saved, and the next write tries the keep again (S74-1). Else the question stays.
     fn failed(&mut self, path: PathBuf, why: &str) -> Vec<Out> {
         let mut outs = self.failure(&path, why);
-        outs.push(Out::Failed(path));
+        outs.push(Out::Failed { path, zendo: None });
         outs
     }
 

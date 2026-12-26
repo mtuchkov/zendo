@@ -185,25 +185,30 @@ least indented line of its block. The plants of the reviews (a fence, a heading 
 line, `#[doc = …]`, `/** … */`) fail it; the fence of `keys/mod.rs` became `text`. `code_only`
 also skips char literals, as `'"'`, apart from lifetimes and labels.
 
-The check finds a doc test only in the forms that it reads. Rustdoc still runs one in four forms
-that pass it, clippy and rustfmt (round 6 of the review of C6, each planted with
-`std::fs::read_to_string` in base; no file of base or the core uses one today):
+The checks of the source read only the Rust files of `src`. So the checks of base and the core
+deny, by rules on tokens stricter than rustc and rustdoc:
 
-- A doc block split by an attribute line: `/// Text`, `///`, `#[allow(dead_code)]`,
-  `///     code`. The check takes a block as a run of consecutive doc lines; rustdoc joins all
-  doc fragments of the item and removes their shared indent, so the last line is an indented code
-  block.
-- A fence inside a blockquote: `` /// > ``` ``, `/// > code`, `` /// > ``` ``. A fence must come
-  first in the trimmed line.
-- An open fence in a list item: `` /// - ``` ``, `///   code`, with no closing fence. A closed
-  one is caught only at its closing line.
-- A doc attribute passed through a `meta` macro argument:
-  `macro_rules! m { ($m:meta) => { #[$m] pub fn p() {} } }` with
-  ``m!(doc = "```\n…\n```");``. The exception for a doc metavariable looks for the word `doc`,
-  so it exempts each metavariable in attribute position, and the call passes `doc = …` without
-  `#[`.
+- In the doc, also of the unit tests (`doc_tests`, `hashes`): a doc attribute, a block doc
+  comment, a fence that is not `text`, left open or in a block quote, and a line indented four
+  columns past its block, its list item or its quote. A doc block joins the doc lines of one kind
+  (`//!` or `///`) across attributes, comments and blank lines, and a fence on a line indented to
+  a list item stands in that item. Each `#` starts an attribute at once (`#[` or `#![`).
+- In a rule of a macro (`doc_macros`, `outside_src`): a metavariable in an attribute, but `#[$x]` of
+  `#[$x:meta]`; a repetition whose separator is several tokens (`=>`, `::`, `&&`, `..`, `*=`, a
+  lifetime), which the rules on a repetition do not read; a `tt` (or a name that the matcher does
+  not bind) followed by a bracket, a `!`, a `tt` or a repetition, which can write `#[…]`; a
+  repetition with no separator that ends with a `tt`; a `!` after a metavariable or a repetition, as
+  the separator of a repetition or at its start; `$i $b` with `$b:tt`, or a repetition that holds a
+  `tt`, before arguments; and a `macro_rules!` inside a rule.
+- Code from outside `src` (`outside_src`): `include` in `include!`, a `use`, a `macro_rules!` or
+  the arguments of a macro call, also as `r#include`; a `#[path]` out of `src` or to a file that
+  is not `.rs`.
 
-Step R1 of the plan closes them.
+A token check does not see what a macro of another crate or a proc macro writes. The reviews of C6
+and of R1 found forms that rustdoc ran past earlier versions of these rules; each one led to a rule
+above, and the tests of `clippy_files` keep its plant. `clippy_files/rule_statements.rs` has one
+test for each sentence of these rules and of ADR 0049 Limitations: it plants the forms of the
+sentence and the legal code that the sentence keeps.
 
 The check of the forbid reads the code without its comments and strings
 (`clippy_files/code_only.rs`): a lint in a comment of the list or a forbid line in a doc attribute

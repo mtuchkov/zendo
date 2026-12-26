@@ -34,8 +34,6 @@ pub struct Navigation {
     library: library::Library,
     /// The file tree (FILES-4).
     tree: tree::FileTree,
-    /// The number of the change of the notes that the tree has (FILES-69).
-    notes_given: u64,
     /// `alt-/`: the find panel and the recent files (FIND-1).
     find: find::Find,
     /// The name of the worktree changed view as a button, and the base window (FILES-91).
@@ -56,11 +54,21 @@ impl Navigation {
 
     /// The message goes to its child, or is a step of the group; what they tell goes to the docs
     /// group (COMP-3). `at`: the time of the message of the root, whose instant the tree takes
-    /// (MSG-3).
+    /// (MSG-3). Each change of the load that waits comes first, in its order, also the change of
+    /// an update that the group starts while it builds the outs: the docs group routes nothing
+    /// before it has them, so a change that the routing starts comes later (WRITE-31).
     pub(in crate::core::docs) fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
+        let (waits, rest): (Vec<Out>, Vec<Out>) = self
+            .apply(msg, at)
+            .into_iter()
+            .partition(|out| matches!(out, Out::LoadWaits(_)));
+        waits.into_iter().chain(rest).collect()
+    }
+
+    fn apply(&mut self, msg: Msg, at: At) -> Vec<Out> {
         match msg {
-            // The documents of a load are news, which the library takes with the files whose write
-            // waits: the docs group gives them back with them (WRITE-13, WRITE-31).
+            // The documents of a load are news, which the library takes with the document that
+            // write mode holds: the docs group gives them back with it (TOOLS-16).
             Msg::Library(library::Msg::Loaded {
                 ticket,
                 notes,
@@ -74,11 +82,8 @@ impl Navigation {
                 busy,
             })],
             Msg::Library(msg) => self.library_update(msg, at),
-            Msg::LibraryNews {
-                news,
-                waiting,
-                held,
-            } => self.library_news(news, (waiting, held), at),
+            Msg::LibraryNews { news, held } => self.library_news(news, held, at),
+            Msg::WritesWait(paths) => self.library_update(library::Msg::WritesWait(paths), at),
             Msg::HasText { path, body } => {
                 drop(
                     self.library
@@ -96,6 +101,10 @@ impl Navigation {
                 new,
                 names,
             } => {
+                // An open item of rule 2 (ADR 0048), counted: the group reads the text of the
+                // library. The library cannot tell it as an out: `library_io::Out` is plain data of
+                // zendo-base, and the text in it is a new pair `library_io::Out` →
+                // `text::shared::Shared` of `graph_cross_edges`.
                 let library = &self.library;
                 let known = names.iter().find_map(|name| library.shared_body_of(name));
                 vec![Out::SaveOn {
@@ -103,7 +112,6 @@ impl Navigation {
                     body,
                     new,
                     known: known.cloned(),
-                    waiting: library.waiting_load(),
                 }]
             }
             Msg::LoadAgain => {

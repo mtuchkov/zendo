@@ -26,7 +26,7 @@ fn files(dir: &Path, out: &mut Vec<PathBuf>) {
 /// where it starts: a quote in a comment opens no string, the end of the string `"user"` opens no
 /// raw string, and `"src/**/*.rs"` opens no comment. Not read as Rust reads them: a raw string
 /// with more than three `#`, and a block comment inside a block comment.
-fn code(text: &str) -> String {
+pub(crate) fn code(text: &str) -> String {
     let tokens = [
         r"//[^\n]*",
         r"(?s)/\*.*?\*/",

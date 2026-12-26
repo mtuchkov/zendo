@@ -79,3 +79,16 @@ pub struct Mark {
     pub to: usize,
     pub writes: bool,
 }
+
+/// What the screen draws of the hover (NAV-11, NAV-13, VIEW-1): the hover that shows, if one does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HoverView<'a> {
+    pub shown: Option<&'a Shown>,
+}
+
+/// What the screen draws of the occurrences in the text of the note pane (NAV-28, NAV-31, VIEW-1):
+/// the marks of the name under the cursor, none in another text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OccView<'a> {
+    pub marks: &'a [Mark],
+}

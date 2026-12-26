@@ -4,6 +4,7 @@
 //! history file to the root, which writes it (COMP-3, COMP-7). The loglets are `text::loglets`:
 //! their copies share their texts and their operations with the model (BUDGET-1).
 pub use crate::core::shared::own_text::Kept;
+use crate::core::shared::own_text::OwnText;
 use crate::text::loglet::Loglet;
 use crate::text::loglets::{DocLog, Loglets, SharedLog};
 use crate::text::shared::Shared;
@@ -47,10 +48,11 @@ pub enum Msg {
 }
 
 /// What the history tells its parent.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum Out {
-    /// The history changed: the history file has to be written again.
-    Changed,
+    /// The history changed: the history file has to be written again, with this text, the history
+    /// as a copy that shares the loglets and their texts with the model (BUDGET-1).
+    Changed(OwnText),
     /// The history of the document that `Msg::Resume` asked for.
     Resume(Kept),
 }
@@ -83,7 +85,8 @@ impl Logs {
             Msg::Remove(rel) => self.docs.remove(&rel).is_some(),
             Msg::Rename { old, new } => self.rename(&old, new),
         };
-        changed.then_some(Out::Changed).into_iter().collect()
+        let file = || Out::Changed(OwnText::Logs(Box::new(self.view())));
+        changed.then(file).into_iter().collect()
     }
 
     /// The history as its file shows it: a copy that shares the loglets and their texts with the

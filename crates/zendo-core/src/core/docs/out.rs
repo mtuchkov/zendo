@@ -8,12 +8,14 @@ use crate::core::shared::link_ask::NoLink;
 use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::own_text::OwnText;
 use crate::core::shared::saved_tabs::Visit;
+use crate::core::shared::shown::DocsShown;
 use crate::core::shared::state::LastDoc;
 use crate::core::shared::tree_io::Out as TreeOut;
 use crate::core::shared::work_io::{Cmd as WorkCmd, Out as WorkOut};
 use crate::core::{app, shared as core_shared};
 use crate::text::field::Typed;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 /// What the docs group tells the root.
 #[derive(Debug)]
@@ -60,12 +62,25 @@ pub enum Out {
     /// The read of the text at the base with this ticket is old: a new one replaced it, or the
     /// pane closed (TICKET-6, TICKET-7).
     DeltaCancel(core_shared::Ticket),
+    /// The float took its rect over the note pane: the root fits the pass in front, the float
+    /// (FLOAT-8); the sender of `Wish::FloatRect` reads it.
+    FloatFits,
+    /// The float that opened at `opened` closed, with the file of its note, none before its first
+    /// save, and its text (FLOAT-3, FLOAT-19): the sender of `Wish::CloseFloat` reads it.
+    FloatClosed {
+        opened: chrono::DateTime<chrono::Local>,
+        path: Option<PathBuf>,
+        text: String,
+    },
     /// A visit of `path` that counted as work ended, with its scrolls and clicks and whether it
     /// edited the document (WORK-1, WORK-4).
     VisitEnded {
         path: PathBuf,
         interactions: u32,
         edited: bool,
+        /// The text of the document as the group has it now: the file has it, or gets it with a
+        /// write that waits; none for a document that is gone, as after a delete.
+        text: Option<String>,
     },
     /// The changes of the note against `label` came: the chat asks about them (WORK-8).
     DeltaChanges { label: String, diff: String },
@@ -164,6 +179,17 @@ pub enum Out {
     LinkFile(PathBuf, Option<u32>),
     /// No target of the link is there: the key does what it did before (LINK-8).
     NoLink(NoLink),
+    /// Write mode has changes and no edit for the pause of the autosave: the root saves the
+    /// document of the editor in front, whose last edit was at this time (NOTE-3).
+    Autosave(Option<Instant>),
+    /// Write mode started on the large document that the note pane shows (DOC-32).
+    LargeWrites,
+    /// A backup of the file `0` waits for the choice of the version that stays: the delete or the
+    /// move of the file waits, and the root says so (WRITE-23, S73-1).
+    HeldBack(PathBuf),
+    /// Write mode or the float changed: the facts that choose the receiver of a key, a click or a
+    /// paste, which the root keeps (D-R1-2).
+    Shown(DocsShown),
 }
 
 impl Out {
@@ -191,7 +217,7 @@ pub(super) fn editor_said(out: EditorOut) -> Out {
 
 /// What the delta and the visit tell, as the outs of the group: a command goes on as a command of
 /// the group.
-pub(super) fn work_said(out: WorkOut) -> Out {
+pub(super) fn work_said(out: WorkOut, text_of: impl FnOnce(&Path) -> Option<String>) -> Out {
     match out {
         WorkOut::Open(open) => Out::DeltaOpen(open),
         WorkOut::Do(ask) => Out::DeltaDo(ask),
@@ -201,6 +227,7 @@ pub(super) fn work_said(out: WorkOut) -> Out {
             interactions,
             edited,
         } => Out::VisitEnded {
+            text: text_of(&path),
             path,
             interactions,
             edited,

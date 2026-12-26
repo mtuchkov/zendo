@@ -24,6 +24,20 @@ pub use state::State;
 pub use state_posts::{End, HISTORY_MS, Lease, PostState};
 pub use watch::BoardWatch;
 
+/// What the screen draws of the link to the board (BOARD-37, VIEW-1): the zendo sessions whose
+/// deliveries the fuse holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BoardView<'a> {
+    pub held: &'a [usize],
+}
+
+impl BoardView<'_> {
+    /// The fuse holds the deliveries to zendo session `n`.
+    pub fn holds(&self, n: usize) -> bool {
+        self.held.contains(&n)
+    }
+}
+
 /// The request ids of the questions of the board in a chat: above those of the agent.
 pub const BOARD_REQUEST: u64 = 1 << 62;
 

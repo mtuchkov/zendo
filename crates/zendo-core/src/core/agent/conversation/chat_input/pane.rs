@@ -5,11 +5,11 @@
 use super::{Cmd, Composer, ComposerMsg, ComposerOut, EditMsg, EditOut, News};
 use crate::core::agent::conversation::chat_input;
 use crate::core::agent::conversation::chat_input::composer::window;
-use crate::core::shared::agent::{Attachment, Command};
+use crate::core::shared::agent::Command;
 use crate::core::shared::state::InputDraft;
-use crate::core::shared::{At, Chip, SESSIONS, Ticket};
+use crate::core::shared::{At, SESSIONS, Ticket};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 /// How long the input stays unchanged before its draft goes to the state.
@@ -178,7 +178,7 @@ impl ChatPane {
                 return outs.into_iter().map(|out| Out::Edit { out }).collect();
             }
             Msg::Window { session, msg } => return self.window(session, msg, at),
-            Msg::LabelImage { path, name } => self.label_image(&path, &name),
+            Msg::LabelImage { path, name } => self.label_image(path, name),
             Msg::Load(drafts) => self.load(&drafts),
             Msg::Tick => return Vec::from_iter(self.due(at.instant).then_some(Out::Due)),
             Msg::Save => {
@@ -256,31 +256,13 @@ impl ChatPane {
         }
     }
 
-    /// The session whose input has a chip that `f` picks.
-    fn session_with(&self, f: impl Fn(&Chip) -> bool) -> Option<usize> {
-        let tabs = self.tabs.iter().map(|(n, c)| (*n, c));
-        self.sessions
-            .iter()
-            .map(|s| &s.composer)
-            .enumerate()
-            .chain(tabs)
-            .find(|(_, c)| c.chips().iter().any(&f))
-            .map(|(n, _)| n)
-    }
-
-    /// The name of the image at `path` labels its chip, in the input of the session where the
-    /// user pasted it, while the chip is there (CLAUDE-38, CLAUDE-47).
-    fn label_image(&mut self, path: &Path, name: &str) {
-        let has = |c: &Chip| matches!(&c.attach, Some(Attachment::Image(p)) if p == path);
-        let Some(n) = self.session_with(has) else {
-            return;
-        };
-        let c = self.composer_mut(n);
-        if let Some(old) = c.chips().iter().find(|c| has(c)).map(|c| c.label.clone()) {
-            c.update(ComposerMsg::RenameChip {
-                old,
-                base: format!("Image: {name}"),
-            });
+    /// The name of the image at `path` goes to the input of each session: the one where the user
+    /// pasted it labels its chip, the others have no chip of it (CLAUDE-38, CLAUDE-47).
+    fn label_image(&mut self, path: PathBuf, name: String) {
+        let inputs = self.sessions.iter_mut().map(|s| &mut s.composer);
+        for c in inputs.chain(self.tabs.values_mut()) {
+            let (path, name) = (path.clone(), name.clone());
+            c.update(ComposerMsg::LabelImage { path, name });
         }
     }
 

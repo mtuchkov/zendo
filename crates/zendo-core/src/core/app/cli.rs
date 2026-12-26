@@ -1,7 +1,7 @@
 //! The Claude Code sessions of the agent sessions (docs/zendo/sessions.md): open them, the input of
 //! the session view, the end of a session, and the question on quit.
 use super::{
-    App, Chip, Cmd, Commands, Item, KeyCode, KeyEvent, PathBuf, SESSIONS, agent, chips, count,
+    App, Chip, Cmd, Commands, KeyCode, KeyEvent, PathBuf, SESSIONS, agent, chips, count,
     session_key,
 };
 use crate::core::agent as core_agent;
@@ -185,7 +185,7 @@ pub(in crate::core) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
 /// split or a question about the delta, do not go (SESSIONS-4). True when it says so.
 pub(in crate::core) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
     // A side chat asks its fork through the agent, also while the thread runs in a terminal (ASIDE-16).
-    if !app.agent.slot_runs(active(app)) || is_side(&info::key(app)) {
+    if is_side(&info::key(app)) {
         return false;
     }
     let shows = app
@@ -194,15 +194,18 @@ pub(in crate::core) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
         .map(|k| format!(": {k} shows it"))
         .unwrap_or_default();
     let (key, cli) = (info::key(app), info::names(app).cli);
-    events::agent_msg(
-        app,
-        cmds,
-        core_agent::Msg::thread_item(
-            key.to_string(),
-            Item::Info(format!("this agent session is open in {cli}{shows}")),
-        ),
-    );
-    true
+    // The agent group decides whether Claude Code runs in the slot, and says so in the thread.
+    let blocks = core_agent::Wish::CliBlocks {
+        slot: active(app),
+        key: key.to_string(),
+        words: format!("this agent session is open in {cli}{shows}"),
+    };
+    let outs = events::agent_update(app, cmds, core_agent::Msg::Wish(blocks));
+    let blocked = outs
+        .iter()
+        .any(|o| matches!(o, core_agent::Out::Told(core_agent::Told::CliBlocks)));
+    events::agent_said(app, cmds, outs);
+    blocked
 }
 
 /// No write of a document and no move of a note waits for its answer: the program can end. A move

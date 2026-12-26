@@ -14,7 +14,7 @@ impl Msg {
 
     /// The file at `path` opens again: when the view shows it, its document is scanned again, and
     /// the place of the open waits for that scan (A6W-120).
-    pub fn large_reopen(path: PathBuf) -> Msg {
+    pub(in crate::core::docs) fn large_reopen(path: PathBuf) -> Msg {
         Msg::Editing(editing::Msg::large_reopen(path))
     }
 

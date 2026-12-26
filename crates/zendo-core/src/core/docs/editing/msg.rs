@@ -2,6 +2,7 @@
 //! (COMP-5), and what the child told, as plain data of base (COMP-3).
 use super::plain::Plain;
 use super::{editor, large, tabs, work};
+use crate::core::shared::Ticket;
 use crate::core::shared::state::LastDoc;
 use crate::core::shared::{editor_io, large_read, tabs_io, work_io};
 
@@ -36,4 +37,7 @@ pub enum Out {
     /// The tab that holds the document that opens became active: the note pane goes to its place
     /// (TABS-4, TABS-16).
     TabAt(LastDoc),
+    /// The question of the colors of the tabs of agent session `session` with the ticket `ticket`
+    /// goes with the tabs that the saved state replaces (TICKET-7).
+    TabsGone { session: usize, ticket: Ticket },
 }

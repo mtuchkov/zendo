@@ -6,7 +6,7 @@ use crate::core::app::{
     write_large, write_rows,
 };
 use crate::core::docs;
-use crate::core::shared::{editor_io, wrap};
+use crate::core::shared::editor_io;
 use crate::keys;
 use crate::keys::WriteAct;
 
@@ -84,10 +84,10 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
         write_rows::move_rows(app, cmds, *delta);
         return Some(false);
     }
-    let prose = app.docs.edit_path().is_none_or(|p| wrap::prose(p));
     let msg = match a {
-        // Prose goes on with the list and closes a fence; code keeps the indent of the line.
-        WriteAct::Newline => docs::Msg::editor_newline(prose),
+        // Prose goes on with the list and closes a fence; code keeps the indent of the line: the
+        // editor knows which its text is.
+        WriteAct::Newline => docs::Msg::editor_newline(),
         WriteAct::Backspace => docs::Msg::editor_backspace(),
         WriteAct::Delete => docs::Msg::editor_delete(),
         WriteAct::Left => docs::Msg::editor_left(),
@@ -104,10 +104,11 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
         WriteAct::Undo => return undo::write_undo(app, cmds),
         WriteAct::Redo => return undo::write_redo(app, cmds),
         WriteAct::SelectUp | WriteAct::SelectDown => {
-            let anchor = app.docs.edit_anchor();
+            // The selection goes on from its anchor, or starts at the cursor before the move; a
+            // move of the rows keeps the anchor.
+            edit(app, cmds, docs::Msg::Wish(docs::Wish::Anchor));
             let by = if a == WriteAct::SelectUp { -1 } else { 1 };
             write_rows::move_rows(app, cmds, by);
-            edit(app, cmds, docs::Msg::editor_anchor(anchor));
             return Some(false);
         }
         _ => docs::Msg::editor_rich(a.name()),
@@ -121,14 +122,8 @@ fn write_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
         return false;
     };
     let width = fit::text_width(app);
-    let prose = app.docs.edit_path().is_none_or(|p| wrap::prose(p));
     let dates = app.machine.dates;
-    let key = editor_io::Key::Char {
-        c,
-        prose,
-        width,
-        dates,
-    };
+    let key = editor_io::Key::Char { c, width, dates };
     edit(app, cmds, docs::Msg::editor_key(key));
     true
 }

@@ -8,6 +8,7 @@ use super::{
 };
 use crate::core::app::code_nav::search;
 use crate::core::app::docs_told::Find;
+use crate::core::app::shown;
 use crate::core::app::{
     Task, chat, cmd, events, field_keys, files, files_apply, info, jumps, modes, note_tabs,
     pointer, selection, version,
@@ -45,7 +46,7 @@ pub(in crate::core) fn open_find_with(app: &mut App, cmds: &mut Commands, code: 
         files::save(app, cmds);
     }
     events::agent_msg(app, cmds, agent::Msg::hold_leave());
-    let view = app.agent.full_screen();
+    let view = app.shown.agent.full_screen;
     events::agent_msg(app, cmds, agent::Msg::term_view(None));
     let roots: Vec<PathBuf> = iter::once(app.cfg.root.clone())
         .chain(info::repo_notes_outside(app))
@@ -118,7 +119,7 @@ fn line_took(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
         Some(FieldAct::End) => Some(true),
         _ => None,
     };
-    let outs = app.docs.update(docs::Msg::find_line_key(edge), app.now);
+    let outs = shown::docs(app, docs::Msg::find_line_key(edge));
     let took = outs.iter().any(|out| matches!(out, docs::Out::FindTook));
     outs.into_iter()
         .for_each(|out| files_apply::docs_said(app, cmds, out));
@@ -176,10 +177,10 @@ pub(in crate::core) fn click_find_button(app: &mut App, cmds: &mut Commands, ord
 /// the preview of the tree or a session on the full screen shows (FIND-6).
 pub(in crate::core) fn track_recent(app: &mut App, cmds: &mut Commands) {
     note_tabs::sync_active_tab(app, cmds);
-    let shows = !app.look.open()
-        && !app.docs.float_open()
+    let shows = !app.shown.look.open
+        && !app.shown.docs.float_open
         && app.focus != Focus::Tree
-        && app.agent.full_screen().is_none();
+        && app.shown.agent.full_screen.is_none();
     let Some(path) = app.docs.library_view().current.cloned().filter(|_| shows) else {
         return;
     };
@@ -253,7 +254,7 @@ pub(in crate::core) fn find_said(app: &mut App, cmds: &mut Commands, out: Find) 
         Find::Took => {}
         Find::Left => {
             // The focus and the full screen of the session before do not come back in this one.
-            app.find_back = Some((app.focus, app.agent.full_screen()));
+            app.find_back = Some((app.focus, app.shown.agent.full_screen));
             close_find(app, cmds);
         }
     }

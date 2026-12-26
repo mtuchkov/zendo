@@ -3,6 +3,7 @@
 use super::{App, Cmd, Commands, FileOp, Focus, KeyEvent, Own, PathBuf, Refusal, SafeCmd};
 use crate::core::app::docs_told::{Find, Work};
 use crate::core::app::find::find_said;
+use crate::core::app::shown;
 use crate::core::app::work::work_said;
 use crate::core::app::{
     Task, cmd, field_keys, files, files_open, info, library, library_said, new, work,
@@ -14,7 +15,7 @@ use crate::keys::QuestionAct;
 
 /// A message of the docs group: the root does what the group cannot do alone (COMP-3).
 pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
-    for out in app.docs.update(msg, app.now) {
+    for out in shown::docs(app, msg) {
         docs_said(app, cmds, out);
     }
 }
@@ -23,6 +24,11 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
 pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
     match out {
         docs::Out::Library(out) => library_said::library_said(app, cmds, out),
+        // `shown::docs` keeps the record and gives it to no caller, so it never comes here (D-R1-2).
+        docs::Out::Shown(_) => {}
+        // The callers of the acts `Autosave`, `LargeStart`, `HoldsOp` and `CloseFloat` read these.
+        docs::Out::Autosave(_) | docs::Out::LargeWrites | docs::Out::HeldBack(_) => {}
+        docs::Out::FloatClosed { .. } | docs::Out::FloatFits => {}
         docs::Out::Editor(out) => editor_said(app, cmds, out),
         docs::Out::FindList => find_said(app, cmds, Find::List),
         docs::Out::FindBack => find_said(app, cmds, Find::Back),
@@ -40,11 +46,7 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         docs::Out::Tree(out) => super::tree::told(app, cmds, out),
         docs::Out::DeltaOpen(open) => work_said(app, cmds, Work::Open(open)),
         docs::Out::DeltaCancel(ticket) => work_said(app, cmds, Work::Cancel(ticket)),
-        docs::Out::VisitEnded {
-            path,
-            interactions,
-            edited,
-        } => work_said(app, cmds, Work::Ended(path, interactions, edited)),
+        out @ docs::Out::VisitEnded { .. } => visit_said(app, cmds, out),
         docs::Out::DeltaChanges { label, diff } => work_said(app, cmds, Work::Changes(label, diff)),
         docs::Out::NoDeltaChanges => work_said(app, cmds, Work::NoChanges),
         docs::Out::SyncVisit => work_said(app, cmds, Work::Sync),
@@ -110,6 +112,20 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         // open and a hash of a note go after them (ADR 0008, ADR 0009).
         docs::Out::Do(cmd) if cmd.with_root() => cmds.push(Cmd::Docs(cmd)),
         docs::Out::Do(cmd) => cmds.files.push(Cmd::Docs(cmd)),
+    }
+}
+
+/// A visit that counted ended: the root keeps it with the text that the docs group gave
+/// (WORK-1, WORK-4).
+fn visit_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
+    if let docs::Out::VisitEnded {
+        path,
+        interactions,
+        edited,
+        text,
+    } = out
+    {
+        work_said(app, cmds, Work::Ended(path, interactions, edited, text));
     }
 }
 

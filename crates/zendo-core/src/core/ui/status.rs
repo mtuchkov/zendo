@@ -98,7 +98,7 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
     let used: usize = spans.iter().map(|s| s.content.width()).sum();
     let mut pad = (area.width as usize).saturating_sub(used + right.width() + 2);
     // A tip after the hints, when no message shows and it has room: it gives way first (TIPS-6).
-    let tip = query::tips(app).status();
+    let tip = query::tips(app).view().status;
     if message.is_none() && pad >= tip.width() + 3 {
         spans.push(Span::styled(
             tip,

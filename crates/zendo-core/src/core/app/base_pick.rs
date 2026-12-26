@@ -4,6 +4,7 @@
 use super::{
     App, Cmd, Commands, Focus, KeyEvent, Overlay, PasteInto, PathBuf, Pointed, Target, held,
 };
+use crate::core::app::shown;
 use crate::core::app::{files_apply, input, rekey as app_rekey};
 use crate::core::docs;
 use crate::core::docs::Msg;
@@ -32,7 +33,7 @@ pub(super) fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 
 /// A key, or a change of the view: the name of the view is no button any more (FILES-91).
 pub(super) fn disarm(app: &mut App) {
-    let outs = app.docs.update(Msg::base_disarm(), app.now);
+    let outs = shown::docs(app, Msg::base_disarm());
     debug_assert!(outs.is_empty(), "a disarm tells nothing: {outs:?}");
 }
 

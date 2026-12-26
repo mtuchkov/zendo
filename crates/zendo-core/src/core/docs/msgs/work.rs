@@ -61,7 +61,7 @@ impl Msg {
 
     /// Whether the diff of the document `path` with the input `key`, at `width`, needs an ask: the
     /// work tells its parent, which makes the ask (ASYNC-4, VIEW-4).
-    pub fn work_want_diff(path: PathBuf, key: u64, width: usize) -> Msg {
+    pub(in crate::core::docs) fn work_want_diff(path: PathBuf, key: u64, width: usize) -> Msg {
         Msg::Editing(editing::Msg::work_want_diff(path, key, width))
     }
 
@@ -121,7 +121,12 @@ impl Msg {
 
     /// The text of the changes of the note, for the chat (WORK-8).
     /// The changes of the note `rel` from `old`, named `label`, to `new`.
-    pub fn work_ask_changes(label: String, rel: String, old: String, new: String) -> Msg {
+    pub(in crate::core::docs) fn work_ask_changes(
+        label: String,
+        rel: String,
+        old: String,
+        new: String,
+    ) -> Msg {
         Msg::Editing(editing::Msg::work_ask_changes(label, rel, old, new))
     }
 }

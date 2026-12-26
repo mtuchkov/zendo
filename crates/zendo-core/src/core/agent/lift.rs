@@ -6,11 +6,10 @@ use crate::core::shared::board::BoardOut;
 use crate::core::shared::{At, agent};
 
 impl Agent {
-    /// A message of the sessions, with what the connection knows: whether the agent copies a
+    /// A message of the sessions, with what the connection told: whether the agent copies a
     /// session, and whether a question for a name waits (ASIDE-6, FORK-9, PROFILE-14, NAMES-21).
     pub(super) fn sessions_update(&mut self, msg: sessions::Msg, at: At) -> Vec<sessions::Out> {
-        let link = &self.connection;
-        let facts = (link.cannot_fork(), link.naming_off() || link.api_pending());
+        let facts = (self.cannot_fork, self.naming_off || self.api_pending);
         self.sessions.update(msg, at.instant, facts)
     }
 

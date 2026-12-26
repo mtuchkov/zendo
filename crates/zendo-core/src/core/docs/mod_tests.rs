@@ -1,6 +1,5 @@
 //! The docs group without the root (COMP-4, COMP-7).
 use super::{Docs, Msg, News, Out};
-use crate::core::app::Mode;
 use crate::core::docs::editing;
 use crate::core::docs::editing::editor::{Annotated, DocumentChange, read};
 use crate::core::docs::editing::large::Cmd as LargeCmd;
@@ -12,9 +11,11 @@ use crate::core::docs::navigation::{find, library, tree as core_tree};
 use crate::core::docs::storage::{self, conflicts, logs, writes};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, TreePlain, WorkPlain};
 use crate::core::shared::disk::{Seen, Stamp, StructureNow};
+use crate::core::shared::edit_mode::Mode;
 use crate::core::shared::field_msg::{FieldAt, FieldMsg};
 use crate::core::shared::file_op::Follow;
 use crate::core::shared::find_grep;
+use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
 use crate::core::shared::tree as docs_tree;
 use crate::core::shared::writes_io;
@@ -29,6 +30,7 @@ use crate::text::markdown::Annotation;
 use crate::text::windows::LineIndex;
 use crate::text::{ink, markdown, ot, shared as text_shared, windows};
 use std::path::{Path, PathBuf};
+use std::slice;
 use std::time::{Duration, SystemTime};
 use zendo_test_support::testing;
 use zendo_test_support::testing::files;
@@ -85,7 +87,8 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
         times::now(),
     );
     assert!(matches!(&out[..], [Out::Library(Effect::Loaded)]));
-    d.storage.update(
+    // The storage group tells the library that the write of the path waits.
+    d.storage_update(
         storage::Msg::Writes(writes::Msg::Ask {
             path: path.clone(),
             text: "mine".into(),
@@ -250,6 +253,53 @@ fn a_write_holds_the_whole_text_of_its_file() {
         matches!(&second[..], [Out::Write(super::Cmd::Writes(writes_io::Cmd::Write { base: Some(base), queued: true, .. }))] if *base == BaseHash::of("a b\n")),
         "{second:?}"
     );
+}
+
+// WRITE-13, S76-27, NOTE-35: a save takes its base from the first of its names that the library
+// knows: while the move of a.md to b.md waits for its answer, the library has the note under
+// b.md, and a new note that took a.md is another note, so the save of a.md goes on b.md.
+#[test]
+fn a_save_under_a_held_move_takes_the_text_of_the_new_name() {
+    let mut d = Docs::default();
+    let (a, b) = (
+        PathBuf::from("/r/docs/notes/a.md"),
+        PathBuf::from("/r/docs/notes/b.md"),
+    );
+    let moved = Msg::Moved {
+        old: a.clone(),
+        new: b.clone(),
+        follow: Follow::Asked,
+    };
+    d.update(moved, times::now());
+    let ticket = load(&mut d);
+    let notes = vec![
+        note("/r/docs/notes/b.md", "moved\n"),
+        note("/r/docs/notes/a.md", "other\n"),
+    ];
+    d.update(
+        to_library(FilesMsg::Loaded {
+            ticket,
+            notes,
+            gone: vec![],
+            waiting: vec![],
+            busy: vec![],
+            held: None,
+        }),
+        times::now(),
+    );
+    let outs = d.update(
+        Msg::Write {
+            path: a.clone(),
+            body: "mine\n".into(),
+            new: false,
+        },
+        times::now(),
+    );
+    let base = outs.iter().find_map(|o| match o {
+        Out::Write(super::Cmd::Writes(writes_io::Cmd::Write { base, .. })) => Some(base.clone()),
+        _ => None,
+    });
+    assert_eq!(base, Some(Some(BaseHash::of("moved\n"))), "{outs:?}");
 }
 
 // WRITE-2, WRITE-10 (S71-13, S71-22, c10): the merge of a change from outside is built on the
@@ -765,10 +815,11 @@ fn each_write_is_built_in_one_place() {
             place("docs/storage_feed.rs", 1)
         ]
     );
-    // S76-22: each load too, so that each looks at the files of failed writes.
+    // S76-22: each load too, by the writes of the storage group, so that each looks at the files
+    // of failed writes.
     assert_eq!(
         built("Cmd", "LoadNotes", false),
-        [place("docs/navigation_feed.rs", 1)]
+        [place("docs/storage/writes/ends.rs", 1)]
     );
 }
 
@@ -803,6 +854,83 @@ fn a_write_done_before_a_waiting_load_loads_again_once_and_ends() {
         "the writes took the news: {:?}",
         d.storage.writes_running()
     );
+}
+
+/// The write of `body` to `path`, through the editors and the storage group.
+fn write_text(d: &mut Docs, path: &Path, body: &str) {
+    let write = Msg::Write {
+        path: path.to_path_buf(),
+        body: body.into(),
+        new: false,
+    };
+    d.update(write, times::now());
+}
+
+/// The news that the runtime wrote `text` to `path`.
+fn written_news(path: &Path, text: &str) -> Msg {
+    Msg::News(News::Writes(writes::News::Written {
+        path: path.to_path_buf(),
+        result: Ok(text.into()),
+    }))
+}
+
+/// The loads of the documents that `outs` ask for.
+fn loads_in(outs: &[Out]) -> usize {
+    let load = |o: &&Out| {
+        matches!(
+            o,
+            Out::Do(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+        )
+    };
+    outs.iter().filter(load).count()
+}
+
+// WRITE-13, WRITE-31 (S75-4, S75-12), COMP-3: a cascade whose outs start nested updates of the
+// library and of the storage group ends with each kept copy equal to its owner: the storage group
+// keeps whether the load of the library waits, and the library keeps the paths whose write waits.
+#[test]
+fn the_kept_facts_equal_their_owners_after_a_nested_cascade() {
+    let mut d = Docs::default();
+    let notes = PathBuf::from("/r/docs/notes");
+    let (a, b, c) = (notes.join("a.md"), notes.join("b.md"), notes.join("c.md"));
+    load(&mut d);
+    write_text(&mut d, &a, "a-mine\n");
+    // The write is done while the load that waited at its ask waits: the documents load again,
+    // a nested change of the load of the library, and the writes take the news, a nested change
+    // of the paths whose write waits.
+    let outs = d.update(written_news(&a, "a-mine\n"), times::now());
+    assert_eq!(loads_in(&outs), 1, "{outs:?}");
+    assert!(
+        d.storage.writes_running().is_empty(),
+        "the write of a.md ended"
+    );
+    // The storage group keeps that a load waits: a write asked now is from before it.
+    write_text(&mut d, &b, "b-mine\n");
+    let outs = d.update(written_news(&b, "b-mine\n"), times::now());
+    assert_eq!(
+        loads_in(&outs),
+        1,
+        "the load is from before the write: {outs:?}"
+    );
+    // The library keeps the paths whose write waits: the load leaves out only c.md.
+    write_text(&mut d, &c, "c-mine\n");
+    assert_eq!(d.storage.writes_running(), slice::from_ref(&c));
+    let ticket = d.waiting_load().expect("a load waits");
+    let disk = |path: &Path| Note::of(path, "disk".to_string(), testing::clock().1);
+    let loaded = library_io::News::Loaded {
+        ticket,
+        notes: vec![disk(&a), disk(&b), disk(&c)],
+        gone: vec![],
+        busy: vec![],
+    };
+    d.update(Msg::News(News::Library(loaded)), times::now());
+    let bodies: Vec<Option<&str>> = [&a, &b, &c].map(|p| d.navigation.body_of(p)).into();
+    assert_eq!(bodies, [Some("disk"), Some("disk"), Some("c-mine\n")]);
+    // No load waits now, as the storage group keeps it: a write asked now loads nothing again.
+    assert_eq!(d.waiting_load(), None);
+    write_text(&mut d, &c, "c-more\n");
+    let outs = d.update(written_news(&c, "c-more\n"), times::now());
+    assert_eq!(loads_in(&outs), 0, "no load waited at the write: {outs:?}");
 }
 
 // WRITE-7 (S76-22): a load looks whether the files of failed writes are there, so that its answer
@@ -2693,4 +2821,32 @@ fn say_it_here_with_a_selection_rewrites_it_and_ends_it() {
     );
     assert_eq!(start.about, "the selection");
     assert_eq!(d.read_selection(), None, "the read selection ended");
+}
+
+/// The facts that choose a receiver, which the outs of one update tell.
+fn told(outs: &[Out]) -> Vec<core_shared::shown::DocsShown> {
+    let shown = |o: &Out| match o {
+        Out::Shown(shown) => Some(*shown),
+        _ => None,
+    };
+    outs.iter().filter_map(shown).collect()
+}
+
+// D-R1-2: the group tells write mode and the float once after an update that changed them, and
+// nothing after an update that did not; a new group starts as the copy of the root starts.
+#[test]
+fn the_group_tells_write_mode_and_the_float_once_per_change() {
+    use core_shared::shown::DocsShown;
+    let mut d = Docs::default();
+    assert_eq!(d.shown(), DocsShown::default());
+    let opened = told(&d.update(Msg::editor_open_float(None), times::now()));
+    assert_eq!(opened.len(), 1, "{opened:?}");
+    assert!(opened[0].float_open, "{opened:?}");
+    assert_eq!(
+        told(&d.update(Msg::Focused(false), times::now())),
+        [],
+        "no change"
+    );
+    let closed = told(&d.update(Msg::editor_close_float(), times::now()));
+    assert_eq!(closed, [DocsShown::default()]);
 }

@@ -1,8 +1,9 @@
 //! The worktree views of the file tree in the app: a popup before a file action while the agent of the
 //! session answers (FILES-37), and the recap of the worktree diff (FILES-28, FILES-29, FILES-36).
-use super::{App, Commands, Instant, KeyEvent, PathBuf, RECAP_PREFIX, agent, session_key};
+use super::{App, Commands, Instant, KeyEvent, PathBuf, RECAP_PREFIX, session_key};
 use crate::core::agent as core_agent;
-use crate::core::app::{events, library};
+use crate::core::app::{events, files_apply, library};
+use crate::core::docs;
 use crate::core::shared::session;
 use crate::keys::{Pane, QuestionAct};
 use crate::text::fnv;
@@ -49,8 +50,7 @@ pub(in crate::core) fn file_act(
 /// The popup is open: `y` goes on with the action; any other key drops it.
 pub(in crate::core) fn key_confirm(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     let yes = app.keys.get::<QuestionAct>(&k) == Some(QuestionAct::Yes);
-    let at = app.docs.tree_view().folder;
-    library::confirm(app, cmds, yes, at);
+    files_apply::docs_msg(app, cmds, docs::Msg::Wish(docs::Wish::Confirm(yes)));
 }
 
 /// The text of the popup; it names the key of `yes` from the keymap (KEYMAP-11).
@@ -106,28 +106,22 @@ pub(in crate::core) fn worktree_diff(
     if old || fresh || diff.trim().is_empty() {
         return;
     }
-    if !app.agent.takes_worktree_recap() {
-        // The agent is busy: the next check asks for the changes again.
-        return library::recap_again(app, cmds);
+    // The agent group starts the recap while the agent has time for it; busy, the next check asks
+    // for the changes again.
+    let recap = core_agent::Wish::WorktreeRecap {
+        key: format!("{RECAP_PREFIX}{rel}"),
+        prompt: recap_prompt(&rel, &name, &diff),
+        rel,
+        hash,
+    };
+    let outs = events::agent_update(app, cmds, core_agent::Msg::Wish(recap));
+    let busy =
+        |o: &core_agent::Out| matches!(o, core_agent::Out::Told(core_agent::Told::RecapBusy));
+    let busy = outs.iter().any(busy);
+    events::agent_said(app, cmds, outs);
+    if busy {
+        library::recap_again(app, cmds);
     }
-    let text = recap_prompt(&rel, &name, &diff);
-    let key = format!("{RECAP_PREFIX}{rel}");
-    events::to_agent(
-        app,
-        cmds,
-        agent::Cmd::Prompt {
-            key: key.clone(),
-            known: None,
-            text,
-            attach: vec![],
-            reads: vec![],
-        },
-    );
-    events::agent_msg(
-        app,
-        cmds,
-        core_agent::Msg::recap_job(key.clone(), rel, hash, String::new(), true),
-    );
 }
 
 /// The prompt of the recap of the worktree `rel`, with its changes `diff` against the merge base

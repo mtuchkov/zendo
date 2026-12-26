@@ -7,6 +7,7 @@
 pub mod fonts;
 pub(in crate::core::screen::look) mod picker;
 
+use crate::core::shared::shown::LookShown;
 use crate::keys::ThemeAct;
 use fonts::FontTip;
 use picker::ThemePicker;
@@ -171,6 +172,9 @@ pub enum Out {
     Pass,
     /// The click is in the open picker: no pane under it takes the focus (PANES-15).
     Held,
+    /// The picker opened or closed: the fact that chooses the receiver of a key or a click, which
+    /// the root keeps (D-R1-2).
+    Shown(LookShown),
 }
 
 impl Look {
@@ -210,10 +214,15 @@ impl Look {
     }
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
-        match msg {
+        let before = self.open();
+        let mut outs = match msg {
             Msg::Picker(msg) => self.picker_msg(msg),
             Msg::Fonts(msg) => self.fonts_msg(msg).unwrap_or_default(),
+        };
+        if self.open() != before {
+            outs.push(Out::Shown(LookShown { open: self.open() }));
         }
+        outs
     }
 
     /// A message of the theme picker: its open makes the font list look at the fonts (FONT-34),

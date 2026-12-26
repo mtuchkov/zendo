@@ -4,7 +4,7 @@
 //! windows for the lines of the new view, which it reads off the loop: a key never waits for the
 //! disk. The actions that need the whole text are refused with a line that says why; write mode
 //! edits over the windows (`write_large`, DOC-32).
-use crate::core::app::{App, Commands, Pass, files_apply, files_open, info, library, work};
+use crate::core::app::{App, Commands, Pass, files_apply, files_open, library, work};
 use crate::core::shared::large_doc::Move;
 use crate::core::{docs, ui};
 use crate::keys::ReadAct;
@@ -40,15 +40,11 @@ pub(in crate::core) fn key(app: &mut App, cmds: &mut Commands, act: ReadAct, pag
         ReadAct::Top => Move::Home,
         ReadAct::Bottom => Move::End,
         act if needs_text(act) => {
-            let why = app
-                .docs
-                .library_view()
-                .refused
-                .unwrap_or_default()
-                .to_string();
-            info::flash(
+            // The library knows why the large document holds no whole text.
+            send(
                 app,
-                format!("{} does not work here: {why}", act.name().replace('_', " ")),
+                cmds,
+                docs::Msg::Wish(docs::Wish::LargeRefused(act.name())),
             );
             return true;
         }
@@ -139,9 +135,8 @@ pub(in crate::core) fn lines(app: &App) -> Option<usize> {
 /// scanned again now, and the place of the open waits for that scan, not for an older one: a line
 /// that the file got since is not said to be past the end (A6W-120).
 pub(in crate::core) fn opens(app: &mut App, cmds: &mut Commands, path: &Path) {
-    if app.docs.large_shows() {
-        send(app, cmds, docs::Msg::large_reopen(path.to_path_buf()));
-    }
+    let reopen = docs::Wish::LargeReopen(path.to_path_buf());
+    send(app, cmds, docs::Msg::Wish(reopen));
 }
 
 /// The view of the large document that the note pane shows goes to the line `row`, from the line

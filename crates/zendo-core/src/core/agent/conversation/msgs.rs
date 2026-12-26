@@ -5,7 +5,7 @@ use super::transcript::lay::Known;
 use super::transcript::{Msg as TranscriptMsg, ViewMsg};
 use super::{Msg, hold, images};
 use crate::core::shared::ToolUse;
-use crate::core::shared::agent::{AfterFacts, Command};
+use crate::core::shared::agent::{AfterFacts, Command, NameMsg};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -125,6 +125,18 @@ impl Msg {
     /// The tab whose chat input is the slot `input` went, and its input with it (ASIDE-12).
     pub(in crate::core::agent) fn chat_forget(input: usize) -> Msg {
         Msg::Chat(ChatMsg::Forget(input))
+    }
+
+    /// The question for the name of agent session `n`, whose Claude session is `id`, with the
+    /// names that the other sessions took, `taken` (NAMES-2, NAMES-17).
+    pub(in crate::core::agent) fn name_question(n: usize, id: String, taken: Vec<String>) -> Msg {
+        Msg::Names(NameMsg::Question { n, id, taken })
+    }
+
+    /// The agent sessions with no name, each with its Claude session: those whose conversation
+    /// has something to name are due (NAMES-1).
+    pub(in crate::core::agent) fn names_due(unnamed: Vec<(usize, String)>) -> Msg {
+        Msg::Names(NameMsg::Due(unnamed))
     }
 
     /// The text `text` of the throwaway session `key` that names an image (CLAUDE-38).

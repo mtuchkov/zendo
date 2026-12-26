@@ -3,22 +3,11 @@
 //! which the group gives to them; the rest goes to the root as the outs of the group.
 use super::{Cmd, Docs, Out, backups, editing, loads, navigation, storage};
 use crate::core::shared::At;
-use crate::core::shared::Ticket;
+use crate::core::shared::library_io::News as LibraryNews;
 use crate::core::shared::library_io::Out as LibraryOut;
-use crate::core::shared::library_io::{Asked, Cmd as LibraryCmd, News as LibraryNews};
 use crate::core::shared::read_place::Pass;
 use crate::core::shared::tree_io::Out as TreeOut;
-use std::path::{Path, PathBuf};
-
-/// A load of the documents as the navigation group asks it: the ticket, the load that it
-/// replaces, the folder, the files that it reads too, and the open note (S76-22, A6W-91).
-type Load = (
-    Ticket,
-    Option<Ticket>,
-    PathBuf,
-    Vec<PathBuf>,
-    Option<PathBuf>,
-);
+use std::path::Path;
 
 impl Docs {
     /// A message of the navigation group: what it tells goes on.
@@ -40,7 +29,10 @@ impl Docs {
                 dir,
                 extra,
                 open,
-            } => self.load((ticket, replaces, dir, extra, open)),
+            } => {
+                let load = storage::Msg::Load((ticket, replaces, dir, extra, open));
+                self.storage_update(load, at)
+            }
             Said::LoadNews(news) => self.library_news(news, at),
             Said::Backups(seen) => self.storage_update(storage::Msg::backups_seen(seen), at),
             Said::Large {
@@ -60,47 +52,38 @@ impl Docs {
                 body,
                 new,
                 known,
-                waiting,
             } => {
                 let save = storage::Msg::SaveOn {
                     path,
                     body,
                     new,
                     known,
-                    waiting,
                 };
                 self.storage_update(save, at)
             }
+            Said::LoadWaits(waiting) => self.storage_update(storage::Msg::LoadWaits(waiting), at),
             Said::BaseMoved => self.editing_update(editing::Msg::work_base_moved(), at),
+            Said::Saw { there, gone } => {
+                drop(self.storage_update(storage::Msg::Saw { there, gone }, at));
+                Vec::new()
+            }
             out => to_root(out),
         }
     }
 
-    /// What the runtime tells the library goes to the navigation group, with the files whose write
-    /// waits and the document of the note pane that write mode holds (TOOLS-16). The newest load
-    /// first tells the storage group whether the files of failed writes are there (S76-22); the
-    /// blocks of an open go to the editor when the group tells that its document shows (DOC-9).
+    /// What the runtime tells the library goes to the navigation group, with the document of the
+    /// note pane that write mode holds (TOOLS-16); the library keeps the files whose write waits
+    /// as the storage group tells them. The newest load
+    /// tells the storage group whether the files of failed writes are there, first of what the
+    /// library tells (S76-22); the blocks of an open go to the editor when the group tells that
+    /// its document shows (DOC-9).
     pub(super) fn library_news(&mut self, mut news: LibraryNews, at: At) -> Vec<Out> {
-        if let LibraryNews::Loaded {
-            ticket,
-            notes,
-            gone,
-            busy,
-        } = &news
-        {
-            loads::seen_failed(self, *ticket, (notes, gone, busy), at);
-        }
-        let waiting = self.storage.waiting_paths();
         let held = self
             .writes_in(Pass::Screen)
             .then(|| self.path_in(Pass::Screen).cloned())
             .flatten();
         let mut blocks = news.take_blocks();
-        let news = navigation::Msg::LibraryNews {
-            news,
-            waiting,
-            held,
-        };
+        let news = navigation::Msg::LibraryNews { news, held };
         let mut said = Vec::new();
         for out in self.navigation.update(news, at) {
             match (out, blocks.take()) {
@@ -115,27 +98,6 @@ impl Docs {
             }
         }
         said
-    }
-
-    /// A load of the documents goes on as a command, built here for each load of the docs group:
-    /// it also looks whether the files of failed writes are there, so that its answer names the
-    /// ones that are gone (S76-22). The load that it replaces is cancelled (TICKET-6).
-    fn load(&self, (ticket, replaces, dir, mut extra, open): Load) -> Vec<Out> {
-        let failed = self.storage.unsaved_paths().into_iter();
-        extra.extend(
-            failed
-                .filter(|path| !extra.contains(path))
-                .collect::<Vec<_>>(),
-        );
-        let load = LibraryCmd::LoadNotes {
-            ticket,
-            dir,
-            extra,
-            open,
-        };
-        let replaced = replaces.map(|ticket| loads::cancel_of(Asked::Notes, ticket));
-        let load = Out::Do(Cmd::Library(load));
-        replaced.into_iter().chain([load]).collect()
     }
 
     /// The review of the document `path`, `rel` in the repository, starts with the text of the
@@ -184,6 +146,8 @@ fn to_root(out: navigation::Out) -> Vec<Out> {
         | Said::Rebased { .. }
         | Said::Renamed { .. }
         | Said::BaseMoved
-        | Said::SaveOn { .. } => Vec::new(),
+        | Said::SaveOn { .. }
+        | Said::LoadWaits(_)
+        | Said::Saw { .. } => Vec::new(),
     }
 }

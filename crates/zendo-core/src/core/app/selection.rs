@@ -1,10 +1,11 @@
 //! The selection in read mode, and what it gives the chat.
 use super::{
-    App, Commands, Focus, KeyModifiers, Pass, Pointed, PointerContext, PointerMsg, Region,
-    Selection, chips,
+    App, Commands, KeyModifiers, Pass, Pointed, PointerContext, PointerMsg, Region, Selection,
+    chips,
 };
 use crate::core::app::code_nav::comments;
 use crate::core::app::code_nav::comments::ScreenCells;
+use crate::core::app::shown;
 use crate::core::app::{
     chat, code_nav, count, events, files_apply, fit, info, pointer, side_info, work,
 };
@@ -82,8 +83,7 @@ pub(in crate::core) fn drag_selection(app: &mut App, cmds: &mut Commands, p: &Po
 /// The selected text of the transcript, or the message under its cursor: the rows of the
 /// selection get the counts of their render first.
 pub(in crate::core) fn transcript_text(app: &mut App) -> String {
-    app.agent
-        .update(agent::Msg::view_settle_selection(), app.now);
+    shown::agent(app, agent::Msg::view_settle_selection());
     app.agent.transcript_text()
 }
 
@@ -169,17 +169,14 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection)
             "Selected text from the hover of a name in {}:\n{quoted}",
             rel(app, app.docs.edit_path())
         ),
-        Region::Panel if app.agent.pane_slot().is_some() => {
+        Region::Panel if app.shown.agent.pane_slot.is_some() => {
             format!("Text from the terminal:\n{quoted}")
         }
         Region::Panel => format!("Text from this chat:\n{quoted}"),
     };
     let label = chat::add_text_chip(app, cmds, chips::text_label(&text), ctx);
+    // The open of the chat moves the focus to its input, but not behind a float (FLOAT-3).
     chat::open_panel(app, cmds);
-    if app.agent.chat_shown() && !app.docs.float_open() {
-        app.focus = Focus::Claude;
-        events::agent_msg(app, cmds, agent::Msg::view_focus(false));
-    }
     info::flash(
         app,
         format!(
@@ -224,7 +221,7 @@ pub fn add_to_chat(app: &mut App, cmds: &mut Commands) {
     files_apply::docs_msg(app, cmds, docs::Msg::read_unselect());
     let back = app.focus;
     chat::open_panel(app, cmds);
-    if app.agent.chat_shown() {
+    if app.shown.agent.chat {
         app.focus = back;
         info::flash(app, format!("{label} is in the chat"));
     }
@@ -268,7 +265,7 @@ pub(in crate::core) fn add_line_to_chat(app: &mut App, cmds: &mut Commands) {
     let label = chat::add_text_chip(app, cmds, chips::text_label(&text), ctx);
     let back = app.focus;
     chat::open_panel(app, cmds);
-    if app.agent.chat_shown() {
+    if app.shown.agent.chat {
         app.focus = back;
         info::flash(
             app,

@@ -5,8 +5,7 @@
 use crate::core::shared::agent::{Attachment, Pick, ToolState};
 use crate::core::shared::session::Message;
 use crate::core::shared::{At, Item, Outgoing, ToolUse};
-use std::ops::Range;
-use std::path::PathBuf;
+use std::{ops::Range, path::PathBuf, time::Instant};
 mod chat_view;
 mod frozen;
 pub(in crate::core::agent) mod laid;
@@ -17,7 +16,6 @@ pub use shown::Shown;
 mod shown;
 mod thread;
 mod threads;
-use std::time::Instant;
 pub use thread::Thread;
 pub use threads::Threads;
 
@@ -392,6 +390,7 @@ fn turn_end(threads: &mut Threads, key: String, stop: String, held: bool, now: A
 mod ask;
 mod cli;
 mod life;
+mod names;
 pub(in crate::core::agent) mod rounds;
 mod tools;
 pub(in crate::core::agent::conversation) mod view_rounds;

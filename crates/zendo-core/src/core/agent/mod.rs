@@ -18,6 +18,7 @@ mod input;
 pub(in crate::core::agent) mod input_msgs;
 mod lift;
 mod out;
+mod place;
 mod processes;
 mod reads;
 mod said;
@@ -35,6 +36,7 @@ pub(in crate::core::agent) mod thread_msgs;
 mod view_draw;
 pub(in crate::core::agent) mod view_msgs;
 mod view_reads;
+mod wish;
 mod wrap;
 pub use board::Sub;
 pub use cmd::Cmd;
@@ -42,9 +44,10 @@ pub use event::Heard;
 // The answers of the runtime, one type for each kind of effect (ADR 0043).
 pub use answers::{LightModel, LogLines, NotSent, RecapRead, Scan, Stop};
 pub use chat_answers::{ChipOpened, FilesDropped, FilesListed};
-pub use out::Out;
+pub use out::{Out, Told};
 pub use settle::Settle;
 pub use start::Start;
+pub use wish::Wish;
 // The messages of the chat input that carry a type of `text`, which the root still builds: the
 // key of the date selector and the typed char (`input_msgs.rs`, COMP-5, step S6).
 pub use conversation::{ComposerMsg, EditMsg};
@@ -59,6 +62,7 @@ pub mod lay {
 
 use crate::core::shared::At;
 use crate::core::shared::agent;
+use crate::core::shared::shown::AgentShown;
 use background_work::BackgroundWork;
 use connection::Connection;
 use conversation::Conversation;
@@ -82,6 +86,15 @@ pub struct Agent {
     /// The root of the repository: the files that the agent names are from it (ACT-6), and the
     /// worktrees of the forks are in it (FORK-10).
     root: PathBuf,
+    /// Nothing names a session, a note or an image in this run: a setting of the run (PROFILE-14).
+    naming_off: bool,
+    /// What the children told by their outs, which the group decides its routes with (COMP-3,
+    /// COMP-7): a light model of the names answers and zendo checks its login (NAMES-15,
+    /// NAMES-21), the agent copies no session (ASIDE-6), and the agent can take a job (WORK-9).
+    api_ready: bool,
+    api_pending: bool,
+    cannot_fork: bool,
+    takes_job: bool,
 }
 
 /// A message of the agent group: the message of one child (COMP-5).
@@ -132,6 +145,8 @@ pub enum Msg {
         facts: Box<agent::AfterFacts>,
         pane: bool,
     },
+    /// An act that the root asks, which the group decides with its facts (ADR 0048, rule 2).
+    Wish(Wish),
 }
 
 impl Agent {
@@ -150,6 +165,7 @@ impl Agent {
             connection: Connection::of(name_model, naming_off),
             sessions: Sessions::of_run(at, (env, shell_env), programs),
             root,
+            naming_off,
             ..Agent::default()
         }
     }
@@ -157,9 +173,24 @@ impl Agent {
     /// The message goes to its child; the out-messages that one child gives another stay in the
     /// group (COMP-7, COMP-8), the others go to the root. `at`: the time of the message (MSG-3).
     pub fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
+        let before = self.shown();
         let mut out = Vec::new();
         self.route(msg, at, &mut out);
+        let shown = self.shown();
+        if shown != before {
+            out.push(Out::Shown(shown));
+        }
         out
+    }
+
+    /// The facts of the group that choose the receiver of a key, a click or a paste (D-R1-2).
+    fn shown(&self) -> AgentShown {
+        AgentShown {
+            chat: self.chat_shown(),
+            full_screen: self.full_screen(),
+            pane_slot: self.pane_slot(),
+            held: self.hold().is_some(),
+        }
     }
 
     fn route(&mut self, msg: Msg, at: At, out: &mut Vec<Out>) {
@@ -187,7 +218,8 @@ impl Agent {
             Msg::ChipOpened(answer) => self.route(answer.into_msg(), at, out),
             Msg::FilesDropped(answer) => self.route(answer.into_msg(), at, out),
             Msg::NameQuestion { n, id, taken } => {
-                out.extend(self.name_question((n, id), &taken, at))
+                let ask = conversation::Msg::name_question(n, id, taken);
+                self.route(Msg::Conversation(ask), at, out)
             }
             // The root says so in the thread and ends its turn between the reads of the thread: it
             // writes the error with the name of the profile, and the end of a turn moves the forks
@@ -202,6 +234,7 @@ impl Agent {
                 facts,
                 pane,
             } => self.lay_after((key, w, pane), facts, at, out),
+            Msg::Wish(wish) => self.wish(wish, at, out),
         }
     }
 }

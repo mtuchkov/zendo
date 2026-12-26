@@ -27,6 +27,9 @@ pub struct Docs {
     /// waited for them, the moves that wait for their answers, the undo history and the backups
     /// that wait for the choice of the user (WRITE-13, WRITE-31, S76-26, UNDO-4, WRITE-23).
     storage: storage::Storage,
+    /// The read cursor when the action of a key of read mode started: its soft stop starts there
+    /// (PANES-42).
+    read_mark: Option<(usize, usize)>,
 }
 
 mod msg;
@@ -60,12 +63,12 @@ impl Docs {
             News::Editor(news) => self.editing_update(editing::Msg::editor_news(news), at),
             News::Conflicts(news) => self.storage_update(storage::Msg::backup_news(news), at),
             News::Tabs(news) => self.editing_update(editing::Msg::tabs_news(news), at),
-            News::Writes(news) => loads::writes_news(self, news, at),
+            News::Writes(news) => self.storage_update(storage::Msg::News(news), at),
             News::Work(news) => self.editing_update(editing::Msg::work_news(news), at),
             News::Find(news) => self.navigation_update(navigation::Msg::find_news(news), at),
             News::Tree(news) => self.navigation_update(navigation::Msg::tree_news(news), at),
             News::Library(news) => self.library_news(news, at),
-            News::Plain(msg) => self.update((*msg).into(), at),
+            News::Plain(msg) => self.route((*msg).into(), at),
             News::Base(answer) => self.navigation_update(navigation::Msg::base_answer(answer), at),
             // An answer of a search of a link without the agent session of the user: the group
             // cannot tell that the user is where the search was asked, so it opens nothing
@@ -86,6 +89,24 @@ impl Docs {
     /// The message goes to its child, with the part of the time `at` of the message of the root
     /// that the child takes (MSG-3); what the child tells goes to the root.
     pub fn update(&mut self, msg: Msg, at: core_shared::At) -> Vec<Out> {
+        let before = self.shown();
+        let mut outs = self.route(msg, at);
+        let shown = self.shown();
+        if shown != before {
+            outs.push(Out::Shown(shown));
+        }
+        outs
+    }
+
+    /// The facts of the group that choose the receiver of a key, a click or a paste (D-R1-2).
+    fn shown(&self) -> core_shared::shown::DocsShown {
+        core_shared::shown::DocsShown {
+            writing: self.writing(),
+            float_open: self.float_open(),
+        }
+    }
+
+    fn route(&mut self, msg: Msg, at: core_shared::At) -> Vec<Out> {
         match msg {
             Msg::Write { path, body, new } => {
                 self.storage_update(storage::Msg::Save { path, body, new }, at)
@@ -108,6 +129,7 @@ impl Docs {
                 self.navigation_update(navigation::Msg::Field { at: field, msg }, at)
             }
             Msg::Editing(msg) => self.editing_update(msg, at),
+            Msg::Wish(wish) => self.wish(wish, at),
         }
     }
 }
@@ -138,12 +160,17 @@ mod quit;
 mod storage_feed;
 mod tabs_queries;
 mod views;
+mod wish;
+mod wish_acts;
+mod wish_fit;
 mod work_queries;
 mod wrap;
 mod writes_queries;
 pub use editing::{EditorPlain, WorkPlain};
 pub use navigation::{FindPlain, LibraryPlain, TreePlain};
 pub use plain::PlainMsg;
+pub use wish::Wish;
+pub use wish_fit::Fit;
 
 #[cfg(test)]
 #[path = "fake_disk_tests.rs"]

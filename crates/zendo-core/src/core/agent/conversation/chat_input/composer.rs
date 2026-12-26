@@ -356,6 +356,8 @@ pub use chip_view::ChipView;
 pub(in crate::core::agent) mod slash;
 #[path = "tools.rs"]
 pub(in crate::core::agent) mod tools;
+#[path = "view.rs"]
+mod view;
 #[path = "window.rs"]
 pub(in crate::core::agent) mod window;
 

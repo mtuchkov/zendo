@@ -5,7 +5,6 @@
 use super::{Cmd, Navigation, Out, library, tree};
 use crate::core::shared;
 use crate::core::shared::field_msg::FieldMsg;
-use std::time::Instant;
 
 /// A key or a paste in the name filter of the tree, as its message.
 pub(super) fn field_of_tree(msg: FieldMsg) -> tree::Msg {
@@ -31,7 +30,7 @@ impl Navigation {
     /// library; what it tells goes to the docs group, but the structure, which the library keeps
     /// too, and its commands (COMP-7).
     pub(super) fn tree_update(&mut self, msg: tree::Msg, at: shared::At) -> Vec<Out> {
-        self.give_tree(at.instant);
+        self.give_tree(at);
         let outs = self.tree.update(msg, at.instant);
         outs.into_iter()
             .flat_map(|out| self.tree_said(out, at))
@@ -63,21 +62,20 @@ impl Navigation {
         }
     }
 
-    /// The tree has the open document, and the notes of the notes folder when they or the day
-    /// changed (FILES-58, FILES-69).
-    fn give_tree(&mut self, now: Instant) {
+    /// The tree has the open document, and the notes of the notes folder when the library tells
+    /// that they or the day changed (FILES-58, FILES-69).
+    fn give_tree(&mut self, at: shared::At) {
         let open = self.open();
-        self.tree.update(tree::Msg::Open(open), now);
-        if self.library.notes_rev() != self.notes_given {
-            self.notes_given = self.library.notes_rev();
-            let notes = self
-                .library
-                .notes_of_folder()
-                .into_iter()
-                .map(|(rel, title, day)| tree::Note { rel, title, day })
-                .collect();
-            let today = self.library.today();
-            self.tree.update(tree::Msg::Notes { notes, today }, now);
+        self.tree.update(tree::Msg::Open(open), at.instant);
+        let outs = self.library.update(library::Msg::GiveNotes, at);
+        for out in outs {
+            if let library::Out::Notes { notes, today } = out {
+                let notes = notes.into_iter();
+                let notes = notes.map(|(rel, title, day)| tree::Note { rel, title, day });
+                let notes = notes.collect();
+                self.tree
+                    .update(tree::Msg::Notes { notes, today }, at.instant);
+            }
         }
     }
 }

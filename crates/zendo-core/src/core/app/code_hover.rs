@@ -65,7 +65,7 @@ pub(in crate::core) fn due_at(app: &App) -> Option<Instant> {
 pub(in crate::core) fn moved(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     // A terminal may tell the moves over a window with no focus: they count for nothing, and the
     // loss of the focus closed the hover already.
-    if !app.sound.focused() {
+    if !app.shown.sound.focused {
         return;
     }
     let over = p.on(&Target::Hover);

@@ -3,7 +3,7 @@
 //! and the saves.
 use super::edits::{retitle, rich};
 use super::{Cmd, Float, Key, Mode, Msg, News, Out, Pass, Writer, read};
-use crate::core::shared::{AfterWrite, At};
+use crate::core::shared::{AfterWrite, At, wrap};
 use crate::text::edit;
 use crate::text::editor::Editor;
 use std::iter;
@@ -30,7 +30,9 @@ pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
         Ok(out) => return out,
         Err(msg) => msg,
     };
-    let edited = match edit(writer.editor_mut(), msg, at) {
+    // A new note and a file of prose are prose; a file of code is code (TEXT-15).
+    let prose = writer.path_in(Pass::Front).is_none_or(|p| wrap::prose(p));
+    let edited = match edit(writer.editor_mut(), msg, prose, at) {
         Ok(edited) => edited,
         Err(other) => {
             life(writer, other, at);
@@ -76,14 +78,9 @@ fn after_write(writer: &mut Writer, step: AfterWrite, at: At) -> Vec<Out> {
 
 /// The edits of the text and the moves of the cursor: whether the text changed; another message
 /// comes back.
-fn edit(e: &mut Editor, msg: Msg, at: At) -> Result<bool, Msg> {
+fn edit(e: &mut Editor, msg: Msg, prose: bool, at: At) -> Result<bool, Msg> {
     Ok(match msg {
-        Msg::Key(Key::Char {
-            c,
-            prose,
-            width,
-            dates,
-        }) => {
+        Msg::Key(Key::Char { c, width, dates }) => {
             e.type_over(c);
             if prose && c == '/' {
                 e.slashes_to_date(at.today(), dates);
@@ -93,7 +90,7 @@ fn edit(e: &mut Editor, msg: Msg, at: At) -> Result<bool, Msg> {
             }
             true
         }
-        Msg::Newline { prose } => {
+        Msg::Newline => {
             e.enter(prose);
             true
         }

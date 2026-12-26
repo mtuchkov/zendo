@@ -235,6 +235,7 @@ fn model(
         watch_limit: Default::default(),
         syntaxes: Default::default(),
         agent: Agent::of(start),
+        shown: Default::default(),
         start_waits: NOTES | DISK,
         machine: facts,
         screen: Size::new(80, 24),

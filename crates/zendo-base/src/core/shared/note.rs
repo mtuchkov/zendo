@@ -11,7 +11,7 @@ pub use sums::{Facts, TextKey};
 
 mod sums;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Note {
     pub path: PathBuf,
     pub title: String,

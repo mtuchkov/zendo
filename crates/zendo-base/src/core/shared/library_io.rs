@@ -11,6 +11,7 @@ use crate::core::shared::{
 use crate::text::field::Typed;
 use crate::text::markdown;
 use crate::text::shared::Shared;
+use chrono::NaiveDate;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -239,13 +240,33 @@ pub enum Out {
     /// Put the reader at this place of the open document.
     Place(Place),
     /// Ask the runtime for the documents of load `ticket`: the notes of `dir` and the files
-    /// `extra` (TICKET-1). The docs group gives it on as a command, with the files of the writes
-    /// that failed. The load that it replaces, `replaces`, is cancelled (TICKET-6).
+    /// `extra` (TICKET-1), with the open note when the notes have it (A6W-91). The docs group
+    /// gives it on as a command, with the files of the writes that failed. The load that it
+    /// replaces, `replaces`, is cancelled (TICKET-6).
     Load {
         ticket: Ticket,
         replaces: Option<Ticket>,
         dir: PathBuf,
         extra: Vec<PathBuf>,
+        open: Option<PathBuf>,
+    },
+    /// The newest load read or found busy the files `there`, and names the files `gone` as gone:
+    /// the storage group marks the files of its failed writes (S76-17, S76-22, S76-28).
+    Saw {
+        there: Vec<PathBuf>,
+        gone: Vec<PathBuf>,
+    },
+    /// The load of the documents that waits for its answer changed: a new load, or none after the
+    /// answer or the failure of the newest one. The library tells each change first of the outs
+    /// of the message that made it; the navigation group gives it first of its own outs, and the
+    /// storage group keeps it (WRITE-31, S75-4).
+    LoadWaits(Option<Ticket>),
+    /// The notes of the notes folder, the newest first, for the Notes view of the tree: the path
+    /// of each from the root of the repository, its title and the day of its last change, with
+    /// the day of today (FILES-69).
+    Notes {
+        notes: Vec<(PathBuf, String, NaiveDate)>,
+        today: NaiveDate,
     },
     /// The request `ticket` of `asked` is old: its task is cancelled (TICKET-6, TICKET-7).
     Cancel(Asked, Ticket),

@@ -28,6 +28,7 @@ pub(super) fn link_said(o: LinkOut) -> Out {
         },
         LinkOut::ImageAnswer { path, answer } => Out::ImageAnswer { path, answer },
         LinkOut::Up(up) => Out::Up(up),
+        LinkOut::Forks(forks) => Out::Forks(forks),
         LinkOut::Unasked { question, prompt } => Out::Unasked { question, prompt },
     }
 }

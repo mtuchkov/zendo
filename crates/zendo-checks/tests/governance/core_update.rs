@@ -949,10 +949,6 @@ fn each_answer_of_a_command_goes_into_a_latest() {
             "src/core/docs/editing/editor/writer_notes.rs: Asks.asked",
             "the ask that waits beside its `Latest<()>`, with the version of the text it is for",
         ),
-        (
-            "src/core/docs/storage/loads.rs: Loads._",
-            "the load that waited when each write was asked: no answer goes into it, it names the load whose answer a write makes old",
-        ),
     ];
     let mut files = Vec::new();
     for core in zendo_checks::app_folders("src/core") {

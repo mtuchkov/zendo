@@ -6,7 +6,6 @@
 //! question is due and which word names the session; the parent asks the agent or its API, and
 //! keeps the names in the state of the repository (COMP-7).
 pub use crate::core::shared::agent::NamesOut as Out;
-use crate::core::shared::items::Told;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -34,13 +33,13 @@ pub struct Names {
 /// A message of the names.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Msg {
-    /// Agent session `n` has Claude session `id` without a name, and a conversation that `told`
-    /// tells; its turn runs since `busy`. A question for its name goes when the conversation has a
-    /// question and a complete agent message (see `told`), and the question is due.
+    /// Agent session `n` has Claude session `id` without a name, and a conversation of `size`
+    /// characters with a question and a complete agent message, as its thread tells (NAMES-1);
+    /// its turn runs since `busy`. A question for its name goes when it is due.
     Check {
         n: usize,
         id: String,
-        told: Told,
+        size: usize,
         busy: Option<Instant>,
         now: Instant,
     },
@@ -60,13 +59,10 @@ impl Names {
             Msg::Check {
                 n,
                 id,
-                told: conversation_told,
+                size,
                 busy,
                 now,
             } => {
-                let Some(size) = told(conversation_told) else {
-                    return vec![];
-                };
                 if !due(size, busy, self.asked.get(&id), now) {
                     return vec![];
                 }
@@ -97,12 +93,6 @@ impl Names {
     pub fn next_at(&self, id: &str, busy: Instant) -> Option<Instant> {
         Some(busy.max(self.asked.get(id)?.at) + STEP_TIME)
     }
-}
-
-/// The size of the conversation in characters, when it has a question of the user and a complete
-/// agent message: one that a later item follows, or any one after the turn (NAMES-1).
-pub fn told(told: Told) -> Option<usize> {
-    (told.asked && told.complete).then_some(told.size)
 }
 
 /// True when the next question for a name is due: the first one at once, the next ones after more

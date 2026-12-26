@@ -2,7 +2,7 @@
 //! (TABS-5, TABS-12, TABS-21, TABS-22; docs/zendo/panes/tab-colors.md): the paths of the tabs and
 //! the active one, whose file each tab shows, the files that a question names, and the facts of the
 //! disk that the runtime finds. The tabs of the docs group decide; no model lives here.
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 /// What the tab row draws of the tabs: the path of each tab, and the active one (TABS-5, TABS-12).
@@ -10,6 +10,28 @@ use std::time::SystemTime;
 pub struct TabsView {
     pub paths: Vec<String>,
     pub active: usize,
+}
+
+/// What the tab row draws of whose files the tabs show (TABS-21, TABS-22, VIEW-1): the files of the
+/// last answer, and whose each one is, in their order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WhoseView<'a> {
+    pub files: &'a Files,
+    pub whose: &'a [Whose],
+}
+
+impl WhoseView<'_> {
+    /// Whose the file `file` of the tab `path` of the checkout `checkout` is, when the answer named
+    /// that tab with that file.
+    pub fn of(&self, checkout: &Path, path: &str, file: &Path) -> Option<Whose> {
+        let i = self
+            .files
+            .tabs
+            .iter()
+            .position(|(p, f)| p == path && f == file)
+            .filter(|_| self.files.checkout == checkout)?;
+        self.whose.get(i).copied()
+    }
 }
 
 /// Whose file a tab shows: the color of the tab.

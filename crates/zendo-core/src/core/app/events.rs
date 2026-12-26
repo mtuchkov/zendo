@@ -2,6 +2,7 @@
 //! the agent that the root does.
 use super::{App, Cmd, Commands, Event, Item, SafeCmd, agent};
 use crate::core::agent::{Heard, Out as AgentOut};
+use crate::core::app::shown;
 use crate::core::app::{
     Task, chat_keys, cmd, files_apply, forks, hold as app_hold, info, questions, side_chat,
     side_info,
@@ -29,7 +30,7 @@ pub(in crate::core) fn agent_update(
     cmds: &mut Commands,
     msg: core_agent::Msg,
 ) -> Vec<AgentOut> {
-    let outs = app.agent.update(msg, app.now);
+    let outs = shown::agent(app, msg);
     let mut rest = Vec::new();
     for out in outs {
         match out {
