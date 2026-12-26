@@ -185,60 +185,27 @@ least indented line of its block. The plants of the reviews (a fence, a heading 
 line, `#[doc = …]`, `/** … */`) fail it; the fence of `keys/mod.rs` became `text`. `code_only`
 also skips char literals, as `'"'`, apart from lifetimes and labels.
 
-Round 6 of the review of C6 found four forms in which rustdoc ran a doc test that passed the
-check, clippy and rustfmt (each planted with `std::fs::read_to_string` in base; no file of base or
-the core used one):
+The checks of the source read only the Rust files of `src`. So the checks of base and the core
+deny, by rules on tokens stricter than rustc and rustdoc:
 
-- A doc block split by an attribute line: `/// Text`, `///`, `#[allow(dead_code)]`,
-  `///     code`. The check takes a block as a run of consecutive doc lines; rustdoc joins all
-  doc fragments of the item and removes their shared indent, so the last line is an indented code
-  block.
-- A fence inside a blockquote: `` /// > ``` ``, `/// > code`, `` /// > ``` ``. A fence must come
-  first in the trimmed line.
-- An open fence in a list item: `` /// - ``` ``, `///   code`, with no closing fence. A closed
-  one is caught only at its closing line.
-- A doc attribute passed through a `meta` macro argument:
-  `macro_rules! m { ($m:meta) => { #[$m] pub fn p() {} } }` with
-  ``m!(doc = "```\n…\n```");``. The exception for a doc metavariable looks for the word `doc`,
-  so it exempts each metavariable in attribute position, and the call passes `doc = …` without
-  `#[`.
+- In the doc, also of the unit tests (`doc_tests`, `hashes`): a doc attribute, a block doc
+  comment, a fence that is not `text`, left open or in a block quote, and a line indented four
+  columns past its block, its list item or its quote. A doc block joins the doc lines of one kind
+  (`//!` or `///`) across attributes, comments and blank lines, and a fence on a line indented to
+  a list item stands in that item. Each `#` starts an attribute at once (`#[` or `#![`).
+- In a rule of a macro (`doc_macros`, `outside_src`): a metavariable in an attribute, but
+  `#[$x]` of `#[$x:meta]`; a `tt` (or a name that the matcher does not bind) followed by a
+  bracket, a `!`, a `tt` or a repetition, which can write `#[…]`; a repetition with no separator
+  that ends with a `tt`; a `!` after a metavariable or a repetition, as the separator of a
+  repetition or at its start; `$i $b` with `$b:tt` before arguments; and a `macro_rules!` inside a
+  rule.
+- Code from outside `src` (`outside_src`): `include` in `include!`, a `use`, a `macro_rules!` or
+  the arguments of a macro call, also as `r#include`; a `#[path]` out of `src` or to a file that
+  is not `.rs`.
 
-Part 1 of R1 closed them: each form fails the check, and so do `include!` and a `#[path]` out of
-`src` in base or the core.
-
-The review of part 1 of R1 found more forms that rustdoc ran and that passed the checks (each
-planted in `text/answers.rs` of base):
-
-- The `//!` doc of a module and the `///` doc of its first item, joined across a blank line into
-  one block by part 1 itself: the fence of the item closed the open `text` fence of the module.
-  The check of C6 found it.
-- A fence on a continuation line of a list item, `/// - item`, `///   ```text`, then `/// ````
-  outside the item, which opens a fence of its own. Also a list in a block quote and a block
-  quote in a list.
-- `$h [doc = $t]` in a rule of a macro, with `#` passed as a `tt`; `$h [path = $p]` the same way.
-- `# [doc = …]`, with a space after `#`, kept from rustfmt by `#[rustfmt::skip]`.
-- `use core::include as inc;`, a macro that calls `$i!` with `include`, and a `#[path]` to a file
-  that is not `.rs` or to a `_tests.rs` file with no `cfg(test)`, which no check read.
-
-Each fails now. A doc block ends where `//!` turns to `///`. A fence on a line indented to the text
-of the last list item stands in that item. Each fence in a block quote is found. `doc_macros`
-finds a `tt` metavariable followed by a bracket, a `!` or a `tt`. `clippy_files/hashes.rs` finds
-each `#` that does not start an attribute at once (`#[` or `#![`). `outside_src` finds `include` in
-a `use`, a macro named by a metavariable and a `#[path]` to a file that is not `.rs`. The check of
-the doc tests reads the unit tests too.
-
-The review of these fixes found two more ways past `outside_src`, each run by rustdoc: a raw
-identifier (`r#include!(…)`, `use core::r#include as inc;`, `#[r#path = "x.txt"]`), and
-`include $b` in a rule, with the `!` passed as a `tt` (`h!(!)`). Each fails now: the checks
-compare each word without its `r#`, any `include` in a `macro_rules!` fails, and so does `$i $b`
-with `$b:tt`. The rules on the `#` of an attribute read only `tt` metavariables: only a `tt`
-carries a `#` or the bracket after it (rustc refuses an `expr` or a `stmt` there), so an index
-`$a[0]` or an operator `$a $o $b` passes. A macro called by a metavariable (`$cb!(1)`, any
-fragment) stays refused on purpose: a call could name it `include`. No code of base or the core
-calls one.
-
-Left: the checks read tokens, so they miss a doc or an `include!` that a macro of another crate
-writes.
+A token check does not see what a macro of another crate or a proc macro writes. The reviews of C6
+and of R1 found forms that rustdoc ran past earlier versions of these rules; each one led to a rule
+above, and the tests of `clippy_files` keep its plant.
 
 The check of the forbid reads the code without its comments and strings
 (`clippy_files/code_only.rs`): a lint in a comment of the list or a forbid line in a doc attribute
