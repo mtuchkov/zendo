@@ -34,6 +34,8 @@ pub(in crate::core) fn agent_update(
     let mut rest = Vec::new();
     for out in outs {
         match out {
+            // The group names its commands (`Out::is_command`): `Agent::answer` keeps the same.
+            other if !other.is_command() => rest.push(other),
             AgentOut::LinkAsk(cmd) => cmds.link.push(Cmd::Agent(cmd)),
             AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::Agent(cmd)),
             AgentOut::Ask(cmd) => cmds.push(Cmd::Agent(cmd)),

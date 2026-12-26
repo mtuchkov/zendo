@@ -254,6 +254,17 @@ pub enum Out {
     Shown(AgentShown),
 }
 
+impl Out {
+    /// A command for the runtime that the root wraps and sends in the order of the outs (COMP-6):
+    /// a caller that takes the answer of a message keeps these and may drop the other outs.
+    pub fn is_command(&self) -> bool {
+        matches!(
+            self,
+            Out::LinkAsk(_) | Out::TermsAsk(_) | Out::Ask(_) | Out::ChipCancel { .. }
+        )
+    }
+}
+
 /// What an act of the root tells its caller (`Wish`): Claude Code runs in the slot, and the thread
 /// said so (SESSIONS-4); a step went into the chat input as a chip (INTER-10); the agent has no
 /// time for the recap of a worktree (FILES-29); a question took a key of the chat input (ACT-5).

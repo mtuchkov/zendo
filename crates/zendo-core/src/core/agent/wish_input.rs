@@ -172,9 +172,7 @@ impl Agent {
         let mut found = None;
         for o in outs {
             match o {
-                Out::LinkAsk(_) | Out::TermsAsk(_) | Out::Ask(_) | Out::ChipCancel { .. } => {
-                    out.push(o)
-                }
+                o if o.is_command() => out.push(o),
                 o if found.is_none() => found = pick(o),
                 _ => {}
             }
