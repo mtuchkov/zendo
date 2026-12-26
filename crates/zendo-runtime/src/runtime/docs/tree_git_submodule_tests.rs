@@ -1,5 +1,8 @@
-//! The submodules of a checkout in its changes and in its diff (FILES-115, FILES-116).
-use super::super::tree_git::{changes, diff};
+//! The submodules of a checkout in its changes (FILES-112, FILES-115), with the items of the
+//! runtime that only its unit tests reach: `changes_at` and `holder`. The tests of the changes and
+//! of the diff through the public functions are in the root `tests/tree_worktrees/
+//! tree_git_submodule.rs` (ADR 0049).
+use super::super::tree_git::changes;
 use super::{Change, GITLINK, Path, PathBuf, changes_at, holder};
 use crate::core::shared::tree::ChangeKind;
 use std::{env, fs, process};
@@ -125,21 +128,6 @@ fn a_submodule_that_is_not_there_stays_one_row() {
     let _ = fs::remove_dir_all(d.parent().unwrap());
 }
 
-// FILES-116: the diff of the recap holds the change of a tracked file of a submodule against its
-// recorded commit, and no text of a file that git does not track in the submodule.
-#[test]
-fn the_recap_diff_shows_the_files_of_a_submodule() {
-    let d = repo("recap");
-    fs::write(d.join("lib/loose.txt"), "the text of a loose file\n").unwrap();
-    let diffed = diff(&d, 100_000, Some("main"));
-    assert!(
-        diffed.contains("lib/a.txt") && diffed.contains("+two"),
-        "{diffed}"
-    );
-    assert!(!diffed.contains("the text of a loose file"), "{diffed}");
-    let _ = fs::remove_dir_all(d.parent().unwrap());
-}
-
 // FILES-112: the holder of a file is the outermost folder with a repository of its own.
 #[test]
 fn the_holder_of_a_file_is_the_outermost_submodule() {
@@ -160,19 +148,5 @@ fn the_holder_of_a_file_is_the_outermost_submodule() {
         holder(&d, "./lib/a.txt"),
         Some(("./lib".into(), "a.txt".into()))
     );
-    let _ = fs::remove_dir_all(d.parent().unwrap());
-}
-
-// FILES-111: a submodule whose recorded commit changed, but whose files are those of its base,
-// shows no row.
-#[test]
-fn a_submodule_with_no_changed_file_shows_no_row() {
-    let d = repo("same-files");
-    let lib = d.join("lib");
-    git(&lib, &["commit", "-q", "-am", "two"]);
-    fs::write(lib.join("a.txt"), "one\n").unwrap();
-    git(&lib, &["commit", "-q", "-am", "back"]);
-    git(&d, &["commit", "-q", "-am", "record lib"]);
-    assert!(kinds(&changes(&d, Some("main")).unwrap()).is_empty());
     let _ = fs::remove_dir_all(d.parent().unwrap());
 }
