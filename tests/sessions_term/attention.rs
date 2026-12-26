@@ -437,7 +437,7 @@ async fn the_sound_button_turns_the_bell_off_and_saves_it() {
     assert_eq!(buf[at].fg, blue, "blue while the sound is on");
     assert!(!buf[at].modifier.contains(Modifier::CROSSED_OUT));
     click(&mut a, at);
-    assert!(!query::sound(&a).attention().sound());
+    assert!(!query::sound(&a).attention().view().sound);
     let saved = fs::read_to_string(root.join("config.toml")).unwrap();
     assert!(saved.contains("sound = false"), "{saved}");
     let buf = frame(&mut a, 160, 40);
@@ -460,7 +460,7 @@ async fn the_sound_button_turns_the_bell_off_and_saves_it() {
         "but the button blinks"
     );
     click(&mut a, at);
-    assert!(query::sound(&a).attention().sound());
+    assert!(query::sound(&a).attention().view().sound);
     assert!(
         fs::read_to_string(root.join("config.toml"))
             .unwrap()
