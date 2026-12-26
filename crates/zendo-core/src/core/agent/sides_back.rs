@@ -2,6 +2,7 @@
 //! 0048, rule 2; plan R1 part K): the error of a question that did not go and its way back into
 //! the input (COMMAND-7, S72-10), the tab of a fork that the agent refuses (ASIDE-6), and the side
 //! chats when the agent stops (ASIDE-24). The group reads its own threads, tabs and inputs.
+use super::wish_input::drop_all;
 use super::{Agent, Heard, Msg, NotSent, Out};
 use crate::core::shared::agent::{Cmd, Event, session_key};
 use crate::core::shared::chip_text::{inline, shown_chip};
@@ -130,11 +131,6 @@ impl Agent {
             .map(|tab| tab.input)
             .or_else(|| (0..SESSIONS).find(|n| session_key(*n) == key))
     }
-}
-
-/// No answer of the outs is taken: only their commands go on.
-fn drop_all(_: Out) -> Option<()> {
-    None
 }
 
 #[cfg(test)]

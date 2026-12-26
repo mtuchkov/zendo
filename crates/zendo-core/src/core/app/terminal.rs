@@ -2,9 +2,9 @@
 //! the transcript into a terminal, `alt-F5` also runs it, and `F5` elsewhere shows the `F5`
 //! terminal.
 use super::{App, Commands, Focus, KeyEvent, Pass, SESSIONS, count};
-use crate::core::app::{events, files_apply, info, input, modes, side_info};
+use crate::core::app::{events, files_apply, input, modes, side_info};
 use crate::core::screen::look;
-use crate::core::shared::session::TERMINALS;
+use crate::core::shared::session::{SLOTS, TERMINALS};
 use crate::core::ui::cli;
 use crate::core::{agent, docs};
 use crate::keys::{ChatAct, GlobalAct, SessionAct};
@@ -53,21 +53,14 @@ pub(in crate::core) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usiz
 /// `alt-o` in the input of a chat: the result of the terminal viewed last goes into the input;
 /// `alt-o` again takes the next terminal instead (TERM-24, TERM-28, TERM-31).
 pub(in crate::core) fn insert_output(app: &mut App, cmds: &mut Commands) {
-    let order = app.agent.terminal_results();
-    if order.is_empty() {
-        events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::input_drop_pick(side_info::input_slot(app)),
-        );
-        return info::flash(app, "no terminal has the result of a command yet");
-    }
-    let next = super::chat::next_pick(app, cmds, order.len());
-    let name = cli::name(app, order[next]);
-    let Some(text) = app.agent.result_text(order[next], &name) else {
-        return;
+    // The group picks the next terminal with a result and puts it into the input, under the name
+    // that the screen gives its slot: by the keymap, and a fork by its id (FORK-20).
+    let result = agent::InputWish::TerminalResult {
+        slot: side_info::input_slot(app),
+        names: (0..SLOTS).map(|n| cli::name(app, n)).collect(),
+        none: "no terminal has the result of a command yet".into(),
     };
-    super::chat::input(app, cmds, |n| agent::Msg::input_type(n, text));
+    events::agent_msg(app, cmds, agent::Msg::Wish(agent::Wish::Input(result)));
 }
 
 /// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.

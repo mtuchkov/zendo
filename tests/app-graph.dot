@@ -641,10 +641,6 @@ digraph app {
     "core::agent::settle::Settle" [label="Settle"];
     "core::agent::settle::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_core::agent::sides_back" {
-    label="core::agent::sides_back";
-    "core::agent::sides_back::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_core::agent::start" {
     label="core::agent::start";
     "core::agent::start::Start" [label="Start"];
@@ -658,6 +654,7 @@ digraph app {
     "core::agent::wish_input::InputWish" [label="InputWish"];
     "core::agent::wish_input::AnswerKey" [label="AnswerKey"];
     "core::agent::wish_input::SpecTask" [label="SpecTask"];
+    "core::agent::wish_input::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::app" {
     label="core::app";
@@ -6428,7 +6425,6 @@ digraph app {
   "core::agent::Agent" -> "core::agent::settle::Settle" [label="reads"];
   "core::agent::Agent" -> "core::agent::settle::Settle" [label="uses"];
   "core::agent::Agent" -> "core::agent::settle::fn" [label="uses"];
-  "core::agent::Agent" -> "core::agent::sides_back::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::start::Start" [label="reads"];
   "core::agent::Agent" -> "core::agent::start::Start" [label="uses"];
   "core::agent::Agent" -> "core::agent::wish::Wish" [label="uses"];
@@ -6436,6 +6432,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::wish_input::AnswerKey" [label="uses"];
   "core::agent::Agent" -> "core::agent::wish_input::SpecTask" [label="reads"];
   "core::agent::Agent" -> "core::agent::wish_input::SpecTask" [label="uses"];
+  "core::agent::Agent" -> "core::agent::wish_input::fn" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::after::AfterFacts" [label="reads"];
   "core::agent::Agent" -> "core::shared::agent::after::AfterFacts" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::attach::Attachment" [label="uses"];
@@ -6735,11 +6732,11 @@ digraph app {
   "core::agent::settle::fn" -> "core::agent::settle::Settle" [label="uses"];
   "core::agent::settle::fn" -> "core::shared::agent::names_out::NamesOut" [label="uses"];
   "core::agent::settle::fn" -> "core::shared::At" [label="uses"];
-  "core::agent::sides_back::fn" -> "core::agent::out::Out" [label="uses"];
   "core::agent::start::Start" -> "core::shared::Programs" [label="has"];
   "core::agent::wish::Wish" -> "core::agent::wish_input::InputWish" [label="has"];
   "core::agent::wish_input::InputWish" -> "core::agent::wish_input::AnswerKey" [label="has"];
   "core::agent::wish_input::InputWish" -> "core::agent::wish_input::SpecTask" [label="has"];
+  "core::agent::wish_input::fn" -> "core::agent::out::Out" [label="uses"];
   "core::app::after::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::after::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::after::fn" -> "core::app::App" [label="reads"];
@@ -9272,13 +9269,12 @@ digraph app {
   "core::app::terminal::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::terminal::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::terminal::fn" -> "core::agent::wish::Wish" [label="uses"];
+  "core::app::terminal::fn" -> "core::agent::wish_input::InputWish" [label="uses"];
   "core::app::terminal::fn" -> "core::app::app_config::Config" [label="reads"];
-  "core::app::terminal::fn" -> "core::app::chat::inputs::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::terminal::fn" -> "core::app::count::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::app::files_apply::fn" [label="uses"];
-  "core::app::terminal::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::app::input::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::app::App" [label="reads"];
   "core::app::terminal::fn" -> "core::app::App" [label="uses"];

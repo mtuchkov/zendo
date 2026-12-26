@@ -210,20 +210,6 @@ pub(in crate::core) fn selected(app: &mut App, cmds: &mut Commands, cut: bool) -
         })
 }
 
-/// The next pick of `n` in the active input.
-pub(in crate::core) fn next_pick(app: &mut App, cmds: &mut Commands, n: usize) -> usize {
-    input(app, cmds, |slot| agent::Msg::input_next_pick(slot, n))
-        .into_iter()
-        .find_map(|o| {
-            if let agent::Out::Chat(InputOut::Pick(v)) = o {
-                Some(v)
-            } else {
-                None
-            }
-        })
-        .unwrap_or(0)
-}
-
 /// The context of the next question, which leaves the active input.
 pub(in crate::core) fn take_context(app: &mut App, cmds: &mut Commands) -> Option<String> {
     input(app, cmds, agent::Msg::input_take_context)

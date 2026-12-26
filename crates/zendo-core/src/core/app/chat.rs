@@ -198,7 +198,7 @@ pub(in crate::core) use asks::{ask_about, ask_question, dispatch, open_session, 
 #[path = "chat_inputs.rs"]
 mod inputs;
 pub(in crate::core) use inputs::{
-    add_text_chip, at_key, close_picks, date_key, dropped, input, input_of, label_of, next_pick,
+    add_text_chip, at_key, close_picks, date_key, dropped, input, input_of, label_of,
     paste_into_chat, pasted_into_chat, save_drafts, selected, slash_key, take_attach, take_context,
     take_message, take_question,
 };

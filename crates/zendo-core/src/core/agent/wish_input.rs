@@ -30,6 +30,15 @@ pub enum InputWish {
     /// The task of a note to spec for the chat that shows, with no free agent session (SPEC-9,
     /// SPEC-10).
     SpecTask(Box<SpecTask>),
+    /// The key of the next result into the input of slot `slot`: the result of the last command
+    /// of the next terminal that has one goes into it, under the name of its slot in `names`, as
+    /// the screen names the slots; with no result the input picks nothing and the group tells
+    /// `none` (TERM-24, TERM-33, FORK-20).
+    TerminalResult {
+        slot: usize,
+        names: Vec<String>,
+        none: String,
+    },
 }
 
 /// A key of the chat input that a question can take, as the keymap of the root names it.
@@ -70,6 +79,9 @@ impl Agent {
             }
             InputWish::QuestionKey { key, slot, act } => self.question_key(key, slot, act, at, out),
             InputWish::SpecTask(task) => self.spec_task(*task, at, out),
+            InputWish::TerminalResult { slot, names, none } => {
+                self.terminal_result(slot, &names, none, at, out)
+            }
         }
     }
 
@@ -141,6 +153,32 @@ impl Agent {
         out.push(Out::Flash(task.put));
     }
 
+    fn terminal_result(
+        &mut self,
+        slot: usize,
+        names: &[String],
+        none: String,
+        at: At,
+        out: &mut Vec<Out>,
+    ) {
+        let order = self.terminal_results();
+        if order.is_empty() {
+            self.route(Msg::input_drop_pick(slot), at, out);
+            return out.push(Out::Flash(none));
+        }
+        let pick = Msg::input_next_pick(slot, order.len());
+        let next = self.answer(pick, at, out, |o| match o {
+            Out::Chat(InputOut::Pick(v)) => Some(v),
+            _ => None,
+        });
+        let n = order[next.unwrap_or(0)];
+        let name = names.get(n).cloned().unwrap_or_default();
+        let Some(text) = self.result_text(n, &name) else {
+            return;
+        };
+        self.answer(Msg::input_type(slot, text), at, out, drop_all);
+    }
+
     /// Claude Code runs in the slot of `blocks`: the question does not go, its thread says so with
     /// the words of `blocks`, and the group tells `Told::CliBlocks` (SESSIONS-4).
     pub(super) fn cli_blocks(
@@ -179,6 +217,11 @@ impl Agent {
         }
         found
     }
+}
+
+/// No answer of the outs is taken: only their commands go on.
+pub(super) fn drop_all(_: Out) -> Option<()> {
+    None
 }
 
 #[cfg(test)]

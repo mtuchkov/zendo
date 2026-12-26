@@ -174,3 +174,59 @@ fn the_task_of_a_spec_goes_while_claude_code_does_not_run() {
     assert!(!outs.iter().any(|o| matches!(o, Out::Told(Told::CliBlocks))));
     assert_eq!(flash(&outs), Some("it waits"));
 }
+
+/// The news of the runtime where the shell of terminal 0 ran `make`, whose output is `ok`.
+fn shell_result() -> Msg {
+    use crate::core::shared::session::output::Output;
+    use crate::core::shared::session::{Fact, News, State, TermNews};
+    use crate::text::terminal::shell;
+    let mut facts = vec![None; shell(1)];
+    let result = Output {
+        command: "make".into(),
+        exit: Some(0),
+        text: "ok".into(),
+        dropped: 0,
+        done: true,
+    };
+    facts[shell(0)] = Some(Fact {
+        state: State::Waits,
+        pid: None,
+        busy: false,
+        pending: None,
+        result: Some(result),
+    });
+    let news = News {
+        facts,
+        ..News::default()
+    };
+    Msg::from(TermNews::Terms(Box::new(news)))
+}
+
+fn terminal_result() -> InputWish {
+    use crate::core::shared::SESSIONS;
+    use crate::core::shared::session::TERMINALS;
+    InputWish::TerminalResult {
+        slot: 0,
+        names: (0..SESSIONS + TERMINALS).map(|n| format!("t{n}")).collect(),
+        none: "no result yet".into(),
+    }
+}
+
+// TERM-24, TERM-33: the result of the last command of a terminal goes into the input under the
+// name of the terminal; with no result the group says so and the input picks nothing.
+#[test]
+fn the_result_of_a_terminal_goes_into_the_input() {
+    let mut g = Agent::default();
+    let outs = wish(&mut g, terminal_result());
+    assert_eq!(flash(&outs), Some("no result yet"));
+    assert!(g.input_empty(0));
+    g.update(Msg::term_open_shell(0, "/repo".into()), times::now());
+    g.update(shell_result(), times::now());
+    let outs = wish(&mut g, terminal_result());
+    assert_eq!(flash(&outs), None);
+    let text = g.input_text(0);
+    assert!(
+        text.contains("Terminal t5: `make`") && text.contains("ok"),
+        "{text}"
+    );
+}
