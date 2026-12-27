@@ -56,19 +56,22 @@ pub fn rows(lines: &[String], pieces: Option<&highlight::Rows>, width: usize) ->
         let chars: Vec<char> = line.chars().collect();
         let kinds = kinds_of(pieces.and_then(|p| p.get(i)), chars.len());
         // A row after the first one of a line goes on with the next char of the line: its rows
-        // hold all of its chars, the spaces of a break too (PANES-70).
+        // hold all of its chars, the spaces of a break too, and a tab as the spaces that show it
+        // (PANES-70).
         let mut above = None;
         for (a, b) in wrap_line(line, width) {
             out.starts.push(Some((i, a)));
+            let row = Row::of(spans(&chars[a..b], &kinds[a..b]));
+            let shown = row.text.chars().count();
             out.lines.push(Row {
                 cont: above.map(|above| Cont {
                     above,
                     lead: 0,
                     space: false,
                 }),
-                ..Row::of(spans(&chars[a..b], &kinds[a..b]))
+                ..row
             });
-            above = Some(b - a);
+            above = Some(shown);
         }
     }
     out.words = vec![0; out.lines.len()];

@@ -26,7 +26,8 @@ mouse, for the paragraph under the cursor, and for the text that goes to the cha
 mouse in read mode copies no annotation, as the keys do. A selection in a table copies its cells
 ([Text selection](selection.md), PANES-40), a selection in a rendered comment copies its source
 with its marks (FILES-123), and write mode copies the source as it is. The head of a note above its
-text, the title and the recap, copies row by row (Design). What the view draws in place of a mark of
+text, the title and the recap, copies row by row, and so does a drag in a large document, whose
+view keeps no rows ([Large documents](../internals/document/large-documents.md)) (Design). What the view draws in place of a mark of
 markdown stays as it shows: the `•` of a list item, the `│` of a quote, the indent of a code block.
 
 **Links.** A path or a web address that the wrap broke over rows is one link. The user opens it
@@ -66,6 +67,11 @@ The copy and the search of a link read that, and use no second guess of where a 
 - When the user presses `enter` on each row of the path.
 - Then the file of the path opens in a tab.
 
+## Detailed requirements
+
+None: the rules of the topic section follow from PANES-70 and PANES-71, or are the open points
+below.
+
 Tests that verify the requirements also: `a_drag_in_read_mode_joins_the_rows_that_the_wrap_broke`
 (PANES-70) and `a_path_over_three_rows_opens_from_each_row_in_read_mode` (PANES-71).
 
@@ -74,5 +80,6 @@ Tests that verify the requirements also: `a_drag_in_read_mode_joins_the_rows_tha
 | Open question | Affects | Answered by |
 | ------------- | ------- | ----------- |
 | Shall the head of a note (its title and its recap) copy with its wrapped rows joined too? The default: it copies row by row. | PANES-70 | User |
+| Shall a drag in a large document join its wrapped rows too? The default: it copies the cells of the screen row by row, as before. | PANES-70 | User |
 | Shall a copy give the marks of markdown (`-`, `>`, the fence of a code block) in place of what the view draws (`•`, `│`, the indent of a code block)? The default: it copies what the view draws. | PANES-70 | User |
 | Two spaces or more at a break of the wrap copy as one space. Is that enough? The default: yes. | PANES-70 | User |

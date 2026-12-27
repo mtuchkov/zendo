@@ -359,3 +359,37 @@ fn the_view_keeps_the_code_of_each_thread_apart() {
         "the second thread shows its line plain before its answer"
     );
 }
+
+// PANES-71: the line of a row of an error that the wrap broke, a long path cut over three rows, is
+// the whole text, with the place of the cursor in it; the row of the next item is a line of its own.
+#[test]
+fn the_line_of_a_wrapped_row_is_the_whole_text() {
+    let text = "see /a/very/long/path/of/a/file.md now";
+    let f = laid(vec![Item::Error(text.into()), block("b", 1)]);
+    let rows = Shown::new(f.laid(), f.items(), &[], None).laying();
+    let all: Vec<String> = rows
+        .texts()
+        .iter()
+        .map(|t| t.trim_end().to_string())
+        .collect();
+    assert_eq!(
+        all[..5],
+        ["see", "/a/very/lo", "ng/path/of", "/a/file.md", " now"],
+        "{all:#?}"
+    );
+    for (row, at) in [(1, 5), (2, 15), (3, 25), (4, 35)] {
+        assert_eq!(
+            rows.line_at((row, 1)),
+            Some((text.to_string(), at)),
+            "row {row}"
+        );
+    }
+    let next = all
+        .iter()
+        .position(|t| t.contains("b00000"))
+        .expect("the next item");
+    assert_eq!(
+        rows.line_at((next, 0)).map(|l| l.0),
+        Some("....b00000".into())
+    );
+}

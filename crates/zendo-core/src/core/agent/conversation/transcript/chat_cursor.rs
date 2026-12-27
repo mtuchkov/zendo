@@ -303,7 +303,7 @@ impl Transcript {
         });
         let r2 = r2.min(rows.len().saturating_sub(1));
         let texts: Vec<(String, Option<Cont>)> = (r1..=r2)
-            .map(|r| (self.row_text(r, rows), rows.cont(r)))
+            .map(|r| rows.text_cont(r).unwrap_or_default())
             .collect();
         let parts: Vec<Part> = texts
             .iter()

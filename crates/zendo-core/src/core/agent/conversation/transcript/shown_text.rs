@@ -64,9 +64,22 @@ impl<'a> Shown<'a> {
     /// How row `row` continues the row above it where the wrap broke a line of the text; none
     /// for a row that starts a line, and past the last row (PANES-70).
     pub fn cont(&self, row: usize) -> Option<Cont> {
+        self.text_cont(row).and_then(|(_, cont)| cont)
+    }
+
+    /// The text of row `row` and how it continues the row above it, from one read of the rows of
+    /// its item (BUDGET-1); none past the last row.
+    pub fn text_cont(&self, row: usize) -> Option<(String, Option<Cont>)> {
         match self.of(row) {
-            Of::Item(i, k) => item_row(self, &self.rows_of(i), i, k).and_then(|row| row.cont),
-            Of::After(k) => self.after_row(k).cont,
+            Of::Item(i, k) => Some(
+                item_row(self, &self.rows_of(i), i, k)
+                    .map(|row| (row.text.clone(), row.cont))
+                    .unwrap_or_default(),
+            ),
+            Of::After(k) => {
+                let row = self.after_row(k);
+                Some((row.text.clone(), row.cont))
+            }
             Of::Past => None,
         }
     }
@@ -78,7 +91,7 @@ impl<'a> Shown<'a> {
         self.text(row)?;
         let (a, b) = rejoin::line_around(row, self.len(), |r| self.cont(r));
         let texts: Vec<(String, Option<Cont>)> = (a..=b)
-            .map(|r| (self.text(r).unwrap_or_default(), self.cont(r)))
+            .map(|r| self.text_cont(r).unwrap_or_default())
             .collect();
         let parts: Vec<Part> = texts.iter().map(|(t, c)| Part::whole(t, *c)).collect();
         Some(rejoin::joined_at(&parts, (row - a, col)))
