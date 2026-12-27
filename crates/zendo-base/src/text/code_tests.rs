@@ -2,6 +2,7 @@ use super::{Path, gutter, is_code, lang_of, render, rows};
 use crate::core::shared::theme;
 use crate::text::markdown::Rendered;
 use crate::text::rejoin::{Part, joined};
+use std::slice;
 
 fn text(r: &Rendered) -> Vec<String> {
     r.lines
@@ -52,7 +53,7 @@ fn a_tab_shows_as_spaces_and_the_gutter_fits_the_numbers() {
 #[test]
 fn the_rows_of_a_long_line_of_code_join_back_to_the_line() {
     let line = format!("\tlet words = \"{}\";", "a\tb c ".repeat(12));
-    let r = rows(&[line.clone()], None, 20);
+    let r = rows(slice::from_ref(&line), None, 20);
     assert!(r.lines.len() >= 3, "three rows or more");
     let parts: Vec<Part> = r
         .lines
