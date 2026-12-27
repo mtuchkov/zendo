@@ -98,9 +98,10 @@ fn copy(threads: &mut Threads, from: &str, to: &str) {
 }
 
 /// The items of the turns of `t` that ended, without a question of the agent that waits: a turn
-/// that runs starts at the question of the user that `send` gave it last.
+/// that runs starts at the item of its question, whose stamp `send` kept.
 fn ended_turns(t: &Thread) -> Vec<Item> {
-    let started = t.busy.and(t.turn).and_then(|_| t.items.last_user());
+    let asked = t.busy.and(t.turn).and(t.asked);
+    let started = asked.and_then(|s| (0..t.items.len()).rev().find(|i| t.items.stamp(*i) == s));
     let end = started.unwrap_or(t.items.len());
     t.items
         .iter()

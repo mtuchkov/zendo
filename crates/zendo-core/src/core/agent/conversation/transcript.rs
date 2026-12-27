@@ -69,8 +69,8 @@ pub enum Msg {
     Hold { key: String, out: Outgoing },
     /// The thread forgets its session: its next question makes a new one (ASIDE-24).
     Unsession(String),
-    /// The thread `to` starts with the items of the thread `from` as they are now: the copy of the
-    /// history of a thread for its fork (FORK-1).
+    /// The thread `to` starts with the items of the turns of the thread `from` that ended: the copy
+    /// of the history of a thread for its fork (FORK-1, FORK-13).
     Copy { from: String, to: String },
     /// The first question of a tab leaves its thread, which waits no more; it and the questions of
     /// its queue go back (ASIDE-18).
@@ -302,6 +302,7 @@ fn send(
     let t = threads.entry(&key);
     t.push(Item::User(out.question), now);
     (t.busy, t.turn, t.news, t.dropped) = (Some(now), Some(out.n), Some(now), false);
+    t.asked = Some(t.items.last_change());
     t.primed |= !out.command;
     t.files.push(out.sent);
     let keep = t.session.is_some().then(|| Out::KeepSession(key.clone()));

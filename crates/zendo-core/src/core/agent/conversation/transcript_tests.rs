@@ -1320,33 +1320,84 @@ fn a_fork_starts_with_the_copy_of_its_thread() {
     );
 }
 
+/// The question `q` goes to the thread `k` now.
+fn ask_k(q: &str) -> Msg {
+    Msg::Send {
+        key: "k".into(),
+        out: outgoing(q),
+        known: None,
+    }
+}
+
+/// The agent says `t` in the thread `k`.
+fn text_k(t: &str) -> Msg {
+    Msg::Text {
+        key: "k".into(),
+        text: t.into(),
+    }
+}
+
+/// The turn of the thread `k` ends.
+fn end_k() -> Msg {
+    Msg::TurnEnd {
+        key: "k".into(),
+        stop: "end_turn".into(),
+        held: false,
+    }
+}
+
+/// The thread `k` is copied into the thread `f` (FORK-1).
+fn copy_k() -> Msg {
+    Msg::Copy {
+        from: "k".into(),
+        to: "f".into(),
+    }
+}
+
 // COMP-4, FORK-1, FORK-13: while a turn of the thread runs, its copy ends before the question of
 // that turn: the fork gets no half turn; after the turn, the copy has it whole.
 #[test]
 fn the_copy_of_a_thread_in_a_turn_ends_before_its_question() {
-    let (mut th, now) = (Threads::default(), testing::now());
-    let at = times::now();
-    [
-        Item::User("first".into()),
-        Item::Agent("one".into()),
-        Item::User("second".into()),
-        Item::Agent("tw".into()),
-    ]
-    .into_iter()
-    .for_each(|i| th.entry("k").push(i, now));
-    (th.entry("k").busy, th.entry("k").turn) = (Some(now), Some(2));
-    let copy = || Msg::Copy {
-        from: "k".into(),
-        to: "f".into(),
-    };
-    update(&mut th, copy(), at);
+    let (mut th, at) = (Threads::default(), times::now());
+    let turn = [ask_k("first"), text_k("one"), end_k(), ask_k("second")];
+    turn.into_iter()
+        .chain([text_k("tw")])
+        .for_each(|m| drop(update(&mut th, m, at)));
+    update(&mut th, copy_k(), at);
     let shown = |th: &Threads| format!("{:?}", th.get("f").unwrap().items.to_vec());
     assert_eq!(shown(&th), r#"[User("first"), Agent("one")]"#);
-    (th.entry("k").busy, th.entry("k").turn) = (None, None);
-    update(&mut th, copy(), at);
+    update(&mut th, end_k(), at);
+    update(&mut th, copy_k(), at);
     assert_eq!(
         shown(&th),
         r#"[User("first"), Agent("one"), User("second"), Agent("tw")]"#
+    );
+}
+
+// COMP-4, FORK-1, FORK-13 (review of #132, B-3): a message of the user that the agent tells in a
+// turn, after an info, goes after the question of the turn; the copy still ends before that
+// question, with no half turn.
+#[test]
+fn the_copy_in_a_turn_ends_before_its_question_also_after_a_told_message() {
+    let (mut th, at) = (Threads::default(), times::now());
+    let info = Msg::Item {
+        key: "k".into(),
+        item: Item::Info("compacting".into()),
+    };
+    let told = Msg::User {
+        key: "k".into(),
+        text: "told".into(),
+    };
+    let turn = [ask_k("first"), text_k("one"), end_k(), ask_k("second")];
+    let rest = [info, told, text_k("tw"), copy_k()];
+    turn.into_iter()
+        .chain(rest)
+        .for_each(|m| drop(update(&mut th, m, at)));
+    let items = format!("{:?}", th.get("k").unwrap().items.to_vec());
+    assert!(items.ends_with(r#"User("told"), Agent("tw")]"#), "{items}");
+    assert_eq!(
+        format!("{:?}", th.get("f").unwrap().items.to_vec()),
+        r#"[User("first"), Agent("one")]"#
     );
 }
 

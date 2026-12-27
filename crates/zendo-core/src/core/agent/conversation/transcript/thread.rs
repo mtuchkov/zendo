@@ -25,6 +25,9 @@ pub struct Thread {
     pub(in crate::core::agent) queue: Vec<Outgoing>,
     /// The number of the question of the turn (`Outgoing::n`).
     pub(in crate::core::agent) turn: Option<usize>,
+    /// The stamp of the item of the question of the turn: the copy of the thread ends before it,
+    /// also when a message that the agent tells goes after it (FORK-13).
+    pub(in crate::core::agent) asked: Option<u64>,
     /// Questions that the chat sent to Claude Code: the hook does not show them again (CLIMSG-4).
     pub(in crate::core::agent) sent_to_cli: Vec<String>,
     /// The chat ended a stopped turn that the agent did not end: the late messages of that turn do
