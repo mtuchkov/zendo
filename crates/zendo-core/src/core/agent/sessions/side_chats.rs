@@ -335,6 +335,17 @@ impl SideChats {
             .collect()
     }
 
+    /// The keys of the forks of agent session `s` with no first question that waits for its fork
+    /// (FORK-1).
+    pub fn forks_not_pending(&self, s: usize) -> Vec<String> {
+        let free = |x: &&Side| x.fork.is_some() && x.pending.is_none();
+        self.of(s)
+            .iter()
+            .filter(free)
+            .map(|x| x.key.clone())
+            .collect()
+    }
+
     fn get_mut(&mut self, key: &str) -> Option<&mut Side> {
         self.of.iter_mut().flatten().find(|x| x.key == key)
     }

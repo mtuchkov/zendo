@@ -3,7 +3,7 @@
 //! the input (COMMAND-7, S72-10), the tab of a fork that the agent refuses (ASIDE-6), and the side
 //! chats when the agent stops (ASIDE-24). The group reads its own threads, tabs and inputs.
 use super::wish_input::drop_all;
-use super::{Agent, Heard, Msg, NotSent, Out};
+use super::{Agent, Heard, Msg, NotSent, Out, Wish};
 use crate::core::shared::agent::{Cmd, Event, session_key};
 use crate::core::shared::chip_text::{inline, shown_chip};
 use crate::core::shared::input_out::InputOut;
@@ -96,6 +96,27 @@ impl Agent {
                 self.route(Msg::thread_unsession(key.clone()), at, out);
                 self.answer(Msg::side_refork(key, old), at, out, drop_all);
             }
+        }
+    }
+
+    /// The turn of the thread of agent session `s` ended: the forks whose first question went now,
+    /// `go`, and the forks that asked nothing yet, have no session and no session that the
+    /// repository keeps (`saved`), copy the thread again; the copy has the turns that ended
+    /// (FORK-1, FORK-13).
+    pub(super) fn copy_forks(&mut self, copy: Wish, at: At, out: &mut Vec<Out>) {
+        let Wish::CopyForks {
+            session: s,
+            go,
+            saved,
+        } = copy
+        else {
+            return;
+        };
+        let unasked = self.sessions.forks_not_pending(s).into_iter();
+        let unasked = unasked.filter(|k| self.thread_session(k).is_none() && !saved.contains(k));
+        let keys: Vec<String> = go.into_iter().chain(unasked).collect();
+        for key in keys {
+            self.route(Msg::thread_copy(session_key(s), key), at, out);
         }
     }
 

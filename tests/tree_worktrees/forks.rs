@@ -245,15 +245,17 @@ fn send(a: &mut App, q: &str) {
     key(a, KeyCode::Enter);
 }
 
-/// The thread `key` answered its last question. The tab of a fork shows the copy of its thread,
-/// with its answers, before the first question of the fork: only an answer after the last
-/// question, past the copy, counts.
+/// The thread `key` has its session and answered its last question. The tab of a fork shows the
+/// copy of its thread, with its answers, before the fork has a session: only an answer after the
+/// last question of a thread with a session counts.
 fn answered(a: &App, key: &str) -> bool {
     query::agent(a).threads().get(key).is_some_and(|t| {
         let items = t.items().to_vec();
         let last = items.iter().rposition(|i| matches!(i, Item::User(_)));
         let after = last.map_or(&items[..], |at| &items[at + 1..]);
-        t.busy().is_none() && !t.only_copy() && after.iter().any(|i| matches!(i, Item::Agent(_)))
+        t.busy().is_none()
+            && t.session().is_some()
+            && after.iter().any(|i| matches!(i, Item::Agent(_)))
     })
 }
 

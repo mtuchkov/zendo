@@ -79,12 +79,10 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
 }
 
 /// The items of `from` go before the items of `to`, in their order, in the place of an earlier
-/// copy; a question of the agent that waits for an answer stays in `from` only (FORK-1).
+/// copy; a question of the agent that waits for an answer stays in `from` only (FORK-1). While a
+/// turn of `from` runs, the copy ends before its question: the copy has no half turn (FORK-13).
 fn copy(threads: &mut Threads, from: &str, to: &str) {
-    let items: Vec<Item> = threads
-        .get(from)
-        .map(|t| t.items.iter().filter(|i| !ask::waits(i)).cloned().collect())
-        .unwrap_or_default();
+    let items: Vec<Item> = threads.get(from).map(ended_turns).unwrap_or_default();
     let (copied, earlier) = (items.len(), threads.get(to).map_or(0, Thread::copied));
     if earlier == 0 {
         let t = threads.entry(to);
@@ -97,6 +95,22 @@ fn copy(threads: &mut Threads, from: &str, to: &str) {
         *threads.entry(to) = t;
     }
     threads.entry(to).set_copied(copied);
+}
+
+/// The items of the turns of `t` that ended, without a question of the agent that waits: a turn
+/// that runs starts at the question of the user that `send` gave it last.
+fn ended_turns(t: &Thread) -> Vec<Item> {
+    let runs = t.busy.is_some() && t.turn.is_some();
+    let started = runs
+        .then(|| t.items.iter().rposition(|i| matches!(i, Item::User(_))))
+        .flatten();
+    let end = started.unwrap_or(t.items.len());
+    t.items
+        .iter()
+        .take(end)
+        .filter(|i| !ask::waits(i))
+        .cloned()
+        .collect()
 }
 
 /// The first question of a tab leaves its thread: the other items stay, the turn ends, and the
