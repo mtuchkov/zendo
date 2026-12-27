@@ -25,6 +25,10 @@ Read these files first, in this order:
    and notes for the review of the user), and the older handoff of the chain,
    [fix-graph-parent-reads.md](fix-graph-parent-reads.md).
 
+For row 20 (the manual pass), start a new session: it reads
+[row20/START.md](boundaries-base/row20/START.md) and runs `row20/setup.sh` itself, with no
+prerequisite step by hand.
+
 The standing instructions of the user:
 
 - Send a status report every 5 minutes, in the form of the template, in Russian. The first line
@@ -285,8 +289,8 @@ The rules of the user of 2026-12-25 and the tables per pass are in
 1. Push the docs commit `docs(handoff): complete the records of parts A, C and B`, then the merge
    commit of `ci/chain-tip`. Watch CI after each push: the job `baselines` against `main` passes,
    as `baseline-check.sh` skips the retired core and graph baselines (G1 resolved).
-2. Row 20, next: waits for the user: the manual pass of the seven flows with the guided script
-   [row20-guide.md](boundaries-base/row20-guide.md).
+2. Row 20, next: waits for the user: the manual pass of the seven flows, in a new session that
+   follows [row20/START.md](boundaries-base/row20/START.md) and runs `row20/setup.sh` itself.
 3. S7–S8.
 4. The pull request `boundaries/base` → `main` takes its section `## Architecture` from the
    draft [architecture-note.md](boundaries-base/architecture-note.md) (AGENTS.md, Architecture).
