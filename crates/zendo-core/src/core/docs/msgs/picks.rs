@@ -1,7 +1,7 @@
 //! The messages of the base window and of the search of a link that the root sends, built here so
 //! that it names no message of a child of the group (COMP-5, step S6, D-S6-1): each one calls the
-//! constructor of the navigation group (COMP-2). Each one is written by hand: the graph of the app
-//! sees a function as an item, not one that a macro writes.
+//! constructor of the navigation group (COMP-2). Each one is written by hand: the search of the
+//! code sees a function as an item, not one that a macro writes.
 use crate::core::docs::navigation;
 use crate::core::docs::{Msg, News};
 use crate::core::shared::field_msg::FieldMsg;
