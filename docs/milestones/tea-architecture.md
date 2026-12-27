@@ -15,6 +15,8 @@ core that decides and does no IO, and a runtime that does. The rules were approv
 and [the tea demo](tea-demo.md) shows each of them in code. For the user, the screen then never
 waits for the disk, for git or for the agent, and a write loses no text.
 
+Children: [the structural refactor](structural-refactor.md), [Visual evidence](visual-evidence.md).
+
 ## Scope
 
 In scope: each requirement of [Internals of the TUI](../zendo/internals/internals.md) and its
