@@ -1,5 +1,6 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-11"
 revision: "8"
 date: "2026-11-17"
 parent: "../zendo.md"
@@ -7,16 +8,25 @@ next: "../notes.md"
 children:
   - "selection.md"
   - "transcript-selection.md"
+  - "transcript-follow.md"
   - "keymap.md"
   - "text-input/text-input.md"
   - "key-change.md"
   - "key-hints.md"
   - "side-panels.md"
   - "tabs.md"
+  - "tab-colors.md"
   - "links.md"
   - "jumps.md"
+  - "history.md"
+  - "code-navigation.md"
+  - "code-requests.md"
+  - "code-hover.md"
+  - "code-keys.md"
+  - "code-search.md"
+  - "code-occurrences.md"
 level: "the panes as a whole: widths, focus, scrolling, themes"
-note: "Rewrite of the reference of zendo 0.9.1. Revision 5 moves this document to panes/panes.md, and the selection and the keys to its children selection.md and keymap.md, to keep each document within two pages; no requirement changed. Revision 6 adds PANES-46: a click in a pane moves the focus and the keys there, and PANES-47: a click off a panel over the screen closes it. Revision 8 (2026-12-02) names the actions of the keymap in PANES-10, PANES-15, PANES-22 and PANES-46, as main does since PR #60, and PANES-15 opens the theme picker; it waits for the approval of the user. Revision 7 retires PANES-1, PANES-2, PANES-4 to PANES-9 and PANES-21: the side panels of side-panels.md (approved 2026-11-30) replace the layout presets and the hiding of panes. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "Rewrite of the reference of zendo 0.9.1. Revision 5 moves this document to panes/panes.md, and the selection and the keys to its children selection.md and keymap.md, to keep each document within two pages; no requirement changed. Revision 6 adds PANES-46: a click in a pane moves the focus and the keys there, and PANES-47: a click off a panel over the screen closes it. Revision 8 (2026-12-02) names the actions of the keymap in PANES-10, PANES-15, PANES-22 and PANES-46, as main does since PR #60, and PANES-15 opens the theme picker. Revision 7 retires PANES-1, PANES-2, PANES-4 to PANES-9 and PANES-21: the side panels of side-panels.md (approved 2026-11-30) replace the layout presets and the hiding of panes. The user approved this document on 2026-12-11 in chat."
 ---
 
 # Panes and layouts
@@ -25,7 +35,7 @@ zendo has four panes: the file tree, the note, the chat with Claude and the delt
 main pane. The other panes open and close on the request of the user. Each pane has its own
 document for what it shows: [Notes](../notes.md), [File tree](../files/files.md), [Claude](../claude.md),
 [Work, delta and recaps](../work.md). The topics that hold for all panes are child documents:
-[Text selection](selection.md), [Selection in the transcript](transcript-selection.md), [Keys, hints and help](keymap.md), [Text input](text-input/text-input.md),
+[Text selection](selection.md), [Selection in the transcript](transcript-selection.md), [The transcript follows new output](transcript-follow.md), [Keys, hints and help](keymap.md), [Text input](text-input/text-input.md),
 [Change a key](key-change.md), [Key hints](key-hints.md),
 [Side panels and the width of the screen](side-panels.md), [Tabs of the note pane](tabs.md),
 [Links](links.md) and [Jumps inside a document](jumps.md).
@@ -58,7 +68,7 @@ The architecturally significant requirements of the layout are SIDE-1 to SIDE-5 
 | PANES-22 | Event      | When the user runs the action `global.wider` or `global.narrower`, the system shall make the column of the open file 4 chars wider or narrower, the code column for a code file and the text column for markdown, and keep the width for the repository. | User, 2026-11-12 |
 
 Tests that verify detailed requirements: `the_width_keys_change_the_text_column` and `the_width_keys_change_the_code_column_on_a_code_file`
-(PANES-22), the tests of `tests/pane_click.rs`,
+(PANES-22), the tests of `tests/ui_panes/pane_click.rs`,
 `a_click_puts_the_cursor_of_the_transcript_under_the_pointer` and
 `col_at_finds_the_char_under_the_pointer` (PANES-46), `a_click_off_the_float_closes_it`,
 `a_click_off_the_help_closes_it` and `a_click_off_the_find_panel_closes_it` (PANES-47).
@@ -68,4 +78,4 @@ hiding of panes from the edges); SIDE-1 to SIDE-11 of [Side panels](side-panels.
 (User, 2026-11-30).
 
 The other `PANES` identifiers are in [Text selection](selection.md) (PANES-3, PANES-13, PANES-34 to
-PANES-45), in [Selection in the transcript](transcript-selection.md) (PANES-50 to PANES-58) and in [Keys, hints and help](keymap.md) (PANES-16 to PANES-19, PANES-23 to PANES-33).
+PANES-45), in [Selection in the transcript](transcript-selection.md) (PANES-50 to PANES-59), in [The transcript follows new output](transcript-follow.md) (PANES-60 to PANES-68) and in [Keys, hints and help](keymap.md) (PANES-16 to PANES-19, PANES-23 to PANES-33).

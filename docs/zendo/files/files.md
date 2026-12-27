@@ -5,18 +5,22 @@ revision: "3"
 date: "2026-11-14"
 parent: "../zendo.md"
 prev: "../length.md"
-next: "../work.md"
+next: "../language-servers.md"
 children:
   - "files-views.md"
   - "files-view-column.md"
   - "files-actions.md"
   - "files-code.md"
+  - "files-code-comments.md"
   - "files-worktree.md"
   - "files-worktree-changes.md"
+  - "files-worktree-base.md"
+  - "files-worktree-submodules.md"
   - "files-worktree-recap.md"
   - "files-worktree-note.md"
   - "files-session-doc.md"
   - "files-branch.md"
+  - "files-watch.md"
 level: "the file tree pane as a whole: which files it lists, that it has views, what opening a file does"
 note: "Rewrite of the reference of zendo 0.9.1. Revision 2 adds FILES-25 (the notes of the notes repo), approved by the user. Revision 3: split into children by topic (user, 2026-11-14); no requirement changed. The children files-worktree.md and files-worktree-recap.md were approved on 2026-11-14."
 ---
@@ -42,10 +46,13 @@ The children of this document hold the details:
 | [Code files](files-code.md)           | How a file that is not markdown shows in the note pane                   |
 | [Worktree views](files-worktree.md)   | The worktree of the agent session and its changed files                  |
 | [Kinds of change](files-worktree-changes.md) | New, changed, deleted and moved files in the worktree changed view, and the way between the places of a move |
+| [Base of the changed view](files-worktree-base.md) | The base branch of the worktree changed view, its choice, and the fetch of a branch that is not local |
+| [Submodules in the changed view](files-worktree-submodules.md) | The files of a submodule in the worktree changed view, the delta and the recap, against the commit that the base records |
 | [Worktree recap](files-worktree-recap.md) | The recap of the changes of the worktree, and when it refreshes |
 | [Document of the session](files-worktree-note.md) | The version of the open document that the note pane shows and the agent gets |
 | [Last document of a session](files-session-doc.md) | The document that a session opens again when the user goes back to it |
 | [Branch of the context](files-branch.md) | The git branch that the top line and the float name in each context |
+| [Watch of the disk](files-watch.md) | How the tree follows the changes on the disk, and the question of the limit of the watches |
 
 ## Architecturally significant requirements
 

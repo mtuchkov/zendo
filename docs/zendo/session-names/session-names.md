@@ -4,7 +4,7 @@ approved: "2026-11-17"
 revision: "3"
 date: "2026-11-17"
 parent: "../zendo.md"
-prev: "../sessions.md"
+prev: "../sessions-view.md"
 next: "../handoff.md"
 children:
   - "session-names-rename.md"
@@ -16,8 +16,9 @@ note: "From the requests of the user on 2026-11-14; the user approved the requir
 
 # Session names
 
-Each agent session (`F6` to `F10`, see [Threads](../threads.md)) gets a name of one word that tells what
-its conversation is about, for example `parser`. The name stands next to the key of the session.
+Each agent session (`F6` to `F10`, see [Threads](../threads.md)) gets a name of one word that tells
+what its conversation is about, for example `parser`. The name stands next to the key of the
+session.
 
 **When a name comes.** As soon as the thread of a Claude session has a question of the user and one
 message of the agent, intermediate or final, zendo asks a light model for a name in the background,
@@ -26,11 +27,11 @@ clear yet, zendo asks again; see [Session names: rename](session-names-rename.md
 the model for each agent in `[name_models]` of `~/.zendo/config.toml`; by default `haiku` for Claude
 and `luna` for Codex. No two agent sessions have the same name.
 
-**Who answers.** The question needs one word back, so zendo asks the model API of the agent that
-the config names when the agent has a credential for it: an API key, the `ant` sign-in or
-`claude -p` for Claude, an API key for Codex. Without one, zendo asks the agent in a throwaway
-session. The names of pasted images ([Chat](../chat.md), CLAUDE-37) take the same way; see
-[Session names: API](session-names-api.md) and ADR 0010.
+**Who answers.** The question needs one word back, so zendo asks the model API of the agent that the
+config names when the agent has a credential for it: an API key, the `ant` sign-in or `claude -p`
+for Claude, an API key for Codex. Without one, zendo asks the agent in a throwaway session. The
+names of pasted images ([Attachments of the chat input](../chat-attachments.md), CLAUDE-37) take the
+same way; see [Session names: API](session-names-api.md) and ADR 0010.
 
 **How long a name stays.** A name belongs to one Claude session, the conversation with one session
 ID. It does not change while that session lasts: zendo asks no more questions for it. It stays when
@@ -57,8 +58,9 @@ terminals get no name.
 
 ### Acceptance tests
 
-The tests are in `tests/session_names.rs`, with the mock agent and the mock command line of
-[Sessions](../sessions.md). The mock agent gives the same list of names to each question for a name.
+The tests are in `tests/sessions_term/session_names.rs`, with the mock agent and the mock command
+line of [Sessions](../sessions.md). The mock agent gives the same list of names to each question for
+a name.
 
 **`the_first_agent_message_names_the_session`** (mock agent; verifies NAMES-1, NAMES-5, NAMES-6,
 NAMES-9)
@@ -109,4 +111,5 @@ mock command line; verify NAMES-4)
 | NAMES-9  | Ubiquitous | The system shall get a name without a message in the thread of the agent session. | Design |
 | NAMES-13 | Unwanted   | If the agent has no model of the name in the config, or the config names none, then the system shall get the name from the default model of the agent. | Design |
 
-Tests of NAMES-7 and NAMES-6 in `tests/session_names.rs`: `the_bottom_line_shows_the_name`.
+Tests of NAMES-7 and NAMES-6 in `tests/sessions_term/session_names.rs`:
+`the_bottom_line_shows_the_name`.

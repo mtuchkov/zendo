@@ -1,0 +1,3 @@
+# EVID-40: git merges no snapshot by lines. Two branches that change one snapshot conflict, and
+# the second branch writes it again with ZENDO_UPDATE_SNAPSHOTS=1.
+*.frames merge=binary

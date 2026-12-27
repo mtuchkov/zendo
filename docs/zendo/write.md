@@ -3,7 +3,7 @@ status: "draft"
 revision: "1"
 date: "2026-11-12"
 parent: "zendo.md"
-prev: "notes.md"
+prev: "notes-syntaxes.md"
 next: "say.md"
 level: "write mode: the live view, hard wrap, the cursor between modes, edit keys"
 note: "Draft, split from notes.md. Not reviewed by the user. On 2026-12-01 the text of NOTE-19 and 20 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
@@ -28,13 +28,14 @@ matches the chars of the formatted text with the chars of the source and skips t
 
 `ctrl-shift-h j k l`, `ctrl-shift` and the arrows, and Shift and the arrows select (`alt-shift` and
 an arrow: a word); `ctrl-shift-s` or `alt-s` says it here, `ctrl-shift-a` or `alt-a` adds the
-selection or the line to the chat, `ctrl-shift-c` or `ctrl-g` (in any terminal) saves and opens the chat; `ctrl-c`, `ctrl-x` and `ctrl-v` copy, cut and
-paste with the system clipboard; `ctrl-b`, `ctrl-i`, `ctrl-u` and `alt-c` make the selection or the
-word bold, italic, underlined or code. Lists, numbered lists and code blocks go on by themselves
-([Text input](panes/text-input/text-formatting.md)). When the user leaves write mode, and the file has no `# ` title, or it
-is a doc outside the notes folder without front matter, the agent writes the missing part in a
-background session without tools; zendo adds only that part and changes nothing else. The note pane
-and read mode are in [Notes](notes.md).
+selection or the line to the chat, `ctrl-shift-c` or `ctrl-g` (in any terminal) saves and opens the
+chat; `ctrl-c`, `ctrl-x` and `ctrl-v` copy, cut and paste with the system clipboard; `ctrl-b`,
+`ctrl-i`, `ctrl-u` and `alt-c` make the selection or the word bold, italic, underlined or code.
+Lists, numbered lists and code blocks go on by themselves
+([Formatting](panes/text-input/text-formatting.md)). When the user leaves write mode, and the file
+has no `# ` title, or it is a doc outside the notes folder without front matter, the agent writes
+the missing part in a background session without tools; zendo adds only that part and changes
+nothing else. The note pane and read mode are in [Notes](notes.md).
 
 ## Detailed requirements
 

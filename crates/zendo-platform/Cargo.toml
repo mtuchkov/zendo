@@ -1,0 +1,43 @@
+[package]
+name = "zendo-platform"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.89"
+license = "Apache-2.0"
+publish = false
+
+# The platform (ADR 0049, PILLAR-18): the event loop, the executor, the services of IO, the file
+# mechanisms and the writes of user data, below the pillars of the runtime. It depends on base only
+# among the crates of zendo; the runtime re-exports its modules by name.
+[dependencies]
+zendo-base = { path = "../zendo-base" }
+anyhow = "1.0.104"
+chrono = { version = "0.4.45", features = ["serde"] }
+ignore = "0.4.34"
+ratatui = { version = "0.30.2", features = ["unstable-backend-writer"] }
+serde_json = "1.0.154"
+syntect = { version = "5.3.0", default-features = false, features = ["default-syntaxes", "parsing", "regex-fancy", "yaml-load"] }
+# Only the parts of tokio that the platform uses: `rt-multi-thread` and `macros` for the tests,
+# `sync` for the channels and `Notify`, `time` for the timeouts and sleeps.
+tokio = { version = "1.54.1", features = ["io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }
+# The terminal of the loop and the locks of the files (ADR 0016).
+rustix = { version = "1.1.6", features = ["process", "fs", "termios", "event"] }
+sha2 = "0.10"
+notify = "8.2"
+
+[dev-dependencies]
+# The helpers of the tests that build the types of base (ADR 0049): only the tests turn them on.
+zendo-base = { path = "../zendo-base", features = ["testing"] }
+# The folders and the helpers of the tests (ADR 0049): a dev-dependency only.
+zendo-test-support = { path = "../zendo-test-support" }
+proptest = { version = "1", default-features = false, features = ["std"] }
+serial_test = "3"
+
+# `testing`: the hooks of the tests of the platform for the tests of the runtime and of the root
+# above it (ADR 0049). Only a dev-dependency turns it on, so that no build of the program compiles
+# them.
+[features]
+testing = []
+
+[lints]
+workspace = true

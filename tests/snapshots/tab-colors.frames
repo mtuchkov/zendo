@@ -1,0 +1,128 @@
+zendo snapshot 1
+frame 100 10 cursor 36 5
+|  main · docs/a.md                                                                [music]  [sound]  |
+| a.md ×   c.md ×   gen.md ×                                                                         |
+|            A                                                                                       |
+|            Fri 20 Nov · 10:30                                                                      |
+|                                                                                                    |
+|            see target/gen.md and other/c.md                                                        |
+|                                                                                                    |
+|                                                                                                    |
+|────────────────────────────────────────────────────────────────────────────────────────────────────|
+|   READ   alt-? keys   h/j/k/l cursor                   no project-structure.toml · run zendo init  |
+s 0 0 90 #8B8D94 #16171A - Reset
+s 0 91 97 #7FB4CA #16171A - Reset
+s 0 98 99 #8B8D94 #16171A - Reset
+s 1 0 7 #16171A #E2B15B BOLD Reset
+s 1 8 8 #D6D3CB #16171A - Reset
+s 1 9 16 #FF5A5F #16171A - Reset
+s 1 17 17 #D6D3CB #16171A - Reset
+s 1 18 27 #E07BD0 #16171A - Reset
+s 1 28 99 #D6D3CB #16171A - Reset
+s 2 0 11 #D6D3CB #16171A - Reset
+s 2 12 12 #D6D3CB #16171A BOLD Reset
+s 2 13 99 #D6D3CB #16171A - Reset
+s 3 0 11 #D6D3CB #16171A - Reset
+s 3 12 29 #8B8D94 #16171A - Reset
+s 3 30 99 #D6D3CB #16171A - Reset
+s 4 0 99 #D6D3CB #16171A - Reset
+s 5 0 11 #D6D3CB #16171A - Reset
+s 5 12 87 #D6D3CB #353536 - Reset
+s 5 88 99 #D6D3CB #16171A - Reset
+s 6 0 99 #D6D3CB #16171A - Reset
+s 7 0 99 #D6D3CB #16171A - Reset
+s 8 0 99 #2A2D33 #16171A - Reset
+s 9 0 1 #D6D3CB #16171A - Reset
+s 9 2 7 #16171A #E2B15B BOLD Reset
+s 9 8 14 #D6D3CB #16171A - Reset
+s 9 15 22 #8B8D94 #16171A - Reset
+s 9 23 29 #D6D3CB #16171A - Reset
+s 9 30 39 #8B8D94 #16171A - Reset
+s 9 40 55 #D6D3CB #16171A - Reset
+s 9 56 97 #8B8D94 #16171A - Reset
+s 9 98 99 #D6D3CB #16171A - Reset
+end
+frame 100 10 cursor 12 2
+|  main · other/c.md                                                               [music]  [sound]  |
+| a.md ×   c.md ×   gen.md ×                                                                         |
+|            C                                                                                       |
+|            Fri 20 Nov · 10:30                                                                      |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|────────────────────────────────────────────────────────────────────────────────────────────────────|
+|   READ   alt-? keys   h/j/k/l cursor                   no project-structure.toml · run zendo init  |
+s 0 0 90 #8B8D94 #16171A - Reset
+s 0 91 97 #7FB4CA #16171A - Reset
+s 0 98 99 #8B8D94 #16171A - Reset
+s 1 0 7 #16171A #7FB4CA - Reset
+s 1 8 8 #D6D3CB #16171A - Reset
+s 1 9 16 #16171A #FF5A5F BOLD Reset
+s 1 17 17 #D6D3CB #16171A - Reset
+s 1 18 27 #E07BD0 #16171A - Reset
+s 1 28 99 #D6D3CB #16171A - Reset
+s 2 0 11 #D6D3CB #16171A - Reset
+s 2 12 12 #D6D3CB #353536 BOLD Reset
+s 2 13 87 #D6D3CB #353536 - Reset
+s 2 88 99 #D6D3CB #16171A - Reset
+s 3 0 11 #D6D3CB #16171A - Reset
+s 3 12 29 #8B8D94 #16171A - Reset
+s 3 30 99 #D6D3CB #16171A - Reset
+s 4 0 99 #D6D3CB #16171A - Reset
+s 5 0 99 #D6D3CB #16171A - Reset
+s 6 0 99 #D6D3CB #16171A - Reset
+s 7 0 99 #D6D3CB #16171A - Reset
+s 8 0 99 #2A2D33 #16171A - Reset
+s 9 0 1 #D6D3CB #16171A - Reset
+s 9 2 7 #16171A #E2B15B BOLD Reset
+s 9 8 14 #D6D3CB #16171A - Reset
+s 9 15 22 #8B8D94 #16171A - Reset
+s 9 23 29 #D6D3CB #16171A - Reset
+s 9 30 39 #8B8D94 #16171A - Reset
+s 9 40 55 #D6D3CB #16171A - Reset
+s 9 56 97 #8B8D94 #16171A - Reset
+s 9 98 99 #D6D3CB #16171A - Reset
+end
+frame 100 10 cursor 12 2
+|  main · target/gen.md                                                            [music]  [sound]  |
+| a.md ×   c.md ×   gen.md ×                                                                         |
+|            Generated                                                                               |
+|            Fri 20 Nov · 10:30                                                                      |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|────────────────────────────────────────────────────────────────────────────────────────────────────|
+|   READ   alt-? keys   h/j/k/l cursor                   no project-structure.toml · run zendo init  |
+s 0 0 90 #8B8D94 #16171A - Reset
+s 0 91 97 #7FB4CA #16171A - Reset
+s 0 98 99 #8B8D94 #16171A - Reset
+s 1 0 7 #16171A #7FB4CA - Reset
+s 1 8 8 #D6D3CB #16171A - Reset
+s 1 9 16 #FF5A5F #16171A - Reset
+s 1 17 17 #D6D3CB #16171A - Reset
+s 1 18 27 #16171A #E07BD0 BOLD Reset
+s 1 28 99 #D6D3CB #16171A - Reset
+s 2 0 11 #D6D3CB #16171A - Reset
+s 2 12 20 #D6D3CB #353536 BOLD Reset
+s 2 21 87 #D6D3CB #353536 - Reset
+s 2 88 99 #D6D3CB #16171A - Reset
+s 3 0 11 #D6D3CB #16171A - Reset
+s 3 12 29 #8B8D94 #16171A - Reset
+s 3 30 99 #D6D3CB #16171A - Reset
+s 4 0 99 #D6D3CB #16171A - Reset
+s 5 0 99 #D6D3CB #16171A - Reset
+s 6 0 99 #D6D3CB #16171A - Reset
+s 7 0 99 #D6D3CB #16171A - Reset
+s 8 0 99 #2A2D33 #16171A - Reset
+s 9 0 1 #D6D3CB #16171A - Reset
+s 9 2 7 #16171A #E2B15B BOLD Reset
+s 9 8 14 #D6D3CB #16171A - Reset
+s 9 15 22 #8B8D94 #16171A - Reset
+s 9 23 29 #D6D3CB #16171A - Reset
+s 9 30 39 #8B8D94 #16171A - Reset
+s 9 40 55 #D6D3CB #16171A - Reset
+s 9 56 97 #8B8D94 #16171A - Reset
+s 9 98 99 #D6D3CB #16171A - Reset
+end

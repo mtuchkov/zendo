@@ -46,7 +46,7 @@ Accepted: the second option, with the rules as the first and last layer.
 ## Consequences
 
 - The free-key rules move into a module that the wizard and the key float share.
-- The hint channel is a small client next to the name questions of `src/agent/api`, with cancel and
+- The hint channel is a small client next to the name questions of `crates/zendo-runtime/src/agent/api`, with cancel and
   a generation number.
 - The mock agent gets a mock model API with a delay, so that tests can check the cancel and the
   drop of late answers.

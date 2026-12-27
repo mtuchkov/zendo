@@ -4,7 +4,7 @@ approved: "2026-11-17"
 revision: "2"
 date: "2026-11-17"
 parent: "zendo.md"
-prev: "chat-chips.md"
+prev: "chat-tools.md"
 next: "chat-history.md"
 level: "how the chips of a question go to the agent and to Claude Code, and how the transcript shows them"
 note: "Draft of the requests of the user on 2026-11-17, with the answers of the user to the open questions in the chat on 2026-11-17, and the escapes of CLAUDE-61 asked by the user on 2026-11-17. Approved by the user on 2026-11-17. Revision 2 (2026-11-17, not reviewed yet): a pasted text in the input keeps a run of `\\` at its end; the transcript keeps the label of a chip of its own questions; the test names as in the code."
@@ -13,7 +13,7 @@ note: "Draft of the requests of the user on 2026-11-17, with the answers of the 
 # Chips in a question
 
 The chat input and its chips are in [Chat](chat.md); the chip window is in
-[Chips and the open document](chat-chips.md). This document is a sibling of them, under
+[Chips of the chat input](chat-chips.md). This document is a sibling of them, under
 [zendo](zendo.md).
 
 **What goes.** A question goes to the agent, or to the Claude Code session of the agent session
@@ -64,9 +64,9 @@ and SESSIONS-4 of [Sessions](sessions.md).
 
 Tests that verify detailed requirements: `a_text_chip_goes_at_its_place_in_brackets` (mock agent;
 CLAUDE-59, CLAUDE-61), `marks_in_a_pasted_or_added_text_are_escaped` (CLAUDE-61), `a_file_chip_goes_as_its_label_with_the_file` (mock agent; CLAUDE-60) in
-`tests/chat_flows.rs`; `claude_code_gets_the_chips_at_their_places` (CLAUDE-59, CLAUDE-60) in
-`tests/sessions.rs`; `escapes_go_and_come_back` (CLAUDE-61, CLAUDE-64) and `a_chip_of_a_question_gets_a_label_from_its_text` (CLAUDE-64) in `src/app/chips_tests.rs`; `the_transcript_shows_chips_and_opens_them` (CLAUDE-62, CLAUDE-63, CLAUDE-65)
-and `a_replayed_question_shows_its_chips` (mock agent; CLAUDE-64) in `tests/chip_view.rs`.
+`tests/chat/chat_flows.rs`; `claude_code_gets_the_chips_at_their_places` (CLAUDE-59, CLAUDE-60) in
+`tests/sessions_term/sessions.rs`; `escapes_go_and_come_back` (CLAUDE-61, CLAUDE-64) and `a_chip_of_a_question_gets_a_label_from_its_text` (CLAUDE-64) in `src/app/chips_tests.rs`; `the_transcript_shows_chips_and_opens_them` (CLAUDE-62, CLAUDE-63, CLAUDE-65)
+and `a_replayed_question_shows_its_chips` (mock agent; CLAUDE-64) in `tests/chat/chip_view.rs`.
 
 ## Open points
 

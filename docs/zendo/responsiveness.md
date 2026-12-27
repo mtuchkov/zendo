@@ -62,7 +62,7 @@ and the start of the time of each action. The mechanism is in
 
 ### Acceptance tests
 
-**`every_action_gets_a_time`** (integration test with a test clock in `tests/responsiveness.rs`; verifies RESP-1)
+**`every_action_gets_a_time`** (integration test with a test clock in `tests/ui_panes/responsiveness.rs`; verifies RESP-1)
 
 - Given a note in read mode with a selection.
 - When the user does `add_to_chat` two times and a global action one time, and the clock moves
@@ -70,14 +70,14 @@ and the start of the time of each action. The mechanism is in
 - Then the log holds two events of `read.add_to_chat` and one of the global action, each with a
   wait of 10 ms.
 
-**`an_action_waits_for_the_work_that_it_started`** (integration test with a test clock in `tests/responsiveness.rs`; verifies RESP-1)
+**`an_action_waits_for_the_work_that_it_started`** (integration test with a test clock in `tests/ui_panes/responsiveness.rs`; verifies RESP-1)
 
 - Given a note in read mode.
 - When an action starts a turn of the agent, the screen shows that the turn runs, and the turn ends
   1.5 s after the key.
 - Then the event of the action has a wait of 1.5 s, not the time of the first screen.
 
-**`actions_hold_no_measurement_code`** (integration test in `tests/responsiveness.rs`; verifies RESP-2)
+**`actions_hold_no_measurement_code`** (integration test in `tests/ui_panes/responsiveness.rs`; verifies RESP-2)
 
 - Given the source code of zendo.
 - When the test looks for the calls that measure time.
