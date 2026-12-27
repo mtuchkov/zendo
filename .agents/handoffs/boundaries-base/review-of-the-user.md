@@ -495,6 +495,12 @@ user decides.
 
 ### Low findings of the critics
 
+- **critic-retire F1 (G1 resolved):** `baseline-check.sh` also ignores a retired baseline in the
+  checkout, so a table of `tests/lists-baseline.toml` with a new item moved into a new
+  `tests/core-baseline.toml` passes the job `baselines`. CI still stops it: the test
+  `the_check_reads_each_baseline_file_of_tests` and the governance tests fail while a retired file
+  exists. Fix when wanted: skip a retired file only at the base (`base_files`), fail in the checkout
+  with "a retired baseline: delete it", and add a test with a new item in such a file.
 - **critic-a #1:** the report of A recorded no known limit; LA-1 and LA-2 above record them.
 - **critic-c #1:** a section `## Architecture` that holds only `###` headings passes the hook. Fix
   when wanted: drop the lines `^#{3,} ` before the emptiness test, with one case in
