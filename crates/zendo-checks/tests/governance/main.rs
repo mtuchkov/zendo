@@ -19,6 +19,7 @@ mod handoffs;
 mod hook_awk;
 mod old_name;
 mod panics;
+mod pr_requirements;
 mod pre_commit;
 mod release;
 mod short_paths;
