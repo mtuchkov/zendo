@@ -21,6 +21,7 @@ mod fonts;
 mod lsp;
 mod lsp_ask;
 mod lsp_place;
+mod no_npx;
 mod notes;
 mod off;
 pub use off::{agents_off, agents_off_here};

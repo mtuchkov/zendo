@@ -138,7 +138,7 @@ pub(super) async fn checks(
     check_structure(paths, o);
     let (cmd, source) = check_config(&paths.locks, &cfg, agent_flag, o);
     check_network(&env, o);
-    let reachable = check_node(&cmd, source, &env, o).await;
+    let blocked = check_node(&cmd, source, &env, o).await;
     let handoff = handoff_key(&cfg);
     let kind = check_adapter(&cmd, source, &env, &handoff, o);
     // PROFILE-14, PROFILE-21: no agent starts while `env` or `agent` has an error, unless the user
@@ -147,7 +147,7 @@ pub(super) async fn checks(
         return !o.failed;
     }
     check_claude(kind, &env, &handoff, o).await;
-    if let Some((h, mut rx)) = handshake(paths, &cmd, source, reachable, &env, o).await {
+    if let Some((h, mut rx)) = handshake(paths, &cmd, source, blocked, &env, o).await {
         if live {
             live_prompt(&h, &mut rx, o).await;
         }

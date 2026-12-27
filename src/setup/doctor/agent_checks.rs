@@ -1,4 +1,5 @@
 //! `zendo doctor`: the agent checks, from Node to a real ACP handshake.
+use super::no_npx::NoNpx;
 use super::{
     BTreeMap, CODEX_LOGIN, Cmd, Duration, Event, Instant, Out, Paths, SYSTEM_CA, Source, agent,
     codex_logged_in, config, explain_log, first_line, has_api_key, is_tls_error, npm_errors, run,
@@ -6,16 +7,17 @@ use super::{
 };
 use crate::keys::Pane;
 use std::fs;
+use std::io::{self, Write};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;
 
-/// Node, and for npx the registry. Whether the agent can start: npx needs the registry (CMD-40).
+/// Node, and for npx npm and the registry. Why the agent cannot start, when it cannot (CMD-40).
 pub(super) async fn check_node(
     cmd: &str,
     source: Source,
     env: &BTreeMap<String, String>,
     o: &mut Out,
-) -> bool {
+) -> Option<NoNpx> {
     // Node.
     let uses_node = cmd.starts_with("node") || cmd.starts_with("npx");
     if uses_node {
@@ -43,15 +45,31 @@ pub(super) async fn check_node(
             }
         }
     }
-    source != Source::Npx || check_registry(env, o).await
+    if source == Source::Npx {
+        check_registry(env, o).await
+    } else {
+        None
+    }
 }
 
-/// `npm ping`: whether npx can fetch the adapter.
-async fn check_registry(env: &BTreeMap<String, String>, o: &mut Out) -> bool {
-    match run("npm", &["ping"], env, 60).await {
+/// `npm ping`: why npx cannot fetch the adapter, when it cannot.
+async fn check_registry(env: &BTreeMap<String, String>, o: &mut Out) -> Option<NoNpx> {
+    // The ping can wait up to its limit: the line says what doctor waits for.
+    if o.color {
+        print!(
+            "  … {:<11}asking the npm registry (at most 60 s)",
+            "registry"
+        );
+        let _ = io::stdout().flush();
+    }
+    let ping = run("npm", &["ping"], env, 60).await;
+    if o.color {
+        print!("\r\x1b[2K");
+    }
+    match ping {
         Some((true, _)) => {
             o.ok("registry", "npm can reach the registry");
-            return true;
+            return None;
         }
         Some((false, out)) => {
             if is_tls_error(&out) {
@@ -66,9 +84,12 @@ async fn check_registry(env: &BTreeMap<String, String>, o: &mut Out) -> bool {
                 o.more(npm_errors(&out));
             }
         }
-        None => o.fail("npm", "not found"),
+        None => {
+            o.fail("npm", "not found");
+            return Some(NoNpx::Npm);
+        }
     }
-    false
+    Some(NoNpx::Registry)
 }
 
 /// The installed adapter and, for Codex, its login. The kind of agent the command is.
@@ -158,17 +179,13 @@ pub(super) async fn handshake(
     paths: &Paths,
     cmd: &str,
     source: Source,
-    reachable: bool,
+    blocked: Option<NoNpx>,
     env: &BTreeMap<String, String>,
     o: &mut Out,
 ) -> Option<(agent::AgentHandle, UnboundedReceiver<Event>)> {
-    // CMD-40: npx without the registry waits for npm for minutes, and starts nothing.
-    if !reachable {
-        o.fail(
-            "handshake",
-            "not started: npx needs the npm registry to fetch the adapter",
-        );
-        o.hint("Run `zendo setup` to install the adapter once; after that, zendo needs no npm.");
+    // CMD-40: npx without npm or the registry waits for minutes, and starts nothing.
+    if let Some(why) = blocked {
+        why.say(o);
         return None;
     }
     let log = config::data_dir().join("doctor.log");

@@ -67,9 +67,19 @@ fn doctor(root: &Path, home: &Path, bin: &Path) -> String {
     )
 }
 
+/// The line of the handshake in `out`, and the line after it.
+fn handshake(out: &str) -> (&str, &str) {
+    let mut lines = out.lines().skip_while(|l| !l.contains("handshake"));
+    (
+        lines.next().unwrap_or_default(),
+        lines.next().unwrap_or_default(),
+    )
+}
+
 // CMD-40: with no installed adapter and an npm that does not trust the certificate of the network,
 // `zendo doctor` starts no agent through npx, says that the handshake did not start and names
-// `zendo setup`. With a registry that npm reaches, doctor starts the agent through npx.
+// `zendo setup`. With no npm, it names Node.js. With a registry that npm reaches, doctor starts the
+// agent through npx.
 #[test]
 fn doctor_starts_no_npx_without_the_registry() {
     let base = test_folder::temp("zendo-doctor-npx");
@@ -80,16 +90,26 @@ fn doctor_starts_no_npx_without_the_registry() {
         !base.join("started").exists(),
         "doctor started npx without the registry:\n{out}"
     );
-    let mut lines = out.lines().skip_while(|l| !l.contains("handshake"));
-    let (handshake, fix) = (
-        lines.next().unwrap_or_default(),
-        lines.next().unwrap_or_default(),
-    );
+    let (line, fix) = handshake(&out);
     assert!(
-        handshake.contains('✗') && handshake.contains("not started"),
+        line.contains('✗') && line.contains("not started") && line.contains("registry"),
         "{out}"
     );
     assert!(fix.contains("→ Run `zendo setup`"), "{out}");
+
+    // No npm: the fix is Node.js, not `zendo setup`, which needs npm.
+    fs::remove_file(bin.join("npm")).unwrap();
+    let out = doctor(&root, &home, &bin);
+    assert!(
+        !base.join("started").exists(),
+        "doctor started npx without npm:\n{out}"
+    );
+    let (line, fix) = handshake(&out);
+    assert!(
+        line.contains('✗') && line.contains("not started") && line.contains("npm is not installed"),
+        "{out}"
+    );
+    assert!(fix.contains("→ Install Node.js"), "{out}");
 
     // The registry answers: the handshake goes through npx.
     program(&bin, "npm", "exit 0");
