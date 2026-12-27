@@ -1,307 +1,290 @@
-# Manual pass, condensed: 10 scenarios, 56 user steps
+# Manual pass: 10 scenarios
 
 Rig: `S=/data0/tmp-s4/manual-pass`, built by [setup.sh](setup.sh) from the tip of
-`origin/boundaries/base`, with the release binaries in `S/zendo/target/release/`. The commands,
-the keys of the mock agent and the names of the tests below hold at `3256c18cf` (`git grep 'fn
-<name>'` finds each test once). [START.md](START.md) says how a session drives the pass.
+`origin/boundaries/base`. [START.md](START.md) says how a session drives the pass.
 
-Driver tools, all in `S/`:
+How to read a scenario:
 
-- `gate.sh close|open|slow|unslow|status`: `close` and `open` hold or let go the edits, titles,
-  recaps and reviews of the mock; `slow` ends the turns that say "slow"; `unslow` makes them work
-  again. Each call prints both gates.
-- `snap.sh <name>`: copies the text files and the config into `snaps/<name>/` and prints the diff
-  against the snapshot before it. It changes no file of the pass.
-- `check/<id>.sh`: one `PASS …` or `FAIL … (expected …, got …)` line per assertion, then
-  `ALL PASS` or `N FAIL`. Each check also takes a snapshot `<id>-after` (or `<id>-mid`).
-  A check counts from the snapshot `<id>-before` of its DRIVER-BEFORE, so a failed earlier
-  scenario does not make it fail. A `NOTE no snapshot …` line means the driver skipped that step.
-- `board.sh`: the board task of flow 6. `big-append.sh`: the change from outside of flow C.
+- **Goal** says, in the words of a user, what zendo must do and why it matters. Judge the scenario
+  by the goal: if the screen does what the goal says, the scenario passes, also when a text
+  differs.
+- Each row of the table is one action and what you see right after it. A row **Driver** is a
+  command of the session: stop there, tell the session where you are, and go on when it says so.
+- **Tests** names the automated tests of the same behavior, for the record.
 
-Keys for every scenario: `tab` moves to the next pane (note, chat input, …). `alt-/` opens find
-from any pane; in the note `/` works too, but in the chat input it starts a slash command. While
-the user types `x`s, "hold `x`" can also mean "type `x` fast, again and again".
+Driver tools, all in `S/`: `gate.sh close|open` holds or lets go the edits, titles, recaps and
+reviews of the mock agent; `gate.sh slow|unslow` ends or holds the turns that say "slow";
+`snap.sh <name>` takes a snapshot of the files; `check/<id>.sh` prints `PASS`/`FAIL` lines and
+counts from the snapshot of its **Before** line; `board.sh` sends the board task of s8;
+`big-append.sh` changes the big file from outside (s9).
 
-Differences between the first guide of the flows and the code at the tip:
+Where the keys go:
 
-- `quit_while_a_command_runs` is no test: it is the helper of
-  `the_quit_does_not_wait_for_a_slow_command`, which checks a slow `claude` login check, not
-  flow 7. Flow 7 step 3 is `quit_again_stops_background_processes`, and step 4 (a quit within 5 s
-  of the question about the terminal) is `a_quit_within_five_seconds_of_the_question_stops_the_sessions`.
-- Flow 4.4 names `a_link_under_the_pointer_wins_over_the_server` and
-  `a_definition_from_write_mode_saves_the_typed_text`, but its steps click no link in code and type
-  nothing in `main.rs`. s6 adds both: a typed comment with a path, then a ctrl-click on `greet`
-  from write mode, then a ctrl-click on the path.
-- The mock gates also hold the title of a conversation ("Name this conversation") and the recap and
-  review answers. Keep the edit gate open everywhere but where a step closes it.
-- `first`, `look at …`, `rewrite` and `add a requirement` are no special commands of the mock: each
-  one gets the default answer, an edit that puts the mock line after the last `- ` item of the note
-  in the prompt. So `first` (s8) and `look at` (s6) also add a mock line to plan.md. The checks
-  expect that.
-- The fork test sends `/fork go`. The guide uses `alt-f` (chat key `fork`), which the keymap has.
-  If `alt-f` does nothing, type `/fork go` and press `enter`.
+- The first word of the bottom line names the place of the cursor: `READ` or `WRITE` (the note,
+  in read or write mode), `CHAT` (the chat input), `TRANSCRIPT` (the chat history), `FILES` (the
+  file tree), `FIND`, `SHELL`. In read mode a letter is a command; in `CHAT` and `WRITE` it types.
+- `tab` moves to the next pane, in the order `CHAT`, `TRANSCRIPT`, `READ`. In write mode `tab`
+  indents: press `esc` first. `F6` to `F9` choose a session and put the cursor into its chat input.
+- `alt-/` opens find from any pane (`/` works only where no text is typed). Find opens in the mode
+  Docs: `a.md`, `design.md` and `big.md` show there; `plan.md` and `gone.md` are notes, so press
+  `shift-tab` once (mode Notes) before you type their name.
+- "Hold `x`" can also mean "type `x` fast, again and again". A line wider than the text column
+  breaks in two as you type, also in the file; the rows say where to type so that a check does
+  not miss a text.
+
+The mock agent: it answers every other message with an edit that adds a mock line ("• WHEN the
+mock agent proposes a change, …") after the last `- ` item of the note. It edits only a document
+that goes with the question: under the chat input stands "[ ] open document", and each time you
+open a document it is off again. To turn it on, put the cursor into the chat input, press `down`
+(the cursor goes onto the box), `space` ("[x] open document"), `esc` (back to the input). In the
+fork of s8, `alt-f` forks; if it does nothing, type `/fork go` and press `enter`.
 
 ---
 
-## s1-start: first start, old config and state, worktrees
+## s1. First start after an upgrade
 
-Covers A1, A2, B1, B2: `an_old_state_file_reads_and_a_broken_one_gives_the_first_start`,
+**Goal:** you upgrade zendo and keep your old config and state. zendo starts with no error, opens
+the session you used last, and each session shows the files of its own branch: session 1 and 2
+work in worktrees where `a.md` says "body one" and "body two", `main` says "body main".
+
+**Before:** `S/gate.sh open; S/gate.sh unslow; S/snap.sh s1-before`
+
+| # | Do | You see |
+|---|----|---------|
+| 1 | In a new terminal of 160x40 or larger, outside zendo, run `/data0/tmp-s4/manual-pass/run.sh`. | "zendo: moved the profile(s) work into …/home/.zendo/profiles", then "zendo: do you trust the files in …/repo?" and "Trust this folder and the folders in it? [y/N]". |
+| 2 | Type `y`, press `enter`. A box "tips" shows: press `enter` to close it (`esc` does not close it, and no other key works while it shows). | The top line starts with "s2 · docs/notes/plan.md" (session 2, the one used last) and the note says "worktree 2" at the right. No music, no error. |
+| 3 | Press `F7` (session 1; the cursor goes to the chat input). Press `alt-/` (find), type `a.md`, press `enter`. | The top line says "s1 · a.md"; the note says "body one" and "worktree 1". |
+| 4 | Press `F8`. Each session keeps its own last document, so session 2 still shows `plan.md`: press `alt-/`, type `a.md`, press `enter`. | "s2 · a.md", "body two". |
+| 5 | Press `F9`, `alt-/`, type `a.md`, `enter`. Then press `F6`, `alt-/`, type `a.md`, `enter`. | "main · a.md" and "body main" both times: these sessions have no worktree. |
+| 6 | Press `F7`, then `alt-b` (file tree; `e` would type into the chat input). Press `v` until the title of the tree says "worktree · v" (not "worktree Δ"). | "s1 · a.md" at the top; the tree lists `docs/`, `src/`, `Cargo.toml` and `a.md` with a dot `•` (changed in the worktree): the files of `.worktrees/1`. |
+| 7 | Press `F8`. | The tree stays in the view "worktree · v" and follows the session: "s2 · a.md" at the top, "body two" in the note. |
+
+**After:** `S/check/s1-start.sh` (also checks that the old profile moved into its own file)
+
+Tests: `an_old_state_file_reads_and_a_broken_one_gives_the_first_start`,
 `an_older_profile_moves_into_its_file`, `choosing_a_session_shows_its_version_of_the_document`,
 `the_worktree_views_follow_the_agent_session`.
 
-DRIVER-BEFORE: `S/gate.sh open; S/gate.sh unslow; S/snap.sh s1-before`
+## s2. The agent edits the note while you type
 
-USER STEPS:
-1. Open a new terminal, 160x40 or larger, outside any zendo. Run `/data0/tmp-s4/manual-pass/run.sh`.
-2. To "do you trust the files in …? [y/N]" type `y` and press `enter`. If a tip menu shows, press `esc`.
-3. Press `F7`, then `/`, type `a.md`, press `enter`.
-4. Press `F8`, then `F9`, then `F6`, and read the text after each key.
-5. Press `F7`, then `e` (the file tree), then `v` until the tree title says worktree.
-6. Press `F8`.
+**Goal:** you point the agent at a line and keep writing. Its edit lands in your note while you
+type: your unsaved letters stay, and zendo asks no "which version" question. Undo takes back your
+own typing first and asks before it takes back the change of the agent.
 
-WHAT YOU SHOULD SEE:
-- After step 2: the `F8` session (session 2) is active, with no music and no error.
-- Steps 3 and 4 show "body one", "body two", "body main", "body main".
-- After step 6 the worktree view shows the files of `.worktrees/2`.
+**Before:** `S/gate.sh close; S/gate.sh unslow; S/snap.sh s2-say-merge-before`
 
-DRIVER-AFTER: `S/check/s1-start.sh`
+| # | Do | You see |
+|---|----|---------|
+| 1 | Press `alt-b` (closes the tree). Press `F6`, `alt-/`, `shift-tab` (mode Notes), type `plan`, press `enter`. Then press `tab` until the bottom line starts with `CHAT`, press `down` (the cursor goes onto "[ ] open document" under the chat input), `space`, `esc`. | "main · docs/notes/plan.md" at the top; "[x] open document" under the chat input. The mock agent edits only a document that goes with the question; the box turns off again each time you open a document. |
+| 2 | Press `tab` until the bottom line starts with `READ`. Press `j`/`k` until the cursor is on "• writes tabs". Press `alt-s`, type `add a requirement`, press `enter`. | An arrow `→` left of "• writes tabs"; the chip `write here :4` in the chat input, then in the chat with your text. |
+| 3 | Press `tab` until the bottom line starts with `READ`. Press `i` (the bottom line says `WRITE`), `down` to the last line, `end`. Hold `x`. | `x`s fill the last line. Nothing from the agent yet (the driver holds it); the chat shows "thinking". |
+| | **Driver:** `S/gate.sh open` | |
+| 4 | Keep holding `x`. | The chat shows "I propose one line for the note:" and "Done. The line is in the note now."; the mock line "• WHEN the mock agent proposes a change, zendo shall show it as a diff before it writes the file." shows under "• writes tabs" while your `x`s go on. No question. The arrow goes when the answer ends. |
+| 5 | Hold `x` one more second, let go, wait 2 s. | Both your `x`s and the mock line are in the note. |
+| | **Driver:** `S/check/s2-say-merge-mid.sh` | |
+| 6 | Press `ctrl-z`, again and again, until a box "external change" shows: "The next undo takes back a change of the file from outside zendo: the agent, git or another editor." | The presses before the box ask nothing: they take back the `x`s typed after the mock line came. |
+| 7 | Press `y`. Then press `ctrl-z` until the last line has no `x` left, then `esc`. | `y` takes the mock line away; the next `ctrl-z` takes back the `x`s typed before it. The note is as at the start of the scenario. |
 
-## s2-say-merge: the say arrow, an agent edit merges with unsaved text, the undo asks
+**After:** `S/check/s2-say-merge.sh`
 
-Covers flow 1.1 and flow 2.1: `say_marks_the_place_until_the_answer_ends`,
+Tests: `say_marks_the_place_until_the_answer_ends`,
 `an_agent_edit_merges_with_unsaved_text_and_its_undo_asks`.
 
-DRIVER-BEFORE: `S/gate.sh close; S/gate.sh unslow; S/snap.sh s2-say-merge-before`
+## s3. Ask about a selection, and ask while the agent is busy
 
-USER STEPS:
-1. Press `esc` to close the tree. Press `F6`, then `/`, type `plan`, press `enter`.
-2. Move to the line "- writes tabs" with `j`/`k`. Press `alt-s`, type `add a requirement`, press `enter`.
-3. Press `tab` to go back to the note. Press `i`, then `down` until the last line, then `end`. Hold `x` down and keep it down. (wait for the driver)
-   DRIVER: `S/gate.sh open`
-4. When the mock line shows under "- writes tabs", keep `x` down for one more second, then let go and wait 2 s. (wait for the driver)
-   DRIVER: `S/check/s2-say-merge-mid.sh` (plan.md holds both)
-5. Press `ctrl-z`. Press it again until zendo asks to undo the change from outside, then press `y`.
-6. Press `esc`.
+**Goal:** a selection goes to the agent with your question, and its edit lands. A question asked
+while a slow answer runs waits its turn, and its arrow stays until its own answer ends, not when
+the first one ends.
 
-WHAT YOU SHOULD SEE:
-- Step 2: an arrow left of "- writes tabs", and the chip `write here :4` in the chat input.
-- Step 4: one line "Edit plan.md" in the chat. The mock line comes in while the `x`s go on, and no
-  question about two versions shows. The arrow goes when the answer ends.
-- Step 5: only the second undo asks. After `y` the mock line is gone.
+**Before:** `S/gate.sh open; S/gate.sh unslow; S/snap.sh s3-select-queue-before`
 
-DRIVER-AFTER: `S/check/s2-say-merge.sh` (plan.md is as before; the check also needs the middle snapshot)
+| # | Do | You see |
+|---|----|---------|
+| 1 | In `plan.md` (the bottom line says `READ`) press `j`/`k` until the cursor is on "• reads tabs". Press `v`, `j`, `alt-s`, type `rewrite`, press `enter`. Wait for the answer. | The chip `rewrite this :3` in the chat input; the answer ends with "Done. The line is in the note now." and one more mock line lands. |
+| 2 | The cursor is still in the chat input: type `slow`, press `enter`. | A slow answer starts: "I start with the parser of the project." and "reading Read src/…". |
+| 3 | Press `tab` until the bottom line starts with `READ`. Press `g` `g` (the cursor goes to the title "Plan"), `alt-s`, type `add a requirement`, press `enter`. | The second question waits behind the slow one: "queued › [write here :1] add a requirement" in the chat; an arrow `→` left of "Plan". |
+| | **Driver:** `S/gate.sh slow` | |
+| 4 | Watch the arrow. | The slow answer ends with "Done."; the queued question runs, and the arrow stays until its answer ends with "Done. The line is in the note now.". |
 
-## s3-select-queue: say with a selection, and say behind a slow turn
+**After:** `S/check/s3-select-queue.sh`
 
-Covers flow 1.2 and flow 1.3: `say_with_a_selection_sends_the_text_around_and_takes_the_edit`,
+Tests: `say_with_a_selection_sends_the_text_around_and_takes_the_edit`,
 `say_keeps_the_mark_while_an_earlier_turn_ends`.
 
-DRIVER-BEFORE: `S/gate.sh open; S/gate.sh unslow; S/snap.sh s3-select-queue-before`
+## s4. The agent deletes, then renames, the note you write in
 
-USER STEPS:
-1. In plan.md (read mode) go to "- reads tabs". Press `v`, `j`, `alt-s`, type `rewrite`, press `enter`. Wait until the answer ends.
-2. In the chat input type `slow` and press `enter`.
-3. Press `tab` to the note, go to the line "# Plan", press `alt-s`, type `add a requirement`, press `enter`. (wait for the driver)
-   DRIVER: `S/gate.sh slow`
-4. Watch the arrow until both answers end. (wait for the driver)
-   DRIVER: `S/gate.sh unslow`
+**Goal:** the agent removes or renames the file under your hands. You lose no typed letter, you
+stay in write mode, and after the rename there is one note under the new name, not two.
 
-WHAT YOU SHOULD SEE:
-- Step 1: the chip names the selected lines, and the edit lands, so one more mock line shows.
-- Step 3: the second question waits behind the slow one ("I start with the parser…").
-- Step 4: the slow answer ends with "Done.", but the arrow on "# Plan" stays until the second
-  answer has ended.
+**Before:** `S/gate.sh close; S/snap.sh s4-delete-rename-before`
 
-DRIVER-AFTER: `S/check/s3-select-queue.sh`
+| # | Do | You see |
+|---|----|---------|
+| 1 | Press `alt-/`, `shift-tab` (mode Notes), type `gone`, press `enter`. | "main · docs/notes/gone.md" at the top; the bottom line says `READ`. |
+| 2 | Press `tab` until the bottom line starts with `CHAT`. Under the chat input it says "[ ] open document": press `down`, `space`, `esc` to make it "[x] open document". Type `delete the note`, press `enter`. | The question shows in the chat, then "thinking": the agent waits (the driver holds it). |
+| 3 | Press `tab` until the bottom line starts with `READ`. Press `i`, then `down` until the cursor is on the last line "The paragraph.", then `end`. Type `x` about 20 times (not more: a line wider than the text column breaks in two, and the check looks for "The paragraph." on one line). | `x`s after "The paragraph.". |
+| | **Driver:** `S/gate.sh open` | |
+| 4 | Type a few more `x`s, wait 2 s, press `esc`. | The chat shows "read · delete · … s" and "Done.". The note keeps its text and your `x`s; the tab still says `gone.md`. |
+| | **Driver:** `S/check/s4-delete-rename-mid.sh; S/gate.sh close` | |
+| 5 | Press `tab` until the bottom line starts with `CHAT` ("[x] open document" is still on). Type `rename the note`, `enter`. Press `tab` until the bottom line starts with `READ`, press `i` (the cursor is at the end of the last line), type `x` about 10 times. | `x`s fill the line. |
+| | **Driver:** `S/gate.sh open` | |
+| 6 | Type a few more `x`s, wait 2 s. Look, then press `esc`. | Before `esc`: the top line says "main · docs/notes/gone-renamed.md", the tab says `gone-renamed.md` and there is only one tab, the bottom line still says `WRITE`, your `x`s are there. |
 
-## s4-delete-rename: the agent deletes, then renames, the open note
+**After:** `S/check/s4-delete-rename.sh`
 
-Covers flow 2.3 and flow 2.4: `an_agent_delete_keeps_the_unsaved_text`,
-`an_agent_rename_keeps_one_document`.
+Tests: `an_agent_delete_keeps_the_unsaved_text`, `an_agent_rename_keeps_one_document`.
 
-DRIVER-BEFORE: `S/gate.sh close; S/snap.sh s4-delete-rename-before`
+## s5. Review, recap and a title that comes while you write
 
-USER STEPS:
-1. Press `alt-/`, type `gone`, press `enter`.
-2. Press `tab` until the cursor is in the chat input. Type `delete the note` and press `enter`.
-3. Press `tab` to the note, press `i`, hold `x` down. (wait for the driver)
-   DRIVER: `S/gate.sh open`
-4. Let go of `x` and press `esc`. (wait for the driver)
-   DRIVER: `S/check/s4-delete-rename-mid.sh; S/gate.sh close`
-5. Press `tab` to the chat input, type `rename the note`, press `enter`. Press `tab` to the note, press `i`, hold `x` down. (wait for the driver)
-   DRIVER: `S/gate.sh open`
-6. Let go of `x` and press `esc`.
+**Goal:** a review marks the lines a reader finds unclear, and the marks go when you leave the
+note. A review from write mode saves your text first. A recap shows on request. The title that the
+agent writes lands at the top while you type, and your words stay.
 
-WHAT YOU SHOULD SEE:
-- Step 3: "rm …gone.md" in the chat. The note stays in write mode with its text.
-- Step 5: the tab now says `gone-renamed.md`, and write mode stays.
-- Only one document, under the new name.
+**Before:** `S/gate.sh open; S/snap.sh s5-review-title-before`
 
-DRIVER-AFTER: `S/check/s4-delete-rename.sh`
+| # | Do | You see |
+|---|----|---------|
+| 1 | Press `alt-/`, `shift-tab` (mode Notes), type `plan`, `enter`. Press `ctrl-r` twice. | At the top "REVIEW · … · 1 confusing line", "The mock agent read the file." and "line 8: "soon" says no time."; the line "The parser ships soon. …" is marked. |
+| 2 | Press `]`, then `[`. | Another note (such as `a.md`), then `plan.md` again with no review and no marks. |
+| 3 | Press `G` (last line), `i`, `end`, type ` more`, press `ctrl-r` twice. | The review comes again while the bottom line still says `WRITE`; ` more` is saved. |
+| 4 | Press `esc`, then `r`. Press `R`, then `R` again. | A box "RECAP · … · on request" with "• Decides: Plan." above the review; `R` hides it and shows it. |
+| | **Driver:** `S/gate.sh close` | |
+| 5 | Press `alt-/`, type `design`, `enter`. Press `i`, `end`, type ` A line.`, `esc`. Press `i`, `end`, type ` later`. | "main · docs/design.md" at the top; "The design has no title and no front matter yet. A line. later"; no title yet. |
+| | **Driver:** `S/gate.sh open` | |
+| 6 | Watch the top of the note, then press `esc`. | Within a few seconds the title "Mock title of 1 lines" (the number counts the lines of the file) and the front matter (`---`, `status: draft`, …) come in at the top; ` later` stays. |
 
-## s5-review-title: review, review in write mode, recap, title while you write
+**After:** `S/check/s5-review-title.sh`
 
-Covers flow 3.1 to 3.4: `ctrl_r_twice_marks_the_confusing_lines`,
-`a_review_in_write_mode_saves_the_typed_text_first`, `recaps_on_request_and_when_idle` (the
-request part), `the_title_of_the_agent_comes_while_the_user_writes_again`.
+Tests: `ctrl_r_twice_marks_the_confusing_lines`,
+`a_review_in_write_mode_saves_the_typed_text_first`, `recaps_on_request_and_when_idle`,
+`the_title_of_the_agent_comes_while_the_user_writes_again`.
 
-DRIVER-BEFORE: `S/gate.sh open; S/snap.sh s5-review-title-before`
+## s6. Follow links and names
 
-USER STEPS:
-1. Press `alt-/`, type `plan`, press `enter`. Press `ctrl-r` twice.
-2. Press `]` (another note opens), then `[` (back to plan.md).
-3. Press `i`, type ` more`, press `ctrl-r` twice.
-4. Press `esc`, then `r`. Press `R` to hide the recap, and `R` again to show it. (wait for the driver)
-   DRIVER: `S/gate.sh close`
-5. Press `alt-/`, type `design`, press `enter`. Press `i`, type ` A line.`, press `esc`. Press `i` again, type ` later`. (wait for the driver)
-   DRIVER: `S/gate.sh open`
-6. Watch the top of design.md for a moment, then press `esc`.
+**Goal:** `enter` on a link opens it and `alt-left` comes back. A jump from write mode saves what
+you typed first. A path in the chat opens the file at its line, and in code a typed path wins over
+what the language server says.
 
-WHAT YOU SHOULD SEE:
-- Step 1: a summary at the top ("REVIEW 1 confusing line", "The mock agent read the file."), and
-  "The parser ships soon." marked. After step 2 the marks are gone.
-- Step 4: a recap "Decides: Plan.", which `R` hides and shows.
-- Step 6: "# Mock title of … lines" and front matter (`status: draft`) come in at the top while
-  you write, and ` later` stays.
+**Before:** `S/gate.sh open; S/snap.sh s6-links-before`
 
-DRIVER-AFTER: `S/check/s5-review-title.sh`
+| # | Do | You see |
+|---|----|---------|
+| 1 | Press `alt-/`, `shift-tab` (mode Notes), type `plan`, `enter`. Press `G` (the last line, "The parser ships soon. See the design. more"), then `h` until the cursor is on the word "design". Press `enter`. | `design.md` opens in a second tab: the tab row says "plan.md ×   design.md ×". |
+| 2 | Press `alt-left`. | Back in `plan.md`, the cursor on the link. |
+| 3 | Press `i`, type ` mine` (it lands in the link text), press `ctrl-enter`. | `design.md` opens again; ` mine` is saved. If `ctrl-enter` only breaks the line, your terminal does not send `ctrl-enter` (it needs the kitty keyboard protocol): press `ctrl-z`, `esc`, and tell the session. |
+| 4 | Press `alt-left`. Press `tab` until the bottom line starts with `CHAT`; opening a document turned the box off, so press `down`, `space`, `esc` to make it "[x] open document". Type `look at src/main.rs:5`, `enter`, and wait for "Done. The line is in the note now.". Press `tab` until the bottom line starts with `READ`, press `i`, type ` two`. | The answer in the chat holds `src/main.rs:5` ("You asked: "look at src/main.rs:5"…"); one more mock line in the note; ` two` goes into the note. |
+| 5 | In the chat answer, hold `ctrl` and click `src/main.rs:5`. | `main.rs` opens at line 5 in a third tab; ` two` is saved in `plan.md`. |
+| 6 | If the right end of the tab row shows `rust-analyzer` with a percent, wait until it goes. Press `i`, `end`, type ` // see docs/notes/plan.md:3`. `ctrl`-click `greet` on line 2. | The cursor goes to `fn greet` on line 5; the bottom line says `READ` (write mode ended). With no rust-analyzer: one flash, nothing breaks; tell the session. |
+| 7 | Press `alt-left`. | Back at line 2. |
+| 8 | `ctrl`-click `docs/notes/plan.md:3` at the end of line 5. | `plan.md` shows with the cursor on line 3, "• reads tabs". |
 
-## s6-links: follow links and names
+**After:** `S/check/s6-links.sh`
 
-Covers flow 4.1 to 4.4: `enter_opens_the_link_under_the_cursor`,
-`ctrl_enter_writes_the_document_before_the_search`,
+Tests: `enter_opens_the_link_under_the_cursor`, `ctrl_enter_writes_the_document_before_the_search`,
 `a_link_of_the_agent_opens_from_write_mode_and_keeps_the_text`,
 `a_definition_from_write_mode_saves_the_typed_text`, `a_link_under_the_pointer_wins_over_the_server`.
 
-DRIVER-BEFORE: `S/gate.sh open; S/snap.sh s6-links-before`
+## s7. The agent asks while you type
 
-USER STEPS:
-1. Press `alt-/`, type `plan`, press `enter`. Go to the word "design" in the last line, press `enter`. Then press `alt-left`.
-2. Press `i`, type ` mine` (it lands in the link text), press `ctrl-enter`.
-3. Press `alt-left` (back to plan.md). Press `tab` to the chat input, type `look at src/main.rs:5`, press `enter`. Press `tab` to the note, press `i`, type ` two`.
-4. In the answer in the chat, hold `ctrl` and click `src/main.rs:5`.
-5. Wait until `rust-analyzer` leaves the right end of the tab row. Press `i`, `end`, type ` // see docs/notes/plan.md:3`. Hold `ctrl` and click `greet` on line 2, then press `alt-left`.
-6. Hold `ctrl` and click `docs/notes/plan.md:3` at the end of line 5.
+**Goal:** a question of the agent does not take your keys: your letters go on into the note. A
+question in another session tells you with a blink or a bell. A question whose turn has ended
+takes no answer.
 
-WHAT YOU SHOULD SEE:
-- Step 1: design.md opens in a tab, and `alt-left` goes back to the link. Step 2: design.md opens
-  again.
-- Step 4: main.rs opens at line 5 in a tab.
-- Step 5: the cursor goes to `fn greet` and write mode ends; `alt-left` goes back to line 2.
-  Step 6: plan.md opens at line 3. With no rust-analyzer, step 5 shows one flash and nothing else
-  breaks: tell the driver.
+**Before:** `S/gate.sh open; S/gate.sh unslow; S/snap.sh s7-questions-before`
 
-DRIVER-AFTER: `S/check/s6-links.sh`
+| # | Do | You see |
+|---|----|---------|
+| 1 | Press `alt-/`, `shift-tab` (mode Notes), type `plan`, `enter`. Press `tab` until the bottom line starts with `CHAT`, type `ask me`, `enter`. Press `tab` until the bottom line starts with `READ`, press `G`, `i`, `end`, `enter` (a new line: the last line is long, and a line wider than the text column breaks in two), type ` One`. | "? Shall I go on?" with "● Yes" and "○ No" in the chat, and "waits for your an…" under it. ` One` goes into the note; the bottom line says `WRITE`. |
+| 2 | Press `alt-?`, then `esc`. | Help opens; `esc` closes only the help: the bottom line still says `WRITE`, and the question stays. |
+| 3 | Press `esc` (the note goes to read mode; `tab` in write mode would indent). Press `tab` until the bottom line starts with `CHAT`, press `enter`. | `You answered: {"question_0":"yes"}`. |
+| 4 | Press `esc`, then `F9` (the cursor goes to the chat input of session 3). Type `slow`, `enter`, type `ask me`, `enter`. Press `F6`, `tab` until the bottom line starts with `READ`, press `i`, `end`, type some `x`s. | "queued › ask me" in session 3. Your `x`s go into the note in session 0, after " One". |
+| | **Driver:** `S/gate.sh slow` | |
+| 5 | Keep typing `x`. | The `F9` button blinks (its color pulses) or shows `!`; a bell may ring. Your `x`s stay. |
+| 6 | Press `esc`, `F9`, `enter`. | The question "Shall I go on?" of session 3 takes the answer: `You answered: {"question_0":"yes"}`. |
+| | **Driver:** `S/gate.sh unslow` | |
+| 7 | Press `F6` (the cursor goes to the chat input), type `ask me`, `enter`. When the question shows, press `esc`. | The question closes with the turn: "→ no answer", then "You answered: Cancel". |
 
-## s7-questions: questions of the agent while you type
+**After:** `S/check/s7-questions.sh`
 
-Covers flow 5.1 to 5.3: `a_question_of_the_agent_leaves_the_keys_where_the_user_types`,
+Tests: `a_question_of_the_agent_leaves_the_keys_where_the_user_types`,
 `a_question_away_rings_and_blinks`, `a_question_whose_turn_ended_takes_no_answer`.
 
-DRIVER-BEFORE: `S/gate.sh open; S/gate.sh unslow; S/snap.sh s7-questions-before`
+## s8. Another session edits your note, and a fork asks first
 
-USER STEPS:
-1. Press `alt-/`, type `plan`, press `enter`. Press `tab` to the chat input, type `ask me`, press `enter`. Press `tab` to the note, press `i`, type ` One`.
-2. Press `alt-?`, then `esc`.
-3. Press `tab` to the question, then `enter`.
-4. Press `esc`, `F9`, then `tab` until the cursor is in the chat input. Type `slow`, press `enter`, type `ask me`, press `enter`. Press `F6`, `tab` to the note if needed, press `i`, type some `x`s. (wait for the driver)
-   DRIVER: `S/gate.sh slow`
-5. Keep typing `x` until the `F9` button changes. Press `esc`, then `F9`, then `enter` on the question. (wait for the driver)
-   DRIVER: `S/gate.sh unslow`
-6. Press `F6`, `tab` to the chat input, type `ask me`, press `enter`. When the question shows, press `esc` in the chat.
+**Goal:** a task from the board makes another session edit the note you type in: its line lands,
+your letters stay. A fork that wants to edit a file outside its own worktree asks you, and
+"Reject" leaves the file as it was.
 
-WHAT YOU SHOULD SEE:
-- Step 1: "Shall I go on?" with Yes and No, and the status says it waits for your answer. The
-  letters still go into the note. Step 2 closes only the help. After step 3:
-  `You answered: {"question_0":"yes"}`.
-- Step 5: the `F9` button blinks or shows `!`, and a bell may ring. The letters stay in the note.
-- Step 6: the question closes with the turn ("→ no answer").
+**Before:** `S/gate.sh open; S/snap.sh s8-board-fork-before`
 
-DRIVER-AFTER: `S/check/s7-questions.sh`
+| # | Do | You see |
+|---|----|---------|
+| 1 | In `plan.md` (session 0, "main · docs/notes/plan.md" at the top), press `tab` until the bottom line starts with `READ`. Press `i`, `down` until the cursor is on the last line, `end`. Hold `x`. | `x`s fill the line. |
+| | **Driver:** `S/board.sh` | |
+| 2 | When the mock line comes in, let go, press `esc`. | One more line "• WHEN the mock agent proposes a change, …" landed; your `x`s stayed. |
+| 3 | Press `F9`, look at its chat, press `F6`. | `F9` shows the task from the board: `<zendo_message … kind="task" … to="session:3"> Note file: …/repo/docs/notes/plan.md add a requirement </zendo_message>`, then "Done. The line is in the note now.". |
+| 4 | After `F6` the cursor is in the chat input. Press `down`, `space`, `esc` to make it "[x] open document". Type `first`, `enter`. When the answer ends ("Done. The line is in the note now."), press `alt-f`. | A fork tab "0-0 ×" opens at the top of the chat; it shows the history of the thread. |
+| 5 | Press `alt-w` until only one note tab is left (the last tab does not close). Leave "[ ] open document" of the fork off. In the fork chat type `edit`, `ctrl-j`, `Note file: /data0/tmp-s4/manual-pass/repo/a.md`, `ctrl-j`, `Question: add a line`, press `enter`. | "? The fork asks for an edit outside its worktree: Edit a.md" with "● Allow" and "○ Reject". If it edits with no question, tell the session which file it named. |
+| 6 | Press `down` (the dot moves to "Reject"), `enter`. | "→ Reject", then "OK, I left the note as it is.". No edit. |
+| | **Driver:** `S/check/s8-board-fork-mid.sh` | |
+| 7 | Press `up` (the message comes back into the input), `enter`. When the question shows again, press `enter` ("● Allow" is chosen). | "→ Allow", then "Done. The line is in the note now.": the edit goes through. |
 
-## s8-board-fork: a board task edits your note, and a fork asks for an edit outside
+**After:** `S/check/s8-board-fork.sh`
 
-Covers flow 6.1, flow 2.2 and flow 6.2: `a_task_of_the_board_edits_a_note_with_unsaved_text`,
-`an_edit_of_another_session_merges_with_unsaved_text` (here the task of the board makes session 3
-edit the note that session 0 has unsaved), `a_fork_asks_for_an_edit_outside_its_worktree`.
+Tests: `a_task_of_the_board_edits_a_note_with_unsaved_text`,
+`an_edit_of_another_session_merges_with_unsaved_text`, `a_fork_asks_for_an_edit_outside_its_worktree`.
 
-DRIVER-BEFORE: `S/gate.sh open; S/snap.sh s8-board-fork-before`
+## s9. A 50 MB file
 
-USER STEPS:
-1. In plan.md (session 0) press `tab` to the note if needed, then `i`, `down` until the last line, `end`. Hold `x` down. (wait for the driver)
-   DRIVER: `S/board.sh`
-2. When the mock line comes in, let go and press `esc`. Press `F9` and look at its chat, then press `F6`.
-3. Press `tab` to the chat input, type `first`, press `enter`. When the answer ends, press `alt-f`.
-4. Press `alt-w` until no note tab is left. In the chat input of the fork type `edit`, `ctrl-j`, `Note file: /data0/tmp-s4/manual-pass/repo/a.md`, `ctrl-j`, `Question: add a line`, then press `enter`.
-5. Choose `Reject` (arrow keys, then `enter`). (wait for the driver)
-   DRIVER: `S/check/s8-board-fork-mid.sh` (a.md has not changed)
-6. Press `up` to get the message back, then `enter`. This time choose `Allow`.
+**Goal:** a huge file opens at once and no key waits: zendo shows "loading" rows where it has not
+read yet. An edit saves, and a change from outside shows up.
 
-WHAT YOU SHOULD SEE:
-- Step 2: the mock line came in while the `x`s stayed. `F9` shows the task from the board.
-- Step 3: a fork tab opens in the chat.
-- Step 4: a question "The fork asks for an edit outside its worktree: Edit a.md". If the fork edits
-  with no question, tell the driver which file it named.
+**Before:** `S/snap.sh s9-big-before`
 
-DRIVER-AFTER: `S/check/s8-board-fork.sh`
+| # | Do | You see |
+|---|----|---------|
+| 1 | Press `F6`, `alt-/`, type `big`, `enter`. | "loading…" rows for a moment (on a fast machine you may not see them), then "Line 1 of the large file, with words to fill it." and on, with no line numbers. |
+| 2 | Press `G`, then `pageup` a few times. | "Line 900000 of the large file, with words to fill it." at the bottom; each `pageup` shows the text at once or "loading…" rows, then text. No key waits. |
+| 3 | Press `g` `g`, `i`, type `EDIT `, press `esc`. | "EDIT Line 1 of the large file, …" at the top; the bottom line says `READ`. |
+| | **Driver:** `S/check/s9-big-mid.sh; S/big-append.sh` | |
+| 4 | Press `G`. | The new last line "Line added outside." under "Line 900000 …". |
 
-## s9-big: a 50 MB file
+**After:** `S/check/s9-big.sh`
 
-Covers flow C: `a_large_document_shows_loading_rows_then_its_text`,
+Tests: `a_large_document_shows_loading_rows_then_its_text`,
 `a_page_down_reads_the_place_and_shows_loading_then_text`,
 `a_large_document_saves_its_edits_from_the_file`,
 `a_large_document_scans_again_when_the_watch_sees_a_change`.
 
-DRIVER-BEFORE: `S/snap.sh s9-big-before`
+## s10. Quit with everything running (last)
 
-USER STEPS:
-1. Press `F6`, `alt-/`, type `big`, press `enter`.
-2. Press `G`, then `pageup` a few times.
-3. Press `g g`, `i`, type `EDIT `, press `esc`. (wait for the driver)
-   DRIVER: `S/check/s9-big-mid.sh; S/big-append.sh`
-4. Press `G`.
+**Goal:** you quit while a note has unsaved text, a background process and a terminal command run,
+and the agent is busy. zendo keeps every text, asks before it stops each thing, and a quick third
+quit ends it all.
 
-WHAT YOU SHOULD SEE:
-- Step 1: "loading" rows, then the text, with no line numbers.
-- Step 2: "Line 900000 …", then loading rows and text. No key waits.
-- Step 4: the new last line "Line added outside."
+**Before:** `S/gate.sh open; S/gate.sh unslow; S/snap.sh s10-quit-before`
 
-DRIVER-AFTER: `S/check/s9-big.sh`
+| # | Do | You see |
+|---|----|---------|
+| 1 | Press `alt-/`, `shift-tab` (mode Notes), type `plan`, `enter`. Press `tab` until the bottom line starts with `CHAT`. The tabs at the top of the chat are "mock" and the fork "0-0 …"; while the fork tab is lit, press `alt-h` until the first tab is lit. Type `background 600`, `enter`. | "It runs in the background." and the line "⏵ 1 running · sleep 600 …" over the chat input. |
+| 2 | Press `F5`, type `sleep 700`, `enter`, then `alt-q`. | `F5` opens a shell ("sh-5.2$") in the chat pane, with the bottom line `SHELL`; it runs `sleep 700`; `alt-q` goes back, the bottom line says `CHAT`. |
+| 3 | The cursor is in the chat input: type `slow`, `enter`. Press `tab` until the bottom line starts with `READ`, press `G`, `i`, `end`, `enter` (a new line, so that the long last line does not break), type ` last words`. | A slow answer runs ("I start with the parser of the project."); your text is in the note. |
+| 4 | Press `ctrl-q`. | zendo stays; the bottom line says "1 background process runs: quit again or enter stops it, esc leaves it running". |
+| | **Driver:** `S/check/s10-quit-mid.sh` | |
+| 5 | The question holds only 5 s, and the driver step took longer: press `ctrl-q` (the same question comes again), then within 5 s `ctrl-q` again. | The process stops (the line "⏵ 1 running · sleep 600" goes); the bottom line asks about the command in the terminal: "1 … session or terminal command runs: quit again to stop it". |
+| 6 | Within 5 s press `ctrl-q`. | zendo quits, with no error. The terminal still shows the lines that zendo printed at its start, "zendo: moved the profile(s) work into …" among them. Tell the session what zendo printed about the slow turn, if anything. |
 
-## s10-quit: quit with unsaved text, a busy agent and a terminal (last)
+**After:** `S/check/s10-quit.sh` (no `sleep 600`, no `sleep 700`, no zendo process left)
 
-Covers flow 7 and the exit line of A2:
-`the_quit_with_unsaved_text_a_process_and_a_turn_keeps_every_text`,
+Tests: `the_quit_with_unsaved_text_a_process_and_a_turn_keeps_every_text`,
 `quit_asks_about_background_processes`, `quit_again_stops_background_processes`,
 `a_quit_within_five_seconds_of_the_question_stops_the_sessions`.
 
-DRIVER-BEFORE: `S/gate.sh open; S/gate.sh unslow; S/snap.sh s10-quit-before`
-
-USER STEPS:
-1. Press `alt-/`, type `plan`, press `enter`. Press `tab` to the chat input; if the chat still shows the fork tab, press `alt-h` to get to the main thread. Type `background 600`, press `enter`.
-2. Press `F5`, type `sleep 700`, press `enter`, then press `alt-q`.
-3. Press `tab` to the chat input, type `slow`, press `enter`. Press `tab` to the note, press `i`, type ` last words`.
-4. Press `ctrl-q`. (wait for the driver)
-   DRIVER: `S/check/s10-quit-mid.sh` (plan.md holds ` last words`)
-5. Press `ctrl-q` again.
-6. Within 5 s press `ctrl-q` once more.
-
-WHAT YOU SHOULD SEE:
-- Step 4: zendo stays and asks about the background process ("1 background process runs: quit
-  again or enter stops it, esc leaves it running").
-- Step 5: the process stops, and zendo asks about the command that runs in the terminal.
-- Step 6: zendo quits. Tell the driver what it said about the slow turn; no requirement covers that
-  yet. The terminal shows "zendo: moved the profile(s) work into …", printed at the start and
-  visible after the exit.
-
-DRIVER-AFTER: `S/check/s10-quit.sh` (no `sleep 600`, no `sleep 700`, no zendo process of the pass)
-
 ## Not walked
 
-D, macOS: not walked (out of scope of this pass). On a Mac the steps would be setup in a
-temporary folder, then s1, s2 and s10.
+D, macOS: out of scope of this pass. On a Mac: setup in a temporary folder, then s1, s2 and s10.
 
 ## End
 
-Only after the user confirms the last step: `ps -eo pid,args | grep /data0/tmp-s4/manual-pass`,
-stop each listed process by its pid, then `rm -r /data0/tmp-s4/manual-pass`.
+After the user confirms the last row of s10: list the processes of the rig, show them to the user,
+stop them, then `rm -r /data0/tmp-s4/manual-pass`.
