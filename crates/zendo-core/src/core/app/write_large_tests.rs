@@ -1224,3 +1224,83 @@ fn a_running_large_save_is_a_write_that_runs() {
     step(&mut app, to_docs(written));
     assert_eq!(query::writes_running(&app), Vec::<PathBuf>::new());
 }
+
+// DOC-36, A6W-202, WRITE-7: a late save that then fails gets its one more try at the next quit:
+// the words of the late save named a save that ran, not the failure.
+#[test]
+fn a_late_save_that_fails_gets_one_more_try_at_the_quit() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (_, written) = save_of(&run(&mut app, conflict::quit), &text);
+    settle(&mut app);
+    let large_read::News::Saved {
+        doc, ticket, path, ..
+    } = written
+    else {
+        panic!("no save")
+    };
+    let failed = large_read::News::Saved {
+        doc,
+        ticket,
+        path,
+        answer: Err("the disk is full".into()),
+    };
+    step(&mut app, to_docs(failed));
+    let (saved, _) = save_of(&run(&mut app, conflict::quit), &text);
+    assert!(
+        app.quit && saved.starts_with("aline 000000"),
+        "the quit tries the save once more"
+    );
+}
+
+// DOC-36, WRITE-34: a late save that meets a backup that waits keeps the next quit once: the words
+// of the late save named a save that ran, not the backup.
+#[test]
+fn a_late_save_that_meets_a_backup_keeps_the_next_quit() {
+    use crate::core::shared::large_doc::Waiting;
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (_, written) = save_of(&run(&mut app, conflict::quit), &text);
+    settle(&mut app);
+    let waiting = Waiting {
+        path: PathBuf::from("/r/big.log"),
+        backup: PathBuf::from("/r/big.log~~"),
+        file: None,
+        kept: None,
+    };
+    step(&mut app, told(written, Saved::Waits(waiting)));
+    run(&mut app, conflict::quit);
+    assert!(!app.quit, "the quit stays for the backup");
+}
+
+// DOC-36, A6W-180: the time limit of the exit ends while keys typed during a save that wrote wait
+// for the scan of the saved file: zendo stays and says so; when that scan fails, the words say
+// that zendo could not read the saved file.
+#[test]
+fn keys_that_wait_for_the_scan_after_a_save_keep_zendo_open() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    let doc = app.docs.large_doc().expect("the view");
+    typed(&mut app, "a");
+    let (_, written) = save_of(
+        &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
+        &text,
+    );
+    typed(&mut app, "b");
+    run(&mut app, conflict::quit);
+    let scan = asks(&step(&mut app, to_docs(written)));
+    settle(&mut app);
+    assert!(
+        !app.quit && warning(&app).contains("wait for the scan of the saved file"),
+        "{}",
+        warning(&app)
+    );
+    fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
+    assert!(
+        warning(&app).contains("could not read the saved file again"),
+        "{}",
+        warning(&app)
+    );
+}
