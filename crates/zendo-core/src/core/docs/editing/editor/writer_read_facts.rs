@@ -3,7 +3,8 @@
 //! the ones of the key `key` that the parent makes from the theme, the head of the note and the
 //! width; while the model has no rows of that key, the answers are of no rows.
 use super::Writer;
-use crate::core::docs::editing::editor::Geometry;
+use crate::core::docs::editing::editor::reader::drag_text;
+use crate::core::docs::editing::editor::{Geometry, Pos};
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -51,7 +52,21 @@ impl Writer {
     /// annotation (DOC-19).
     pub fn read_selection_text(&self, key: Option<u64>) -> String {
         let rows = self.read_rows(key);
-        self.reader().selection_text(&rows.text, &rows.note)
+        self.reader()
+            .selection_text(&rows.text, &rows.note, &rows.cont)
+    }
+
+    /// The text of a drag of the mouse in the read view of the key `key` from `anchor` to `head`,
+    /// rows and chars, as `selection_text` gives it; `lines`: the drag selects whole lines, also in
+    /// a table (PANES-43, PANES-70).
+    pub fn read_drag_text(
+        &self,
+        key: Option<u64>,
+        (anchor, head): (Pos, Pos),
+        lines: bool,
+    ) -> String {
+        let rows = self.read_rows(key);
+        drag_text((&rows.text, &rows.note, &rows.cont), anchor, head, lines)
     }
 
     /// The selection is in a table (PANES-34).

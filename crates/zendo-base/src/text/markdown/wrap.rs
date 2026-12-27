@@ -1,5 +1,7 @@
-//! Wrapping styled text to a width. The wrap reads no style: it carries the style of each piece.
+//! Wrapping styled text to a width. The wrap reads no style: it carries the style of each piece,
+//! and it tells how each row that it broke continues the row above it (PANES-70).
 use super::{Ink, Piece, Row, UnicodeWidthChar, UnicodeWidthStr, piece, width_of};
+use crate::text::rejoin::Cont;
 use std::mem;
 
 /// Word-wrap pieces of text, each with a style, to `width` columns: the pieces of each row. The
@@ -11,6 +13,21 @@ pub fn wrap_with<S: Copy + Default>(
     first: &str,
     rest: &str,
 ) -> Vec<Vec<(String, S)>> {
+    wrap_rule(spans, width, (first, rest), false).0
+}
+
+/// The rows of a wrap, each its pieces with their style, and how each row continues the row above
+/// it (PANES-70).
+pub type Marked<S> = (Vec<Vec<(String, S)>>, Vec<Option<Cont>>);
+
+/// `wrap_with`, with how each row continues the row above it: none for the first row and for a row
+/// after a line break of the text (PANES-70).
+pub fn wrap_marked<S: Copy + Default>(
+    spans: Vec<(String, S)>,
+    width: usize,
+    first: &str,
+    rest: &str,
+) -> Marked<S> {
     wrap_rule(spans, width, (first, rest), false)
 }
 
@@ -27,20 +44,53 @@ pub fn wrap_filled<S: Copy + Default>(
     first: &str,
     rest: &str,
 ) -> Vec<Vec<(String, S)>> {
-    wrap_rule(spans, width, (first, rest), true)
+    wrap_rule(spans, width, (first, rest), true).0
 }
 
-/// The rows that a wrap makes: the rows that are done, the row that it fills and its cells.
+/// The rows that a wrap makes: the rows that are done, the row that it fills and its cells, and how
+/// each row continues the row above it.
 struct Rows<'a, S> {
     lines: Vec<Vec<(String, S)>>,
     cur: Vec<(String, S)>,
     cur_w: usize,
     rest: &'a str,
+    conts: Vec<Option<Cont>>,
 }
 
 impl<S: Copy + Default> Rows<'_, S> {
-    /// The row is done; the next one starts with `rest`.
+    /// The row is done where the wrap broke the text: the next one starts with `rest` and
+    /// continues it.
     fn next_row(&mut self) {
+        self.conts.push(Some(self.cont()));
+        self.close_row();
+    }
+
+    /// The row is done at a line break of the text: the next row starts a line.
+    fn end_line(&mut self) {
+        self.conts.push(None);
+        self.close_row();
+    }
+
+    /// How the next row continues the row that is done: after the spaces at its end, the break
+    /// was at a space; with none, inside a word (PANES-70).
+    fn cont(&self) -> Cont {
+        let chars: usize = self.cur.iter().map(|(t, _)| t.chars().count()).sum();
+        let spaces = self
+            .cur
+            .iter()
+            .rev()
+            .flat_map(|(t, _)| t.chars().rev())
+            .take_while(|c| *c == ' ')
+            .count();
+        Cont {
+            above: chars - spaces,
+            lead: self.rest.chars().count(),
+            space: spaces > 0,
+        }
+    }
+
+    /// The row is done; the next one starts with `rest`.
+    fn close_row(&mut self) {
         self.lines.push(mem::take(&mut self.cur));
         self.cur.push((self.rest.to_string(), S::default()));
         self.cur_w = self.rest.width();
@@ -156,18 +206,20 @@ fn cut_at(tok: &str, room: usize, wide: usize) -> Option<usize> {
         .map(|(_, _, at)| at)
 }
 
-/// The wrap of `wrap_with`; with `fill`, the wrap of `wrap_filled`.
+/// The wrap of `wrap_with`; with `fill`, the wrap of `wrap_filled`: the rows, and how each
+/// continues the row above it.
 fn wrap_rule<S: Copy + Default>(
     spans: Vec<(String, S)>,
     width: usize,
     (first, rest): (&str, &str),
     fill: bool,
-) -> Vec<Vec<(String, S)>> {
+) -> Marked<S> {
     let mut rows = Rows {
         lines: Vec::new(),
         cur: vec![(first.to_string(), S::default())],
         cur_w: first.width(),
         rest,
+        conts: vec![None],
     };
     // Break into (text, style) tokens at spaces, keeping trailing spaces; `None` is a `\n`.
     let tokens = spans.iter().flat_map(|(content, style)| {
@@ -181,7 +233,7 @@ fn wrap_rule<S: Copy + Default>(
     let start = rest.width().max(first.width());
     for tok in tokens.collect::<Vec<_>>() {
         let Some((tok, style)) = tok else {
-            rows.next_row();
+            rows.end_line();
             continue;
         };
         if fill {
@@ -199,14 +251,19 @@ fn wrap_rule<S: Copy + Default>(
         }
     }
     rows.lines.push(rows.cur);
-    rows.lines
+    (rows.lines, rows.conts)
 }
 
-/// Word-wrap pieces to `width` columns: the rows with no theme (MODEL-7).
+/// Word-wrap pieces to `width` columns: the rows with no theme (MODEL-7), each with how it
+/// continues the row above it (PANES-70).
 pub fn wrap_rows(pieces: Vec<Piece>, width: usize, first: &str, rest: &str) -> Vec<Row> {
-    wrap_with(pieces, width, first, rest)
-        .into_iter()
-        .map(Row::of)
+    let (rows, conts) = wrap_marked(pieces, width, first, rest);
+    rows.into_iter()
+        .zip(conts)
+        .map(|(pieces, cont)| Row {
+            cont,
+            ..Row::of(pieces)
+        })
         .collect()
 }
 

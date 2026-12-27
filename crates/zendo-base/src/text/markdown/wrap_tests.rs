@@ -1,5 +1,7 @@
 //! The wrap of styled text: a word longer than a row breaks between grapheme clusters.
-use super::{wrap_filled, wrap_with};
+use super::{wrap_filled, wrap_rows, wrap_with};
+use crate::text::ink::{Ink, piece};
+use crate::text::rejoin::{Cont, Part, joined};
 
 /// The rows of `text` wrapped to `width` cells, as text.
 fn rows(text: &str, width: usize) -> Vec<String> {
@@ -188,5 +190,63 @@ fn a_filled_wrap_keeps_a_latin_word_inside_chinese_text() {
     assert_eq!(
         filled("Name: abcdefgh漢字漢字"),
         ["Name: ", "abcdefgh漢", "字漢字"]
+    );
+}
+
+/// The rows of `text` that `wrap_rows` makes at `width` with the hang `first` and `rest`, and the
+/// text of them that a copy gives.
+fn marked(text: &str, width: usize, first: &str, rest: &str) -> (Vec<Option<Cont>>, String) {
+    let rows = wrap_rows(vec![piece(text, Ink::default())], width, first, rest);
+    let parts: Vec<Part> = rows.iter().map(|r| Part::whole(&r.text, r.cont)).collect();
+    (rows.iter().map(|r| r.cont).collect(), joined(&parts))
+}
+
+// PANES-70: the wrap tells how each row continues the row above it: after a break at a space, with
+// that space; after a cut inside a long path, with nothing; a line break of the text starts a line.
+// The rows join back to the text.
+#[test]
+fn the_wrap_tells_how_each_row_continues_the_row_above() {
+    let space = |above, lead| {
+        Some(Cont {
+            above,
+            lead,
+            space: true,
+        })
+    };
+    let cut = |above, lead| {
+        Some(Cont {
+            above,
+            lead,
+            space: false,
+        })
+    };
+    let (conts, text) = marked("one two three four", 9, "", "");
+    assert_eq!(conts, vec![None, space(7, 0), space(5, 0)]);
+    assert_eq!(text, "one two three four");
+    let path = "/a/very/long/path/to/the/file.md";
+    let (conts, text) = marked(&format!("see {path} now"), 12, "• ", "  ");
+    assert_eq!(text, format!("• see {path} now"));
+    assert_eq!(conts[1], space(5, 2), "the path starts on a row of its own");
+    assert_eq!(
+        conts[2],
+        cut(12, 2),
+        "the path is cut at the end of the row"
+    );
+    let (conts, text) = marked("first line\nsecond", 40, "", "");
+    assert_eq!(
+        (conts, text.as_str()),
+        (vec![None, None], "first line\nsecond")
+    );
+}
+
+// PANES-70: a token with no space that the wrap cuts over rows, such as a run of ideographs, joins
+// with nothing.
+#[test]
+fn a_cut_token_of_ideographs_joins_with_nothing() {
+    let text = "漢字".repeat(8);
+    let rows = super::wrap_marked(vec![(text.clone(), ())], 10, "", "").1;
+    assert!(
+        rows.iter().skip(1).all(|c| c.is_some_and(|c| !c.space)),
+        "{rows:?}"
     );
 }

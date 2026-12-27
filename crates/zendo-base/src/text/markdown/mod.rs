@@ -40,7 +40,7 @@ pub use table::TABLE_STRIPE;
 use table::{is_separator, lines_of, table_at};
 pub use themed::{StyledLine, raw_rows, render, render_block, render_blocks, render_live, wrap};
 use wrap::{hard_wrap, pad};
-pub use wrap::{wrap_filled, wrap_rows, wrap_with};
+pub use wrap::{wrap_filled, wrap_marked, wrap_rows, wrap_with};
 
 use crate::text::highlight::Kind;
 use crate::text::ink::{Hue, Ink, Piece, Row, Tone, piece, width_of};

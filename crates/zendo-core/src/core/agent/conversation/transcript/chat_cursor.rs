@@ -7,6 +7,7 @@ use std::time::Instant;
 
 use crate::text::boxtable;
 use crate::text::boxtable::Range;
+use crate::text::rejoin::{self, Cont, Part};
 use crate::text::softstop::{Dir, SoftStop};
 
 /// The cursor in the transcript, over the rows of the last fit.
@@ -282,7 +283,7 @@ impl Transcript {
     }
 
     /// The selected text; without a selection, the message under the cursor (the rows between
-    /// blank rows).
+    /// blank rows). The rows that the wrap broke join as the source holds them (PANES-70).
     pub fn text(&self, rows: &Shown) -> String {
         if let Some(t) = self.table(rows) {
             return t.range.text(&t.local.rows).trim().to_string();
@@ -300,18 +301,23 @@ impl Transcript {
                 .unwrap_or(self.row);
             ((a, 0), (b, usize::MAX - 1))
         });
-        let texts = (r1..=r2.min(rows.len().saturating_sub(1))).map(|r| {
-            let chars: Vec<char> = self.row_text(r, rows).trim_end().chars().collect();
-            let from = if r == r1 { c1.min(chars.len()) } else { 0 };
-            let to = if r == r2 {
-                (c2 + 1).min(chars.len())
-            } else {
-                chars.len()
-            };
-            chars[from..to.max(from)].iter().collect::<String>()
-        });
-        texts
-            .map(|r| r.trim_start_matches(" › ").to_string())
+        let r2 = r2.min(rows.len().saturating_sub(1));
+        let texts: Vec<(String, Option<Cont>)> = (r1..=r2)
+            .map(|r| (self.row_text(r, rows), rows.cont(r)))
+            .collect();
+        let parts: Vec<Part> = texts
+            .iter()
+            .zip(r1..)
+            .map(|((text, cont), r)| Part {
+                text,
+                cont: *cont,
+                from: if r == r1 { c1 } else { 0 },
+                to: if r == r2 { c2 + 1 } else { usize::MAX },
+            })
+            .collect();
+        rejoin::joined(&parts)
+            .lines()
+            .map(|line| line.trim_start_matches(" › "))
             .collect::<Vec<_>>()
             .join("\n")
             .trim()

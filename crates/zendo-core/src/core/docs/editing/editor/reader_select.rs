@@ -1,9 +1,12 @@
 //! The selection of the read view: the rows and the text that it holds, and the stops of the
 //! cursor at the edges of the cells of a table (PANES-34, PANES-42). The rows come from a column or
-//! from a list; a table is looked for in the rows within its reach only (BUDGET-1).
-use super::super::{Flags, Texts};
+//! from a list; a table is looked for in the rows within its reach only (BUDGET-1). The text joins
+//! the rows that the wrap broke as the source holds them (PANES-70).
+use super::super::{Conts, Flags, Texts};
 use super::{Pos, Reader};
 use crate::text::boxtable::{self, Range};
+use crate::text::rejoin::{self, Part};
+use crate::text::select;
 use crate::text::softstop::Dir;
 use std::borrow::Cow;
 use std::time::Instant;
@@ -127,28 +130,66 @@ impl Reader {
     }
 
     /// The text of the selection; without a selection, of the paragraph under the cursor; no text
-    /// of an annotation (`note`).
-    pub fn selection_text<T: Texts + ?Sized, F: Flags + ?Sized>(
+    /// of an annotation (`note`). The rows that the wrap broke join as `cont` tells (PANES-70).
+    pub fn selection_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
         &self,
         text: &T,
         note: &F,
+        cont: &C,
     ) -> String {
         if let Some((_, rows, t)) = self.table_near(text) {
             return t.text(&rows).trim().to_string();
         }
-        if let Some(parts) = self.selected_text(text, note) {
-            return parts
-                .into_iter()
-                .map(|(_, p)| p)
-                .collect::<Vec<_>>()
-                .join("\n")
-                .trim()
-                .to_string();
-        }
-        let last = text.count().saturating_sub(1);
-        let (a, b) = self.selection_rows(text, note);
-        let rows = text.texts(a..b.min(last) + 1);
-        let rows: Vec<&str> = rows.iter().map(|s| s.trim_end()).collect();
-        rows.join("\n").trim().to_string()
+        let ends = self.selection().unwrap_or_else(|| {
+            let (a, b) = self.selection_rows(text, note);
+            ((a, 0), (b, usize::MAX - 1))
+        });
+        rows_text(text, note, cont, ends)
     }
+}
+
+/// The text of a selection from `anchor` to `head`, both ends in it, that a drag of the mouse
+/// made: in a table with box borders, of the cells of its columns, unless the drag selects whole
+/// lines (`lines`, PANES-34, PANES-43); else as `rows_text`, with no common left margin of the
+/// lines after the first, as a drag elsewhere copies them.
+pub fn drag_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
+    (text, note, cont): (&T, &F, &C),
+    anchor: Pos,
+    head: Pos,
+    lines: bool,
+) -> String {
+    let (lo, rows) = near(text, anchor.0);
+    match boxtable::in_table(&rows, rel(lo, anchor), rel(lo, head)).filter(|_| !lines) {
+        Some(t) => t.text(&rows).trim().to_string(),
+        None => {
+            let text = rows_text(text, note, cont, (anchor.min(head), anchor.max(head)));
+            select::without_margin(&text.lines().collect::<Vec<_>>())
+        }
+    }
+}
+
+/// The text of the rows from `(r1, c1)` to `(r2, c2)`, both chars in it, with no row of an
+/// annotation (`note`, DOC-19): a row that the wrap continued joins the row above it as `cont`
+/// tells, and each other row starts a line (PANES-70).
+pub fn rows_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
+    text: &T,
+    note: &F,
+    cont: &C,
+    ((r1, c1), (r2, c2)): (Pos, Pos),
+) -> String {
+    let r2 = r2.min(text.count().saturating_sub(1));
+    let rows = text.texts(r1..r2 + 1);
+    let parts: Vec<Part> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, row)| (r1 + i, row))
+        .filter(|(r, _)| note.flag(*r) != Some(true))
+        .map(|(r, row)| Part {
+            text: row,
+            cont: cont.cont(r),
+            from: if r == r1 { c1 } else { 0 },
+            to: if r == r2 { c2 + 1 } else { usize::MAX },
+        })
+        .collect();
+    rejoin::joined(&parts).trim().to_string()
 }

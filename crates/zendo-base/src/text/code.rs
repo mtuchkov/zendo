@@ -9,6 +9,7 @@ use crate::text::highlight::{self, Kind};
 use crate::text::ink::{Hue, Ink, Piece, Row, Tone};
 use crate::text::markdown;
 use crate::text::markdown::Inked;
+use crate::text::rejoin::Cont;
 use std::path::Path;
 
 /// The text column of a code file, in chars, without the line numbers.
@@ -54,9 +55,20 @@ pub fn rows(lines: &[String], pieces: Option<&highlight::Rows>, width: usize) ->
         out.rows.push(out.lines.len());
         let chars: Vec<char> = line.chars().collect();
         let kinds = kinds_of(pieces.and_then(|p| p.get(i)), chars.len());
+        // A row after the first one of a line goes on with the next char of the line: its rows
+        // hold all of its chars, the spaces of a break too (PANES-70).
+        let mut above = None;
         for (a, b) in wrap_line(line, width) {
             out.starts.push(Some((i, a)));
-            out.lines.push(Row::of(spans(&chars[a..b], &kinds[a..b])));
+            out.lines.push(Row {
+                cont: above.map(|above| Cont {
+                    above,
+                    lead: 0,
+                    space: false,
+                }),
+                ..Row::of(spans(&chars[a..b], &kinds[a..b]))
+            });
+            above = Some(b - a);
         }
     }
     out.words = vec![0; out.lines.len()];

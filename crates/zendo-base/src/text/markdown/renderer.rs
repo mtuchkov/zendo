@@ -5,6 +5,7 @@ use super::{
     only_tags, pad, piece, task_box, wrap_rows,
 };
 use crate::text::highlight::Kind;
+use crate::text::rejoin::Cont;
 use std::iter;
 use unicode_width::UnicodeWidthStr;
 
@@ -112,8 +113,10 @@ impl Renderer {
                 .collect(),
             None => vec![piece(format!("  {raw}"), ink)],
         };
-        // The first row starts with the indent of the panel, which is no char of the line.
-        let mut at = 0usize;
+        // The first row starts with the indent of the panel, which is no char of the line. A row
+        // after it continues the line where the wrap cut it, at the chars of the row above
+        // (PANES-70).
+        let (mut at, mut above) = (0usize, None);
         for (k, row) in hard_wrap(pieces, width).into_iter().enumerate() {
             let chars: usize = row.iter().map(|s| s.0.chars().count()).sum();
             self.code_rows.push((self.out.len(), at));
@@ -122,8 +125,16 @@ impl Renderer {
             } else {
                 chars
             };
-            self.out
-                .push(pad(row, width, Ink::default().bg(Hue::Panel)));
+            let cont = above.map(|above| Cont {
+                above,
+                lead: 0,
+                space: false,
+            });
+            above = Some(chars);
+            self.out.push(Row {
+                cont,
+                ..pad(row, width, Ink::default().bg(Hue::Panel))
+            });
         }
     }
 

@@ -1,6 +1,7 @@
 //! Rows of text with no theme (MODEL-7): the layout gives each row its text and the ranges of its
 //! inks, and the view turns an ink into a style of the theme. A change of the theme changes no row.
 use crate::text::highlight::Kind;
+pub use crate::text::rejoin::Cont;
 use std::mem;
 use std::time::Instant;
 use unicode_width::UnicodeWidthStr;
@@ -168,6 +169,9 @@ pub struct Row {
     /// The chars where what changes with the time or the keymap goes, in order: the draw puts it
     /// in (`with_places`).
     pub places: Vec<(usize, Place)>,
+    /// How the row continues the row above it, when the word wrap broke a line of the text there:
+    /// a copy joins them as the source holds them (PANES-70).
+    pub cont: Option<Cont>,
 }
 
 impl Row {

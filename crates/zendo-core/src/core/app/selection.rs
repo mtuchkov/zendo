@@ -11,6 +11,7 @@ use crate::core::app::{
 };
 use crate::core::{agent, docs, ui};
 use crate::text::find_member::NEW_LINE;
+use crate::text::select;
 use std::path::PathBuf;
 
 /// The selection in read mode, start before end, both ends in it: ((row, col), (row, col)).
@@ -99,8 +100,9 @@ pub(in crate::core) fn released(app: &mut App, cmds: &mut Commands, sel: Selecti
     let (region, to_chat) = (sel.region, sel.chat);
     count::count_selection(app, cmds, region, to_chat);
     let chat = to_chat.then_some(sel);
-    // A selection in the transcript is of its rows, which the model has (PANES-50); the
-    // text of each other selection is what the last frame shows in its cells.
+    // A selection in the transcript is of its rows, which the model has (PANES-50), and so is a
+    // selection in the note in read mode, whose rows the wrap broke join as the source holds them
+    // (PANES-70); the text of each other selection is what the last frame shows in its cells.
     if rows {
         let text = transcript_text(app);
         selected(app, cmds, text, chat, true);
@@ -114,6 +116,10 @@ pub(in crate::core) fn released(app: &mut App, cmds: &mut Commands, sel: Selecti
         };
         match comments::screen_source(app, cells).filter(|_| !to_chat) {
             Some(text) => selected(app, cmds, text, None, false),
+            None if region == Region::Note && info::reads(app, Pass::Front) => {
+                let text = read_drag_text(app, &sel);
+                selected(app, cmds, text, chat, false);
+            }
             None => {
                 pointer::pointer_msg(app, cmds, PointerMsg::ReadScreen);
             }
@@ -122,6 +128,23 @@ pub(in crate::core) fn released(app: &mut App, cmds: &mut Commands, sel: Selecti
     if region != Region::Panel {
         work::interact(app, cmds, 2);
     }
+}
+
+/// The text of a drag of the mouse in the note in read mode, from the rows of the model: each
+/// end is the char under its cell (PANES-70); a drag with Ctrl or Shift goes line by line, also
+/// in a table (PANES-43).
+fn read_drag_text(app: &App, sel: &Selection) -> String {
+    let key = fit::shown_key(app, Pass::Front);
+    let place = |(x, y): (u16, u16)| {
+        let row = app.docs.read_scroll() + usize::from(y.saturating_sub(sel.rect.y));
+        let text = app.docs.read_row_text(key, row).unwrap_or_default();
+        (
+            row,
+            select::col_at(text, usize::from(x.saturating_sub(sel.rect.x))),
+        )
+    };
+    app.docs
+        .read_drag_text(key, (place(sel.anchor), place(sel.head)), sel.free)
 }
 
 /// The text of a mouse selection came: with alt it goes to the chat input as a chip, with the

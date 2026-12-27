@@ -3,6 +3,9 @@
 //! answers each from its own model; the decisions are messages of the editor. Each answer that has a
 //! form for one pass is that form for the pass in front (`editor_pass_queries.rs`).
 use super::Docs;
+
+/// Two places of the read view, a row and a char each.
+type Ends = ((usize, usize), (usize, usize));
 use crate::core::shared::state::LastDoc;
 use chrono::{DateTime, Local};
 use std::path::{Path, PathBuf};
@@ -104,6 +107,12 @@ impl Docs {
     /// The text of the selection of read mode, or of the paragraph under the cursor (DOC-19).
     pub fn read_selection_text(&self, key: Option<u64>) -> String {
         self.editing.read_selection_text(key)
+    }
+
+    /// The text of a drag of the mouse in read mode between two places, rows and chars; `lines`:
+    /// whole lines, also in a table (PANES-43, PANES-70).
+    pub fn read_drag_text(&self, key: Option<u64>, ends: Ends, lines: bool) -> String {
+        self.editing.read_drag_text(key, ends, lines)
     }
 
     /// The selection of read mode is in a table (PANES-34).

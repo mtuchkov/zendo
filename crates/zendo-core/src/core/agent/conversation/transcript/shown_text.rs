@@ -4,6 +4,7 @@
 use super::ItemInks;
 use super::{Item, Local, Of, Shown, item_row, row_text};
 use crate::text::markdown;
+use crate::text::rejoin::{self, Cont, Part};
 use std::borrow::Cow;
 use std::ops::Range;
 
@@ -58,6 +59,29 @@ impl<'a> Shown<'a> {
             Of::After(k) => Some(self.after_row(k).text.clone()),
             Of::Past => None,
         }
+    }
+
+    /// How row `row` continues the row above it where the wrap broke a line of the text; none
+    /// for a row that starts a line, and past the last row (PANES-70).
+    pub fn cont(&self, row: usize) -> Option<Cont> {
+        match self.of(row) {
+            Of::Item(i, k) => item_row(self, &self.rows_of(i), i, k).and_then(|row| row.cont),
+            Of::After(k) => self.after_row(k).cont,
+            Of::Past => None,
+        }
+    }
+
+    /// The line of the text that holds the place `(row, char)`, with the char of the place in
+    /// it: the rows that the wrap broke joined as the source holds them, so that a path or a link
+    /// over several rows is whole (PANES-71). None past the last row.
+    pub fn line_at(&self, (row, col): (usize, usize)) -> Option<(String, usize)> {
+        self.text(row)?;
+        let (a, b) = rejoin::line_around(row, self.len(), |r| self.cont(r));
+        let texts: Vec<(String, Option<Cont>)> = (a..=b)
+            .map(|r| (self.text(r).unwrap_or_default(), self.cont(r)))
+            .collect();
+        let parts: Vec<Part> = texts.iter().map(|(t, c)| Part::whole(t, *c)).collect();
+        Some(rejoin::joined_at(&parts, (row - a, col)))
     }
 
     /// The item of row `row`, when the row is of an item, with its rows and its first row.
