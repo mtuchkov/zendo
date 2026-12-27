@@ -255,7 +255,9 @@ Process:
 - CI runs `.githooks/baseline-check.sh --base <rev>` (job `baselines`): a number of a baseline
   of `tests/` (each file `tests/*-baseline.toml`) above its value at the base, a key of the base
   above 0 that no baseline holds, or a named exception that the base does not have, fails; a new
-  exception that the user approved passes with its line in the pull request (section Code).
+  exception that the user approved passes with its line in the pull request (section Code). The
+  baselines of the removed checks, `tests/core-baseline.toml` and `tests/graph-baseline.toml`, are
+  retired: the check reads them no more.
 - IF a change cannot keep these rules, THEN the agent shall stop and ask the user, and shall not
   add an exception, a public field or a door into a model. WHERE the user asked directly in the
   session to work autonomously, the agent shall not stop to ask: it shall change the code so that
