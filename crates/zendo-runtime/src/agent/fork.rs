@@ -72,20 +72,16 @@ pub(super) async fn fork(
     };
     let id = r.session_id;
     // The key first: what the agent sends while the mode changes belongs to the fork.
-    shared
-        .keys
-        .lock()
-        .unwrap()
-        .insert(id.0.to_string(), f.key.clone());
+    shared.state().keys.insert(id.0.to_string(), f.key.clone());
     if f.read_only
         && let Err(why) = read_only(cx, shared, &id, r.modes.as_ref()).await
     {
         close_session(cx, id.clone(), can.close).await;
-        shared.keys.lock().unwrap().remove(&*id.0);
+        shared.state().keys.remove(&*id.0);
         refuse(why);
         return None;
     }
-    shared.forks.lock().unwrap().insert(f.key.clone());
+    shared.state().forks.insert(f.key.clone());
     shared.options(&id, &r.config_options.unwrap_or_default());
     shared.emit(Event::Session {
         key: f.key,
@@ -120,7 +116,7 @@ pub(super) fn refuses(shared: &Shared, sessions: &HashMap<String, SessionId>, cm
     let (Cmd::Prompt { key, .. } | Cmd::Open { key, .. } | Cmd::Model { key, .. }) = cmd else {
         return false;
     };
-    shared.forks.lock().unwrap().contains(key)
+    shared.state().forks.contains(key)
         && (!sessions.contains_key(key) || matches!(cmd, Cmd::Model { .. }))
 }
 
@@ -145,7 +141,7 @@ async fn read_only(
         return Err("this agent has no read-only mode, so it has no side chats");
     };
     // Marked first: a permission that comes while the mode changes gets no.
-    shared.read_only.lock().unwrap().insert(id.0.to_string());
+    shared.state().read_only.insert(id.0.to_string());
     match cx
         .send_request(SetSessionModeRequest::new(id.clone(), mode))
         .block_task()
