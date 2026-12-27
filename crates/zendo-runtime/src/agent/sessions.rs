@@ -18,12 +18,11 @@ pub(super) async fn open_session(
 ) -> Result<SessionId, agent_client_protocol::Error> {
     if let (Some(known), true) = (known, can_load) {
         let id = SessionId::new(known.clone());
-        shared
-            .keys
-            .lock()
-            .unwrap()
-            .insert(known.clone(), key.to_string());
-        *shared.loading.lock().unwrap() = Some(key.to_string());
+        {
+            let mut s = shared.state();
+            s.keys.insert(known.clone(), key.to_string());
+            s.loading = Some(key.to_string());
+        }
         let r = cx
             .send_request(
                 LoadSessionRequest::new(id.clone(), cwd.to_path_buf())
@@ -31,7 +30,7 @@ pub(super) async fn open_session(
             )
             .block_task()
             .await;
-        *shared.loading.lock().unwrap() = None;
+        shared.state().loading = None;
         match r {
             Ok(r) => {
                 shared.options(&id, &r.config_options.unwrap_or_default());
@@ -59,9 +58,8 @@ pub(super) async fn new_session(
         .await?;
     let id = r.session_id;
     shared
+        .state()
         .keys
-        .lock()
-        .unwrap()
         .insert(id.0.to_string(), key.to_string());
     shared.emit(Event::Session {
         key: key.to_string(),
