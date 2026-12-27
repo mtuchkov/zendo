@@ -3,13 +3,13 @@
 //! answers each from its own model; the decisions are messages of the editor. Each answer that has a
 //! form for one pass is that form for the pass in front (`editor_pass_queries.rs`).
 use super::Docs;
-
-/// Two places of the read view, a row and a char each.
-type Ends = ((usize, usize), (usize, usize));
 use crate::core::shared::state::LastDoc;
 use chrono::{DateTime, Local};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+
+/// Two places of the read view, a row and a char each.
+type Ends = ((usize, usize), (usize, usize));
 
 impl Docs {
     /// The editor in front is in write mode (ACTIVE-2).

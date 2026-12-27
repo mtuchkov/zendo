@@ -116,7 +116,7 @@ pub(in crate::core) fn released(app: &mut App, cmds: &mut Commands, sel: Selecti
         };
         match comments::screen_source(app, cells).filter(|_| !to_chat) {
             Some(text) => selected(app, cmds, text, None, false),
-            None if region == Region::Note && info::reads(app, Pass::Front) => {
+            None if region == Region::Note && reads_rows(app) => {
                 let text = read_drag_text(app, &sel);
                 selected(app, cmds, text, chat, false);
             }
@@ -130,18 +130,24 @@ pub(in crate::core) fn released(app: &mut App, cmds: &mut Commands, sel: Selecti
     }
 }
 
+/// The note shows read mode from rows of the model: a large document, whose view keeps no rows,
+/// copies the cells of the screen (DOC-27).
+fn reads_rows(app: &App) -> bool {
+    let key = fit::shown_key(app, Pass::Front);
+    info::reads(app, Pass::Front) && app.docs.read_row_text(key, 0).is_some()
+}
+
 /// The text of a drag of the mouse in the note in read mode, from the rows of the model: each
-/// end is the char under its cell (PANES-70); a drag with Ctrl or Shift goes line by line, also
-/// in a table (PANES-43).
+/// end is the char under its cell, or the end of its row right of its text (PANES-70); a drag with
+/// Ctrl or Shift goes line by line, also in a table (PANES-43).
 fn read_drag_text(app: &App, sel: &Selection) -> String {
     let key = fit::shown_key(app, Pass::Front);
     let place = |(x, y): (u16, u16)| {
         let row = app.docs.read_scroll() + usize::from(y.saturating_sub(sel.rect.y));
         let text = app.docs.read_row_text(key, row).unwrap_or_default();
-        (
-            row,
-            select::col_at(text, usize::from(x.saturating_sub(sel.rect.x))),
-        )
+        let x = usize::from(x.saturating_sub(sel.rect.x));
+        let end = text.trim_end().chars().count();
+        (row, select::char_at(text, x).unwrap_or(end))
     };
     app.docs
         .read_drag_text(key, (place(sel.anchor), place(sel.head)), sel.free)

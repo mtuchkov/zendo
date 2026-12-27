@@ -3,7 +3,8 @@
 //! the ones of the key `key` that the parent makes from the theme, the head of the note and the
 //! width; while the model has no rows of that key, the answers are of no rows.
 use super::Writer;
-use crate::core::docs::editing::editor::reader::drag_text;
+use crate::core::docs::editing::editor::Conts;
+use crate::core::docs::editing::editor::reader::{drag_text, rows_text};
 use crate::core::docs::editing::editor::{Geometry, Pos};
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -75,18 +76,16 @@ impl Writer {
     }
 
     /// The selected rows as a query of the find panel: a new line before a row that starts a source
-    /// line, else a space (FIND-19).
+    /// line; a row that the wrap continued joins the row above it as the wrap tells (FIND-19,
+    /// PANES-70).
     pub fn read_seed(&self, key: Option<u64>) -> String {
         let rows = self.read_rows(key);
-        let Some(parts) = self.reader().selected_text(&rows.text, &rows.note) else {
+        let Some(ends) = self.reader().selection() else {
             return String::new();
         };
         let starts: HashSet<usize> = rows.rows.iter().copied().collect();
-        let sep = |r: usize| if starts.contains(&r) { "\n" } else { " " };
-        parts.into_iter().enumerate().fold(
-            String::new(),
-            |s, (i, (r, p))| if i == 0 { p } else { s + sep(r) + &p },
-        )
+        let cont = |r: usize| rows.cont.cont(r).filter(|_| !starts.contains(&r));
+        rows_text(&rows.text, &rows.note, cont, ends)
     }
 
     /// The first and the last source line, from 0, of the rows `a` to `b` of the read view, in the

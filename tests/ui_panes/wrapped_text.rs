@@ -35,11 +35,21 @@ fn long_code() -> String {
     format!("let words = \"{}\";", "word  ".repeat(30))
 }
 
-/// The note of the tests: a paragraph, a list, the long path and a code block.
+/// A paragraph of ideographs with no space, which the wrap cuts between two of them.
+fn ideographs() -> String {
+    "漢字かな".repeat(40)
+}
+
+/// The last paragraph of the note of the tests.
+const END: &str = "The end of the note, after the code.";
+
+/// The note of the tests: a paragraph, a list, the long path, ideographs, a code block and a last
+/// paragraph.
 fn note() -> String {
     format!(
-        "# Wrap\n\n{PARAGRAPH}\n\n- {ITEM}\n- a second item\n\nSee {} for more.\n\n```rust\n{}\nlet b = 2;\n```\n",
+        "# Wrap\n\n{PARAGRAPH}\n\n- {ITEM}\n- a second item\n\nSee {} for more.\n\n{}\n\n```rust\n{}\nlet b = 2;\n```\n\n{END}\n",
         long_path(),
+        ideographs(),
         long_code()
     )
 }
@@ -159,6 +169,9 @@ fn a_copy_in_read_mode_joins_the_rows_that_the_wrap_broke() {
         "the path takes three rows or more"
     );
     assert_eq!(copy_read_row(&mut a, last), format!("See {path} for more."));
+    let cjk = read_row(&a, "漢字かな");
+    assert!(read_rows(&a)[cjk].chars().count() < ideographs().chars().count());
+    assert_eq!(copy_read_row(&mut a, cjk + 1), ideographs());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -200,9 +213,67 @@ fn a_drag_in_read_mode_joins_the_rows_that_the_wrap_broke() {
         format!("See {path} for more."),
         format!("  {code}"),
         "  let b = 2;".to_string(),
+        ideographs(),
     ] {
         assert!(lines.contains(&want.as_str()), "{want:?} in {clip:?}");
     }
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A drag of the mouse with `mods` in the note from the screen place `from` to `to`; the text that
+/// it copied.
+fn drag(a: &mut App, from: (u16, u16), to: (u16, u16), mods: KeyModifiers) -> String {
+    a.take_clip();
+    mouse(a, MouseEventKind::Down(MouseButton::Left), from, mods);
+    mouse(a, MouseEventKind::Drag(MouseButton::Left), to, mods);
+    mouse(a, MouseEventKind::Up(MouseButton::Left), to, mods);
+    draw(a, SCREEN.0, SCREEN.1);
+    a.clip().unwrap_or_default().to_string()
+}
+
+// PANES-70: a drag that ends below the last row of the note copies that row whole, and a drag that
+// starts right of the text of a row starts on the next row.
+#[test]
+fn a_drag_past_the_ends_of_the_rows_copies_whole_rows() {
+    let root = scratch("read-drag-ends");
+    let mut a = on_note(&root);
+    // The row `See ` is short: the long path starts on the next row.
+    let see = spot(&mut a, "See ", 8);
+    let end = spot(&mut a, "for more.", 3);
+    let clip = drag(&mut a, see, end, KeyModifiers::NONE);
+    assert!(clip.starts_with("docs/a-folder"), "{clip:?}");
+    // The view at its end: the last paragraph shows, with empty rows below it.
+    (0..200).for_each(|_| key(&mut a, KeyCode::Char('j')));
+    let rows = draw(&mut a, SCREEN.0, SCREEN.1);
+    let from = spot(&mut a, "let b = 2;", 0);
+    let end = spot(&mut a, END, 0);
+    let below = (from.0, end.1 + 2);
+    assert!(
+        rows[below.1 as usize].trim().is_empty(),
+        "the drag ends below the last row: {rows:#?}"
+    );
+    let clip = drag(&mut a, from, below, KeyModifiers::NONE);
+    assert!(clip.trim_end().ends_with(END), "{clip:?}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// PANES-70, PANES-44: a drag with Alt in read mode puts the joined text into the chat input.
+#[tokio::test]
+async fn a_drag_with_alt_puts_the_joined_text_into_the_chat() {
+    let root = scratch("read-drag-alt");
+    let mut a = on_note(&root);
+    let from = spot(&mut a, "The first paragraph", 0);
+    let rows = draw(&mut a, SCREEN.0, SCREEN.1);
+    let last = (from.1..SCREEN.1)
+        .find(|&y| rows[y as usize].contains("one line."))
+        .expect("the last row of the paragraph");
+    let end = (rows[last as usize].trim_end().chars().count() as u16, last);
+    drag(&mut a, from, end, KeyModifiers::ALT);
+    let chips = common::input::chip_texts(&a);
+    assert!(
+        chips.iter().any(|c| c.contains(&format!("> {PARAGRAPH}"))),
+        "{chips:#?}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -247,29 +318,47 @@ fn a_path_over_three_rows_opens_from_each_row_in_read_mode() {
     let _ = fs::remove_dir_all(&root);
 }
 
-/// The app with the message `text` of the agent and the error `error` in the transcript of
-/// session 0, drawn, with the keys in the transcript.
-fn in_transcript(root: &Path, text: &str, error: &str) -> App {
+/// The texts of the transcript of the tests: a message of the user, a message of the agent and an
+/// error.
+struct Said<'a> {
+    user: &'a str,
+    agent: &'a str,
+    error: &'a str,
+}
+
+/// The app with the texts `said` in the transcript of session 0, drawn, with the keys in the
+/// transcript.
+fn in_transcript(root: &Path, said: &Said) -> App {
     let mut a = on_note(root);
     a.open_panel();
+    let key = session_key(0);
+    a.on_agent(Event::UserText {
+        key: key.clone(),
+        text: said.user.into(),
+    });
     a.on_agent(Event::Text {
-        key: session_key(0),
-        text: text.into(),
+        key: key.clone(),
+        text: said.agent.into(),
     });
     a.on_agent(Event::TurnEnd {
-        key: session_key(0),
+        key: key.clone(),
         stop: "end_turn".into(),
     });
     a.on_agent(Event::Error {
-        key: Some(session_key(0)),
-        text: error.into(),
+        key: Some(key),
+        text: said.error.into(),
     });
     a.tick();
     follow_out(&mut a);
     draw(&mut a, SCREEN.0, SCREEN.1);
-    key(&mut a, KeyCode::Tab);
-    assert!(query::agent(&a).transcript_on(), "tab: the transcript");
+    key_in(&mut a);
     a
+}
+
+/// `tab` moves the keys from the chat input to the transcript.
+fn key_in(a: &mut App) {
+    key(a, KeyCode::Tab);
+    assert!(query::agent(a).transcript_on(), "tab: the transcript");
 }
 
 /// The rows of the transcript.
@@ -288,6 +377,12 @@ fn transcript_row(a: &App, text: &str, from: usize) -> usize {
         .unwrap_or_else(|| panic!("{text} in the transcript: {rows:#?}"))
 }
 
+/// The rows of the long path in the transcript after the first row that holds `from`.
+fn transcript_path(a: &App, from: &str) -> Vec<usize> {
+    let start = transcript_row(a, from, 0);
+    path_rows(&transcript_rows(a), start, transcript_row(a, "now", start))
+}
+
 /// The cursor of the transcript on the row `row`, then `key`.
 fn on_transcript_row(a: &mut App, row: usize, key: KeyEvent) {
     a.agent_msg(agent::Msg::view_place(row, 3));
@@ -295,50 +390,67 @@ fn on_transcript_row(a: &mut App, row: usize, key: KeyEvent) {
 }
 
 // PANES-70: in the transcript, `y` copies the paragraph of a message of the agent as one line, a
-// list as one line for each item, and an error with a long path whole.
+// list as one line for each item, and a message of the user and an error with a long path whole.
 #[tokio::test]
 async fn a_copy_in_the_transcript_joins_the_rows_that_the_wrap_broke() {
     let root = scratch("transcript-copy");
     let path = long_path();
-    let message = format!("{PARAGRAPH}\n\n- {ITEM}\n- a second item");
-    let error = format!("cannot read {path} now");
-    let mut a = in_transcript(&root, &message, &error);
+    let agent = format!("{PARAGRAPH}\n\n- {ITEM}\n- a second item");
+    let (user, error) = (
+        format!("please read {path} now"),
+        format!("cannot read {path} now"),
+    );
+    let said = Said {
+        user: &user,
+        agent: &agent,
+        error: &error,
+    };
+    let mut a = in_transcript(&root, &said);
     let y = KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE);
     let copy = |a: &mut App, row: usize| {
         a.take_clip();
         on_transcript_row(a, row, y);
         a.clip().unwrap_or_default().to_string()
     };
+    let rows = transcript_path(&a, "please read");
+    assert!(rows.len() >= 3, "the path takes three rows or more");
+    assert_eq!(copy(&mut a, rows[1]), user, "the message of the user");
     let first = transcript_row(&a, "The first paragraph", 0);
     assert_eq!(copy(&mut a, first + 1), PARAGRAPH);
     let item = transcript_row(&a, "an item of a list", first);
     assert_eq!(copy(&mut a, item), format!("• {ITEM}\n• a second item"));
-    let start = transcript_row(&a, "cannot read", item);
-    let last = transcript_row(&a, "now", start);
-    let rows = path_rows(&transcript_rows(&a), start, last);
+    let rows = transcript_path(&a, "cannot read");
     assert!(rows.len() >= 3, "the path takes three rows or more");
     assert_eq!(copy(&mut a, rows[rows.len() - 1]), error);
     let _ = fs::remove_dir_all(&root);
 }
 
 // PANES-71: in the transcript, `enter` on each row of a path that the wrap broke over three rows or
-// more opens the whole path: in a message of the agent and in an error, which has no source line.
+// more opens the whole path: in a message of the agent, and in a message of the user and an error,
+// which have no source line.
 #[tokio::test]
 async fn a_path_over_three_rows_opens_from_each_row_in_the_transcript() {
     let root = scratch("transcript-open");
     let path = long_path();
-    let message = format!("Open {path} now.");
+    let (user, agent) = (
+        format!("please read {path} now"),
+        format!("Open {path} now."),
+    );
     let error = format!("cannot read {path} now");
-    let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
-    let a = in_transcript(&root, &message, &error);
-    let rows = |a: &App, from: &str| {
-        let start = transcript_row(a, from, 0);
-        path_rows(&transcript_rows(a), start, transcript_row(a, "now", start))
+    let said = Said {
+        user: &user,
+        agent: &agent,
+        error: &error,
     };
-    let all: Vec<usize> = [rows(&a, "Open "), rows(&a, "cannot read")].concat();
-    assert!(all.len() >= 6, "each path takes three rows or more");
+    let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+    let a = in_transcript(&root, &said);
+    let all: Vec<usize> = ["please read", "Open ", "cannot read"]
+        .iter()
+        .flat_map(|from| transcript_path(&a, from))
+        .collect();
+    assert!(all.len() >= 9, "each path takes three rows or more");
     for row in all {
-        let mut a = in_transcript(&root, &message, &error);
+        let mut a = in_transcript(&root, &said);
         on_transcript_row(&mut a, row, enter);
         assert!(current(&a).ends_with(&path), "row {row}: {}", current(&a));
     }

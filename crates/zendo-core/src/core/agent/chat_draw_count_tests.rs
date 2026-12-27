@@ -449,9 +449,12 @@ fn the_cursor_and_a_selection_keep_their_text_while_the_counts_arrive() {
         selection::transcript_text(&mut app),
         screen(&app, at).0,
     );
+    let rows = query::agent(&app)
+        .transcript_selection()
+        .map_or(0, |(a, b)| b.0 - a.0);
     assert!(
-        selected.lines().count() >= 50 && !cursor.is_empty(),
-        "a selection of rows with text: {selected:?}"
+        rows >= 150 && selected.lines().count() >= 50 && !cursor.is_empty(),
+        "a selection of rows with text: {rows} rows, {selected:?}"
     );
     budget(&mut app, COUNT_BYTES);
     for cycle in 0..30 {
@@ -840,6 +843,16 @@ fn bottom_keeps_the_start_of_the_selection_while_the_counts_arrive() {
             .map(|(a, b)| agent.transcript_row(a.0.max(b.0)))
     };
     let (start, selected) = (anchor(&app), selection::transcript_text(&mut app));
+    // The text of the row of the start of the selection from its char: the text from the start to
+    // the new end begins with it.
+    let from_start = {
+        let agent = query::agent(&app);
+        agent.transcript_selection().map(|(a, b)| {
+            let (row, col) = a.max(b);
+            let text: String = agent.transcript_row(row).chars().skip(col).collect();
+            text.trim_end().to_string()
+        })
+    };
     (0..40).for_each(|_| tick(&mut app, at));
     step::update(
         &mut app,
@@ -859,10 +872,8 @@ fn bottom_keeps_the_start_of_the_selection_while_the_counts_arrive() {
     assert_eq!(now, start, "the row of the start of the selection");
     let text = selection::transcript_text(&mut app);
     assert!(
-        selected
-            .chars()
-            .last()
-            .is_some_and(|start| text.starts_with(start))
+        from_start.is_some_and(|from| !from.is_empty() && text.starts_with(&from))
+            && !selected.is_empty()
             && text.contains("One more paragraph."),
         "from the start to the new end: {text}"
     );

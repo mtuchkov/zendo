@@ -11,18 +11,22 @@ note: "Draft from the request of the user on 2026-12-27 (pull request #126): a c
 
 # Text that the word wrap broke
 
+## Copy and links
+
 The note pane in read mode and the chat transcript wrap long lines at the width of the pane. The
 wrap breaks a line at a space, or cuts a word that is wider than a row, such as a long path or a
 web address. The screen shows each part on a row of its own, but the text has no line break there.
 
 **Copy.** A copy gives the text as the source holds it. Rows that the wrap broke join again: with
 the space where the wrap broke at a space, and with nothing where it cut a word. The indent that
-the wrap put before a row, such as the hang of a list item or the bar of a quote, is no text. The
-line breaks of the text stay: between paragraphs, between list items, between the lines of a code
-block, and at a hard break. The same holds for a selection with the keys or the mouse, for the
-paragraph under the cursor, and for the text that goes to the chat. A selection in a table copies
-its cells ([Text selection](selection.md), PANES-40), a selection in a rendered comment copies its
-source with its marks (FILES-123), and write mode copies the source as it is.
+the wrap put before a row that goes on, such as the hang of a list item or the bar of a quote, is
+no text. The line breaks of the text stay: between paragraphs, between list items, between the
+lines of a code block, and at a hard break. The same holds for a selection with the keys or the
+mouse, for the paragraph under the cursor, and for the text that goes to the chat. A drag of the
+mouse in read mode copies no annotation, as the keys do. A selection in a table copies its cells
+([Text selection](selection.md), PANES-40), a selection in a rendered comment copies its source
+with its marks (FILES-123), and write mode copies the source as it is. The head of a note above its
+text, the title and the recap, copies row by row (Design).
 
 **Links.** A path or a web address that the wrap broke over rows is one link. The user opens it
 from any of its rows, also when it takes three rows or more ([Links](links.md)).
@@ -39,7 +43,7 @@ The copy and the search of a link read that, and use no second guess of where a 
 
 ### Acceptance tests
 
-**`a_copy_in_read_mode_joins_the_rows_that_the_wrap_broke`** (integration test; verifies PANES-70)
+**`a_copy_in_read_mode_joins_the_rows_that_the_wrap_broke`** (unit test; verifies PANES-70)
 
 - Given a note in read mode with a paragraph over several rows, a list item over two rows and a
   path over three rows.
