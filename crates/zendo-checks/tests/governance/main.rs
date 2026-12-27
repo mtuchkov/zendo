@@ -3,7 +3,6 @@
 //! `workspace`, the check of the dependencies of the crates. The checks find each file from the
 //! root of the repository (`zendo_checks::root`).
 
-mod app_graph;
 mod baseline_check;
 mod book_review;
 mod boyscout;
