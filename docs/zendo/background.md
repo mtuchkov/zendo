@@ -1,13 +1,13 @@
 ---
-status: "approved"
+status: "draft"
 approved: "2026-11-18"
-revision: "4"
-date: "2026-12-15"
+revision: "5"
+date: "2026-12-27"
 parent: "zendo.md"
 prev: "interactivity.md"
 next: "background-line.md"
 level: "the background processes of the agent and of Claude Code: that they still run, which ones, their end, their stop, and the quit"
-note: "Draft from the request of the user on 2026-11-18 in chat: show that background processes still run, and which ones; much asked for. It replaces ACT-12, INTER-4 and INTER-12, which are retired. Approved by the user on 2026-11-18. Revision 2, draft from the user on 2026-11-18 in chat: the line counted processes that it did not show and an MCP server; quit again did not quit; a click on the mark shall open the list of all processes (BG-11, BG-12, BG-4, BG-5). Revision 2 approved by the user on 2026-11-18. Revision 3 (user, 2026-11-18, in chat; the text waits for the review of the user): BG-13 and BG-14, no `ps` and no signal 0 (ADR 0023). Revision 4 (2026-12-15, issue #238), to keep each document within two pages: rows BG-6 to BG-8, BG-11 and BG-12 moved unchanged to background-line.md; rows BG-5, BG-13 and BG-14 moved unchanged to background-tree.md."
+note: "Draft from the request of the user on 2026-11-18 in chat: show that background processes still run, and which ones; much asked for. It replaces ACT-12, INTER-4 and INTER-12, which are retired. Approved by the user on 2026-11-18. Revision 2, draft from the user on 2026-11-18 in chat: the line counted processes that it did not show and an MCP server; quit again did not quit; a click on the mark shall open the list of all processes (BG-11, BG-12, BG-4, BG-5). Revision 2 approved by the user on 2026-11-18. Revision 3 (user, 2026-11-18, in chat; the text waits for the review of the user): BG-13 and BG-14, no `ps` and no signal 0 (ADR 0023). Revision 4 (2026-12-15, issue #238), to keep each document within two pages: rows BG-6 to BG-8, BG-11 and BG-12 moved unchanged to background-line.md; rows BG-5, BG-13 and BG-14 moved unchanged to background-tree.md. Revision 5 (2026-12-27, issue #94): BG-15, the agent learns that the user stopped its process; the text waits for the review of the user."
 ---
 
 # Background processes
@@ -86,6 +86,8 @@ starts real child processes in a folder of its own.
 - Then zendo stops the process and quits.
 
 Detailed tests: `a_group_runs_while_its_leader_runs` (BG-10, BG-14) in `crates/zendo-runtime/src/procs/linux_tests.rs`.
+`the_agent_learns_that_the_user_stopped_a_process` (BG-15) in
+`crates/zendo-core/src/core/agent/background_work/background_tests.rs`.
 
 ## Detailed requirements
 
@@ -93,6 +95,7 @@ Detailed tests: `a_group_runs_while_its_leader_runs` (BG-10, BG-14) in `crates/z
 | ---- | ---------- | ----------- | ------ |
 | BG-9 | Unwanted   | If a stopped process does not end within 5 s, then the system shall end it by force. | Design |
 | BG-10 | State     | While a background process runs after its agent stopped or its Claude Code session ended, the system shall keep it in the background line until it ends. | Design |
+| BG-15 | Event     | When a background process that the user stopped ends, the system shall tell the agent of its thread that the user stopped it, before the text of the next question that zendo sends to that agent in the thread. | Issue #94 (AT-37) |
 
 BG-6 to BG-8, BG-11 and BG-12, on what the user sees, are in [Background line](background-line.md).
 BG-5, BG-13 and BG-14, on the process tree, are in

@@ -47,6 +47,8 @@ pub enum Msg {
     Tool { key: String, tool: ToolUse },
     /// An item that tells something: a blocked command, an error.
     Item { key: String, item: Item },
+    /// Words for the agent, which go before the text of the next question of the thread (BG-15).
+    Note { key: String, text: String },
     /// The turn ended with `stop`. `held`: the hold of the turn waits for its end.
     TurnEnd {
         key: String,
@@ -309,7 +311,7 @@ fn send(
         .chain([Out::Prompt {
             key,
             known,
-            text: out.text,
+            text: t.with_notes(out.text, out.command),
             attach: out.attach,
             reads: out.reads,
         }])

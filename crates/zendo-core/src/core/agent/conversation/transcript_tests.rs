@@ -237,6 +237,51 @@ fn a_question_waits_or_goes_to_the_agent() {
     ));
 }
 
+// COMP-4, BG-15, #94: a note for the agent waits in its thread and goes once, before the text of
+// the next question that goes to the agent; a slash command goes as the user typed it, and the
+// thread shows only the question of the user.
+#[test]
+fn a_note_for_the_agent_goes_with_the_next_question() {
+    let (mut th, at) = (Threads::default(), times::now());
+    let note = |text: &str| Msg::Note {
+        key: "k".into(),
+        text: text.into(),
+    };
+    let prompt = |th: &mut Threads, out: Outgoing| {
+        let sent = update(
+            th,
+            Msg::Send {
+                key: "k".into(),
+                out,
+                known: None,
+            },
+            at,
+        );
+        sent.into_iter().find_map(|o| match o {
+            Out::Prompt { text, .. } => Some(text),
+            _ => None,
+        })
+    };
+    assert!(update(&mut th, note("stopped a"), at).is_empty());
+    update(&mut th, note("stopped b"), at);
+    let command = Outgoing {
+        command: true,
+        ..outgoing("/compact")
+    };
+    assert_eq!(prompt(&mut th, command).as_deref(), Some("/compact"));
+    let first = prompt(&mut th, outgoing("why"));
+    assert_eq!(first.as_deref(), Some("stopped a\nstopped b\n\nwhy"));
+    assert_eq!(
+        prompt(&mut th, outgoing("and now")).as_deref(),
+        Some("and now")
+    );
+    let shown = th.get("k").unwrap().items.to_vec();
+    assert!(
+        matches!(&shown[..], [Item::User(c), Item::User(q), Item::User(n)] if c == "/compact" && q == "why" && n == "and now"),
+        "{shown:?}"
+    );
+}
+
 // COMP-4, CLIMSG-1, CLIMSG-4, CLIMSG-9, SESSIONS-4: a question that the chat sent to Claude Code
 // shows once; its tool calls between two texts are one item; its answer ends the turn.
 #[test]

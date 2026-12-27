@@ -61,6 +61,7 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
             t.push(Item::Info("stopped".into()), now);
         }
         Msg::Undrop(key) => threads.entry(&key).dropped = false,
+        Msg::Note { key, text } => threads.entry(&key).note(text),
         Msg::Unsession(key) => {
             if let Some(t) = threads.get_mut(&key) {
                 (t.session, t.opened) = (None, false);

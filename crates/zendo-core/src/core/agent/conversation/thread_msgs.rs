@@ -11,6 +11,11 @@ impl Msg {
         Msg::Transcript(T::Item { key, item })
     }
 
+    /// Words for the agent of the thread `key`, which go with its next question (BG-15).
+    pub(in crate::core::agent) fn thread_note(key: String, text: String) -> Msg {
+        Msg::Transcript(T::Note { key, text })
+    }
+
     /// The thread `key` has the Claude session `id`, resumed or new.
     pub(in crate::core::agent) fn thread_session(key: String, id: String, resumed: bool) -> Msg {
         Msg::Transcript(T::Session { key, id, resumed })
