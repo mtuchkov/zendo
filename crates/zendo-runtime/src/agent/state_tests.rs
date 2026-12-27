@@ -3,6 +3,7 @@ use crate::agent::questions::Reply;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::mpsc::channel;
+use std::thread;
 use tokio::sync::mpsc::unbounded_channel;
 
 // ACT-4: the end of a turn answers what waits in its thread with the one lock of the state free,
@@ -36,7 +37,7 @@ fn a_panic_while_the_state_is_in_use_stops_the_next_use() {
     let (events, _rx) = unbounded_channel();
     let s = Arc::new(Shared::new(events));
     let on = s.clone();
-    let first = std::thread::spawn(move || {
+    let first = thread::spawn(move || {
         let _held = on.state();
         panic!("a defect while the state is in use");
     });
