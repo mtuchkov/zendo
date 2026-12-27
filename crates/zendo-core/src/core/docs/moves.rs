@@ -3,7 +3,6 @@
 //! editors and the visit follow it here. A move from a name that a waiting move goes to waits for
 //! that answer (S76-34, S76-35).
 use super::{Docs, Out, editing, navigation, storage};
-use crate::core::app;
 use crate::core::shared::At;
 use crate::core::shared::file_op::{FileOp, Follow};
 use std::path::{Path, PathBuf};
@@ -70,7 +69,7 @@ impl Docs {
 
     /// The answer of the runtime to a move that the core asked for, under the names of the move
     /// now: a move of a folder that was answered before it took its names there (B4B-190).
-    pub(in crate::core) fn as_now(&self, op: app::FileOp) -> app::FileOp {
+    pub(in crate::core) fn as_now(&self, op: FileOp) -> FileOp {
         match op {
             FileOp::Move {
                 old,

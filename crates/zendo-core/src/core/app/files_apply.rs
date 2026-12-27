@@ -21,7 +21,7 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
 }
 
 /// What the docs group tells the root: the root does what the group cannot do alone (COMP-3).
-pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
+pub(in crate::core::app) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
     match out {
         docs::Out::Library(out) => library_said::library_said(app, cmds, out),
         // `shown::docs` keeps the record and gives it to no caller, so it never comes here (D-R1-2).
@@ -78,7 +78,10 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
             cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(session), ticket)))
         }
         docs::Out::Write(write) => cmds.push(Cmd::Docs(write)),
-        docs::Out::Cmd(cmd) => cmds.files.push(cmd),
+        // A held write and a move that waited go after the commands of the root, in the part of
+        // the library (B4B-93, S76-35).
+        docs::Out::HeldWrite(write) => cmds.files.push(Cmd::Docs(write)),
+        docs::Out::Move(op) => cmds.files.push(Cmd::File(op)),
         // A move that the core asked for goes with the commands of the root (S76-35).
         docs::Out::MoveNow(op) => cmds.push(Cmd::File(op)),
         docs::Out::Cancel { task, ticket } => {

@@ -2197,3 +2197,43 @@ fn an_edit_changes_the_text_and_its_version() {
         "the draws change nothing"
     );
 }
+
+// COMP-3, COMP-5, S76-35, B4B-93: the root maps a move and a held write that waited in the docs
+// group, outs of the group, to its own commands, in the part of the library after the commands of
+// the root, as it sent them before.
+#[test]
+fn the_root_sends_a_waited_move_and_a_held_write_after_its_commands() {
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
+    let (b, c) = (
+        PathBuf::from("/r/docs/notes/b.md"),
+        PathBuf::from("/r/docs/notes/c.md"),
+    );
+    let op = FileOp::Move {
+        old: b.clone(),
+        target: c.clone(),
+        done: None,
+    };
+    files_apply::docs_said(&mut app, &mut cmds, docs::Out::Move(op));
+    let write = writes_io::Cmd::Write {
+        path: c.clone(),
+        body: "# C\n".into(),
+        base: None,
+        queued: false,
+        new: false,
+    };
+    let held = docs::Out::HeldWrite(docs::Cmd::Writes(write));
+    files_apply::docs_said(&mut app, &mut cmds, held);
+    assert!(cmds.root.is_empty(), "{:?}", cmds.root);
+    assert!(
+        matches!(
+            &cmds.files[..],
+            [
+                Cmd::File(FileOp::Move { old, target, done: None }),
+                Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, .. })),
+            ] if old == &b && target == &c && path == &c
+        ),
+        "{:?}",
+        cmds.files
+    );
+}

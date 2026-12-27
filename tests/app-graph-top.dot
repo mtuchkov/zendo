@@ -139,8 +139,7 @@ digraph app_top {
   "core/docs" -> "core/library" [label="1"];
   "core/docs" -> "core/logs" [label="1"];
   "core/docs" -> "core/navigation" [label="14"];
-  "core/docs" -> "core/root" [label="5"];
-  "core/docs" -> "core/shared" [label="127"];
+  "core/docs" -> "core/shared" [label="130"];
   "core/docs" -> "core/storage" [label="7"];
   "core/docs" -> "text" [label="3"];
   "core/editing" -> "core/editor" [label="8"];
@@ -219,7 +218,7 @@ digraph app_top {
   "core/root" -> "core/media" [label="20"];
   "core/root" -> "core/pointer" [label="21"];
   "core/root" -> "core/rekey" [label="21"];
-  "core/root" -> "core/shared" [label="689"];
+  "core/root" -> "core/shared" [label="696"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/status" [label="12"];
   "core/root" -> "core/syntax_ask" [label="8"];
@@ -305,8 +304,8 @@ digraph app_top {
   "runtime" -> "core/navigation" [label="2"];
   "runtime" -> "core/pointer" [label="6"];
   "runtime" -> "core/rekey" [label="8"];
-  "runtime" -> "core/root" [label="76"];
-  "runtime" -> "core/shared" [label="230"];
+  "runtime" -> "core/root" [label="75"];
+  "runtime" -> "core/shared" [label="231"];
   "runtime" -> "core/status" [label="1"];
   "runtime" -> "core/syntax_ask" [label="4"];
   "runtime" -> "core/tips" [label="4"];

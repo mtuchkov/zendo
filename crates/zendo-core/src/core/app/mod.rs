@@ -118,6 +118,7 @@ pub use crate::core::shared::Ask;
 pub use crate::core::shared::CHAT_MARK;
 pub use crate::core::shared::Focus;
 pub use crate::core::shared::SESSIONS;
+pub use crate::core::shared::Task;
 pub use crate::core::shared::agent::{CHAT_KEY, NEW_KEY, session_key};
 pub use crate::core::shared::chip_text as chips;
 pub use crate::core::shared::edit_mode::Mode;
@@ -139,7 +140,6 @@ pub use spec::{SPEC_BUTTON, spec_question, spec_task};
 pub use sub::Sub;
 pub use tab::{Msg as TabMsg, TAB_PAUSE, TabRun};
 pub use target::{Pointed, Target, Under};
-pub use task::Task;
 pub use undo::external_question;
 
 use crate::core::shared::RECAP_PREFIX;

@@ -1126,10 +1126,6 @@ digraph app {
     "core::app::target::Under" [label="Under"];
     "core::app::target::Pointed" [label="Pointed"];
   }
-  subgraph "cluster_core::app::task" {
-    label="core::app::task";
-    "core::app::task::Task" [label="Task"];
-  }
   subgraph "cluster_core::app::tasks" {
     label="core::app::tasks";
     "core::app::tasks::fn" [label="fn", shape=note];
@@ -2665,6 +2661,10 @@ digraph app {
     "core::shared::tabs_io::Cmd" [label="Cmd"];
     "core::shared::tabs_io::Out" [label="Out"];
     "core::shared::tabs_io::Went" [label="Went"];
+  }
+  subgraph "cluster_core::shared::task" {
+    label="core::shared::task";
+    "core::shared::task::Task" [label="Task"];
   }
   subgraph "cluster_core::shared::telemetry" {
     label="core::shared::telemetry";
@@ -7131,7 +7131,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::app::cmd::Why" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::Why" [label="uses"];
   "core::app::cmd::Cmd" -> "core::app::cmd::Own" [label="has"];
-  "core::app::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
   "core::app::cmd::Cmd" -> "core::codenav::outs::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::cmd::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::cmd::Cmd" [label="reads"];
@@ -7153,11 +7152,12 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::cmd::Cmd" -> "core::shared::own_text::OwnText" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::setting::Setting" [label="has"];
+  "core::app::cmd::Cmd" -> "core::shared::task::Task" [label="uses"];
   "core::app::cmd::Cmd" -> "text::decor::run::Highlight" [label="has"];
-  "core::app::cmd::SafeCmd" -> "core::app::task::Task" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::media::SafeCmd" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::screen::look::SafeCmd" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::shared::latest::Ticket" [label="has"];
+  "core::app::cmd::SafeCmd" -> "core::shared::task::Task" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::shared::telemetry::Event" [label="has"];
   "core::app::cmd::Why" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::cmd::Why" -> "core::shared::other::Other" [label="has"];
@@ -7571,7 +7571,6 @@ digraph app {
   "core::app::events::said::fn" -> "core::app::new::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::app::steps::fn" [label="uses"];
-  "core::app::events::said::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::events::said::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::app::work::meta::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::app::work::names::fn" [label="uses"];
@@ -7582,6 +7581,7 @@ digraph app {
   "core::app::events::said::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "core::app::events::said::fn" -> "core::shared::profile::Names" [label="reads"];
   "core::app::events::said::fn" -> "core::shared::state::State" [label="reads"];
+  "core::app::events::said::fn" -> "core::shared::task::Task" [label="uses"];
   "core::app::events::said::fn" -> "core::shared::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::shared::Outgoing" [label="uses"];
   "core::app::field_keys::fn" -> "core::app::base_pick::fn" [label="uses"];
@@ -7681,7 +7681,6 @@ digraph app {
   "core::app::files_apply::fn" -> "core::app::App" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::new::loaded::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::shown::fn" [label="uses"];
-  "core::app::files_apply::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::work::review::fn" [label="uses"];
@@ -7695,6 +7694,7 @@ digraph app {
   "core::app::files_apply::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::app::files_apply::fn" -> "core::shared::file_op::Refusal" [label="uses"];
   "core::app::files_apply::fn" -> "core::shared::state::State" [label="reads"];
+  "core::app::files_apply::fn" -> "core::shared::task::Task" [label="uses"];
   "core::app::files_apply::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::files_apply::fn" -> "keys::event::KeyEvent" [label="uses"];
   "core::app::files_apply::fn" -> "keys::Keymap" [label="reads"];
@@ -7820,7 +7820,6 @@ digraph app {
   "core::app::find::fn" -> "core::app::selection::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::find::fn" -> "core::app::shown::fn" [label="uses"];
-  "core::app::find::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::find::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::find::fn" -> "core::docs::Docs" [label="reads"];
@@ -7844,6 +7843,7 @@ digraph app {
   "core::app::find::fn" -> "core::shared::shown::LookShown" [label="reads"];
   "core::app::find::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::find::fn" -> "core::shared::state::Opened" [label="uses"];
+  "core::app::find::fn" -> "core::shared::task::Task" [label="uses"];
   "core::app::find::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::find::fn" -> "core::shared::At" [label="reads"];
   "core::app::find::fn" -> "core::ui::find::fn" [label="uses"];
@@ -8304,7 +8304,6 @@ digraph app {
   "core::app::link_open::fn" -> "core::app::note_tabs::fn" [label="uses"];
   "core::app::link_open::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::link_open::fn" -> "core::app::steps::fn" [label="uses"];
-  "core::app::link_open::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::link_open::fn" -> "core::app::transcript_keys::fn" [label="uses"];
   "core::app::link_open::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::link_open::fn" -> "core::docs::Docs" [label="reads"];
@@ -8317,6 +8316,7 @@ digraph app {
   "core::app::link_open::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
   "core::app::link_open::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::link_open::fn" -> "core::shared::state::State" [label="reads"];
+  "core::app::link_open::fn" -> "core::shared::task::Task" [label="uses"];
   "core::app::link_open::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::link_open::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::link_open::fn" -> "keys::pane::Pane" [label="uses"];
@@ -9134,7 +9134,6 @@ digraph app {
   "core::app::steps::fn" -> "core::app::steps::View" [label="uses"];
   "core::app::steps::fn" -> "core::app::steps::model::StepMsg" [label="uses"];
   "core::app::steps::fn" -> "core::app::steps::model::StepOut" [label="uses"];
-  "core::app::steps::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::steps::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::steps::fn" -> "core::docs::navigation::library::view::View" [label="reads"];
   "core::app::steps::fn" -> "core::shared::chip_text::fn" [label="uses"];
@@ -9143,6 +9142,7 @@ digraph app {
   "core::app::steps::fn" -> "core::shared::place::Place" [label="uses"];
   "core::app::steps::fn" -> "core::shared::place::StepOutput" [label="uses"];
   "core::app::steps::fn" -> "core::shared::state::State" [label="reads"];
+  "core::app::steps::fn" -> "core::shared::task::Task" [label="uses"];
   "core::app::steps::View" -> "core::app::overlays::Overlay" [label="has"];
   "core::app::steps::View" -> "core::screen::side::Side" [label="has"];
   "core::app::steps::View" -> "core::shared::Focus" [label="has"];
@@ -9249,7 +9249,6 @@ digraph app {
   "core::app::target::Pointed" -> "keys::modifiers::KeyModifiers" [label="has"];
   "core::app::target::Pointed" -> "keys::mouse::MouseEventKind" [label="has"];
   "core::app::target::Pointed" -> "text::select::Region" [label="uses"];
-  "core::app::task::Task" -> "core::shared::large_doc::Part" [label="has"];
   "core::app::tasks::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::tasks::fn" -> "core::app::files::fn" [label="uses"];
   "core::app::tasks::fn" -> "core::app::files_apply::fn" [label="uses"];
@@ -9554,7 +9553,6 @@ digraph app {
   "core::app::work::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::app::work::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::work::fn" -> "core::app::side_info::fn" [label="uses"];
-  "core::app::work::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::work::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::work::fn" -> "core::app::work::recap::fn" [label="uses"];
   "core::app::work::fn" -> "core::docs::Docs" [label="reads"];
@@ -9566,6 +9564,7 @@ digraph app {
   "core::app::work::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::work::fn" -> "core::shared::state::FileState" [label="reads"];
   "core::app::work::fn" -> "core::shared::state::Snapshot" [label="uses"];
+  "core::app::work::fn" -> "core::shared::task::Task" [label="uses"];
   "core::app::work::fn" -> "core::shared::fn" [label="uses"];
   "core::app::work::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::work::fn" -> "core::shared::At" [label="reads"];
@@ -10007,7 +10006,6 @@ digraph app {
   "core::docs::backups::fn" -> "core::shared::large_doc::Sized" [label="uses"];
   "core::docs::backups::fn" -> "core::shared::large_read::Out" [label="uses"];
   "core::docs::backups::fn" -> "core::shared::At" [label="uses"];
-  "core::docs::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
   "core::docs::cmd::Cmd" -> "core::docs::cmd::fn" [label="uses"];
   "core::docs::cmd::Cmd" -> "core::docs::loads::fn" [label="uses"];
   "core::docs::cmd::Cmd" -> "core::shared::backup_io::Cmd" [label="has"];
@@ -10030,6 +10028,7 @@ digraph app {
   "core::docs::cmd::Cmd" -> "core::shared::link_io::Cmd" [label="uses"];
   "core::docs::cmd::Cmd" -> "core::shared::tabs_io::Cmd" [label="has"];
   "core::docs::cmd::Cmd" -> "core::shared::tabs_io::Cmd" [label="uses"];
+  "core::docs::cmd::Cmd" -> "core::shared::task::Task" [label="uses"];
   "core::docs::cmd::Cmd" -> "core::shared::tree_io::Cmd" [label="has"];
   "core::docs::cmd::Cmd" -> "core::shared::tree_io::Cmd" [label="uses"];
   "core::docs::cmd::Cmd" -> "core::shared::work_io::Cmd" [label="has"];
@@ -10598,12 +10597,12 @@ digraph app {
   "core::docs::editing_feed::fn" -> "core::docs::out::Out" [label="uses"];
   "core::docs::editing_feed::fn" -> "core::shared::tabs_io::Out" [label="uses"];
   "core::docs::editing_feed::fn" -> "core::shared::tabs_io::Went" [label="reads"];
-  "core::docs::loads::fn" -> "core::app::task::Task" [label="uses"];
   "core::docs::loads::fn" -> "core::docs::cmd::Cmd" [label="uses"];
   "core::docs::loads::fn" -> "core::docs::out::Out" [label="uses"];
   "core::docs::loads::fn" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::loads::fn" -> "core::shared::library_io::Cmd" [label="uses"];
   "core::docs::loads::fn" -> "core::shared::library_io::Asked" [label="uses"];
+  "core::docs::loads::fn" -> "core::shared::task::Task" [label="uses"];
   "core::docs::Docs" -> "core::docs::backups::fn" [label="uses"];
   "core::docs::Docs" -> "core::docs::editing::msg::Msg" [label="uses"];
   "core::docs::Docs" -> "core::docs::editing::msg::Out" [label="uses"];
@@ -11189,9 +11188,6 @@ digraph app {
   "core::docs::navigation_feed::fn" -> "core::docs::out::fn" [label="uses"];
   "core::docs::navigation_feed::fn" -> "core::shared::library_io::Out" [label="uses"];
   "core::docs::navigation_feed::fn" -> "core::shared::tree_io::Out" [label="uses"];
-  "core::docs::out::Out" -> "core::app::cmd::Cmd" [label="has"];
-  "core::docs::out::Out" -> "core::app::task::Task" [label="has"];
-  "core::docs::out::Out" -> "core::app::task::Task" [label="uses"];
   "core::docs::out::Out" -> "core::docs::cmd::Cmd" [label="has"];
   "core::docs::out::Out" -> "core::docs::say::SayStart" [label="has"];
   "core::docs::out::Out" -> "core::shared::editor_io::Out" [label="has"];
@@ -11206,6 +11202,8 @@ digraph app {
   "core::docs::out::Out" -> "core::shared::saved_tabs::Visit" [label="has"];
   "core::docs::out::Out" -> "core::shared::shown::DocsShown" [label="has"];
   "core::docs::out::Out" -> "core::shared::state::LastDoc" [label="has"];
+  "core::docs::out::Out" -> "core::shared::task::Task" [label="has"];
+  "core::docs::out::Out" -> "core::shared::task::Task" [label="uses"];
   "core::docs::out::Out" -> "core::shared::tree_io::Out" [label="has"];
   "core::docs::out::Out" -> "core::shared::work_io::Cmd" [label="has"];
   "core::docs::out::Out" -> "core::shared::AfterWrite" [label="has"];
@@ -11402,7 +11400,6 @@ digraph app {
   "core::docs::storage::Storage" -> "core::shared::At" [label="reads"];
   "core::docs::storage::Storage" -> "core::shared::At" [label="uses"];
   "core::docs::storage::Storage" -> "text::shared::Shared" [label="uses"];
-  "core::docs::storage_feed::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::docs::storage_feed::fn" -> "core::docs::cmd::Cmd" [label="uses"];
   "core::docs::storage_feed::fn" -> "core::docs::loads::fn" [label="uses"];
   "core::docs::storage_feed::fn" -> "core::docs::out::Out" [label="uses"];
@@ -12119,6 +12116,7 @@ digraph app {
   "core::shared::tabs_io::Out" -> "core::shared::tabs_io::Cmd" [label="has"];
   "core::shared::tabs_io::Out" -> "core::shared::tabs_io::Went" [label="has"];
   "core::shared::tabs_io::Went" -> "core::shared::saved_tabs::Visit" [label="has"];
+  "core::shared::task::Task" -> "core::shared::large_doc::Part" [label="has"];
   "core::shared::telemetry::Event" -> "core::shared::telemetry::Trigger" [label="has"];
   "core::shared::telemetry::Event" -> "keys::pane::Pane" [label="has"];
   "core::shared::theme::Theme" -> "core::shared::theme::Ext" [label="has"];
@@ -14576,9 +14574,9 @@ digraph app {
   "runtime::route::Router" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::route::Router" -> "core::app::msg::Msg" [label="uses"];
   "runtime::route::Router" -> "core::app::sub::Sub" [label="uses"];
-  "runtime::route::Router" -> "core::app::task::Task" [label="uses"];
   "runtime::route::Router" -> "core::shared::file_op::FileOp" [label="uses"];
   "runtime::route::Router" -> "core::shared::latest::Ticket" [label="uses"];
+  "runtime::route::Router" -> "core::shared::task::Task" [label="uses"];
   "runtime::route::Router" -> "core::shared::writes_io::News" [label="uses"];
   "runtime::route::Router" -> "runtime::perform::Context" [label="reads"];
   "runtime::route::Router" -> "runtime::perform::Context" [label="uses"];

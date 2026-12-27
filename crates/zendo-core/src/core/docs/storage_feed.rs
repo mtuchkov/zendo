@@ -2,7 +2,6 @@
 //! with what the library and the editors know as facts, and what it asks of them, which the group
 //! gives to them; the rest goes to the root as the outs of the group.
 use super::{Cmd, Docs, Out, editing, loads, navigation, storage};
-use crate::core::app;
 use crate::core::shared::At;
 use crate::core::shared::file_op::FileOp;
 use crate::core::shared::library_io::Out as LibraryOut;
@@ -143,12 +142,12 @@ fn to_root(out: storage::Out) -> Vec<Out> {
         Said::NotePlaced { asked, at } => vec![Out::NotePlaced { asked, at }],
         Said::WritesWait => vec![Out::WritesWait],
         Said::Write(write) => vec![Out::Write(Cmd::Writes(write))],
-        Said::HeldWrite(write) => vec![Out::Cmd(app::Cmd::Docs(Cmd::Writes(write)))],
-        Said::Move { old, target } => vec![Out::Cmd(app::Cmd::File(FileOp::Move {
+        Said::HeldWrite(write) => vec![Out::HeldWrite(Cmd::Writes(write))],
+        Said::Move { old, target } => vec![Out::Move(FileOp::Move {
             old,
             target,
             done: None,
-        }))],
+        })],
         Said::MoveNow { old, target } => vec![Out::MoveNow(FileOp::Move {
             old,
             target,
@@ -176,3 +175,7 @@ fn to_root(out: storage::Out) -> Vec<Out> {
         | Said::Old(_) => Vec::new(),
     }
 }
+
+#[cfg(test)]
+#[path = "storage_feed_tests.rs"]
+mod tests;

@@ -1,6 +1,8 @@
 //! The command of the docs group: the command of one of its children, which the root gives to the
 //! runtime (COMP-5, COMP-6), and the lane and the part of the step where it goes.
 use super::loads;
+use crate::core::shared as core_shared;
+use crate::core::shared::Task;
 use crate::core::shared::Visible;
 use crate::core::shared::large_doc::Part;
 use crate::core::shared::{backup_io, editor_io as editor, large_read as large, writes_io};
@@ -9,7 +11,6 @@ use crate::core::shared::{
     tree_io as tree,
 };
 use crate::core::shared::{tabs_io as tabs, work_io as work};
-use crate::core::{app, shared as core_shared};
 use std::path::Path;
 
 /// A command of a child of the docs group, which the root gives to the runtime (COMP-6).
@@ -92,8 +93,7 @@ impl Cmd {
     /// the documents of a load and the marks of the tree, the file of the preview of find, the text
     /// of the base of the delta, whose files the tabs of a session show, the scan, a read or the
     /// save of a large document, and a search of a link.
-    pub fn task(&self) -> Option<(app::Task, core_shared::Ticket)> {
-        use crate::core::app::Task;
+    pub fn task(&self) -> Option<(Task, core_shared::Ticket)> {
         match self {
             Cmd::Library(cmd) => cmd
                 .ticket()
