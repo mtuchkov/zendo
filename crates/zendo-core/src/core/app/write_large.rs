@@ -140,6 +140,15 @@ pub(in crate::core) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
     !docs_stays(app, cmds, docs::Msg::large_quit())
 }
 
+/// The writes of the exit ended, or its time limit did: a save of a large document that still
+/// runs with edits in no file keeps zendo open once, and the status line names its file; the
+/// second quit leaves without them (DOC-36). True when zendo stays.
+pub(in crate::core) fn settle_stays(app: &mut App, cmds: &mut Commands) -> bool {
+    let stays = app.quit && docs_stays(app, cmds, docs::Msg::large_settle());
+    app.quit &= !stays;
+    stays
+}
+
 /// A message of the docs group; true when it tells `Out::Stays`: the quit stays open once.
 pub(in crate::core) fn docs_stays(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> bool {
     let mut stays = false;

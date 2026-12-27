@@ -9,9 +9,12 @@ impl Docs {
         self.storage.writes_none_run()
     }
 
-    /// The files whose write runs: no failed one, and none that waits for a choice.
+    /// The files whose write runs: no failed one, and none that waits for a choice; with the
+    /// files whose save of a large document runs (DOC-36).
     pub fn writes_running(&self) -> Vec<PathBuf> {
-        self.storage.writes_running()
+        let mut running = self.storage.writes_running();
+        running.extend(self.editing.large_saves_running());
+        running
     }
 
     /// The files whose last write failed: their text is not saved (WRITE-7).

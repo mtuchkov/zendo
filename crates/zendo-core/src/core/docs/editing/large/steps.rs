@@ -3,6 +3,7 @@
 use super::Move;
 use super::Step;
 use super::editing::CONFLICT;
+use super::owner_save::LATE;
 use super::registry::LargeDocs;
 use super::{Large, News, Out, Saved, Writing};
 
@@ -123,6 +124,28 @@ impl LargeDocs {
         outs
     }
 
+    /// The writes of the exit ended, or its time limit did: each document whose save of edits in
+    /// no file still runs keeps zendo open once, and the words name its file. The save goes on;
+    /// the edits typed after the words are named again by the next quit, and a quit that the
+    /// words named leaves without the edits (DOC-36, WRITE-34).
+    pub(super) fn settle(&mut self) -> Vec<Out> {
+        let names: Vec<String> = self
+            .owners
+            .values_mut()
+            .filter(|owner| !settled(owner) && owner.writing().is_some_and(outlasted))
+            .map(|owner| {
+                owner.writing.iter_mut().for_each(Writing::outlast);
+                let name = owner.path.file_name().unwrap_or_default();
+                name.to_string_lossy().into_owned()
+            })
+            .collect();
+        if names.is_empty() {
+            return Vec::new();
+        }
+        let words = in_no_file_words(&names.join(", "), LATE);
+        vec![Out::Flash(words), Out::Stays]
+    }
+
     /// The name of the file of the document of the view.
     pub(super) fn shown_name(&self) -> String {
         self.view
@@ -146,6 +169,12 @@ pub(super) fn in_no_file_words(name: &str, why: &str) -> String {
 pub(super) fn settled(owner: &Large) -> bool {
     let stuck = owner.writing().is_some_and(Writing::waits_for_scan) && !owner.scanning();
     !owner.writing().is_some_and(Writing::saving) || stuck
+}
+
+/// Whether the time limit of the exit outlasts the save of `writing` now: edits are in no file,
+/// and no earlier time limit named them (DOC-36).
+fn outlasted(writing: &Writing) -> bool {
+    writing.lost_on_close() && !writing.late()
 }
 
 /// The words of edits of `owner` that are dropped: they could not be saved over the file.

@@ -4,7 +4,7 @@ use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
     App, At, BaseHash, Cmd, Commands, Focus, Msg, Task, cli, conflict, files, files_apply, info,
-    step as app_step, wake, write_large,
+    leaving_group, query, step as app_step, wake, write_large,
 };
 use crate::core::shared::large_doc;
 use crate::core::shared::large_doc::Step;
@@ -1117,4 +1117,110 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
         cmds.iter().any(cancel),
         "the scan of the document that the note pane left is cancelled: {cmds:?}"
     );
+}
+
+/// The writes of the exit ended, or its time limit did: the steps of the quit run (WRITE-7).
+fn settle(app: &mut App) -> Vec<Cmd> {
+    step(app, Msg::leaving(leaving_group::Msg::settle()))
+}
+
+/// The warning of the status bar, which holds while its cause holds (FAIL-4).
+fn warning(app: &App) -> String {
+    info::warning(app).unwrap_or_default()
+}
+
+// DOC-36, WRITE-7, FAIL-6: the time limit of the exit ends while the save of the edits of a large
+// document runs: zendo stays open and names the file, and the save goes on. When it writes, the
+// warning goes, and the next quit leaves with the edits in the file.
+#[test]
+fn the_time_limit_of_the_exit_keeps_zendo_open_while_a_large_save_runs() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (saved, written) = save_of(&run(&mut app, conflict::quit), &text);
+    assert!(
+        app.quit && !cli::writes_done(&app),
+        "the exit waits for the save"
+    );
+    settle(&mut app);
+    assert!(
+        !query::quits(&app) && !app.quit,
+        "zendo stays open: the edits are in no file"
+    );
+    assert!(
+        warning(&app).contains("big.log") && warning(&app).contains("quit again"),
+        "{}",
+        warning(&app)
+    );
+    let scan = asks(&step(&mut app, to_docs(written)));
+    answer_all(&mut app, &saved, scan);
+    assert_eq!(info::warning(&app), None, "the edits are in the file");
+    run(&mut app, conflict::quit);
+    assert!(app.quit && cli::writes_done(&app));
+    settle(&mut app);
+    assert!(query::quits(&app), "the quit leaves");
+}
+
+// DOC-36, WRITE-34: a second quit after the time limit kept zendo open leaves, also while the save
+// still runs: the time limit of its exit does not keep zendo open again.
+#[test]
+fn a_second_quit_leaves_while_a_late_large_save_runs() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    save_of(&run(&mut app, conflict::quit), &text);
+    settle(&mut app);
+    assert!(!app.quit, "the first time limit keeps zendo open");
+    run(&mut app, conflict::quit);
+    assert!(app.quit, "the second quit leaves");
+    settle(&mut app);
+    assert!(query::quits(&app), "the second time limit ends zendo");
+}
+
+// DOC-36, A6W-191: a key typed after the warning of a late save is not named by it: the next quit
+// stays at once and names the file; the quit after it leaves.
+#[test]
+fn a_key_after_the_warning_of_a_late_save_is_named_by_the_next_quit() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    save_of(&run(&mut app, conflict::quit), &text);
+    settle(&mut app);
+    key(&mut app, KeyCode::Char('i'));
+    typed(&mut app, "b");
+    run(&mut app, conflict::quit);
+    assert!(
+        !app.quit && flash(&app).contains("big.log") && flash(&app).contains("quit again"),
+        "{}",
+        flash(&app)
+    );
+    run(&mut app, conflict::quit);
+    assert!(app.quit, "the quit after the warning leaves");
+}
+
+// DOC-36, WRITE-7: the time limit of the exit ends while only the scan after a save that wrote
+// runs: the edits are in the file, and zendo ends.
+#[test]
+fn the_scan_after_a_written_save_does_not_keep_zendo_open() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (_, written) = save_of(&run(&mut app, conflict::quit), &text);
+    let scan = asks(&step(&mut app, to_docs(written)));
+    assert!(!scan.is_empty(), "the scan after the save runs");
+    settle(&mut app);
+    assert!(query::quits(&app), "zendo ends");
+}
+
+// DOC-36, FAIL-6: while the save of a large document runs, the exit names its file among the
+// writes that run, for the words of what a given up exit lost.
+#[test]
+fn a_running_large_save_is_a_write_that_runs() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (_, written) = save_of(&run(&mut app, conflict::quit), &text);
+    assert_eq!(query::writes_running(&app), [PathBuf::from("/r/big.log")]);
+    step(&mut app, to_docs(written));
+    assert_eq!(query::writes_running(&app), Vec::<PathBuf>::new());
 }

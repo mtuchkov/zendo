@@ -1,6 +1,6 @@
 //! What the parent asks of the large documents: plain facts of the read view and of its owner
 //! (pattern 4 of the TEA guide, COMP-2), so that the parent reads no part of their model.
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::steps::{in_no_file_words, settled};
 use super::{Large, LargeDocs, Writing};
@@ -31,6 +31,17 @@ impl LargeDocs {
     /// (WRITE-7). A draft whose scan after its save failed waits for nothing (A6W-180).
     pub fn saving(&self) -> bool {
         self.owners.values().any(|owner| !settled(owner))
+    }
+
+    /// The files whose save runs and has not answered: the exit names them when it gives them up
+    /// (FAIL-6, DOC-36).
+    pub fn saves_running(&self) -> Vec<PathBuf> {
+        let sent = |owner: &&Large| owner.writing().is_some_and(Writing::sent);
+        self.owners
+            .values()
+            .filter(sent)
+            .map(|owner| owner.path.clone())
+            .collect()
     }
 
     /// The warning of the edits of the document of the view that kept the quit once: it holds

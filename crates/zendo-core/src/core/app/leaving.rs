@@ -2,7 +2,7 @@
 //! quit key does, ends the actions that wait, and runs the steps of the quit.
 use super::{App, Commands};
 use crate::core::app::leaving_group::{self, Out};
-use crate::core::app::{cli, count, input};
+use crate::core::app::{cli, count, input, write_large};
 
 /// A message of the leaving group.
 ///
@@ -21,7 +21,9 @@ pub(in crate::core) fn leaving_msg(app: &mut App, cmds: &mut Commands, msg: leav
             // children of the agent group, and then tells the docs and the status line; the group
             // hears the answer as its own message.
             Out::Settle => {
-                let ends = cli::settle_quit(app, cmds);
+                // A save of a large document that the time limit of the exit outlasted keeps
+                // zendo open before the terminals are asked (DOC-36).
+                let ends = !write_large::settle_stays(app, cmds) && cli::settle_quit(app, cmds);
                 leaving_msg(app, cmds, leaving_group::Msg::settled(ends));
             }
         }

@@ -37,6 +37,7 @@ impl Writing {
         if !self.save.resolve(ticket, ()) {
             return false;
         }
+        self.late = false;
         let (changed, refused) = (
             told == Told::Changed,
             match told {
@@ -99,7 +100,7 @@ impl Writing {
                     .edits_mut()
                     .replace(op.at..op.at + op.removed.len(), op.added.clone())
             });
-        self.saving = Saving::Idle;
+        (self.saving, self.late) = (Saving::Idle, false);
         if !replayed {
             (self.over, self.conflict) = (false, true);
             return;
@@ -111,6 +112,23 @@ impl Writing {
         } else {
             self.changes
         };
+    }
+
+    /// A save runs and has not answered.
+    pub fn sent(&self) -> bool {
+        self.saving == Saving::Sent
+    }
+
+    /// The time limit of the exit ended while the save ran, or while the edits made since waited
+    /// for the scan after it: they are in no file, and the user is told (DOC-36).
+    pub(in crate::core::docs::editing::large) fn outlast(&mut self) {
+        (self.late, self.warned) = (true, true);
+    }
+
+    /// The time limit of the exit ended while the save ran, and it has not answered since: its
+    /// edits are in no file (DOC-36).
+    pub fn late(&self) -> bool {
+        self.late
     }
 
     /// The edits go: the draft starts over `scan`, with no undo.
