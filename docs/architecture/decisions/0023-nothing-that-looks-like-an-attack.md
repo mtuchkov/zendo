@@ -7,7 +7,8 @@ sources:
   - "ADR 0018: CrowdStrike Falcon killed zendo and its zsh on 2026-11-18."
   - "ADR 0010 (the light model through the API) and ADR 0016 (the background processes from the process tree), which this record changes in part."
   - "../../zendo/session-names/session-names-api.md (NAMES-15, NAMES-16, NAMES-20, NAMES-22)"
-  - "../../zendo/background.md (BG-10, BG-13, BG-14)"
+  - "../../zendo/background.md (BG-10)"
+  - "../../zendo/background-tree.md (BG-13, BG-14)"
   - "../../zendo/cli/cli.md (CMD-4, CMD-20)"
 ---
 
@@ -68,10 +69,10 @@ The user chose the third option on 2026-11-18.
 ## Verification
 
 - `zendo_reads_no_credential_of_another_program` (NAMES-22) and the tests of `claude -p` in
-  `src/agent/api/`, and the mock `claude` of `tests/common/claude.rs` for the names, the titles and
+  `crates/zendo-runtime/src/agent/api/`, and the mock `claude` of `tests/common/claude.rs` for the names, the titles and
   the key hints.
 - `the_tree_is_read_only_around_commands` (BG-13), `a_group_runs_while_its_leader_runs` (BG-10,
-  BG-14), and the tests of `tests/background.rs`.
+  BG-14), and the tests of `tests/sessions_term/background.rs`.
 - `the_update_check_asks_github_once_a_day` (CMD-20) and `ssh_accepts_no_new_host_key`.
 - `cargo check --target aarch64-apple-darwin` and `cargo clippy --target aarch64-apple-darwin`.
 - On the machine of the user, auditd shows no SIGKILL from Falcon to zendo.

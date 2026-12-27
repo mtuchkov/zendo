@@ -7,7 +7,7 @@ parent: "internals.md"
 prev: "commands.md"
 next: "view.md"
 level: "the model as the one place of the state: what it holds, who changes it, and its shape"
-note: "From the chapter The model (Model) of the zendo book, the target architecture (User, 2026-11-20). On 2026-12-08 the user asked for its acceptance tests; with them in the code, the status is implemented."
+note: "From the chapter The model (Model) of the zendo book, the target architecture (User, 2026-11-20). On 2026-12-08 the user asked for its acceptance tests; with them in the code, the status is implemented. In step R1 of the plan of real boundaries (#177, 2026-12-26) the compiler took over the text checks of MODEL-2 and MODEL-3 (ADR 0050): a type pin and the clippy file of the core for MODEL-2, the visibility of the models for MODEL-3; the requirements did not change."
 ---
 
 # The model
@@ -58,25 +58,25 @@ The model is large, so it is a tree of parts: see [Components](components.md).
 
 ### Acceptance tests
 
-**`a_copy_of_the_model_gives_the_same_screen`** (unit test, `tests/view.rs`; verifies MODEL-1)
+**`a_copy_of_the_model_gives_the_same_screen`** (unit test, `tests/ui_panes/view.rs`; verifies
+MODEL-1)
 
 - Given the model at the end of a scenario with an open document, a selection and a chat.
 - When the test copies the model and draws the copy with the same cache and the same time.
 - Then the screen of the copy is equal to the screen of the scenario.
 
-**`the_model_holds_no_handle`** (unit test; verifies MODEL-2)
+**`the_model_holds_no_handle`** (unit test, `crates/zendo-core/src/core/app/mod_tests.rs`, a type
+pin (ADR 0050); verifies MODEL-2)
 
-- Given the source code of the core.
-- When the test looks in the types of the model for a channel, a handle of a task, a thread or a
-  process, and a file.
-- Then it finds none.
+- Given the parts of the model of the root, and the clippy file of the core.
+- When the test pins each part but the docs and the agent to `Sync`, and clippy reads the core
+  with the forbid of `disallowed_types`.
+- Then the build refuses a cell, a channel, a handle of a thread or a process, and a file in them.
 
-**`only_update_changes_the_model`** (unit test, `tests/core_update.rs`, a ratchet until the end of the move; verifies MODEL-3)
-
-- Given the source code of the core.
-- When the test looks for the functions that get the model for a change.
-- Then each one is `update` or a function that only `update` calls; `view`, `layout` and
-  `subscriptions` get the model for a read only.
+MODEL-3 has no acceptance test (ADR 0050): the private fields of each model, the restricted
+visibility of the functions that change it, the narrow interface of the root and the type pins of
+the view hold it where the compiler sees it (E0616, E0603, E0308). A new `pub` function that
+changes a model is a known limit that review holds.
 
 ## Detailed requirements
 

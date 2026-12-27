@@ -78,17 +78,18 @@ Proposed: option B. This draft waits for the review of the user.
 - Changes far apart merge with no question, and none breaks a line.
 - A change from outside merges in the core: the tables bound the check of the anchors, not the
   two diffs of the hunks.
-- The code is `src/text/merge3.rs` and `merge3_pairs.rs`, used by `Writes::outside`,
+- The code is `crates/zendo-base/src/text/merge3.rs` and `merge3_pairs.rs`, used by `Writes::outside`,
   `conflicts::meet`, `Docs::chosen` and `Editor::external`.
 
 ## Verification
 
-- `src/text/merge3_tests.rs`: `a_merge_is_one_that_git_makes` (9,000 random texts against `git
-  merge-file`), `the_cases_of_two_edits_merge_as_git_or_ask` (112 cases where an earlier check
-  merged where git asks), `a_long_run_of_equal_lines_asks_at_once`,
-  `a_large_text_with_many_changes_asks_in_bounded_time`, the ignored `the_sets_of_the_adr`, and
-  the cases of the reviews.
-- `the_check_finds_the_pairs_of_every_longest_run` in `src/text/merge3_pairs_tests.rs`: the check
+- `tests/editor/merge_git.rs`: `a_merge_is_one_that_git_makes` (9,000 random texts against `git
+  merge-file`) and the ignored `the_sets_of_the_adr`; `crates/zendo-base/src/text/merge3_tests.rs`:
+  `the_cases_of_two_edits_merge_as_git_or_ask` (112 cases where an earlier check merged where git
+  asks), `a_long_run_of_equal_lines_asks_at_once`,
+  `a_large_text_with_many_changes_asks_in_bounded_time`, and the cases of the reviews.
+- `the_check_finds_the_pairs_of_every_longest_run` in `crates/zendo-base/src/text/merge3_pairs_tests.rs`: the check
   against every longest common run of the texts of up to five lines of `a` and blank lines.
-- The cursor tests in `src/text/editor/history_tests.rs`, and
-  `a_change_from_outside_merges_with_no_question` in `tests/file_watch.rs` (WRITE-12).
+- The cursor tests in `crates/zendo-base/src/text/editor/history_tests.rs`, and
+  `a_change_from_outside_merges_with_no_question` in `tests/tree_worktrees/file_watch.rs`
+  (WRITE-12).

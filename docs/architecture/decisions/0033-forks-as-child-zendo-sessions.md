@@ -62,6 +62,6 @@ allow free talk between a session, its parent and its forks.
 
 ## Verification
 
-The acceptance tests of [Forks](../../zendo/forks.md) in `tests/forks.rs` with the mock agent; a check
+The acceptance tests of [Forks](../../zendo/forks.md) in `tests/tree_worktrees/forks.rs` with the mock agent; a check
 with real Claude and real Codex: the agent of a fork of session 0 makes `.worktrees/0-0`,
 changes code only there, and session 0 sees it in `children` and gets the message of its start.

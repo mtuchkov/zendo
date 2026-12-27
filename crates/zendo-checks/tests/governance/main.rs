@@ -1,0 +1,28 @@
+//! The test binary `governance` of the crate of the checks (ADR 0049): one module for each former
+//! file `tests/<module>.rs`, `test_binaries`, the check of the top-level files of `tests/`, and
+//! `workspace`, the check of the dependencies of the crates. The checks find each file from the
+//! root of the repository (`zendo_checks::root`).
+
+mod baseline_check;
+mod book_review;
+mod boyscout;
+mod clippy_files;
+mod code_size;
+mod doc_limits;
+mod exceptions;
+mod external_programs;
+mod handoffs;
+mod hook_awk;
+mod old_name;
+mod panics;
+mod pr_requirements;
+mod pre_commit;
+mod release;
+mod short_paths;
+mod tea_demo_source;
+mod test_binaries;
+mod traceability;
+mod user_data_writes;
+mod version_source;
+mod workflows;
+mod workspace;
