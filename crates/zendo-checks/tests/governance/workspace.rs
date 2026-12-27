@@ -119,8 +119,7 @@ const IO: [&str; 10] = [
 
 /// The dependencies of base and of the core on a crate of `IO`, of each kind but the
 /// dev-dependencies, on each target. A crate that they take through another one is not seen here:
-/// the core takes crossterm through ratatui, and its clippy file forbids its calls and its event
-/// stream; base takes no terminal at all (`tree_of_base`).
+/// `tree_of` shows that neither takes a terminal, also through ratatui.
 fn io_below_the_runtime(metadata: &str) -> Vec<Dependency> {
     dependencies(metadata)
         .into_iter()
@@ -149,15 +148,15 @@ fn io_in(tree: &str) -> Vec<String> {
     found
 }
 
-/// The normal dependencies of base, also through other crates, on each target (`--target all`),
-/// with the features that base itself turns on: `cargo tree` resolves the features of base alone,
-/// as a build of base does. `cargo metadata` would show the features of the whole workspace, as
-/// the calendar of ratatui that the root turns on, which base does not build.
-fn tree_of_base() -> String {
+/// The normal dependencies of the crate `package`, also through other crates, on each target
+/// (`--target all`), with the features that it turns on itself: `cargo tree` resolves the features
+/// of the crate alone, as a build of it does. `cargo metadata` would show the features of the
+/// whole workspace, as the calendar of ratatui that the root turns on, which base does not build.
+fn tree_of(package: &str) -> String {
     let out = Command::new(env!("CARGO"))
         .args(["tree", "--locked", "--edges", "normal", "--target", "all"])
         .args(["--prefix", "none"])
-        .args(["--format", "{p}", "--package", BASE])
+        .args(["--format", "{p}", "--package", package])
         .current_dir(zendo_checks::root())
         .output()
         .expect("cargo tree starts");
@@ -397,16 +396,19 @@ fn a_crate_of_io_under_base_is_found() {
     assert_eq!(found, want.map(|(a, b)| (a.to_owned(), b.to_owned())));
 }
 
-// ADR 0049, step K1: the tree of base holds no terminal and no system calls of the terminal, also
-// through another crate and on each target: its keys and its mouse events are its own types, and
-// the runtime converts the events of crossterm.
+// ADR 0049, step K1: the trees of base and of the core hold no terminal and no system calls of the
+// terminal, also through another crate and on each target: the keys and the mouse events are types
+// of base, the core takes ratatui without crossterm, and the runtime converts the events of
+// crossterm.
 #[test]
-fn the_tree_of_base_holds_no_crate_of_the_terminal_on_any_target() {
-    let found = io_in(&tree_of_base());
-    assert!(
-        found.is_empty(),
-        "the tree of base holds a crate of the terminal (ADR 0049, step K1): find the dependency that brings it with `cargo tree -p zendo-base --target all -i <crate>`: {found:?}"
-    );
+fn the_trees_of_base_and_the_core_hold_no_crate_of_the_terminal_on_any_target() {
+    for package in [BASE, CORE] {
+        let found = io_in(&tree_of(package));
+        assert!(
+            found.is_empty(),
+            "the tree of {package} holds a crate of the terminal (ADR 0049, step K1): find the dependency that brings it with `cargo tree -p {package} --target all -i <crate>`: {found:?}"
+        );
+    }
 }
 
 // ADR 0049, step K1: each crate of `NOT_UNDER_BASE` in a tree is found once, also deep and seen

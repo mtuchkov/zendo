@@ -5,9 +5,9 @@ use super::Thread;
 use crate::core::shared::agent::AfterFacts;
 use crate::core::shared::session::State;
 use crate::core::shared::{Item, Items};
-use crate::core::ui;
 use crate::text::decor::{Code, Lit};
 use crate::text::ink::{Hue, Ink, Piece, Row, piece, width_of};
+use crate::text::memo;
 use crate::text::{markdown, shell};
 use chips::{chip_inks, chip_places, message_pieces};
 use std::borrow::Cow;
@@ -50,7 +50,7 @@ impl ItemInks {
 /// the first one does not change.
 pub fn chat_doc(items: Option<&Items>, i: usize) -> u64 {
     let (number, fronts) = items.map_or((0, 0), |items| (items.number(), items.fronts()));
-    ui::stamp(("chat", number, i as i64 - fronts as i64))
+    memo::stamp(("chat", number, i as i64 - fronts as i64))
 }
 
 /// The rows of an item at the width `w`. The row of a run of tools keeps a place for its time.

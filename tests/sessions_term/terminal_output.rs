@@ -109,7 +109,7 @@ async fn alt_o_puts_the_result_into_the_input_and_does_not_send_it() {
     let sent = query::agent(&a)
         .threads()
         .get(&session_key(0))
-        .is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(_))));
+        .is_some_and(|t| t.items().iter().any(|i| matches!(i, Item::User(_))));
     assert!(!sent, "the agent got no message");
     done(&root, &mut a);
 }

@@ -31,7 +31,7 @@ pub(in crate::core) fn tabs(app: &App, n: usize, now: app::At) -> Vec<(String, O
     let sides = query::agent(app).side_tabs(n).into_iter().map(|s| {
         let t = query::agent(app).threads().get(&s.key);
         let busy = t
-            .and_then(|t| t.busy)
+            .and_then(|t| t.busy())
             .map(|b| format!(" {}", SPIN[(now.since(b).as_millis() / 300) as usize % 4]))
             .unwrap_or_default();
         let asks = if marked(app, &s.key) { "!" } else { "" };

@@ -29,7 +29,7 @@ pub(in crate::core) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, 
     }
     chat::ensure_agent(app, cmds);
     let mut text = String::new();
-    if !app.agent.threads().get(&key).is_some_and(|t| t.primed) {
+    if !app.agent.threads().get(&key).is_some_and(|t| t.primed()) {
         text.push_str(app.docs.library_view().prompt_text);
         text.push_str("\n\n");
     }

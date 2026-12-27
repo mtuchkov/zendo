@@ -157,8 +157,9 @@ const IO_BANS: [&str; 53] = [
 ];
 
 /// The methods of the terminal that the core shall not call, also in its tests, and those by which
-/// crossterm reads the environment: the core takes crossterm through ratatui. Base has no crate of
-/// the terminal at all (ADR 0049, step K1), so its file names none.
+/// crossterm reads the environment: the tests of the core take crossterm through the ratatui of
+/// test-support, and a feature could bring it back. Base has no crate of the terminal at all (ADR
+/// 0049, step K1), so its file names none.
 const TERMINAL_BANS: [&str; 10] = [
     "crossterm::terminal::enable_raw_mode",
     "crossterm::terminal::size",

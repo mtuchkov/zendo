@@ -330,10 +330,9 @@ fn send(a: &mut App, q: &str) {
 
 /// The thread `key` answered.
 fn answered(a: &App, key: &str) -> bool {
-    query::agent(a)
-        .threads()
-        .get(key)
-        .is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))
+    query::agent(a).threads().get(key).is_some_and(|t| {
+        t.busy().is_none() && t.items().iter().any(|i| matches!(i, Item::Agent(_)))
+    })
 }
 
 /// Ask `q` in the thread of session 0 and wait for the answer.
@@ -375,14 +374,14 @@ async fn a_side_chat_copies_the_thread_and_leaves_it() {
         .threads()
         .get(CHAT_KEY)
         .unwrap()
-        .items
+        .items()
         .len();
     let parent = query::agent(&a)
         .threads()
         .get(CHAT_KEY)
         .unwrap()
-        .session
-        .clone()
+        .session()
+        .map(String::from)
         .unwrap();
     send(&mut a, "/side what does the parser do?");
     let side = info::key(&a);
@@ -422,7 +421,7 @@ async fn a_side_chat_copies_the_thread_and_leaves_it() {
             .threads()
             .get(CHAT_KEY)
             .unwrap()
-            .items
+            .items()
             .len(),
         before,
         "the chat of the thread does not change"
@@ -444,7 +443,7 @@ async fn a_side_chat_answers_no_to_each_permission() {
     let side = info::key(&a);
     common::until(&mut a, "the blocked step and the end of the turn", |a| {
         query::agent(a).threads().get(&side).is_some_and(|t| {
-            t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Blocked(_)))
+            t.busy().is_none() && t.items().iter().any(|i| matches!(i, Item::Blocked(_)))
         })
     })
     .await;
@@ -612,7 +611,7 @@ async fn an_agent_without_a_copy_gets_no_side_chat() {
     send(&mut a, "/btw why?");
     common::until(&mut a, "the error of no side chats", |a| {
         query::agent(a).threads().get(CHAT_KEY).is_some_and(|t| {
-            t.items
+            t.items()
                 .iter()
                 .any(|i| matches!(i, Item::Error(e) if e.contains("no side chats")))
         })
@@ -668,8 +667,8 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
         .threads()
         .get(&side)
         .unwrap()
-        .session
-        .clone()
+        .session()
+        .map(String::from)
         .unwrap();
     // The process stops for real: an exit that the test fakes while it runs comes a second time
     // when the next question starts a new agent and so ends the old process, and that late exit
@@ -688,7 +687,7 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
     send(&mut a, "and now");
     let asked = |a: &App| {
         query::agent(a).threads().get(&side).is_some_and(|t| {
-            t.items
+            t.items()
                 .iter()
                 .any(|i| matches!(i, Item::User(q) if q == "and now"))
         })
@@ -700,8 +699,8 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
             asked(a)
                 && answered(a, &side)
                 && query::agent(a).threads().get(&side).is_some_and(|t| {
-                    t.session.as_ref().is_some_and(|s| *s != old)
-                        && matches!(t.items.iter().last(), Some(Item::Agent(_)))
+                    t.session().is_some_and(|s| s != old)
+                        && matches!(t.items().iter().last(), Some(Item::Agent(_)))
                 })
         },
     )
@@ -761,7 +760,7 @@ async fn a_failed_fork_keeps_the_question() {
     let side = info::key(&a);
     common::until(&mut a, "the error and the end of the turn", |a| {
         query::agent(a).threads().get(&side).is_some_and(|t| {
-            t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Error(_)))
+            t.busy().is_none() && t.items().iter().any(|i| matches!(i, Item::Error(_)))
         })
     })
     .await;

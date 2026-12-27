@@ -158,7 +158,7 @@ async fn recaps_on_request_and_when_idle() {
         query::agent(&a)
             .threads()
             .values()
-            .all(|t| t.items.is_empty())
+            .all(|t| t.items().is_empty())
     );
 
     // Work on the note, change it, then go idle: Claude writes a new recap by itself.

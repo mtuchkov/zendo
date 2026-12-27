@@ -107,7 +107,7 @@ async fn an_action_waits_for_the_work_that_it_started() {
         query::agent(&a)
             .threads()
             .get(&key)
-            .is_some_and(|t| t.busy.is_some()),
+            .is_some_and(|t| t.busy().is_some()),
         "the turn runs"
     );
     draw(&mut a, 140, 30);

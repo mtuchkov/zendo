@@ -68,7 +68,7 @@ pub(in crate::core) fn name_at(app: &App) -> Option<Instant> {
     let at = |n: usize| {
         app.agent.name_next_at(
             &claude_session(app, n)?,
-            app.agent.threads().get(&session_key(n))?.busy?,
+            app.agent.threads().get(&session_key(n))?.busy()?,
         )
     };
     (0..SESSIONS)

@@ -155,7 +155,7 @@ async fn the_chat_opens_its_session_with_the_server() {
         query::agent(a)
             .threads()
             .get(&session_key(1))
-            .is_some_and(|t| t.session.is_some())
+            .is_some_and(|t| t.session().is_some())
     })
     .await;
     let got: Value =

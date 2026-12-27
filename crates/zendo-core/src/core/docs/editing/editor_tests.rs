@@ -2,10 +2,10 @@
 use super::{Cmd, Key, Mode, Msg, News, Out, Writer, update};
 use crate::core::shared as core_shared;
 use crate::core::times;
-use crate::core::ui;
 use crate::text::counts;
 use crate::text::editor::DateFormat;
 use crate::text::editor::SPARE_FROM;
+use crate::text::memo;
 use crate::text::shared;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -343,7 +343,7 @@ fn a_start_on_another_text_keeps_no_hash_of_the_held_one() {
     );
     let now = w.held_hash();
     assert!(
-        now.is_none_or(|h| h == ui::stamp_lines(&w.editor().lines)),
+        now.is_none_or(|h| h == memo::stamp_lines(&w.editor().lines)),
         "no hash, or the hash of the new lines"
     );
     assert_ne!(now, Some(held), "not the hash of the text of before");

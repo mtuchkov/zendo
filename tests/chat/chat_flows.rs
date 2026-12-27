@@ -25,7 +25,7 @@ fn files() -> Vec<(&'static str, &'static str)> {
 
 /// The text of the agent after the last question.
 fn last_answer(a: &App) -> String {
-    let items = &query::agent(a).threads()[CHAT_KEY].items;
+    let items = query::agent(a).threads()[CHAT_KEY].items();
     let from = items
         .iter()
         .rposition(|i| matches!(i, Item::User(_)))
@@ -51,7 +51,7 @@ async fn ask(a: &mut App, q: &str) -> String {
         query::agent(a)
             .threads()
             .get(CHAT_KEY)
-            .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
+            .is_some_and(|t| t.busy().is_none() && !t.items().is_empty())
     })
     .await;
     last_answer(a)
@@ -85,7 +85,7 @@ async fn one_thread_for_every_file_and_the_file_goes_once() {
         "the other file goes with its first question: {other}"
     );
     let users = query::agent(&a).threads()[CHAT_KEY]
-        .items
+        .items()
         .iter()
         .filter(|i| matches!(i, Item::User(_)))
         .count();
@@ -239,7 +239,7 @@ async fn slash_commands_come_from_the_agent_and_go_to_it_as_typed() {
     typ(&mut a, "the risks");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the answer of the command", |a| {
-        query::agent(a).threads()[CHAT_KEY].busy.is_none()
+        query::agent(a).threads()[CHAT_KEY].busy().is_none()
             && last_answer(a).contains("ran the command")
     })
     .await;
@@ -264,7 +264,7 @@ async fn the_chat_shows_the_last_session_when_it_opens() {
     b.open_panel();
     until(&mut b, "the replayed history", |b| {
         query::agent(b).threads().get(CHAT_KEY).is_some_and(|t| {
-            t.items
+            t.items()
                 .iter()
                 .any(|i| matches!(i, Item::Agent(s) if s.contains("replayed")))
         })
@@ -380,11 +380,11 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
         query::agent(a)
             .threads()
             .get(CHAT_KEY)
-            .is_some_and(|t| !t.items.is_empty())
+            .is_some_and(|t| !t.items().is_empty())
     })
     .await;
     let asked = query::agent(&a).threads()[CHAT_KEY]
-        .items
+        .items()
         .iter()
         .find_map(|i| {
             if let Item::User(s) = i {
@@ -429,7 +429,7 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
             && query::agent(&a)
                 .threads()
                 .get("(chat 3)")
-                .is_none_or(|t| !t.items.iter().any(|i| matches!(i, Item::User(_)))),
+                .is_none_or(|t| !t.items().iter().any(|i| matches!(i, Item::User(_)))),
         "its own thread"
     );
     let mut term = ratatui::Terminal::new(TestBackend::new(160, 30)).unwrap();
@@ -466,7 +466,7 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
     a.stop_all();
     assert!(
         query::agent(&a).threads()[CHAT_KEY]
-            .items
+            .items()
             .iter()
             .any(|i| matches!(i, Item::User(s) if s == "first session")),
         "the first thread is still there"
@@ -509,7 +509,7 @@ async fn edit_is_applied_without_a_question() {
         query::agent(a)
             .threads()
             .get(CHAT_KEY)
-            .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
+            .is_some_and(|t| t.busy().is_none() && !t.items().is_empty())
     })
     .await;
     let text = fs::read_to_string(root.join(A)).unwrap();
@@ -597,7 +597,7 @@ async fn a_session_id_is_kept_only_after_the_first_question() {
         query::agent(a)
             .threads()
             .get(&info::key(a))
-            .is_some_and(|t| t.session.is_some())
+            .is_some_and(|t| t.session().is_some())
     })
     .await;
     assert_eq!(
@@ -614,13 +614,13 @@ async fn a_session_id_is_kept_only_after_the_first_question() {
             .threads()
             .get(&info::key(a))
             .is_some_and(|t| {
-                t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
+                t.busy().is_none() && t.items().iter().any(|i| matches!(i, Item::Agent(_)))
             })
     })
     .await;
     assert_eq!(
         kept(&a),
-        query::agent(&a).threads()[&k].session.clone(),
+        query::agent(&a).threads()[&k].session().map(String::from),
         "the first question keeps the session ID"
     );
     let _ = fs::remove_dir_all(&root);
@@ -694,7 +694,7 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
         query::agent(&a)
             .threads()
             .values()
-            .all(|t| t.items.is_empty()),
+            .all(|t| t.items().is_empty()),
         "no message in a thread"
     );
     let name = query::agent(&a).agent_name().unwrap_or_default();

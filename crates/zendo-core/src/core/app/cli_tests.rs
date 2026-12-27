@@ -71,7 +71,7 @@ fn a_clear_and_its_text_in_one_tick_name_the_new_conversation() {
         .get(&session_key(0))
         .expect("the thread");
     assert_eq!(
-        (t.items.name_from(), t.items.len()),
+        (t.items().name_from(), t.items().len()),
         (1, 2),
         "the text comes after the start of the conversation"
     );
@@ -102,10 +102,10 @@ fn a_start_and_an_end_in_one_tick_open_the_session_again() {
         .get(&session_key(0))
         .expect("a new thread");
     assert!(
-        t.opened && t.session.is_none(),
+        t.opened() && t.session().is_none(),
         "opened: {}, session: {:?}",
-        t.opened,
-        t.session
+        t.opened(),
+        t.session()
     );
 }
 

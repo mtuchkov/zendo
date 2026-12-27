@@ -83,11 +83,11 @@ async fn claude_answers_about_the_file(a: &mut App) {
     key(a, KeyCode::Enter);
     until(a, "the end of the turn with an answer", |a| {
         query::agent(a).threads().get(CHAT_KEY).is_some_and(|t| {
-            t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
+            t.busy().is_none() && t.items().iter().any(|i| matches!(i, Item::Agent(_)))
         })
     })
     .await;
-    let items = &query::agent(a).threads()[CHAT_KEY].items;
+    let items = query::agent(a).threads()[CHAT_KEY].items();
     assert!(
         items
             .iter()

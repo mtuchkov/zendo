@@ -105,7 +105,7 @@ pub(super) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Ou
         .agent
         .threads()
         .get(&parent)
-        .is_none_or(|t| t.session.is_none())
+        .is_none_or(|t| t.session().is_none())
         && app.state.session(&app.cfg.threads_key(), &parent).is_none()
     {
         input_of_key(app, cmds, &key, |n| {
@@ -124,7 +124,7 @@ pub(super) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Ou
             .agent
             .threads()
             .get(&parent)
-            .is_some_and(|t| t.busy.is_some());
+            .is_some_and(|t| t.busy().is_some());
     if waits {
         say_in(
             app,
@@ -160,7 +160,7 @@ pub(super) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
             app.agent
                 .threads()
                 .get(&parent)
-                .and_then(|t| t.session.clone())
+                .and_then(|t| t.session().map(String::from))
         })
         .or_else(|| app.state.session(&app.cfg.threads_key(), &parent));
     let Some(from) = from else { return };

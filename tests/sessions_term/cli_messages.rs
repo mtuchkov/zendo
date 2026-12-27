@@ -64,7 +64,7 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
             query::agent(a)
                 .threads()
                 .get(&session_key(0))
-                .map(|t| &t.items)
+                .map(|t| t.items())
         )
     });
 }
@@ -77,7 +77,7 @@ fn items(a: &App) -> Vec<Item> {
     query::agent(a)
         .threads()
         .get(&session_key(0))
-        .map(|t| t.items.to_vec())
+        .map(|t| t.items().to_vec())
         .unwrap_or_default()
 }
 

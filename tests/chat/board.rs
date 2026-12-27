@@ -92,7 +92,7 @@ fn from_board(a: &App, n: usize) -> Vec<String> {
         .threads()
         .get(&session_key(n))
         .map_or(Vec::new(), |t| {
-            t.items
+            t.items()
                 .iter()
                 .filter_map(|i| {
                     if let Item::User(u) = i {
@@ -121,7 +121,7 @@ async fn next_question_posts(a: &mut App, n: usize, question: &str) -> String {
         query::agent(x[0])
             .threads()
             .get(&session_key(n))
-            .is_some_and(|t| t.busy.is_none())
+            .is_some_and(|t| t.busy().is_none())
     };
     drive(
         &mut [a],
@@ -197,7 +197,7 @@ async fn a_task_reaches_the_inbox_once() {
                     query::agent(a)
                         .threads()
                         .get(&session_key(2))
-                        .is_none_or(|t| t.busy.is_none())
+                        .is_none_or(|t| t.busy().is_none())
                 })
         },
     )
@@ -292,7 +292,7 @@ async fn messages_wait_for_the_turn_and_go_as_one() {
     .await;
     steps(&mut [&mut a], 5);
     assert!(
-        query::agent(&a).threads()[&session_key(2)].busy.is_some(),
+        query::agent(&a).threads()[&session_key(2)].busy().is_some(),
         "the agent still answers"
     );
     assert!(
@@ -399,7 +399,7 @@ async fn a_message_reaches_claude_code() {
     );
     screen(&mut a, "rebase the branch").await;
     assert!(
-        query::agent(&a).threads()[&session_key(0)].busy.is_none(),
+        query::agent(&a).threads()[&session_key(0)].busy().is_none(),
         "no prompt went to the agent"
     );
     a.stop_all();
@@ -429,7 +429,7 @@ async fn a_post_reaches_another_repository() {
         query::agent(&a)
             .threads()
             .values()
-            .all(|t| t.busy.is_none()),
+            .all(|t| t.busy().is_none()),
         "no turn starts for a post"
     );
     let first = next_question_posts(&mut a, 1, "first").await;
@@ -516,7 +516,7 @@ async fn fuse_chain(a: &mut App) {
                 let idle = query::agent(x[0])
                     .threads()
                     .get(&session_key(*to))
-                    .is_some_and(|t| t.busy.is_none());
+                    .is_some_and(|t| t.busy().is_none());
                 from_board(x[0], *to).len() == round && idle
             })
         };
@@ -554,7 +554,7 @@ async fn the_fuse_holds_a_chain_until_the_user_asks() {
             .threads()
             .get(&session_key(2))
             .is_some_and(|t| {
-                t.items
+                t.items()
                     .iter()
                     .any(|i| matches!(i, Item::Info(t) if t.contains("in a row")))
             })
@@ -568,7 +568,7 @@ async fn the_fuse_holds_a_chain_until_the_user_asks() {
     steps(&mut [&mut a], 5);
     assert!(from_board(&a, 2).is_empty(), "held");
     let infos = query::agent(&a).threads()[&session_key(2)]
-        .items
+        .items()
         .iter()
         .filter(|i| matches!(i, Item::Info(t) if t.contains("in a row")))
         .count();
@@ -626,7 +626,7 @@ async fn a_watched_message_shows_as_watched() {
     .await;
     assert_eq!(from_board(&a, 2), ["from 3 · question: port? · watched"]);
     assert!(
-        query::agent(&a).threads()[&session_key(2)].busy.is_none(),
+        query::agent(&a).threads()[&session_key(2)].busy().is_none(),
         "no turn for it"
     );
     let _ = fs::remove_dir_all(&root);
@@ -688,7 +688,9 @@ async fn delivery_goes_on_after_a_compaction() {
         "the first task and the end of its turn",
         |x| {
             from_board(x[0], 2).len() == 1
-                && query::agent(x[0]).threads()[&session_key(2)].busy.is_none()
+                && query::agent(x[0]).threads()[&session_key(2)]
+                    .busy()
+                    .is_none()
         },
     )
     .await;

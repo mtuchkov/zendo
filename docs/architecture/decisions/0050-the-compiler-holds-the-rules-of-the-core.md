@@ -42,7 +42,7 @@ the rule (ADR 0051).
 | -- | -- | -- | -- |
 | CORE-1 in the core | a | the core depends on base only; the forbid of the clippy bans of IO | — |
 | CORE-4 | a | clippy bans threads, sleeps, channels and the waits of `zendo-test-support` in each target of the core | a helper that waits under another name |
-| MODEL-2, handles and cells | b | `the_model_holds_no_handle` pins each part of `App` to `Sync`; clippy bans `File`, `Command`, `Child`, `TcpStream`, `JoinHandle` and the channels | the docs and the agent keep rows in an `Rc`, so they have no pin; a lock, an atomic, a `OnceLock`; a new field of `App` until it joins the pin |
+| MODEL-2, handles and cells | b | `the_model_holds_no_handle` pins each part of `App` to `Sync`; clippy bans `File`, `Command`, `Child`, `TcpStream`, `JoinHandle`, the channels, and the reads of the syntax engine of the process in base | the docs and the agent keep rows in an `Rc`, so they have no pin; a lock, an atomic, a `OnceLock`; a new field of `App` until it joins the pin; a renderer of base that reads the syntax engine, such as `markdown::inked` in the hover of code |
 | MODEL-2, the item of a call | a | clippy bans `CallItem::new` and `json_text` in the core | — |
 | COMMAND-6, no command in the model | c | — | a field that holds a `Cmd` |
 | MODEL-3 | b | private fields; restricted changers; the handlers of the root `pub(in crate::core)` | a new `pub` changer or field; a change through a cell in the docs or the agent |
@@ -52,7 +52,7 @@ the rule (ADR 0051).
 | The kept pillars of the root (D-R1-2) | b | the field of `Kept` is private to `shown_kept.rs` (E0423); no `DerefMut` (E0594, E0596); its `update` is `pub(super)`; no unsafe code | a second constructor in `shown_kept.rs`, also by a macro or a child module; a call of `keep_pillar` past the start; a method of `Kept` in another file |
 | One arm for each message and command (#186) | b | the match is exhaustive; `on_msg` and `perform` forbid `wildcard_enum_match_arm` and `match_wildcard_for_single_variants`; `unreachable_patterns` | a guard or a narrowed field gives a second arm |
 | No glob import (#304) | b | clippy `wildcard_imports` | the code that is built only for tests |
-| A6W-8 | b | base forbids IO, so `text/windows` does none | the parsers of `src/lsp` and `src/docs/link_find.rs` in the root package |
+| A6W-8 | b | base forbids IO, so `text/windows` does none | the parsers of `crates/zendo-runtime/src/lsp` and `crates/zendo-runtime/src/docs/link_find.rs`, outside base |
 | MSG-2, nothing past `update` | b | the handlers of the root are `pub(in crate::core)` (E0603, E0425) | `step::update`, the hooks of the feature `testing`, `info::flash_red` and `info::flash_each` are public; review holds them (ADR 0051) |
 | KEYMAP-5, TICKET-1, MSG-3, MODEL-7, the constructors of the groups (#304), the visible declaration of a component in a pillar | c | — | review |
 

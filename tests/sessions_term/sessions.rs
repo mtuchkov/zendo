@@ -161,7 +161,7 @@ async fn chat_of_an_open_session_goes_to_claude_code() {
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
     let t = &query::agent(&a).threads()[&session_key(0)];
-    assert!(t.busy.is_none(), "no prompt went to the agent");
+    assert!(t.busy().is_none(), "no prompt went to the agent");
     wait(&mut a, "the question in Claude Code", |a| {
         a.terminal_printed(0).contains("got: hello")
     });
@@ -427,7 +427,7 @@ async fn exit_goes_back_and_opens_the_agent_session_again() {
         query::agent(&a)
             .threads()
             .get(&session_key(0))
-            .is_none_or(|t| t.opened && t.items.is_empty()),
+            .is_none_or(|t| t.opened() && t.items().is_empty()),
         "the thread opens again"
     );
     let _ = fs::remove_dir_all(&root);

@@ -1390,16 +1390,16 @@ async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
     key(&mut app, KeyCode::Enter);
     let key = info::key(&app);
     assert!(
-        query::agent(&app).threads()[key.as_str()].busy.is_some(),
+        query::agent(&app).threads()[key.as_str()].busy().is_some(),
         "the question is on its way"
     );
     app.send(Msg::agent(core_agent::Msg::from(
         core_agent::NotSent::because(key.clone(), "2026-11-18-a.md: no room".into()),
     )));
     let thread = &query::agent(&app).threads()[key.as_str()];
-    assert!(thread.busy.is_none(), "the turn ended");
+    assert!(thread.busy().is_none(), "the turn ended");
     let error = thread
-        .items
+        .items()
         .iter()
         .map(|i| format!("{i:?}"))
         .rfind(|i| i.contains("Error"))
@@ -1489,7 +1489,7 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
     }
     let key = info::key(&app);
     assert_eq!(
-        query::agent(&app).threads()[key.as_str()].queue.len(),
+        query::agent(&app).threads()[key.as_str()].queue().len(),
         1,
         "the second question waits in the queue"
     );
@@ -1510,7 +1510,7 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
     );
     assert_eq!(common::input::text(&app), "first question\nsecond question");
     let error = query::agent(&app).threads()[key.as_str()]
-        .items
+        .items()
         .iter()
         .map(|i| format!("{i:?}"))
         .rfind(|i| i.contains("Error"))

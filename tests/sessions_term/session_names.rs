@@ -32,7 +32,7 @@ async fn ask(a: &mut App, n: usize, q: &str) {
     let key = session_key(n);
     until(a, "the end of the turn with an answer", |a| {
         query::agent(a).threads().get(&key).is_some_and(|t| {
-            t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
+            t.busy().is_none() && t.items().iter().any(|i| matches!(i, Item::Agent(_)))
         })
     })
     .await;
@@ -91,9 +91,9 @@ async fn the_first_agent_message_names_the_session() {
     .await;
     assert_eq!(names::session_name(&a, 0).as_deref(), Some("mock"));
     let t = &query::agent(&a).threads()[&session_key(0)];
-    assert!(t.busy.is_some(), "the turn still runs");
+    assert!(t.busy().is_some(), "the turn still runs");
     assert!(
-        t.items.iter().any(|i| matches!(i, Item::Agent(_))),
+        t.items().iter().any(|i| matches!(i, Item::Agent(_))),
         "after the first agent message"
     );
     let screen = draw(&mut a, 220, 30);
@@ -115,7 +115,7 @@ async fn the_first_agent_message_names_the_session() {
         "the F5 button has no name: {screen:#?}"
     );
     let users: Vec<&Item> = query::agent(&a).threads()[&session_key(0)]
-        .items
+        .items()
         .iter()
         .filter(|i| matches!(i, Item::User(_)))
         .collect();
@@ -135,8 +135,8 @@ async fn a_named_session_keeps_its_name() {
     let mut a = app(&root);
     assert_eq!(named(&mut a, 0).await, "mock");
     let id = query::agent(&a).threads()[&session_key(0)]
-        .session
-        .clone()
+        .session()
+        .map(String::from)
         .unwrap();
     let first = query::agent(&a).name_asked(&id);
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;

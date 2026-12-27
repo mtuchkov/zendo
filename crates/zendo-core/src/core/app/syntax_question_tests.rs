@@ -236,7 +236,7 @@ fn yes_opens_a_chat_with_the_syntax_instructions() {
     cmds.extend(step::update(&mut app, Msg::agent(told), times::now()));
     let shown = format!(
         "{:?}",
-        app.agent.threads().get(&session_key(0)).map(|t| &t.items)
+        app.agent.threads().get(&session_key(0)).map(|t| t.items())
     );
     assert!(
         shown.contains("Find syntax colors for `.proto`"),

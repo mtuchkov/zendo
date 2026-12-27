@@ -127,8 +127,9 @@ impl Cmd {
         }
     }
 
-    /// The open of `opening` shows the part `visible` of the screen (DOC-9).
-    pub fn see_from(&mut self, opening: &Path, visible: Visible) {
+    /// The open of `opening` shows the part `visible` of the screen (DOC-9). The root decides it,
+    /// as it owns the screen: coordination of the root (ADR 0048, rule 2).
+    pub(in crate::core) fn see_from(&mut self, opening: &Path, visible: Visible) {
         if let Cmd::Library(cmd) = self {
             see_from(cmd, opening, visible);
         }

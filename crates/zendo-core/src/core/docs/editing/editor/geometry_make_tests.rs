@@ -2,10 +2,10 @@
 use super::super::{Change, Document};
 use super::{Kept, Rc, geometry, whole};
 use crate::core::shared::editor_io;
-use crate::core::ui;
 use crate::text::editor::Editor;
 use crate::text::ink::Ink;
 use crate::text::markdown::Annotation;
+use crate::text::memo;
 use crate::text::{ink, markdown};
 use proptest::prelude::{
     BoxedStrategy, Just, ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert_eq,
@@ -117,7 +117,7 @@ fn walk(
     let sent = cell::Cell::new(None);
     let change = |src: &[String], width, head: usize, key, limit: Option<Range<usize>>| {
         let body = Some(editor_io::Body {
-            stamp: ui::stamp(src),
+            stamp: memo::stamp(src),
             held: false,
             plain: false,
         });

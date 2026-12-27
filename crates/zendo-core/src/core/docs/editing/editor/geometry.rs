@@ -4,10 +4,10 @@
 //! change of read mode puts the rows of the whole document together from the rows of before and
 //! the blocks that changed (`geometry_make.rs`).
 pub use crate::core::shared::editor_io::Change;
-use crate::core::ui;
 use crate::text::code;
 use crate::text::editor::Editor;
 use crate::text::markdown::{Kept, Live, Mark};
+use crate::text::memo;
 use std::mem;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -359,7 +359,7 @@ fn rows_key(key: u64, extended: usize) -> u64 {
     if extended == 0 {
         key
     } else {
-        ui::stamp((key, extended))
+        memo::stamp((key, extended))
     }
 }
 

@@ -500,7 +500,7 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
         query::agent(&a)
             .threads()
             .values()
-            .all(|t| t.items.is_empty()),
+            .all(|t| t.items().is_empty()),
         "the chat has no recap"
     );
 }
@@ -548,7 +548,7 @@ fn attached(a: &App, n: usize) -> Option<String> {
     query::agent(a)
         .threads()
         .get(&session_key(n))?
-        .files
+        .files()
         .last()
         .cloned()
         .flatten()
@@ -564,8 +564,8 @@ async fn ask(a: &mut App) {
     let k = info::key(a);
     until(a, "the end of the turn with an answer", |a| {
         query::agent(a).threads().get(&k).is_some_and(|t| {
-            t.busy.is_none()
-                && t.items
+            t.busy().is_none()
+                && t.items()
                     .iter()
                     .any(|i| matches!(i, core_app::Item::Agent(_)))
         })

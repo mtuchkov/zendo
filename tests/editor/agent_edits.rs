@@ -73,7 +73,7 @@ async fn asks_and_types(a: &mut App, go: &Path, question: &str) {
         query::agent(a)
             .threads()
             .get(CHAT_KEY)
-            .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
+            .is_some_and(|t| t.busy().is_none() && !t.items().is_empty())
     })
     .await;
 }
@@ -213,13 +213,13 @@ async fn the_edit_reaches_write_mode_before_the_turn_ends() {
     })
     .await;
     assert!(
-        query::agent(&a).threads()[CHAT_KEY].busy.is_some(),
+        query::agent(&a).threads()[CHAT_KEY].busy().is_some(),
         "the turn still runs"
     );
     assert!(text(&a).ends_with("The paragraph. unsaved"), "{}", text(&a));
     fs::write(&end, "").unwrap();
     until(&mut a, "the end of the turn", |a| {
-        query::agent(a).threads()[CHAT_KEY].busy.is_none()
+        query::agent(a).threads()[CHAT_KEY].busy().is_none()
     })
     .await;
     let _ = fs::remove_dir_all(&root);
@@ -373,7 +373,7 @@ async fn at_the_gate(a: &mut App, question: &str) {
         query::agent(a)
             .threads()
             .get(CHAT_KEY)
-            .is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Tools { .. })))
+            .is_some_and(|t| t.items().iter().any(|i| matches!(i, Item::Tools { .. })))
     })
     .await;
     a.focus_on(Focus::Note);
@@ -504,7 +504,7 @@ async fn a_late_tool_call_after_a_switch_of_the_session_loses_no_text() {
         query::agent(a)
             .threads()
             .get(CHAT_KEY)
-            .is_some_and(|t| t.busy.is_none())
+            .is_some_and(|t| t.busy().is_none())
     })
     .await;
     a.switch_session(0);
@@ -575,7 +575,7 @@ async fn the_end_of_the_turn_brings_a_change_that_no_tool_call_reported() {
         query::agent(a)
             .threads()
             .get(CHAT_KEY)
-            .is_some_and(|t| t.busy.is_none())
+            .is_some_and(|t| t.busy().is_none())
     })
     .await;
     assert!(text(&a).contains(AGENT_LINE), "the change: {}", text(&a));

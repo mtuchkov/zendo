@@ -1,7 +1,7 @@
 //! What the agent group and its chat input tell: the out-messages of the group to the root, and
 //! the outs of the chat input to the caller of its message (COMP-3).
 use super::{Cmd, Heard};
-use crate::core::app::Outgoing;
+use crate::core::shared::Outgoing;
 use crate::core::shared::StepOutput;
 use crate::core::shared::Ticket;
 use crate::core::shared::agent::api::Api;

@@ -129,7 +129,7 @@ fn a_scan_places_a_new_group_and_tells_its_end() {
         .get(&key)
         .expect("the thread of the chat");
     let ended = thread
-        .items
+        .items()
         .iter()
         .any(|it| matches!(it, Item::Info(text) if text.contains(" ended · ")));
     assert!(ended, "the chat says that the group ended");

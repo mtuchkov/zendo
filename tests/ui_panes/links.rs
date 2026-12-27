@@ -999,7 +999,7 @@ async fn a_link_of_the_agent_opens_from_write_mode_and_keeps_the_text() {
         query::agent(a)
             .threads()
             .get(&session_key(0))
-            .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
+            .is_some_and(|t| t.busy().is_none() && !t.items().is_empty())
     })
     .await;
     follow_out(&mut a);

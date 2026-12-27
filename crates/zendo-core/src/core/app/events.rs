@@ -53,7 +53,12 @@ fn keep_session(app: &mut App, cmds: &mut Commands, key: &str) {
     if is_side(key) {
         return;
     }
-    let Some(id) = app.agent.threads().get(key).and_then(|t| t.session.clone()) else {
+    let Some(id) = app
+        .agent
+        .threads()
+        .get(key)
+        .and_then(|t| t.session().map(String::from))
+    else {
         return;
     };
     if app.state.session(&app.cfg.threads_key(), key).as_ref() != Some(&id) {

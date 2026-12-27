@@ -357,7 +357,7 @@ async fn a_turn_with_no_news_wakes_when_it_gets_quiet() {
     let asked = query::agent(&a)
         .threads()
         .get(&info::key(&a))
-        .and_then(|t| t.busy)
+        .and_then(|t| t.busy())
         .expect("the turn runs");
     let at = timer(&a, "quiet").expect("a wake when the turn gets quiet");
     assert!(

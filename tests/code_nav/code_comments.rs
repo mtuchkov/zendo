@@ -401,8 +401,8 @@ async fn a_table_renders_in_the_transcript_and_in_a_comment() {
     let key = CHAT_KEY;
     until(&mut a, "the answer of the agent with the grid table", |a| {
         query::agent(a).threads().get(key).is_some_and(|t| {
-            t.busy.is_none()
-                && t.items
+            t.busy().is_none()
+                && t.items()
                     .iter()
                     .any(|i| matches!(i, app::Item::Agent(s) if s.contains("+===")))
         })

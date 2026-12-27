@@ -262,7 +262,7 @@ async fn new_output_waits_below_a_selection() {
     let k = info::key(&a);
     until(&mut a, "the end of the turn with an answer", |a| {
         query::agent(a).threads().get(&k).is_some_and(|t| {
-            t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
+            t.busy().is_none() && t.items().iter().any(|i| matches!(i, Item::Agent(_)))
         })
     })
     .await;

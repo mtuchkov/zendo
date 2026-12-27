@@ -36,7 +36,7 @@ fn asked_in(a: &App, n: usize) -> Vec<String> {
         .threads()
         .get(&session_key(n))
         .map_or(Vec::new(), |t| {
-            t.items
+            t.items()
                 .iter()
                 .filter_map(|i| {
                     if let Item::User(s) = i {
@@ -159,7 +159,10 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     typ(&mut a, "first question");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the end of each turn", |a| {
-        query::agent(a).threads().values().all(|t| t.busy.is_none())
+        query::agent(a)
+            .threads()
+            .values()
+            .all(|t| t.busy().is_none())
             && query::state(a)
                 .session(&query::cfg(a).threads_key(), &session_key(0))
                 .is_some()
@@ -354,7 +357,7 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
         .threads()
         .get(&session_key(0))
         .is_some_and(|t| {
-            t.items
+            t.items()
                 .iter()
                 .any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli")))
         });
@@ -389,7 +392,10 @@ async fn task_in_a_session_with_a_worktree(name: &str) -> (PathBuf, App) {
         "the free session with the lowest id"
     );
     until(&mut a, "the end of each turn", |a| {
-        query::agent(a).threads().values().all(|t| t.busy.is_none())
+        query::agent(a)
+            .threads()
+            .values()
+            .all(|t| t.busy().is_none())
     })
     .await;
     (root, a)
@@ -467,7 +473,11 @@ async fn the_task_names_the_note_where_it_is() {
     typ(&mut a, "and now?");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "two questions and the end of the turns", |a| {
-        asked(a).len() == 2 && query::agent(a).threads().values().all(|t| t.busy.is_none())
+        asked(a).len() == 2
+            && query::agent(a)
+                .threads()
+                .values()
+                .all(|t| t.busy().is_none())
     })
     .await;
     assert!(

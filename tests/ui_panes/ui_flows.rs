@@ -306,7 +306,7 @@ fn idle(a: &Driver) -> bool {
     query::agent(a)
         .threads()
         .get(&key)
-        .is_some_and(|t| t.busy.is_none() && t.queue.is_empty())
+        .is_some_and(|t| t.busy().is_none() && t.queue().is_empty())
 }
 
 // NOTE-25, NOTE-27: the mark waits for the answer to its own question: the end of a turn that ran

@@ -325,7 +325,7 @@ fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
         query::agent(app)
             .threads()
             .get(&key)
-            .is_some_and(|t| t.busy == Some(asked)),
+            .is_some_and(|t| t.busy() == Some(asked)),
         "the turn runs"
     );
     app.focus_on(focus);

@@ -54,7 +54,7 @@ async fn ask(a: &mut App, q: &str) {
         query::agent(a)
             .threads()
             .get(&session_key(0))
-            .is_some_and(|t| t.busy.is_none() && t.items.len() > 1)
+            .is_some_and(|t| t.busy().is_none() && t.items().len() > 1)
     })
     .await;
 }
@@ -198,7 +198,7 @@ async fn one_process_stops_and_the_turn_goes_on() {
             .threads()
             .get(&session_key(0))
             .is_some_and(|t| {
-                t.items
+                t.items()
                     .iter()
                     .any(|i| matches!(i, core_app::Item::Agent(s) if s.contains("parser")))
             })
@@ -231,7 +231,7 @@ async fn one_process_stops_and_the_turn_goes_on() {
             .threads()
             .get(&session_key(0))
             .unwrap()
-            .busy
+            .busy()
             .is_some(),
         "the turn still runs"
     );
@@ -403,7 +403,7 @@ async fn the_mark_stays_under_the_pointer() {
         query::agent(a)
             .threads()
             .get(&key)
-            .map_or(0, |t| t.items.len())
+            .map_or(0, |t| t.items().len())
     };
     let before = items(&a);
     draw(&mut a, 200, 30);
@@ -485,7 +485,7 @@ async fn busy_everywhere(name: &str, secs: &str) -> (PathBuf, PathBuf, App) {
         query::agent(&a)
             .threads()
             .get(&session_key(0))
-            .is_some_and(|t| t.busy.is_some()),
+            .is_some_and(|t| t.busy().is_some()),
         "the turn of the edit runs"
     );
     (root, go, a)

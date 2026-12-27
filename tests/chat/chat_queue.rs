@@ -11,7 +11,7 @@ use zendo::runtime::Driver as App;
 
 fn users(a: &App) -> usize {
     query::agent(a).threads().get(CHAT_KEY).map_or(0, |t| {
-        t.items
+        t.items()
             .iter()
             .filter(|i| matches!(i, Item::User(_)))
             .count()
@@ -37,7 +37,7 @@ async fn a_question_while_the_agent_answers_waits_in_the_queue() {
     typ(&mut a, "second");
     key(&mut a, KeyCode::Enter);
     assert_eq!(users(&a), 1, "the second question waits");
-    assert_eq!(query::agent(&a).threads()[CHAT_KEY].queue.len(), 1);
+    assert_eq!(query::agent(&a).threads()[CHAT_KEY].queue().len(), 1);
     assert_eq!(
         common::input::text(&a),
         "",
@@ -50,10 +50,10 @@ async fn a_question_while_the_agent_answers_waits_in_the_queue() {
     );
     until(&mut a, "the second question in the chat", |a| users(a) == 2).await;
     until(&mut a, "the end of the turn", |a| {
-        query::agent(a).threads()[CHAT_KEY].busy.is_none()
+        query::agent(a).threads()[CHAT_KEY].busy().is_none()
     })
     .await;
-    assert!(query::agent(&a).threads()[CHAT_KEY].queue.is_empty());
+    assert!(query::agent(&a).threads()[CHAT_KEY].queue().is_empty());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -71,9 +71,9 @@ async fn esc_stops_and_puts_the_queue_back_in_the_input() {
         "second",
         "the queued question is back in the input"
     );
-    assert!(query::agent(&a).threads()[CHAT_KEY].queue.is_empty());
+    assert!(query::agent(&a).threads()[CHAT_KEY].queue().is_empty());
     until(&mut a, "the end of the turn", |a| {
-        query::agent(a).threads()[CHAT_KEY].busy.is_none()
+        query::agent(a).threads()[CHAT_KEY].busy().is_none()
     })
     .await;
     assert_eq!(users(&a), 1, "nothing more went");

@@ -18,7 +18,7 @@ fn session_works(app: &App, n: usize) -> bool {
         .agent
         .threads()
         .get(&session_key(n))
-        .is_some_and(|t| t.busy.is_some());
+        .is_some_and(|t| t.busy().is_some());
     chat || app.agent.slot_state(n) == Some(session::State::Works)
 }
 

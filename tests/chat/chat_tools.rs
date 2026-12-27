@@ -77,10 +77,10 @@ async fn ask(a: &mut App, q: &str) -> String {
         query::agent(a)
             .threads()
             .get(CHAT_KEY)
-            .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
+            .is_some_and(|t| t.busy().is_none() && !t.items().is_empty())
     })
     .await;
-    let items = &query::agent(a).threads()[CHAT_KEY].items;
+    let items = query::agent(a).threads()[CHAT_KEY].items();
     let from = items
         .iter()
         .rposition(|i| matches!(i, Item::User(_)))
@@ -206,7 +206,7 @@ async fn the_keys_move_between_the_input_and_the_tools() {
     assert_eq!(input(&a), "helXYZlo", "esc goes back to the input");
     assert_eq!(
         query::agent(&a).threads()[CHAT_KEY]
-            .items
+            .items()
             .iter()
             .filter(|i| matches!(i, Item::User(_)))
             .count(),
@@ -277,12 +277,12 @@ async fn the_tools_of_one_session_do_not_leak_to_another() {
     let k = info::key(&a);
     until(&mut a, "the end of the turn with an answer", |a| {
         query::agent(a).threads().get(&k).is_some_and(|t| {
-            t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
+            t.busy().is_none() && t.items().iter().any(|i| matches!(i, Item::Agent(_)))
         })
     })
     .await;
     let answer: String = query::agent(&a).threads()[&k]
-        .items
+        .items()
         .iter()
         .filter_map(|i| {
             if let Item::Agent(s) = i {

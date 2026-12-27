@@ -27,7 +27,7 @@ use crate::core::app;
 use crate::core::app::query;
 use crate::text::decor::Decor;
 pub use crate::text::memo::asked;
-pub(in crate::core) use crate::text::memo::{stamp, stamp_lines};
+pub(in crate::core) use crate::text::memo::stamp;
 mod back_button;
 mod overlay_keys;
 mod overlays;

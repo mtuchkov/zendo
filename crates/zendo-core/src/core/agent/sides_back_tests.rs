@@ -3,7 +3,8 @@
 //! its model and its out-messages.
 use crate::core::agent::connection::{self, link};
 use crate::core::agent::{Agent, Heard, Msg, NotSent, Out, Wish, support};
-use crate::core::app::{self, Outgoing};
+use crate::core::app;
+use crate::core::shared::Outgoing;
 use crate::core::shared::agent::Event;
 use crate::core::shared::{At, Item};
 use crate::core::times;

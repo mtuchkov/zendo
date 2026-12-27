@@ -9,27 +9,27 @@ pub const ATTACH_EVERY: usize = 20;
 
 #[derive(Default)]
 pub struct Thread {
-    pub items: Items,
-    pub busy: Option<Instant>,
+    pub(in crate::core::agent) items: Items,
+    pub(in crate::core::agent) busy: Option<Instant>,
     /// The time of the last event of the agent in this turn (ACT-2).
-    pub news: Option<Instant>,
-    pub session: Option<String>,
-    pub thinking: bool,
+    pub(in crate::core::agent) news: Option<Instant>,
+    pub(in crate::core::agent) session: Option<String>,
+    pub(in crate::core::agent) thinking: bool,
     /// Context was sent once in this run.
-    pub primed: bool,
+    pub(in crate::core::agent) primed: bool,
     /// For each question of this run, the file that went with it.
-    pub files: Vec<Option<String>>,
+    pub(in crate::core::agent) files: Vec<Option<String>>,
     /// zendo asked the agent to open the session of this thread.
-    pub opened: bool,
+    pub(in crate::core::agent) opened: bool,
     /// Questions that wait for the end of the turn (CLAUDE-66).
-    pub queue: Vec<Outgoing>,
+    pub(in crate::core::agent) queue: Vec<Outgoing>,
     /// The number of the question of the turn (`Outgoing::n`).
-    pub turn: Option<usize>,
+    pub(in crate::core::agent) turn: Option<usize>,
     /// Questions that the chat sent to Claude Code: the hook does not show them again (CLIMSG-4).
-    pub sent_to_cli: Vec<String>,
+    pub(in crate::core::agent) sent_to_cli: Vec<String>,
     /// The chat ended a stopped turn that the agent did not end: the late messages of that turn do
     /// not show (HANDOFF-6).
-    pub dropped: bool,
+    pub(in crate::core::agent) dropped: bool,
     /// The first items that are the copy of the thread of the parent of a fork (FORK-1): a new
     /// copy takes their place.
     copied: usize,
@@ -138,6 +138,49 @@ impl Thread {
             }
         });
         self.items.push(it);
+    }
+}
+
+/// The reads of the state of the thread for the readers outside the agent (ADR 0048).
+impl Thread {
+    /// The items of the thread.
+    pub fn items(&self) -> &Items {
+        &self.items
+    }
+
+    /// The start of the turn of the agent, while the agent works.
+    pub fn busy(&self) -> Option<Instant> {
+        self.busy
+    }
+
+    /// The id of the session of the agent of this thread.
+    pub fn session(&self) -> Option<&str> {
+        self.session.as_deref()
+    }
+
+    /// Context was sent once in this run.
+    pub fn primed(&self) -> bool {
+        self.primed
+    }
+
+    /// zendo asked the agent to open the session of this thread.
+    pub fn opened(&self) -> bool {
+        self.opened
+    }
+
+    /// The questions that wait for the end of the turn (CLAUDE-66).
+    pub fn queue(&self) -> &[Outgoing] {
+        &self.queue
+    }
+
+    /// For each question of this run, the file that went with it.
+    pub fn files(&self) -> &[Option<String>] {
+        &self.files
+    }
+
+    /// The chat ended a stopped turn that the agent did not end (HANDOFF-6).
+    pub fn dropped(&self) -> bool {
+        self.dropped
     }
 }
 

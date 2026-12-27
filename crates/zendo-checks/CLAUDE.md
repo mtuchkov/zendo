@@ -38,8 +38,9 @@ traceability, handoffs, the book, the boyscout file, the hooks) live here, but
   such a file exists.
 - `.githooks/pr-requirements.sh` passes an architecture note of meaningless text, or one of only
   `###` headings.
-- The bans of `Child`, `Sender`, `Receiver`, the waits of `zendo-test-support` and `CallItem` in
-  `crates/zendo-core/clippy.toml` are not in the lists of `clippy_files.rs`: review holds them.
+- The bans of `Child`, `Sender`, `Receiver`, the waits of `zendo-test-support`, `CallItem` and the
+  reads of the syntax engine in `crates/zendo-core/clippy.toml` are not in the lists of
+  `clippy_files.rs`: review holds them.
 
 Each pull request to `main` carries the section `## Architecture`
 ([template](../../docs/guides/templates/architecture-note.md)). See also [ADR 0051](../../docs/architecture/decisions/0051-the-compiler-the-instructions-and-review-hold-the-architecture.md).

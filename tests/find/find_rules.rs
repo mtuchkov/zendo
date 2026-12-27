@@ -316,7 +316,7 @@ async fn an_included_file_is_not_a_note() {
     let asked = query::agent(&a)
         .threads()
         .values()
-        .flat_map(|t| t.items.iter())
+        .flat_map(|t| t.items().iter())
         .any(|i| matches!(i, core_app::Item::User(_)));
     assert!(!asked, "`s` sends no task for the included file");
     a.stop_all();

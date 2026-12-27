@@ -104,7 +104,7 @@ async fn ask(a: &mut App, q: &str) -> String {
         query::agent(a)
             .threads()
             .get(CHAT_KEY)
-            .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
+            .is_some_and(|t| t.busy().is_none() && !t.items().is_empty())
     })
     .await;
     last_answer(a)
@@ -112,7 +112,7 @@ async fn ask(a: &mut App, q: &str) -> String {
 
 /// The text of the agent after the last question.
 fn last_answer(a: &App) -> String {
-    let items = &query::agent(a).threads()[CHAT_KEY].items;
+    let items = query::agent(a).threads()[CHAT_KEY].items();
     let from = items
         .iter()
         .rposition(|i| matches!(i, Item::User(_)))
@@ -146,7 +146,7 @@ async fn a_red_chip_goes_without_its_file() {
         query::agent(a)
             .threads()
             .get(CHAT_KEY)
-            .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
+            .is_some_and(|t| t.busy().is_none() && !t.items().is_empty())
     })
     .await;
     let answer = last_answer(&a);
@@ -157,7 +157,7 @@ async fn a_red_chip_goes_without_its_file() {
         "the gone file does not go: {answer}"
     );
     let asked = query::agent(&a).threads()[CHAT_KEY]
-        .items
+        .items()
         .iter()
         .find_map(|i| {
             if let Item::User(s) = i {

@@ -45,7 +45,7 @@ pub(in crate::core) fn open_cli(app: &mut App, cmds: &mut Commands) {
         .agent
         .threads()
         .get(&key)
-        .is_some_and(|t| t.busy.is_some())
+        .is_some_and(|t| t.busy().is_some())
     {
         return events::agent_msg(app, cmds, core_agent::Msg::hold_start(n, app.now.instant));
     }
@@ -82,7 +82,7 @@ fn thread_of(app: &App, n: usize) -> Option<String> {
     app.agent
         .threads()
         .get(&key)
-        .and_then(|t| t.session.clone())
+        .and_then(|t| t.session().map(String::from))
         .or_else(|| app.state.session(&app.cfg.threads_key(), &key))
 }
 

@@ -104,7 +104,7 @@ fn free_session(app: &App) -> Option<usize> {
         app.agent
             .threads()
             .get(&session_key(n))
-            .is_some_and(|t| t.busy.is_some() || t.items.last_user().is_some())
+            .is_some_and(|t| t.busy().is_some() || t.items().last_user().is_some())
     };
     let kept = |n: usize| {
         app.state

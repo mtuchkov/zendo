@@ -302,7 +302,7 @@ async fn the_end_of_an_answer_rings_when_only_new_waits() {
         query::agent(&a)
             .threads()
             .get(&session_key(2))
-            .map(|t| t.queue.len()),
+            .map(|t| t.queue().len()),
         Some(1),
         "`/new` waits in the queue"
     );

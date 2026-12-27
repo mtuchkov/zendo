@@ -12,7 +12,6 @@ use crate::core::agent::{
     conversation::transcript,
 };
 use crate::core::app;
-use crate::core::app::Outgoing;
 use crate::core::shared::Programs;
 use crate::core::shared::RecapInput;
 use crate::core::shared::agent;
@@ -24,6 +23,7 @@ use crate::core::shared::input_out::InputOut;
 use crate::core::shared::profile::Kind;
 use crate::core::shared::session::{TERMINALS, TermCmd, TermNews};
 use crate::core::shared::shown::AgentShown;
+use crate::core::shared::{Ask, Item, Outgoing};
 use crate::core::times;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -177,7 +177,7 @@ fn asked(g: &mut Agent, request: u64) {
         many: false,
         other: None,
     };
-    let item = app::Item::Question(Box::new(app::Ask::new(request, vec![q])));
+    let item = Item::Question(Box::new(Ask::new(request, vec![q])));
     g.update(
         support::to_thread(transcript::Msg::Item {
             key: app::session_key(0),
@@ -469,7 +469,7 @@ fn the_group_lays_the_rows_that_the_view_asks_for() {
     // Wide chars: the count has fewer rows than the guess by bytes, so a round that lays the
     // window lets in items above it that the round did not lay.
     let text = "字".repeat(300);
-    let items = (0..30).map(|_| app::Item::Agent(text.clone()));
+    let items = (0..30).map(|_| Item::Agent(text.clone()));
     support::items(&mut g, "a", items, times::at(now));
     g.update(
         support::to_thread(transcript::Msg::Budget {

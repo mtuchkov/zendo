@@ -210,19 +210,19 @@ async fn a_failed_server_turns_off_only_navigation() {
     let key = CHAT_KEY;
     until(&mut a, "the answer of the agent", |a| {
         query::agent(a).threads().get(key).is_some_and(|t| {
-            t.busy.is_none() && t.items.iter().any(|i| matches!(i, app::Item::Agent(_)))
+            t.busy().is_none() && t.items().iter().any(|i| matches!(i, app::Item::Agent(_)))
         })
     })
     .await;
     let user = query::agent(&a).threads()[key]
-        .items
+        .items()
         .iter()
         .any(|i| matches!(i, app::Item::User(q) if q.contains("what is in it")));
     assert!(
         user,
         "the agent got the question: {:?}",
         query::agent(&a).threads()[key]
-            .items
+            .items()
             .iter()
             .collect::<Vec<_>>()
     );

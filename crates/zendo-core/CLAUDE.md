@@ -27,7 +27,8 @@ rules of the components in [src/core/CLAUDE.md](src/core/CLAUDE.md). Here: the b
 - The crate edges: a path into the runtime or the platform fails the build.
 - `#![forbid(unsafe_code, ...)]` in `src/lib.rs` with the bans of `clippy.toml`: files, processes,
   threads, sleeps, clocks, the environment, sockets, channels, the terminal, the waits of
-  `zendo-test-support`, `CallItem::new` and `json_text`. No `allow` turns a ban off.
+  `zendo-test-support`, `CallItem::new`, `json_text` and the reads of the syntax engine. No
+  `allow` turns a ban off.
 - `the_model_holds_no_handle` (`src/core/app/mod_tests.rs`) pins each part of `App` but the docs
   and the agent to `Sync`.
 
@@ -38,6 +39,10 @@ rules of the components in [src/core/CLAUDE.md](src/core/CLAUDE.md). Here: the b
   `clippy.toml` does not list.
 - A field that holds a `Cmd`; a wait helper under a name that `clippy.toml` does not list; a key
   code other than `esc`; `format!("{item:?}")` of a `CallItem`; a removed line of `clippy.toml`.
+- A renderer of base that reads the syntax engine of the process, which the platform installs,
+  such as `markdown::inked` in the hover of code (`app/code_hover_lay.rs`) and the code blocks of
+  a document (`Kept::code` in `docs/editing/editor/geometry.rs`). `clippy.toml` bans only the
+  direct reads.
 
 Each pull request to `main` carries the section `## Architecture`
 ([template](../../docs/guides/templates/architecture-note.md)). See also

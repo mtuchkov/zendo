@@ -68,7 +68,7 @@ async fn say_with_a_selection_sends_the_text_around_and_takes_the_edit() {
         query::agent(a)
             .threads()
             .get(CHAT_KEY)
-            .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
+            .is_some_and(|t| t.busy().is_none() && !t.items().is_empty())
     })
     .await;
     let asked = prompts(&root).pop().expect("the prompt of the say");

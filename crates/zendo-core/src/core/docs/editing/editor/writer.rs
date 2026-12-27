@@ -1,9 +1,9 @@
 //! Write mode: the draft in the editor, the new note in a float, the mark of "say it here", and the
 //! files that wait for a title or front matter (ADR 0008). The writer does not see the app.
 use super::{Float, Mode, Reader, Say};
-use crate::core::ui;
 use crate::text::editor::Editor;
 use crate::text::markdown;
+use crate::text::memo;
 use chrono::{DateTime, Local};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -141,7 +141,7 @@ impl Writer {
             self.reader
                 .text_changed(&self.draft.editor.lines, &editor.lines);
         }
-        let hash = Some((editor.version(), ui::stamp_lines(&editor.lines)));
+        let hash = Some((editor.version(), memo::stamp_lines(&editor.lines)));
         self.draft = Draft {
             editor,
             path: Some(path),

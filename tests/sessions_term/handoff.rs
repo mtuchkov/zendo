@@ -45,7 +45,7 @@ async fn asking(name: &str) -> (PathBuf, App) {
         query::agent(a)
             .threads()
             .get(&session_key(0))
-            .is_some_and(|t| t.session.is_some())
+            .is_some_and(|t| t.session().is_some())
     })
     .await;
     assert!(answering(&a), "the turn runs");
@@ -56,7 +56,7 @@ fn answering(a: &App) -> bool {
     query::agent(a)
         .threads()
         .get(&session_key(0))
-        .is_some_and(|t| t.busy.is_some())
+        .is_some_and(|t| t.busy().is_some())
 }
 
 /// The arguments that the mock command line printed first, with no whitespace: the screen wraps
@@ -83,7 +83,7 @@ fn said(args: &str, words: &str) -> bool {
 /// of the turn. The end of the turn takes the mark of the dropped turn away.
 async fn late_events(a: &mut App) {
     until(a, "the end of the dropped turn", |a| {
-        !query::agent(a).threads()[&session_key(0)].dropped
+        !query::agent(a).threads()[&session_key(0)].dropped()
     })
     .await;
 }
@@ -204,7 +204,7 @@ async fn claude_code_starts_if_the_turn_does_not_stop() {
         !answering(&a),
         "the turn ended in the chat: its timer stops"
     );
-    let items = |a: &App| query::agent(a).threads()[&session_key(0)].items.clone();
+    let items = |a: &App| query::agent(a).threads()[&session_key(0)].items().clone();
     let stopped = items(&a)
         .iter()
         .rposition(|i| matches!(i, Item::Info(s) if s == "stopped"));
@@ -274,13 +274,17 @@ async fn queued_questions_go_to_the_input() {
     typ(&mut a, "second");
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        query::agent(&a).threads()[&session_key(0)].queue.len(),
+        query::agent(&a).threads()[&session_key(0)].queue().len(),
         1,
         "the second question waits in the queue"
     );
     ctrl(&mut a, 'o');
     until(&mut a, "Claude Code runs", |a| query::agent(a).slot_runs(0)).await;
-    assert!(query::agent(&a).threads()[&session_key(0)].queue.is_empty());
+    assert!(
+        query::agent(&a).threads()[&session_key(0)]
+            .queue()
+            .is_empty()
+    );
     assert!(
         !answering(&a),
         "the queued question did not go to the agent"

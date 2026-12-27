@@ -190,7 +190,7 @@ fn without_session(app: &App, key: &str) -> bool {
     app.agent
         .threads()
         .get(key)
-        .is_none_or(|t| t.session.is_none())
+        .is_none_or(|t| t.session().is_none())
 }
 
 #[path = "chat_asks.rs"]

@@ -87,7 +87,7 @@ fn back(app: &mut App, cmds: &mut Commands, key: String) {
         .agent
         .threads()
         .get(&key)
-        .is_some_and(|t| t.busy.is_some())
+        .is_some_and(|t| t.busy().is_some())
     {
         return stop_answer(app, cmds, key);
     }

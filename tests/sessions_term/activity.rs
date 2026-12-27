@@ -169,7 +169,7 @@ async fn a_question_waits_and_the_answer_goes_to_the_agent() {
         query::agent(a)
             .threads()
             .get(&session_key(0))
-            .is_some_and(|t| t.busy.is_none())
+            .is_some_and(|t| t.busy().is_none())
     })
     .await;
     let s = screen(&mut a);
@@ -204,7 +204,7 @@ async fn an_own_answer_goes_to_the_agent() {
         query::agent(a)
             .threads()
             .get(&session_key(0))
-            .is_some_and(|t| t.busy.is_none())
+            .is_some_and(|t| t.busy().is_none())
     })
     .await;
     assert!(screen(&mut a).contains(r#"{"question_0_custom":"maybe later"}"#));
@@ -273,7 +273,7 @@ async fn a_question_whose_turn_ended_takes_no_answer() {
     key(&mut a, KeyCode::Enter);
     let t = &query::agent(&a).threads()[&session_key(0)];
     assert!(
-        t.items
+        t.items()
             .iter()
             .any(|i| matches!(i, Item::User(q) if q == "go on")),
         "a new question"
@@ -382,7 +382,7 @@ async fn a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes() {
     let start = query::agent(&a)
         .threads()
         .get(&session_key(0))
-        .and_then(|t| t.busy)
+        .and_then(|t| t.busy())
         .expect("the turn runs");
     a.pass(Duration::from_secs(61));
     let _ = draw(&mut a, 400, 40);

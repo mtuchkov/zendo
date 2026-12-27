@@ -21,7 +21,10 @@ async fn send(a: &mut App, q: &str) {
     typ(a, q);
     key(a, KeyCode::Enter);
     until(a, "the end of each turn", |a| {
-        query::agent(a).threads().values().all(|t| t.busy.is_none())
+        query::agent(a)
+            .threads()
+            .values()
+            .all(|t| t.busy().is_none())
     })
     .await;
 }
@@ -184,7 +187,7 @@ fn session_id(a: &App) -> Option<String> {
     query::agent(a)
         .threads()
         .get(&info::key(a))
-        .and_then(|t| t.session.clone())
+        .and_then(|t| t.session().map(String::from))
 }
 
 // HISTORY-8, HISTORY-9: `/new <text>` starts a new thread and sends the text to it with the context
@@ -237,9 +240,9 @@ async fn new_waits_for_the_turn_end() {
         .threads()
         .get(&info::key(&a))
         .is_some_and(|t| {
-            t.busy.is_some()
-                && t.queue.len() == 1
-                && t.items
+            t.busy().is_some()
+                && t.queue().len() == 1
+                && t.items()
                     .iter()
                     .any(|i| matches!(i, Item::User(q) if q == "first question"))
         });
@@ -248,7 +251,7 @@ async fn new_waits_for_the_turn_end() {
         query::agent(a)
             .threads()
             .values()
-            .all(|t| t.busy.is_none() && t.queue.is_empty())
+            .all(|t| t.busy().is_none() && t.queue().is_empty())
     })
     .await;
     let p = prompts(&root);
@@ -270,7 +273,7 @@ fn answering(a: &mut App) {
         query::agent(a)
             .threads()
             .get(&info::key(a))
-            .is_some_and(|t| t.busy.is_some()),
+            .is_some_and(|t| t.busy().is_some()),
         "the turn runs"
     );
 }
@@ -291,7 +294,7 @@ async fn a_question_behind_a_queued_new_is_the_first_of_the_new_thread() {
         query::agent(a)
             .threads()
             .values()
-            .all(|t| t.busy.is_none() && t.queue.is_empty())
+            .all(|t| t.busy().is_none() && t.queue().is_empty())
     })
     .await;
     let p = prompts(&root);
@@ -321,7 +324,7 @@ async fn a_queued_new_goes_back_into_the_input_as_new() {
         .threads()
         .get(&info::key(&a))
         .map_or(Vec::new(), |t| {
-            t.queue.iter().map(|o| o.question.clone()).collect()
+            t.queue().iter().map(|o| o.question.clone()).collect()
         });
     assert_eq!(
         queued,
@@ -375,7 +378,7 @@ async fn new_does_not_go_to_claude_code() {
         .threads()
         .get(&session_key(0))
         .is_some_and(|t| {
-            t.items
+            t.items()
                 .iter()
                 .any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli")))
         });

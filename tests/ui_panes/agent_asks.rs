@@ -74,7 +74,7 @@ async fn a_question_of_the_agent_leaves_the_keys_where_the_user_types() {
         query::agent(a)
             .threads()
             .get(&session_key(0))
-            .is_some_and(|t| t.busy.is_none())
+            .is_some_and(|t| t.busy().is_none())
     })
     .await;
     let screen = draw(&mut a, 400, 40).join("\n");

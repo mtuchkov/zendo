@@ -148,7 +148,7 @@ fn input_hint(app: &App, pass: Pass, key: &str) -> String {
     let busy = query::agent(app)
         .threads()
         .get(key)
-        .is_some_and(|th| th.busy.is_some());
+        .is_some_and(|th| th.busy().is_some());
     if query::agent(app).slot_runs(query::state(app).session.min(app::SESSIONS - 1)) {
         format!(
             "goes to {}, which queues it while it works",
