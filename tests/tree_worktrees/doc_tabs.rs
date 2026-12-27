@@ -32,10 +32,9 @@ fn scratch(name: &str) -> PathBuf {
     let d = test_folder::temp(&format!("zendo-doc-tabs-{name}"));
     make_repo(&d.join("repo"));
     fs::write(d.join("outside.md"), "# Outside\n").unwrap();
-    let a = format!(
-        "# A\n\nsee docs/b.md and {}\n",
-        d.join("outside.md").display()
-    );
+    // The link to `outside` is relative: its length on the screen does not depend on the temp
+    // folder.
+    let a = "# A\n\nsee docs/b.md and ../../outside.md\n".to_string();
     for (p, text) in [
         ("docs/a.md", a.as_str()),
         ("docs/b.md", "# B\n\nbee\n"),
@@ -265,7 +264,7 @@ async fn a_tab_outside_the_repository_has_the_danger_color() {
     let root = d.join("repo");
     let mut a = on_a(&root);
     a.freeze();
-    ctrl_click(&mut a, "outside.md", 2);
+    ctrl_click(&mut a, "../../outside.md", 8);
     assert!(current(&a).ends_with("outside.md"));
     let (paths, index) = tabs(&a);
     assert!(

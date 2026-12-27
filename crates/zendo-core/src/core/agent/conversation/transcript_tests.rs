@@ -1320,6 +1320,36 @@ fn a_fork_starts_with_the_copy_of_its_thread() {
     );
 }
 
+// COMP-4, FORK-1, FORK-13: while a turn of the thread runs, its copy ends before the question of
+// that turn: the fork gets no half turn; after the turn, the copy has it whole.
+#[test]
+fn the_copy_of_a_thread_in_a_turn_ends_before_its_question() {
+    let (mut th, now) = (Threads::default(), testing::now());
+    let at = times::now();
+    [
+        Item::User("first".into()),
+        Item::Agent("one".into()),
+        Item::User("second".into()),
+        Item::Agent("tw".into()),
+    ]
+    .into_iter()
+    .for_each(|i| th.entry("k").push(i, now));
+    (th.entry("k").busy, th.entry("k").turn) = (Some(now), Some(2));
+    let copy = || Msg::Copy {
+        from: "k".into(),
+        to: "f".into(),
+    };
+    update(&mut th, copy(), at);
+    let shown = |th: &Threads| format!("{:?}", th.get("f").unwrap().items.to_vec());
+    assert_eq!(shown(&th), r#"[User("first"), Agent("one")]"#);
+    (th.entry("k").busy, th.entry("k").turn) = (None, None);
+    update(&mut th, copy(), at);
+    assert_eq!(
+        shown(&th),
+        r#"[User("first"), Agent("one"), User("second"), Agent("tw")]"#
+    );
+}
+
 // COMP-4, FORK-1, ASIDE-18, NOTE-27: the first question of a fork leaves its thread when the fork
 // fails, with its number, and the copy stays; a question of the parent with the same text stays in
 // the copy. A new copy takes the place of the old one: the thread of the parent as it is now, once.

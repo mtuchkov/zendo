@@ -81,11 +81,17 @@ fn heard(app: &mut App, cmds: &mut Commands, heard: Heard) {
 }
 
 /// The turn of the thread `key` ended with `stop`: the forks that waited for it go, the editor
-/// ends what the agent said into it, and the thread ends its turn.
+/// ends what the agent said into it, the thread ends its turn, and its forks that went now or asked
+/// nothing yet copy it again.
 fn turn_end(app: &mut App, cmds: &mut Commands, key: String, stop: String) {
-    forks::forks_after_turn(app, cmds, &key);
+    let go = forks::forks_after_turn(app, cmds, &key);
     let held = app_hold::holds(app, &key);
-    agent_msg(app, cmds, core_agent::Msg::thread_turn_end(key, stop, held));
+    agent_msg(
+        app,
+        cmds,
+        core_agent::Msg::thread_turn_end(key.clone(), stop, held),
+    );
+    forks::copy_after_turn(app, cmds, &key, go);
 }
 
 /// An error of the agent, in its thread or in the thread of the session. Only an error of a tab

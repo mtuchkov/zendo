@@ -235,3 +235,198 @@ fn the_end_of_its_turn_closes_the_outside_question_of_a_fork() {
     step::update(&mut app, Msg::agent(ended), times::now());
     assert!(!asking(&app), "the end of the turn closes it");
 }
+
+/// What the agent tells of the thread `key`, as the runtime gives it.
+fn heard(app: &mut App, event: Event) {
+    step::update(app, Msg::agent(agent::Msg::Event(event)), times::now());
+}
+
+/// Thread 0 with a session and the answered question `first`; with `busy`, the question `second`
+/// too, whose answer has come only in part.
+fn parent_thread(app: &mut App, busy: bool) {
+    let key = session_key(0);
+    step::run(app, |app, cmds| {
+        let session = agent::Msg::thread_session(key.clone(), "p".into(), false);
+        events::agent_msg(app, cmds, session);
+        chat::ask(app, cmds, "first".into(), ALL_KEY.into());
+    });
+    let text = |text: &str| Event::Text {
+        key: key.clone(),
+        text: text.into(),
+    };
+    heard(app, text("one"));
+    heard(app, turn_end(&key));
+    if busy {
+        step::run(app, |app, cmds| {
+            chat::ask(app, cmds, "second".into(), ALL_KEY.into())
+        });
+        heard(app, text("tw"));
+    }
+}
+
+fn turn_end(key: &str) -> Event {
+    Event::TurnEnd {
+        key: key.into(),
+        stop: "end_turn".into(),
+    }
+}
+
+/// `/fork` with no question in agent session 0, and the number 0 from the runtime: the key of the
+/// tab of the fork, which shows.
+fn fork_with_no_question(app: &mut App) -> String {
+    let q = Question {
+        shown: "/fork".into(),
+        text: "/fork".into(),
+        ..Question::default()
+    };
+    let (_, cmds) = step::run(app, |app, cmds| open_tab(app, cmds, q, ALL_KEY.into()));
+    let ticket = number_asked(&cmds).expect("the number of the fork is asked");
+    step::update(app, number_told(0, ticket), times::now());
+    fork_key(ids::fork(0, 0))
+}
+
+/// The items of the thread `key` as text.
+fn items_of(app: &App, key: &str) -> String {
+    let items = app.agent.threads().get(key).map(|t| t.items().to_vec());
+    format!("{:?}", items.unwrap_or_default())
+}
+
+// FORK-1, issue #83: right after the user makes a fork, before its first question, the tab of the
+// fork shows the copy of the history of its thread, and the thread does not change.
+#[test]
+fn a_new_fork_shows_the_history_of_its_thread_before_its_first_question() {
+    let mut app = tests::app();
+    parent_thread(&mut app, false);
+    let parent = items_of(&app, &session_key(0));
+    assert!(parent.contains(r#"User("first")"#), "{parent}");
+    let key = fork_with_no_question(&mut app);
+    assert_eq!(
+        app.agent.side_tabs(0).first().map(|t| t.key.clone()),
+        Some(key.clone()),
+        "the fork opened"
+    );
+    assert_eq!(
+        items_of(&app, &key),
+        parent,
+        "the tab shows the copy at once"
+    );
+    assert_eq!(
+        items_of(&app, &session_key(0)),
+        parent,
+        "the thread does not change"
+    );
+}
+
+/// The rest `text` of the answer in thread 0.
+fn answer(app: &mut App, text: &str) {
+    let text = Event::Text {
+        key: session_key(0),
+        text: text.into(),
+    };
+    heard(app, text);
+}
+
+// FORK-1, FORK-13: a fork made while its thread answers shows the turns that ended at once, with no
+// half turn; at the end of the turn the copy is the whole thread.
+#[test]
+fn a_fork_made_in_a_turn_shows_no_half_turn() {
+    let mut app = tests::app();
+    parent_thread(&mut app, true);
+    let key = fork_with_no_question(&mut app);
+    assert_eq!(
+        items_of(&app, &key),
+        r#"[User("first"), Agent("one")]"#,
+        "the turns that ended, at once"
+    );
+    answer(&mut app, "o");
+    assert!(
+        !items_of(&app, &key).contains("second"),
+        "{}",
+        items_of(&app, &key)
+    );
+    heard(&mut app, turn_end(&session_key(0)));
+    assert_eq!(
+        items_of(&app, &key),
+        items_of(&app, &session_key(0)),
+        "the copy is the thread at the end of its turn"
+    );
+}
+
+// FORK-1, FORK-13, CLAUDE-66: at the end of the turn the thread sends its next queued question at
+// once; the copy of a fork that asked nothing has the turn that ended, not that question.
+#[test]
+fn the_copy_after_a_turn_leaves_out_the_next_queued_question() {
+    let mut app = tests::app();
+    parent_thread(&mut app, true);
+    step::run(&mut app, |app, cmds| {
+        chat::ask(app, cmds, "third".into(), ALL_KEY.into())
+    });
+    let key = fork_with_no_question(&mut app);
+    answer(&mut app, "o");
+    heard(&mut app, turn_end(&session_key(0)));
+    let parent = items_of(&app, &session_key(0));
+    assert!(
+        parent.ends_with(r#"User("third")]"#),
+        "the next question went: {parent}"
+    );
+    assert_eq!(
+        items_of(&app, &key),
+        r#"[User("first"), Agent("one"), User("second"), Agent("two")]"#
+    );
+}
+
+/// The parent asks `q`, and the agent answers it and ends the turn.
+fn parent_turn(app: &mut App, q: &str) {
+    step::run(app, |app, cmds| {
+        chat::ask(app, cmds, q.into(), ALL_KEY.into())
+    });
+    answer(app, "more");
+    heard(app, turn_end(&session_key(0)));
+}
+
+// FORK-1: a fork whose first question went keeps its own items when its thread ends a turn: the
+// agent copied the session at that question.
+#[test]
+fn a_fork_that_asked_is_not_copied_again() {
+    let mut app = tests::app();
+    parent_thread(&mut app, false);
+    let q = Question {
+        shown: "/fork go".into(),
+        text: "/fork go".into(),
+        ..Question::default()
+    };
+    let (_, cmds) = step::run(&mut app, |app, cmds| open_tab(app, cmds, q, ALL_KEY.into()));
+    let ticket = number_asked(&cmds).expect("the number of the fork is asked");
+    step::update(&mut app, number_told(0, ticket), times::now());
+    let key = fork_key(ids::fork(0, 0));
+    let before = items_of(&app, &key);
+    assert!(before.contains(r#"User("go")"#), "{before}");
+    parent_turn(&mut app, "second");
+    assert_eq!(items_of(&app, &key), before, "while its fork is made");
+    let copied = agent_types::Event::Session {
+        key: key.clone(),
+        id: "f".into(),
+        resumed: false,
+    };
+    heard(&mut app, copied);
+    let forked = items_of(&app, &key);
+    parent_turn(&mut app, "third");
+    assert_eq!(items_of(&app, &key), forked, "with its session");
+}
+
+// FORK-1, FORK-5: a fork that came back after a restart, whose session the repository keeps, gets
+// no copy when its thread ends a turn: its tab shows its own messages.
+#[test]
+fn a_fork_with_a_saved_session_is_not_copied() {
+    let mut app = tests::app();
+    parent_thread(&mut app, false);
+    let id = ids::fork(0, 0);
+    let key = fork_key(id);
+    let threads = app.cfg.threads_key();
+    app.state.set_session(&threads, &key, "f".into());
+    step::run(&mut app, |app, cmds| {
+        sides_msg(app, cmds, agent::Msg::side_open_fork(0, id, false))
+    });
+    parent_turn(&mut app, "second");
+    assert_eq!(items_of(&app, &key), "[]");
+}

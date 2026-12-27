@@ -99,6 +99,24 @@ impl Agent {
         }
     }
 
+    /// The turn of the thread of agent session `s` ended: the forks whose first question went now,
+    /// `go`, and the forks that asked nothing yet, have no session and no session that the
+    /// repository keeps (`kept`), copy the thread again; the copy has the turns that ended
+    /// (FORK-1, FORK-13).
+    pub(super) fn copy_forks(
+        &mut self,
+        (s, go, kept): (usize, Vec<String>, Vec<String>),
+        at: At,
+        out: &mut Vec<Out>,
+    ) {
+        let unasked = self.sessions.forks_not_pending(s).into_iter();
+        let unasked = unasked.filter(|k| self.thread_session(k).is_none() && !kept.contains(k));
+        let keys: Vec<String> = go.into_iter().chain(unasked).collect();
+        for key in keys {
+            self.route(Msg::thread_copy(session_key(s), key), at, out);
+        }
+    }
+
     /// The first question of the tab `key` leaves its thread, which waits no more: its text, then
     /// the questions that waited behind it, in the order of the user; none when the fork was not
     /// being made.

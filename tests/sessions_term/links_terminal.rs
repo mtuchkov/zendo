@@ -14,7 +14,7 @@ use std::{env, fs, mem, thread};
 use zendo_test_support::test_folder;
 
 const COLS: u16 = 120;
-const REPLY: &str = "see [the docs](https://example.com/docs) and [b.rs](src/b.rs#L40) and [the faq](https://example.com/faq) now";
+const REPLY: &str = "see the [manual](https://example.com/docs) and [b.rs](src/b.rs#L40) and the [faq](https://example.com/faq) now";
 
 /// A folder of its own for the test: a repository with `src/b.rs` of 60 lines, the folders of the
 /// user, and a program `xdg-open` that writes what it gets to `opened`; what an earlier run left
@@ -186,9 +186,7 @@ fn ask_with_the_open_document(keys: &mut dyn Write, screen: &Mutex<vt100::Parser
     });
     write(keys, b"k");
     write(keys, b"hello there\r");
-    until("the turn ends", screen, || {
-        shows("the faq") && shows("Done.")
-    });
+    until("the turn ends", screen, || shows("faq") && shows("Done."));
 }
 
 /// The bytes of keys. The program takes the keys in their order: a test waits only for what a
@@ -213,7 +211,9 @@ fn a_ctrl_click_from_the_terminal_opens_the_links_of_the_transcript() {
     });
     ask_with_the_open_document(&mut keys, &screen);
     let opened = || fs::read_to_string(dir.join("opened")).unwrap_or_default();
-    let (docs, faq) = (cell(&screen, "the docs", 2), cell(&screen, "the faq", 2));
+    // A link of one word: the length of the temp folder, in the answer above, moves the breaks of
+    // the lines, and a break never splits a word.
+    let (docs, faq) = (cell(&screen, "manual", 1), cell(&screen, "faq", 1));
     // Each press comes while the input has the keys (badge `CHAT`): the badge of the transcript
     // or of a mouse selection shows when the program took the press; only the first may show.
     let taken = |what: &str| {
