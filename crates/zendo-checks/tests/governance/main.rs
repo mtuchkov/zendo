@@ -12,7 +12,6 @@ mod code_size;
 mod doc_limits;
 mod exceptions;
 mod external_programs;
-mod graph_changes;
 mod handoffs;
 mod hook_awk;
 mod old_name;
