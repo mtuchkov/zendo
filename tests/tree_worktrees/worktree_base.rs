@@ -323,7 +323,10 @@ fn a_missing_worktree_base_compares_with_head() {
         ("vs worktree base origin/main".into(), "# a\n".into())
     );
     drop(a);
+    // FILES-97: a worktree counts from `origin/main` without a local `main`; with neither, the
+    // base is missing, and the delta says what is missing (FILES-128).
     git(&root, &["branch", "-m", "main", "trunk"]);
+    git(&root, &["update-ref", "-d", "refs/remotes/origin/main"]);
     common::saved(&root, |s| s.session = 1);
     let mut a = app(&root);
     a.open_file(root.join(".worktrees/1/b.md"));
@@ -331,7 +334,8 @@ fn a_missing_worktree_base_compares_with_head() {
     a.docs_msg(PlainMsg::Work(WorkPlain::Toggle));
     let (label, text) = delta_text(&mut a);
     assert!(
-        label.starts_with("vs git HEAD (no worktree base: ") && label.contains("main"),
+        label.starts_with("vs git HEAD (no worktree base: ")
+            && label.contains("no main and no origin/main"),
         "{label}"
     );
     assert_eq!(text, "# b\n\nby the agent\n", "the text of HEAD");
