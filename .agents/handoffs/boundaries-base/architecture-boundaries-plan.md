@@ -604,6 +604,16 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
     12b (the graph) waits for G1, the eight `Exception approved:` lines of the gate PR (11.4,
     a draft patch), which only the user writes; the user removed `graph_cross_edges` on
     2026-12-26.
+  - **The end of the graph** (2026-12-26, evening; the steering of the user: fix
+    `graph_component_cycle_cut`, drop the graph machinery, rely on AGENTS.md and the architecture
+    documents, an architecture note in every pull request): three squashed commits on
+    `229dfba5`. `678a7b9b` (part A) cuts the cycle between `docs` and `app`
+    (`graph_component_cycle_cut` 5 -> 0); `1a87459c` (part C) adds the template of the
+    architecture note and its check in `.githooks/pr-requirements.sh`; `01dc207a` (part B) removes
+    12a.3 and 12b: `app_graph`, `core_source`, `core_update`, `graph_changes`, the graph and core
+    baselines and the workflow Graph changes, about 36,700 lines, with ADR 0051 (draft). The
+    stacked branch `r1-12a-removal` and the gate PR of 11.4 are superseded (D-O10); gate G1 is the
+    keys that leave above 0 ([review-of-the-user.md](review-of-the-user.md)). S6 (row 17) is done.
 - **S7. Prove it on a real feature.** Build one feature that the user wants and that crosses the
   agent and a document. Record the files and crates that it touched. Compare with one feature of
   the same kind from the history of `main`.

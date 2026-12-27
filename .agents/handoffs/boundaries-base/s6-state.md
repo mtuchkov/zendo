@@ -1,4 +1,4 @@
-# S6 at the handoff of session 4 (2026-12-25, R1 on 2026-12-26)
+# S6 at the handoff of session 4 (2026-12-25, R1 and the end of the graph on 2026-12-26)
 
 Parent: [boundaries-base.md](../boundaries-base.md). The S6 plan with D-S6-1 to D-S6-4:
 [critics/plan.md](critics/plan.md). The critic reports of S6: [critics/](critics/).
@@ -376,11 +376,11 @@ State after R1:
   went in part H.
 - `graph_decisions_outside_owner` does not reach 0 and stays a full count (D-O2): its 114 items are
   coordination of the root by the Elm debt test of the user; the debt count is 0.
-- The removal of 12a.3 (`core_source`, `core_update`, `tests/core-baseline.toml`, about 2,300
-  lines) is a stacked branch, `r1-12a-removal`, on the docs commit of R1 (D-O1): against the R1
+- *Superseded by part B (`01dc207a`, D-O10), see "A, C and B" below:* the removal of 12a.3
+  (`core_source`, `core_update`, `tests/core-baseline.toml`, about 2,300 lines) is a stacked branch, `r1-12a-removal`, on the docs commit of R1 (D-O1): against the R1
   base, `baseline-check.sh` reports "a key leaves at 0" for `frame_reads`, `parent_doors` and
   `model_cells`, so it goes in a pull request of its own. Source: `r1j-h3-removal` `fb847a7c`.
-- The gate pull request of 11.4 is a draft patch,
+- *Superseded by part B (D-O10):* the gate pull request of 11.4 is a draft patch,
   [critics/r1g-gate-pr.patch](critics/r1g-gate-pr.patch) with its body
   [critics/r1g-gate-pr-body.md](critics/r1g-gate-pr-body.md). It was made on `r1g` and does not
   apply to the R1 tip (`app_graph.rs`, `tests/app-graph.md` and `tests/graph-baseline.toml`
@@ -397,6 +397,40 @@ the gate: `perf-tree tree_rows` 0.558 → 0.791 ms (+41.8 %, gate 1.200 ms), `pe
 read_wheel` +16.5 %, `perf-transcript transcript_wheel` +12.2 %, `perf-tree tree_scan` +11.6 %;
 `perf-tree tree_expand` is a whole ms below its reference (information). The row over its gate on
 the busy run (`transcript_on` 4.828 ms) is 3.992 ms on the quiet one.
+
+## A, C and B: the end of the graph (2026-12-26, evening)
+
+The steering of the user of 2026-12-26 (evening): fix `graph_component_cycle_cut`, then drop the
+graph machinery and rely on AGENTS.md and the architecture documents; each pull request publishes
+an architecture note. Three parts, each squashed onto `boundaries/base` as one commit whose tree
+equals its source, checked at the tip:
+
+| Commit | Part | Source | Critic |
+|---|---|---|---|
+| `678a7b9b` | A: `Task` to `zendo-base`, `docs::Out::HeldWrite` and `Out::Move` in place of `Out::Cmd(app::Cmd)`; the cycle between `docs` and `app` is cut | clone `cyc`, `part-a`, `229dfba5..d708af53` (2 commits) | [critic-a](critics/critic-a.md) (accepted, #1 low) |
+| `1a87459c` | C: the template of the architecture note, the hook `pr-requirements.sh` checks `## Architecture`, AGENTS.md Architecture on the compiler and review, the draft note of the boundaries PR | clone `archnote`, `part-c`, `229dfba5..94298069` (4 commits) | [critic-c](critics/critic-c.md) (accepted, #1 low, a known limit) |
+| `01dc207a` | B: `app_graph`, `core_source`, `core_update`, `graph_changes`, the graph and core baselines and the workflow Graph changes go; ADR 0051 (draft) | clone `rmg`, `part-b`, `ec2fdbd0..5d4d9da7` (7 commits; START = A + C cherry-picked, D-O9) | [critic-b](critics/critic-b.md) (round 1: F1–F4 fixed in the part), [critic-b2](critics/critic-b2.md) (round 2: accepted, N1 and N2 low, to the handoff) |
+
+Numbers: A brought `graph_component_cycle_cut` 5 -> 0, `graph_core_cross_edges` 241 -> 236 and
+`governance_exceptions` 80 -> 79; B removed the graph baseline and the core baseline with every key
+in them, and `governance_exceptions` moved to `tests/lists-baseline.toml` at 70 (D-B1). Part A
+changes 19 files (+275, -145), part C 11 files (+517, -61), part B 118 files (+358, -36,717). The
+test functions in `crates/` go from 4,328 to 4,106 (critic-b). No snapshot changes.
+
+State after the three parts:
+
+- No graph, no baseline of its numbers and no text check of the core. The compiler holds the rules
+  of the core where it can (crates, `pub(in …)` visibility, the clippy bans, the type pins; ADR
+  0049, ADR 0050), review holds the rest with the architecture note of each pull request (ADR
+  0051, draft; AGENTS.md, Architecture).
+- The removal of 12a.3 and 12b is done by part B: the stacked branch `r1-12a-removal`
+  (`c5c48419`, also `wip/r1-12a-removal-2`) and the gate pull request of 11.4 are superseded
+  (D-O10).
+- `baseline-check.sh` against a base that holds a deleted baseline fails by the keys that leave
+  above 0: gate G1 (D-O10), with its exact lines in
+  [review-of-the-user.md](review-of-the-user.md), "From the steering of 2026-12-26 (evening)".
+- Row 17 (S6) is done: the three pillars are closed to the compiler and the large removal of
+  D-S6-3 is on `boundaries/base`.
 
 ## The saved branches
 
@@ -427,4 +461,4 @@ commits `cc3397a5` and `dae773e9`; its findings are fixed in the same integratio
   pass 13. The integration of passes 12–13 fixes H1 of the critic of pass 13: this file and the
   plan record pass 13. The second integration records the S6 removal and documents passes 8–10
   here and in the plan. The third integration records P1 here and in the plan. The fourth integration records R1
-  here and in the plan.
+  here and in the plan. The fifth integration records parts A, C and B here and in the plan.

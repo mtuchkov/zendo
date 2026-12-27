@@ -14,7 +14,7 @@ first. The facts come from [the handoff](../boundaries-base.md), [s6-state.md](s
 | ---------------- | -------------- |
 | Crates           | New: `zendo-base` (plain types, below the core), `zendo-core`, `zendo-runtime`, `zendo-platform`, `zendo-checks`, and beside them `zendo-test-support` and `zendo-tea-demo` (ADR 0049). The root package holds `main`, the version and the build values. |
 | Pillars          | Agent, documents and code navigation, each closed by visibility: each inner module is `pub(in crate::core::<pillar>)`, so a path into it from outside fails to build (E0603). `shared` holds plain types; `platform` left the core (P1). |
-| Components       | Agent: four groups (connection, conversation, background work, sessions). Documents: three groups (navigation, editing, storage). Code navigation: one. No component names its parent or a sibling (`component_neighbors` 8 → 0). |
+| Components       | Agent: four groups (connection, conversation, background work, sessions). Documents: three groups (navigation, editing, storage). Code navigation: one. No component names its parent or a sibling (`component_neighbors` 8 → 0), and the components of the core have no cycle: the docs group names no type of the root (`graph_component_cycle_cut` 5 → 0, part A). |
 | New `pub` items  | The pillar interfaces: agent 22 names, documents 15, code navigation 13, each a pillar-level type (the pillar, `Msg`, `Cmd`, `News`, `Out`, facts, view functions). The rest of the core is `pub(in crate::core)` or narrower. Public for tests and the runtime: `step::update`, the hooks of the feature `testing`, `info::flash_red`, `info::flash_each` (L24). |
 | New dependencies | `zendo-core` → `zendo-base`; `zendo-platform` → `zendo-base`; `zendo-runtime` → `zendo-platform`, `zendo-core`, `zendo-base`; `zendo-test-support` as a dev-dependency only. `MAY_USE` of `crates/zendo-checks/tests/governance/workspace.rs` holds the table; `zendo-base` has no crossterm, rustix, mio or signal-hook on any target (K1). |
 
@@ -35,16 +35,18 @@ The change adds the known limits L1–L27 of ADR 0050
 the compiler lets through for MODEL-2, MODEL-3, COMP-2, CORE-4, COMMAND-6, VIEW-1, KEYMAP-5,
 TICKET-1, MSG-2, MSG-3, MODEL-7, PILLAR-6, A6W-8, D-R1-2 and the one-arm rule (#186). L26 (the
 `Debug` of `CallItem`) and L27 (a variant under `#[cfg]`) wait for their rows in the record. The
-change uses L1, L7, L9 and L24 above. About 6,000 lines of text checks went (R1, part H), and the
-graph of the app with its baseline goes in part B: from then on review holds each limit, with this
-note in each pull request.
+change uses L1, L7, L9 and L24 above. Part A adds LA-1 (a sibling of `app` in one crate can name
+the `pub` `app::Cmd`) and LA-2 (`app` re-exports the shared `Task`). About 6,000 lines of text
+checks went (R1, part H), and part B removed the graph of the app, its baseline, the core baseline
+and their checks, about 36,700 lines (ADR 0051, draft): review holds each limit, with this note in
+each pull request.
 
 ### Verdict
 
 Improves the architecture: the boundaries of the core are held by the build (crates, visibility
 of the pillars, clippy bans, type pins) instead of by counts of a text check that each review
 could bypass, the Elm debt is 0, and no component names its neighbour. What is lost is the count
-of the graph; the 27 known limits are now seen only in review.
+of the graph; the 27 known limits and LA-1, LA-2 are now seen only in review.
 
 Follow-up: none for erosion. The open doc fixes of ADR 0050 (L26, L27, H6-3) are in
 `review-of-the-user.md`.

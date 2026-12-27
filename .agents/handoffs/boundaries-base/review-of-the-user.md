@@ -175,6 +175,10 @@ parts ([r1e](critics/r1e-user-items.txt), [r1f](critics/r1f-user-items.txt),
 
 ### G1, open: only the user writes it
 
+*Superseded on 2026-12-26 (evening) by D-O10: part B removes the graph with no gate pull
+request; G1 is now the keys that leave above 0, in "From the steering of 2026-12-26
+(evening)".*
+
 - **G1:** the body of the gate PR (11.4) needs eight `Exception approved: information.<key>` lines
   (`graph_core_cross_edges`, `graph_split_structs`, `graph_public_model_fields`,
   `graph_root_fan_out`, `graph_component_cycle_cut`, `graph_top_cycle_cut`,
@@ -310,6 +314,165 @@ parts ([r1e](critics/r1e-user-items.txt), [r1f](critics/r1f-user-items.txt),
   which could use `view().sound` (part B).
 - **The perf of P1 on a quiet machine:** every step within its gate (the table in
   [s6-state.md](s6-state.md), R1; `/data0/tmp-s4/s6/perf-p1-report.txt`).
+
+## From the steering of 2026-12-26 (evening)
+
+Parts A, C and B are on `boundaries/base`: `678a7b9b` (A, the cycle into `app` cut), `1a87459c`
+(C, the architecture note in every pull request) and `01dc207a` (B, the graph and its checks
+dropped). Their critics: [critic-a](critics/critic-a.md), [critic-c](critics/critic-c.md)
+and [critic-b](critics/critic-b.md) (round 1: F1, F2 medium and F3, F4 low, each fixed in the
+part) with [critic-b2](critics/critic-b2.md) (round 2: accepted, N1 and N2 low). Each item is auto-approved for the final review of the user, but the gates, which only the
+user decides.
+
+### The decisions of the user
+
+- **The graph goes** (verbatim): "fix graph_component_cycle_cut and drop the graph machinery after
+  that, we will rely on CLAUDE.md with instructions and arch documents instead."
+- The rules of the architecture rest on AGENTS.md and the architecture documents (ADR 0051,
+  draft); the compiler holds what it can (crates, visibility, clippy bans, type pins).
+- Each pull request to `main` publishes an architecture note (section `## Architecture`, from
+  `docs/guides/templates/architecture-note.md`); `.githooks/pr-requirements.sh` checks that it is
+  there and not empty.
+- The critics check only that the compiler or the hook holds what a change claims; a bypass form
+  that they let through is a known limit, not a finding.
+
+### Decisions of the parts
+
+- **D-A1:** `Task`, the key of `SafeCmd::Cancel(Task, Ticket)` that the runtime cancels by, moves
+  to `zendo-base` `core::shared::task`; `app` re-exports it, so `app::Task` keeps its path.
+- **D-A2:** the docs group gives `Out::HeldWrite(docs::Cmd)` and `Out::Move(FileOp)` in place of
+  `Out::Cmd(app::Cmd)`; the root maps them in `files_apply::docs_said`
+  (`pub(in crate::core::app)`). `graph_component_cycle_cut` 5 -> 0, `graph_core_cross_edges`
+  241 -> 236, `governance_exceptions` 80 -> 79, `tea_edges_past_the_parent` (information) 85 -> 80.
+- **D-B1:** `governance_exceptions` moves to the head of `tests/lists-baseline.toml`, 79 -> 70:
+  the nine items of `[numbers]` of the graph baseline leave with it; `exceptions.rs` still
+  asserts that the number equals the real count.
+- **D-B2:** `baseline-check.sh` drops the `[information]` mechanism (its approval line and its
+  return to the gate); a table `[information]` is a table of named exceptions as any other
+  (stricter). `a_table_of_information_holds_named_exceptions_as_any_table` replaces its three
+  tests.
+- **D-B3:** `the_check_reads_each_baseline_file_of_tests` finds three baselines, not four;
+  `the_script_reads_the_issues_of_the_check` accepts empty lists, as no exception names an issue
+  now.
+- **D-B4:** the fixtures of `baseline_check.rs` and `test_binaries.rs` name no removed file
+  (`keys-baseline.toml`, `counts-baseline.toml`, `code_size/`).
+- **D-B5:** ADR 0051 (new, draft: the compiler, AGENTS.md and review hold the architecture), with
+  reference edits in the drafts ADR 0047 (note), 0048, 0049, 0050, `pillars.md` revision 9 and
+  `pillars-move.md`.
+- **D-B6:** 27 code comments "the graph of the app sees" read "the search of the code sees"; the
+  comments of `driver_tests.rs`, `session.rs` and `Cargo.toml` give their reason without the
+  graph; F3 added `picks.rs` and `view_msgs.rs`.
+- **D-B7:** `.boyscout/pr-176.boyscout` stays unchanged: evidence of an old review that no test
+  reads.
+- Part C has no decision of its own; its two project-structure diffs are gates (below).
+
+### The orchestrator decisions
+
+- **D-O9:** part B started on the tip of A with C cherry-picked (`ec2fdbd0`) before A was
+  integrated, to save time; its tree equals `boundaries/base` after A and C (`1a87459c`).
+- **D-O10:** `baseline-check.sh` that fails only because the keys of a deleted baseline leave
+  above 0 is gate G1 for the user. No `Exception approved:` line is written (none passes a key
+  that leaves above 0), and `baseline-check.sh` is not changed to pass it. This replaces the
+  eight lines of the gate pull request of 11.4 (below, "G1, open"): that pull request and the
+  stacked branch `r1-12a-removal` are not needed, as part B removes 12a.3 and 12b.
+- **D-O11:** the body of the CI pull request #436 got a section `## Architecture` that points to
+  the draft note of the handoff, since the hook of part C needs it.
+- The integration: one commit per part, each tree equal to its source; no conflict.
+
+### Gates (only the user decides)
+
+- **G1, the keys that leave above 0** (D-O10). `.githooks/baseline-check.sh --base 1a87459c`
+  (A and C, the tree of the start of B) exits 1 by eleven lines of `tests/graph-baseline.toml`:
+  `graph_core_cross_edges` 236, `graph_split_structs` 52, `graph_public_model_fields` 129,
+  `graph_decisions_outside_owner` 114, `graph_root_fan_out` 22, `graph_top_cycle_cut` 22,
+  `tea_components_without_shape` 8, `tea_components_without_alone_test` 3,
+  `tea_edges_through_the_root` 48, and the tables `[information]` and `[numbers]`. CI runs the
+  check only for pull requests to `main`.
+- **G1 against `main`.** `.githooks/baseline-check.sh --base 31f37065` (the merge base with
+  `main`) exits 1 by five lines of `tests/core-baseline.toml`: `frame_reads` 3, `test_arrange` 2,
+  `model_changers` 1, `parent_doors` 26, `model_cells` 2. `main` has no graph baseline, so the
+  graph keys do not show there. No approval line can pass a key that leaves above 0: the pull
+  request to `main` fails the job `baselines` by these five lines until the user decides.
+- **Traceability:** `tests/traceability-baseline.toml` is unchanged and the traceability test
+  passes. `pillars.md` (draft) retires PILLAR-7 and names
+  `the_checks_and_the_test_support_depend_on_no_crate_of_zendo` as the acceptance test of
+  PILLAR-18 (F1).
+- **G-C1, the missing `CLAUDE.md`.** The words of the user name `CLAUDE.md`; the repository has
+  none, and Claude Code reads AGENTS.md only through it. The proposal, not applied (it changes the
+  project structure): a new file `CLAUDE.md` with the one line `@AGENTS.md`, and an entry of
+  `project-structure.toml` (about "The entry file of Claude Code: one line, @AGENTS.md, that
+  loads the rules for agents.", claude "Keep the one line @AGENTS.md; write each rule in
+  AGENTS.md."). The diff: `/data0/tmp-s4/s6/c-logs/gates.diff`.
+- **G-C2, the Templates entry.** Its about names the kinds of templates, and the new architecture
+  note is not among them. The proposal, not applied: "Templates of the documents and the reports
+  of the project, and of the architecture note of a pull request."
+- **Status changes of documents, none applied:**
+  1. ADR 0047 (draft) -> `superseded` by ADR 0051.
+  2. ADR 0045 (approved 2026-12-16): guards 2 to 4 (the keys of `tests/graph-baseline.toml`, the
+     fan-out of the root, LCOM4 of each pillar) and the consequence "no number of
+     `tests/graph-baseline.toml` rises" name checks that are gone; ADR 0051 replaces them. The user
+     decides a revision or a note.
+  3. ADR 0040 (completed 2026-12-13): its decision and verification on the graph (`app_graph.rs`,
+     the graph baseline, `ZENDO_UPDATE_GRAPH`, `app-graph.md`/`.dot`) are superseded by ADR 0051.
+  4. `structural-refactor.md` (approved 2026-12-12), lines 38–39 (the counts of phase 3 in the
+     graph and core baselines) and 86 (the row of the graph baseline and `app-graph.md`) name
+     removed files.
+  5. PILLAR-7 is retired in `pillars.md` (draft) revision 9 by the default of its open point; its
+     source was "User, 2026-12-16". PILLAR-6 acceptance is a build check (E0433) plus review.
+  6. ADR 0051 (new) and `pillars.md` revision 9 wait for review.
+  7. Acceptance items that changed meaning (drafts): in `legacy-io-and-seam.md`, the keys "have
+     left the graph baseline and their checks are strict" -> "reached 0; the build holds the
+     seam"; "`parent_doors` is 3" -> "at most 3 doors of a parent stay"; "`governance_exceptions`
+     has gone down by the items of the three keys" -> "has gone down"; the item
+     "`graph_cross_edges` is not above 1230" is removed. In `pillars-move.md`, Temporary behavior:
+     "No move raises a number of `tests/graph-baseline.toml`" and "`graph_platform_to_pillar` does
+     not rise" -> "No move raises a number of a baseline of `tests/`; the dependencies of
+     `zendo-platform` hold PILLAR-18".
+
+### Known limits
+
+- **LA-1** (critic-a): in one crate a sibling of `app` can name any `pub` item of `app`
+  (`app::Cmd`, which the runtime and `ui` need); no visibility form refuses it. With the graph
+  gone, review holds it; a crate of its own for the pillar (row 21, S8) would close it.
+- **LA-2** (critic-a): `app` re-exports `Task` for the runtime and the root tests, so `docs` can
+  still write `crate::core::app::Task`; it is the shared type, so no COMP-2 rule breaks.
+- **critic-c, the known limits of the hook:** a note with meaningless text passes (also the
+  template pasted as is, or one "x"); a section of only U+00A0 passes; a literal `<!--` in a code
+  fence starts a comment; a heading variant (`## Architecture ##`, leading spaces, other case)
+  fails, a safe error.
+- **critic-b, KL1–KL3:** a `Mutex` or an atomic field in a pinned model passes (ADR 0050 names
+  it); a group that names a type of its sibling or its parent compiles (ADR 0050). Review holds
+  COMP-1, COMP-4, COMP-7, COMP-8, CORE-3, ADR 0048 rules 2 and 3, KEYMAP-5, TICKET-1, TICKET-2,
+  MSG-3 and MODEL-7. Against a base before B, `baseline-check.sh` compares `governance_exceptions`
+  of `lists-baseline.toml` with 79 of the graph baseline; `exceptions.rs` still asserts the real
+  count, so it is no bypass.
+
+### Low findings of the critics
+
+- **critic-a #1:** the report of A recorded no known limit; LA-1 and LA-2 above record them.
+- **critic-c #1:** a section `## Architecture` that holds only `###` headings passes the hook. Fix
+  when wanted: drop the lines `^#{3,} ` before the emptiness test, with one case in
+  `an_empty_architecture_section_fails`. Kept as a known limit.
+- **critic-b F3, F4** (low) and **F1, F2** (medium): fixed in part B (`400051884`, `5d4d9da7a` of
+  the clone `rmg`).
+- **critic-b2 N1**, low, open: `docs/milestones/legacy-io-and-seam.md` lines 66–69 (Temporary
+  behavior, draft) still describe the deleted baselines as live: "The keys above 0 are exceptions
+  with an item in the table `[numbers]` of their baseline (#229). A key at 0 keeps its line at 0
+  until the merge" and "The item of `parent_doors` ends at 3 (decision D2)". Fix: the past tense,
+  or "The keys and their items went with ADR 0051"; the doors rule is already in Acceptance. No
+  file is left to edit, so no agent can act on it.
+- **critic-b2 N2**, low, closed in the integration: the message of `5d4d9da7a` (clone `rmg`) named
+  acceptance items that the trimmed text of `legacy-io-and-seam.md` does not have; the squash
+  `01dc207a` says what the diff does and drops the claim "No live text of a document names a
+  removed check".
+- **critic-b, observation:** `exceptions::the_script_reads_the_issues_of_the_check` lost
+  `assert!(!listed.is_empty())`; the equality check stays and
+  `a_closed_issue_of_an_exception_fails_in_ci` covers the reading of an issue.
+
+### The CI fact
+
+CI of `ci/chain-tip` `d0b2b75a` (on `1a87459c`) passed every job, also macOS and `description`;
+`baselines` failed only by the eight known `information.*` gates of the graph baseline.
 
 ## For the plan (no new tickets)
 
