@@ -12,6 +12,8 @@ pub(super) enum Told {
     Written(super::Written),
     /// The file changed: nothing is written.
     Changed,
+    /// The file only grew: it keeps its bytes, and the edits sent are in `name~~` (DOC-31).
+    Kept,
     /// A backup waits for the choice of the user: nothing is written (WRITE-26).
     Waits,
     /// The save failed: nothing is written, and one more try may write (WRITE-7).
@@ -36,7 +38,7 @@ impl Large {
     /// The answer of a save; `view`: the lines of the document that the view shows. A save that
     /// wrote the file, or that met a change of it, scans the file again: the draft starts over the
     /// file that it wrote, keeping the lines of the view until they are read; or the view shows
-    /// the file on the disk, and the edits are a conflict (A6W-102).
+    /// the file on the disk, and the edits are a conflict (A6W-102), or are in `name~~` (DOC-31).
     pub(super) fn saved(
         &mut self,
         ticket: shared::Ticket,
@@ -46,10 +48,11 @@ impl Large {
         let told = match answer {
             Ok(Saved::Written(written)) => Told::Written(written.clone()),
             Ok(Saved::Changed) => Told::Changed,
+            Ok(Saved::Kept(_)) => Told::Kept,
             Ok(Saved::Waits(_)) => Told::Waits,
             Err(_) => Told::Failed,
         };
-        let changed = told == Told::Changed;
+        let changed = matches!(told, Told::Changed | Told::Kept);
         let snapshot: Vec<String> = self
             .rows(view.clone())
             .into_iter()

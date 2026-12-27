@@ -162,7 +162,8 @@ pub(super) fn dropped(drops: &mut u64, owner: &Large) -> Out {
     ))
 }
 
-/// The words of a save that did not write; a backup that waits shows its question.
+/// The words of a save that did not write; a backup that waits, or that the save made, shows its
+/// question.
 pub(super) fn saved_words(news: &News) -> Option<String> {
     let News::Saved { path, answer, .. } = news else {
         return None;
@@ -177,6 +178,9 @@ pub(super) fn saved_words(news: &News) -> Option<String> {
         Ok(Saved::Waits(_)) => {
             format!("{name}: not saved: {name}~~ waits for the choice of the version that stays")
         }
+        Ok(Saved::Kept(_)) => format!(
+            "{name}: the file changed on the disk: the edits are in {name}~~; choose the version that stays"
+        ),
         Ok(Saved::Changed) => format!("{name}: {CONFLICT}"),
         Err(error) => format!("{name}: not saved: {error}"),
     })

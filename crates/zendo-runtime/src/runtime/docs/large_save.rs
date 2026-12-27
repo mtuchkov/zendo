@@ -6,10 +6,13 @@
 //! during the save.
 //!
 //! The base is the scan that the draft keeps (A6W-102): the file must have the bytes of its stamp
-//! and the sum of each block, all of them (A6W-22, A6W-101); else nothing is written, and the save
-//! answers a conflict. The times of the stamp are not compared: as for a note, a file whose bytes
-//! did not change is no change from outside (WRITE-10). A file that grew since the scan is a change
-//! too: the edits are over its old lines.
+//! and the sum of each block, all of them (A6W-22, A6W-101); else the file is not written. The
+//! times of the stamp are not compared: as for a note, a file whose bytes did not change is no
+//! change from outside (WRITE-10). A file that only grew since the scan, an append of another
+//! program, still holds the base in its first bytes: the edits over them make the text of zendo,
+//! which goes into a new backup `name~~` under the same lock, and the file keeps the version from
+//! outside (DOC-31, WRITE-19, issue #72). Any other change leaves no base: the save answers a
+//! conflict and writes nothing.
 //!
 //! A backup that waits is told with the two paths, the bytes of each file and the hash of its
 //! bytes, which a choice of the user names (WRITE-29): a hash read as a stream, and never the text
@@ -22,7 +25,7 @@ use std::{io, str};
 
 use super::perform_files::not_utf8;
 use crate::atomic;
-use crate::atomic::Step;
+use crate::atomic::{Locked, Step};
 use crate::core::app::BaseHash;
 pub use crate::core::shared::large_doc::{Sized, Waiting};
 pub use crate::core::shared::large_draft::Saved;
@@ -49,9 +52,9 @@ pub(in crate::runtime) fn save_with(
         path,
         disk,
         |_| waiting(path),
-        |old| {
+        |locked, old| {
             let Some(old) = old.filter(|old| is_base(draft.base(), old)) else {
-                return Ok(Err(()));
+                return beside(locked, path, draft, old).map(Err);
             };
             // A file that is not UTF-8 text keeps its bytes, as a note does (FAIL-5).
             if str::from_utf8(old).is_err() {
@@ -69,9 +72,39 @@ pub(in crate::runtime) fn save_with(
     )?;
     Ok(match over {
         None => Saved::Written(wrote.unwrap_or_else(|| written(&[], draft.base().block()))),
-        Some(Over::Disk(())) => Saved::Changed,
+        Some(Over::Disk(None)) => Saved::Changed,
+        Some(Over::Disk(Some(kept))) => Saved::Kept(kept),
         Some(Over::Waits(waiting)) => Saved::Waits(waiting),
     })
+}
+
+/// The text of zendo in a new backup beside the file `now`, under its lock `locked`, when the file
+/// only grew since the base of `draft`: the backup that waits then, for the question of the choice
+/// (WRITE-19). None for any other change, also a file that is gone: nothing is written. A backup
+/// that is not written whole is not there, and the error goes to the core (FAIL-2, S74-8).
+fn beside(
+    locked: &Locked,
+    path: &Path,
+    draft: &Draft,
+    now: Option<&[u8]>,
+) -> io::Result<Option<Waiting>> {
+    let Some(text) = now.and_then(|now| grown_text(draft, now)) else {
+        return Ok(None);
+    };
+    locked.keep_beside(&text)?;
+    waiting(path)
+}
+
+/// The edits of `draft` over the first bytes of `now`, when they are the base of the draft and more
+/// bytes follow them: the file only grew since the scan. None when the old part changed, or is not
+/// UTF-8 text (FAIL-5).
+fn grown_text(draft: &Draft, now: &[u8]) -> Option<Vec<u8>> {
+    let len = usize::try_from(draft.base().stamp().len).ok()?;
+    let old = now
+        .get(..len)
+        .filter(|old| old.len() < now.len() && is_base(draft.base(), old))?;
+    str::from_utf8(old).ok()?;
+    draft.edits().apply(old)
 }
 
 /// The bytes `text` that a save writes, as a scan with blocks of `block` bytes sees them (A6W-132).

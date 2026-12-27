@@ -124,13 +124,18 @@ fn answer(ask: &large_read::Cmd, text: &str) -> Option<Msg> {
     }))
 }
 
-/// Answers each scan and read of `asks`, and of the answers, until none is left.
-fn answer_all(app: &mut App, text: &str, mut asks_now: Vec<large_read::Cmd>) {
+/// Answers each scan and read of `asks`, and of the answers, until none is left; the commands of
+/// the answers, with the saves that no answer took.
+fn answer_all(app: &mut App, text: &str, mut asks_now: Vec<large_read::Cmd>) -> Vec<Cmd> {
+    let mut cmds = Vec::new();
     while let Some(ask) = asks_now.pop() {
         if let Some(msg) = answer(&ask, text) {
-            asks_now.extend(asks(&step(app, msg)));
+            let now = step(app, msg);
+            asks_now.extend(asks(&now));
+            cmds.extend(now);
         }
     }
+    cmds
 }
 
 /// The app on a screen of 100 by 30 with the large document `/r/big.log` of `text` open in write
@@ -270,6 +275,13 @@ fn save_of(cmds: &[Cmd], text: &str) -> (String, large_read::News) {
             answer: Ok(Saved::Written(written)),
         },
     )
+}
+
+/// Whether `cmds` hold a save.
+fn saves(cmds: &[Cmd]) -> bool {
+    asks(cmds)
+        .iter()
+        .any(|ask| matches!(ask, large_read::Cmd::Save { .. }))
 }
 
 /// The answer `msg` with `saved` in place of what the save did.
@@ -463,19 +475,73 @@ fn a_changed_file_makes_the_save_a_conflict_and_keeps_the_edits() {
     assert!(!write_large::writes(&app) && !app.docs.large_unsaved().unwrap());
 }
 
-// A6W-102: a new scan of other bytes while edits are not saved makes them a conflict, also with as
-// many lines as before; a scan that sees the bytes of their base again ends it.
+// A6W-102, DOC-31: a new scan of other bytes while edits are not saved makes them a conflict, also
+// with as many lines as before, and sends their save once; the file did not only grow, so the save
+// meets the change, and the scan after it sends no other save. A scan that sees the bytes of their
+// base again ends the conflict.
 #[test]
 fn a_new_scan_with_unsaved_edits_is_a_conflict() {
     let text = text(20_000);
     let mut app = writing(&text);
     typed(&mut app, "mine ");
+    let theirs = text.replacen("000001", "999999", 1);
     let scan = asks(&run(&mut app, tests::touched));
-    answer_all(&mut app, &text.replacen("000001", "999999", 1), scan);
+    let cmds = answer_all(&mut app, &theirs, scan);
     assert!(app.docs.large_conflict().unwrap());
+    let (_, save) = save_of(&cmds, &text);
+    let scan = asks(&step(&mut app, told(save, Saved::Changed)));
+    let cmds = answer_all(&mut app, &theirs, scan);
+    assert!(app.docs.large_conflict().unwrap() && !saves(&cmds));
     let scan = asks(&run(&mut app, tests::touched));
     answer_all(&mut app, &text, scan);
     assert!(!app.docs.large_conflict().unwrap() && shows(&mut app, "mine line 000000"));
+}
+
+// DOC-31, WRITE-18, WRITE-19, WRITE-34 (issue #72): another program appends a line to the file
+// while the edits are not saved. The scan that sees it sends their save at once, before any key;
+// the runtime keeps them in `name~~`, and the question of the two versions shows. The edits go from
+// the draft, the view shows the file on the disk, and esc and the quit lose nothing: the quit does
+// not stay.
+#[test]
+fn an_append_from_outside_keeps_the_edits_beside_the_file_and_asks() {
+    use crate::core::shared::large_doc::{Sized, Waiting};
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "mine ");
+    let grown = text.clone() + "OUTSIDE-APPEND\n";
+    let scan = asks(&run(&mut app, tests::touched));
+    let cmds = answer_all(&mut app, &grown, scan);
+    let (saved, save) = save_of(&cmds, &text);
+    assert!(
+        saved.starts_with("mine line 000000\n"),
+        "the draft of the edits"
+    );
+    let sized = |text: &str| {
+        Some(Sized {
+            len: text.len() as u64,
+            hash: BaseHash::of(text),
+        })
+    };
+    let waiting = Waiting {
+        path: PathBuf::from("/r/big.log"),
+        backup: PathBuf::from("/r/big.log~~"),
+        file: sized(&grown),
+        kept: sized(&saved),
+    };
+    let scan = asks(&step(&mut app, told(save, Saved::Kept(waiting))));
+    let view = app.docs.conflicts_view();
+    assert!(view.shows && view.name == "big.log", "{}", view.name);
+    assert!(flash(&app).contains("big.log~~"), "{}", flash(&app));
+    let cmds = answer_all(&mut app, &grown, scan);
+    assert!(!saves(&cmds), "no other save");
+    assert!(
+        !app.docs.large_unsaved().unwrap() && !app.docs.large_conflict().unwrap(),
+        "the edits are in name~~, not in the draft"
+    );
+    assert!(!shows(&mut app, "mine line"), "the view shows the disk");
+    assert!(asks(&key(&mut app, KeyCode::Esc)).is_empty());
+    run(&mut app, conflict::quit);
+    assert!(app.quit, "the quit leaves at once");
 }
 
 // DOC-28: a line that is not read yet shows "loading" and is not edited; the key says why.

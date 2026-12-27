@@ -97,7 +97,42 @@ fn a_save_and_the_scans_after_it() {
             .starts_with("zero\none\n")
     );
     writing.scanned(&scan_of(&saved.replace("line 9", "LINE 9")));
-    assert!(writing.conflict() && !writing.over && writing.start_save().is_none());
+    assert!(writing.conflict() && !writing.over && writing.due);
+    let (ticket, _) = writing
+        .start_save()
+        .expect("the save of the conflict, once (DOC-31)");
+    assert!(!writing.saved(ticket, Told::Changed, (0, Vec::new())));
+    writing.scanned(&scan_of(&saved.replace("line 9", "LINE 9")));
+    assert!(writing.conflict() && !writing.due && writing.start_save().is_none());
+}
+
+// DOC-31, WRITE-19 (issue #72): the save of a conflict that the runtime kept in `name~~` takes the
+// edits that it sent from the draft, with their undo; the next scan starts the draft over the
+// file. Edits made while that save ran are in no file: they stay, a conflict.
+#[test]
+fn edits_kept_beside_the_file_go_from_the_draft() {
+    let text: String = (0..20).map(|n| format!("line {n}\n")).collect();
+    let grown = text.clone() + "theirs\n";
+    let kept_with = |during: bool| {
+        let mut writing = Writing::new(&scan_of(&text));
+        writing.apply(op(0, &["line 0"], &["zero"]));
+        writing.scanned(&scan_of(&grown));
+        let (ticket, _) = writing.start_save().expect("the save of the conflict");
+        if during {
+            assert!(writing.apply(op(5, &["line 5"], &["five"])));
+        }
+        assert!(!writing.saved(ticket, Told::Kept, (0, Vec::new())));
+        writing
+    };
+    let mut writing = kept_with(false);
+    assert!(!writing.conflict() && !writing.unsaved() && writing.undo().is_none());
+    writing.scanned(&scan_of(&grown));
+    assert!(writing.over && !writing.unsaved());
+    let writing = kept_with(true);
+    assert!(
+        writing.conflict() && writing.unsaved(),
+        "the edit made during the save stays"
+    );
 }
 
 // A6W-132, WRITE-10, WRITE-18: the scan after a save that sees other bytes than the save wrote, a

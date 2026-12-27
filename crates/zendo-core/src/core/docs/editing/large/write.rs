@@ -7,8 +7,9 @@
 //! ops `since`: when the save wrote the file, the next scan of the file counts the lines of the
 //! document that was saved, so the draft starts over that scan with those ops again, and the undo
 //! goes on over them, as an op names lines of the document, not of the file. A scan of other bytes
-//! while the edits are not saved makes them a conflict (A6W-102): they stay, not saved, until a
-//! scan sees the bytes of their base again, or the user drops them.
+//! while the edits are not saved makes them a conflict (A6W-102), and their save goes once: where
+//! the file only grew, the runtime keeps them in `name~~` (DOC-31). Else they stay, not saved, until
+//! a scan sees the bytes of their base again, or the user drops them.
 use super::owner_save::Told;
 use super::{Draft, Scan, Written};
 use crate::core::shared::Latest;
@@ -82,6 +83,8 @@ pub struct Writing {
     over: bool,
     /// A scan of other bytes came while edits were not saved (A6W-102).
     conflict: bool,
+    /// That scan made the conflict: one save goes, for `name~~` of a grown file (DOC-31).
+    recover: bool,
     /// The lines of the view when the save wrote the file, from its line `.0`, until the windows
     /// of the new scan hold them: the view does not flicker to "loading".
     snapshot: Option<(usize, Vec<String>)>,
@@ -117,6 +120,7 @@ impl Writing {
             due: false,
             over: true,
             conflict: false,
+            recover: false,
             snapshot: None,
             changes: 0,
             asked: 0,

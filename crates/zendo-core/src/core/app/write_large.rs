@@ -1,12 +1,12 @@
 //! Write mode of a large document (A6b stage 5b, DOC-32): `i` or enter starts it over the windows
 //! of the document; the keys edit the lines of the view and the edits go into its draft (DOC-27).
 //! The save, the autosave, esc, the quit and the open of another document send the draft off the
-//! loop (DOC-31). A save that wrote the file scans it again; a save that met a change of the file
-//! keeps the edits, not saved, and tells the user: the old file is gone, and zendo cannot make the
-//! text of the edits over the file on the disk, so it asks no question with a choice of the two
-//! texts. Esc twice drops such edits; the quit leaves without them the second time (A6W-102,
-//! WRITE-7). A backup that waits shows its question with the bytes and the hashes of the two files
-//! (WRITE-26, A6W-110).
+//! loop (DOC-31). A save that wrote the file scans it again. A file that only grew still holds the
+//! old bytes: the save keeps the edits over them in `name~~`, and the question of the two versions
+//! shows (WRITE-19, issue #72). After any other change the old file is gone, and zendo cannot make
+//! the text of the edits: the save keeps them, not saved, and tells the user. Esc twice drops such
+//! edits; the quit leaves without them the second time (A6W-102, WRITE-7). A backup that waits shows
+//! its question with the bytes and the hashes of the two files (WRITE-26, A6W-110).
 use super::{App, Commands, Duration, Focus, Instant, KeyEvent};
 use crate::core::app::read::large as read_large;
 use crate::core::app::shown;

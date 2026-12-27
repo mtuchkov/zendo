@@ -19,6 +19,9 @@ pub enum Saved {
     Changed,
     /// A backup `name~~` waits for the choice of the user: nothing is written (WRITE-26).
     Waits(Waiting),
+    /// The file only grew since the scan: it keeps the bytes from outside, and the edited text is
+    /// in a new backup `name~~`, which waits for the choice of the user (DOC-31, WRITE-19).
+    Kept(Waiting),
 }
 
 /// The bytes that a save wrote, as a scan sees them: their length and the sum of each block of

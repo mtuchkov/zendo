@@ -1,6 +1,6 @@
 //! The answers of the runtime in the registry of the large documents (A6W-26): each goes to the
-//! owner of its document, a backup that a save met goes up to the parent, and a document that the
-//! note pane left closes once its saves end (A6W-131).
+//! owner of its document, a backup that a save met or made goes up to the parent, and a document
+//! that the note pane left closes once its saves end (A6W-131).
 use super::steps::{dropped, saved_words, settled};
 use super::view::View;
 use super::{Large, LargeDocs, News, Out, Saved, Writing};
@@ -12,6 +12,14 @@ impl LargeDocs {
     /// could not write go, and the status line says so (A6W-131).
     pub(super) fn answer(&mut self, msg: News) -> Vec<Out> {
         let said = saved_words(&msg);
+        // Edits kept in `name~~` are in a file: the exit does not stay for them (WRITE-34).
+        let kept = matches!(
+            &msg,
+            News::Saved {
+                answer: Ok(Saved::Kept(_)),
+                ..
+            }
+        );
         let (was, drops) = (
             self.shown_owner().and_then(Large::in_no_file).is_some(),
             self.drops,
@@ -24,7 +32,7 @@ impl LargeDocs {
             .flatten()
             .map(|why| format!("{}: the edits are in no file: {why}", self.shown_name()));
         let words = said.or(lost);
-        let stays = words.is_some() || self.drops > drops;
+        let stays = (words.is_some() && !kept) || self.drops > drops;
         outs.extend(words.map(Out::Flash));
         outs.extend(stays.then_some(Out::Stays));
         outs
@@ -36,7 +44,7 @@ impl LargeDocs {
         // save ran: the answer of a cancelled save may still come (COMP-3, WRITE-26).
         let backup = match &msg {
             News::Saved {
-                answer: Ok(Saved::Waits(waiting)),
+                answer: Ok(Saved::Waits(waiting) | Saved::Kept(waiting)),
                 ..
             } => Some(Out::Backup(waiting.clone())),
             _ => None,

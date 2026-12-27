@@ -79,7 +79,7 @@ fn over(
         fs::create_dir_all(folder)?;
     }
     let waits = |locked: &Locked| Ok(super::perform_backup::waits(path, locked));
-    under_lock(locks, path, &atomic::disk, waits, |old| {
+    under_lock(locks, path, &atomic::disk, waits, |_, old| {
         // The file holds what the core knows, or what the core writes: the write goes on.
         let Some(bytes) = old.filter(|bytes| {
             !base.as_ref().is_some_and(|base| base.is_of(bytes)) && *bytes != body.as_bytes()

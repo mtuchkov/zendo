@@ -108,8 +108,9 @@ fn a_save_writes_the_edited_text_in_place() {
 }
 
 // DOC-31, WRITE-13 (A6b, user 2026-12-09): a file without the length and the block sums of its
-// scan is not written over: a byte changed in a block that no window holds, a file that grew, a
-// file that is gone. The save answers a conflict, and the file stays as it is.
+// scan, and not only grown from them, is not written over: a byte changed in a block that no
+// window holds, a file that grew after such a change, a file cut short, a file that is gone. The
+// save answers a conflict, the file stays as it is, and no backup comes.
 #[test]
 fn a_file_changed_on_disk_is_a_conflict() {
     let text = long_text(50_000);
@@ -117,8 +118,9 @@ fn a_file_changed_on_disk_is_a_conflict() {
     let (draft, _) = some_edits(&scanned(&path));
     let other = text.replacen("line 30000\n", "line 30001\n", 1);
     assert_eq!(other.len(), text.len());
-    let grown = text.clone() + "more\n";
-    for changed in [other, grown] {
+    let grown = other.clone() + "more\n";
+    let cut = text[..text.len() - 20].to_string();
+    for changed in [other, grown, cut] {
         fs::write(&path, &changed).unwrap();
         assert!(matches!(
             save(&locks, &path, &draft).unwrap(),
@@ -137,6 +139,56 @@ fn a_file_changed_on_disk_is_a_conflict() {
         Saved::Changed
     ));
     assert!(names(&folder).is_empty(), "no file comes");
+}
+
+// DOC-31, WRITE-18, WRITE-19 (issue #72): a file that only grew since the scan, an append from
+// another program, is not written over: it keeps the version from outside, and the edited text of
+// zendo goes into the backup `name~~`. The answer names the two files with their bytes and hashes
+// for the question of the choice, and holds the text of neither; a second save meets the backup
+// that waits and writes nothing (WRITE-26).
+#[test]
+fn a_grown_file_keeps_the_edited_text_beside_it() {
+    let text = long_text(50_000);
+    let (folder, locks, path) = big_file("grown", &text);
+    let (draft, list) = some_edits(&scanned(&path));
+    let grown = text.clone() + "OUTSIDE-APPEND\n";
+    fs::write(&path, &grown).unwrap();
+    let Saved::Kept(waiting) = save(&locks, &path, &draft).unwrap() else {
+        panic!("the edited text is kept beside the file")
+    };
+    let edited = list.join("\n") + "\n";
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        grown,
+        "the file keeps the version from outside"
+    );
+    assert_eq!(
+        fs::read_to_string(backup_of(&path)).unwrap(),
+        edited,
+        "name~~ holds the text of zendo"
+    );
+    assert_eq!(names(&folder), ["big.md", "big.md~~"]);
+    assert_eq!(
+        (waiting.path.clone(), waiting.backup.clone()),
+        (path.clone(), backup_of(&path))
+    );
+    let (file, kept) = (waiting.file.clone().unwrap(), waiting.kept.clone().unwrap());
+    assert_eq!(
+        (file.len, file.hash),
+        (grown.len() as u64, BaseHash::of(&grown))
+    );
+    assert_eq!(
+        (kept.len, kept.hash),
+        (edited.len() as u64, BaseHash::of(&edited))
+    );
+    let shown = format!("{waiting:?}");
+    assert!(!shown.contains("line 1"), "no text: {shown}");
+    assert!(
+        matches!(save(&locks, &path, &draft).unwrap(), Saved::Waits(_)),
+        "the backup waits for the choice"
+    );
+    assert_eq!(fs::read_to_string(backup_of(&path)).unwrap(), edited);
+    assert_eq!(fs::read_to_string(&path).unwrap(), grown);
 }
 
 // A6W-102, WRITE-10: the edits keep the scan whose lines they count. After a change outside with
