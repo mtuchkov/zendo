@@ -18,6 +18,10 @@
 //! an issue that the base does not name, or a date of approval between the day before the first
 //! commit of the repository and the day after the head, in UTC, after the date that it
 //! replaces.
+//!
+//! The baselines of the removed checks of the graph and of the text of the core,
+//! `tests/core-baseline.toml` and `tests/graph-baseline.toml`, are retired with the checks that
+//! read them (decision of the user, 2026-12-26): the check reads them on neither side.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -2179,4 +2183,77 @@ fn a_table_of_information_holds_named_exceptions_as_any_table() {
     );
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(!text.contains("only tests/"), "{text}");
+}
+
+/// The baselines of the checks that read the graph and the text of the core, which the base holds
+/// and the checkout no longer has.
+const RETIRED: [(&str, &str); 2] = [
+    (
+        "tests/core-baseline.toml",
+        "# The core.\nframe_reads = 3\nparent_doors = 26\n",
+    ),
+    (
+        "tests/graph-baseline.toml",
+        "# The graph.\ngraph_decisions = 4\n\n[kept]\n\"x::Msg\" = { reason = \"r\", issue = 187 }\n",
+    ),
+];
+
+/// A list of the base that is no retired baseline: it keeps its full check.
+const LISTS: &str = "# The lists.\nlist_items = 2\n";
+
+#[test]
+fn a_retired_baseline_of_the_base_leaves_with_its_check() {
+    // The checks that read the graph and core-baseline.toml are removed (decision of the user,
+    // 2026-12-26): a key of their baselines above 0 at the base leaves with its file.
+    let dir = repo_with("retired", &RETIRED);
+    for (file, _) in RETIRED {
+        git(&dir, &["rm", "-q", file]);
+    }
+    let out = check(&dir);
+    passes(&out);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(!text.contains('✗'), "{text}");
+    let out = Command::new("sh")
+        .arg(script())
+        .arg("--list")
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let listed = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        !listed.contains("core-baseline") && !listed.contains("graph-baseline"),
+        "a retired baseline is no file that the check reads: {listed}"
+    );
+}
+
+#[test]
+fn a_key_that_leaves_another_baseline_above_0_still_fails() {
+    // Only the baselines of the retired checks leave: a key of any other baseline above 0 that no
+    // baseline of the checkout holds still fails, and so does a number above the base.
+    let mut extra = RETIRED.to_vec();
+    extra.push(("tests/lists-baseline.toml", LISTS));
+    let dir = repo_with("retired-lists", &extra);
+    for (file, _) in RETIRED {
+        git(&dir, &["rm", "-q", file]);
+    }
+    write(&dir, "tests/lists-baseline.toml", "# The lists.\n");
+    let out = check(&dir);
+    fails_with(
+        &out,
+        "`list_items` of tests/lists-baseline.toml was 2 at the base, and no baseline of the checkout holds it",
+    );
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        !text.contains("frame_reads") && !text.contains("graph_decisions"),
+        "{text}"
+    );
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        "# The lists.\nlist_items = 3\n",
+    );
+    fails_with(
+        &check(&dir),
+        "`list_items` of tests/lists-baseline.toml is 3, above 2 at the base",
+    );
 }

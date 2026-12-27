@@ -19,7 +19,9 @@
 # number. A name that the base held in its table is no new exception, nor in a new table when the
 # base held it in a table that the checkout has no more (a renamed table); a table that holds a name
 # of the base goes on from the base. A table of the base that held a name leaves empty: the checkout
-# keeps its header or one of its names.
+# keeps its header or one of its names. The baselines of the removed checks of the graph and of the
+# text of the core, tests/core-baseline.toml and tests/graph-baseline.toml, are retired: the check
+# reads them on neither side (`retired`).
 #
 # Issue #229: a new named exception, or an exception of the base with another end (`issue = <n>`
 # or `by_design = "<date>"`) or a program or a call that the base did not name, passes only when
@@ -68,10 +70,22 @@ start=$(pwd)
 cd "$(git rev-parse --show-toplevel)"
 tab=$(printf '\t')
 
+# True when $1 is the baseline of a removed check, one of the explicit list below:
+# retired with the checks that read them (decision of the user, 2026-12-26).
+# The check reads a retired baseline neither at the base nor in the checkout, so each key and each
+# table of it leaves with its file; `--list` does not name it, so a retired baseline that comes
+# back fails the test of the files that the check reads.
+retired() {
+	case $1 in
+	tests/core-baseline.toml | tests/graph-baseline.toml) return 0 ;;
+	esac
+	return 1
+}
+
 # The baseline files of the checkout, one on each line.
 files() {
 	for file in tests/*-baseline.toml; do
-		if [ -f "$file" ]; then
+		if [ -f "$file" ] && ! retired "$file"; then
 			echo "$file"
 		fi
 	done
@@ -276,7 +290,10 @@ unread() {
 # Each name is printed as it is, also with a space or a letter that is not ASCII.
 base_files() {
 	git -c core.quotePath=false ls-tree --name-only "$base" tests/ |
-		awk '/^tests\/[^\/]*-baseline\.toml$/'
+		awk '/^tests\/[^\/]*-baseline\.toml$/' |
+		while IFS= read -r file; do
+			retired "$file" || printf '%s\n' "$file"
+		done
 }
 
 # The table headers of the TOML file $1, one on each line.
@@ -319,7 +336,7 @@ gather() {
 	: >"$work/head-headers"
 	: >"$work/head-ends"
 	for file in tests/*-baseline.toml; do
-		if [ -f "$file" ]; then
+		if [ -f "$file" ] && ! retired "$file"; then
 			ends "$file" | f="$file" awk '{ print $0 "\t" ENVIRON["f"] }' >>"$work/head-ends"
 			keys "$file" >>"$work/head-keys"
 			names "$file" >>"$work/head-names"
@@ -830,7 +847,7 @@ approvals
 : >"$work/count"
 status=0
 for file in tests/*-baseline.toml; do
-	if [ -f "$file" ]; then
+	if [ -f "$file" ] && ! retired "$file"; then
 		check_file "$file" || status=1
 	fi
 done
