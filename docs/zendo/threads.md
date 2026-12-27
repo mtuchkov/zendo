@@ -4,7 +4,7 @@ approved: "2026-11-17"
 revision: "4"
 date: "2026-11-17"
 parent: "zendo.md"
-prev: "questions.md"
+prev: "questions-options.md"
 next: "sessions.md"
 level: "the threads of the chat: the five agent sessions, how the user chooses one, and how zendo keeps and resumes them"
 note: "Split from claude.md, revision 4, by topic. Rewrite of the reference of zendo 0.9.1. Revision 2: the chat input of each agent session (CLAUDE-43 to CLAUDE-47, ADR 0011), asked by the user on 2026-11-17. The user approved the document on 2026-11-17. Revision 3: the sessions count from 0, session 0 in the main checkout (the user, 2026-11-18). Revision 4: the button of session 0 has the third accent (the user, 2026-11-30). On 2026-12-01 the user approved the new text of CLAUDE-10 and CLAUDE-31: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of CLAUDE-35 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
@@ -61,10 +61,10 @@ Tests: `one_thread_for_every_file_and_the_file_goes_once` (CLAUDE-5),
 `the_chat_shows_the_last_session_when_it_opens` (CLAUDE-27, CLAUDE-6, CLAUDE-40),
 `a_session_id_is_kept_only_after_the_first_question` (CLAUDE-40),
 `five_agent_sessions_with_f6_to_f10_and_alt_n` (CLAUDE-5, CLAUDE-31, CLAUDE-32) and
-`alt_and_an_f_key_choose_a_session_too` (CLAUDE-31) in `tests/chat_flows.rs`;
-`shell_is_blocked_and_resume_replays` (CLAUDE-6) in `tests/acp_mock.rs`;
+`alt_and_an_f_key_choose_a_session_too` (CLAUDE-31) in `tests/chat/chat_flows.rs`;
+`shell_is_blocked_and_resume_replays` (CLAUDE-6) in `tests/chat/acp_mock.rs`;
 `other_session_keys_name_the_buttons_0_to_4_and_the_terminal_by_its_mark` (CLAUDE-35, TERM-48) in
-`tests/keymap_hints.rs`; `each_session_keeps_its_own_chat_input` (CLAUDE-43, CLAUDE-44) and
+`tests/ui_panes/keymap_hints.rs`; `each_session_keeps_its_own_chat_input` (CLAUDE-43, CLAUDE-44) and
 `the_input_of_a_session_comes_back_after_a_restart` (CLAUDE-45, CLAUDE-46) in
-`tests/session_input.rs`; `drafts_go_to_the_state_and_come_back` (CLAUDE-45) and
+`tests/sessions_term/session_input.rs`; `drafts_go_to_the_state_and_come_back` (CLAUDE-45) and
 `background_changes_go_to_the_input_of_their_session` (CLAUDE-47) in `src/app/chat_pane_tests.rs`.

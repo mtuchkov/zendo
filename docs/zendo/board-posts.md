@@ -4,7 +4,7 @@ approved: "2026-11-18"
 revision: "4"
 date: "2026-11-18"
 parent: "zendo.md"
-prev: "board.md"
+prev: "board-limits.md"
 next: "board-leases.md"
 level: "posts of the message board: what a session tells all sessions of the machine about the shared resources that it uses, and where the agents see posts"
 note: "Draft from the discussion with the user on 2026-11-18 in chat. Sibling of board.md, split by topic. Design: ADR 0021, ADR 0022. Revision 3: a post has a lease (User, 2026-11-18). Revision 4: the lease, the restart and the tombstone moved to board-leases.md, to keep this document within two pages. The user approved the plan and asked to implement it on 2026-11-18; the code implements it, and the check with real Claude is not done yet."
@@ -43,8 +43,8 @@ leases, and the history.
 
 ### Acceptance tests
 
-The tests are in `tests/board.rs`, with the mock agent. Two repositories and the journal are in a
-folder of the test.
+The tests are in `tests/chat/board.rs`, with the mock agent. Two repositories and the journal are in
+a folder of the test.
 
 **`a_post_reaches_another_repository`** (mock agent; verifies BOARD-13, BOARD-14, BOARD-17)
 
@@ -63,5 +63,5 @@ folder of the test.
 | BOARD-19 | Ubiquitous | The tool `posts` shall return each post with the author, the repository, the resource, the time of the post, the time of the last renewal of its lease, and whether the lease is expired, and the history. | User, 2026-11-18 |
 
 Tests of the detailed requirements: `release_moves_a_post_to_the_history` (BOARD-15) and
-`two_posts_on_one_resource_both_show` (BOARD-16) in `tests/board.rs`; unit tests of the tool
-`posts` in `src/mcp/` (BOARD-19). BOARD-17 has its test above.
+`two_posts_on_one_resource_both_show` (BOARD-16) in `tests/chat/board.rs`; unit tests of the tool
+`posts` in `crates/zendo-runtime/src/mcp/` (BOARD-19). BOARD-17 has its test above.

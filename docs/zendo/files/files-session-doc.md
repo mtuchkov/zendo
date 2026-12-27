@@ -46,7 +46,7 @@ that had the file.
 
 ### Acceptance tests
 
-The tests are in `tests/worktree.rs`.
+The tests are in `tests/tree_worktrees/worktree.rs`.
 
 **`a_session_opens_its_last_document_again`** (verifies FILES-50, FILES-51)
 
@@ -66,7 +66,7 @@ The tests are in `tests/worktree.rs`.
 | FILES-54 | Event      | When the system shows the last document of an agent session again, the system shall show it in read mode with the first row on the screen and the cursor where the user left them in that session. | User, 2026-11-17 |
 | FILES-55 | Event      | When zendo starts and the active agent session has a last document in its checkout, the system shall open that document at its place (FILES-54) in place of the newest note. | User, 2026-11-17 |
 
-Tests that verify detailed requirements, in `tests/worktree.rs`:
+Tests that verify detailed requirements, in `tests/tree_worktrees/worktree.rs`:
 `a_session_opens_its_last_document_again` (FILES-51),
 `the_last_document_of_a_session_stays_after_a_restart` (FILES-52),
 `the_last_document_of_a_session_follows_a_rename` (FILES-53),

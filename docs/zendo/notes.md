@@ -56,7 +56,7 @@ colors: `sh`, `rust`, `java`, `python`, `go`, `yaml` and `json` are on; other la
 - When zendo shows it.
 - Then the front matter and the code show line by line, as in the file.
 
-**`writing_saves_after_a_pause`** (tests/write_keys.rs; verifies NOTE-3)
+**`writing_saves_after_a_pause`** (tests/editor/write_keys.rs; verifies NOTE-3)
 
 - Given a note in write mode.
 - When the user types a line and stops typing.

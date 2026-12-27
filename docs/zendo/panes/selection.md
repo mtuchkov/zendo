@@ -5,7 +5,7 @@ date: "2026-11-14"
 parent: "panes.md"
 next: "transcript-selection.md"
 level: "how the user selects and copies text in the panes: the mouse, tables, the selection keys"
-note: "Draft, split from panes.md on 2026-11-14; no requirement changed. PANES-34 to PANES-45 are drafts. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the text of PANES-37 and 38 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of PANES-42 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Draft, split from panes.md on 2026-11-14; no requirement changed. PANES-34 to PANES-45 are drafts. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the text of PANES-37 and 38 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of PANES-42 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-15 the user approved PANES-69."
 ---
 
 # Text selection
@@ -55,6 +55,7 @@ and `x` cuts; the keys are in `[selection]` of the [keymap](keymap.md).
 | ID       | Pattern    | Requirement | Source |
 | -------- | ---------- | ----------- | ------ |
 | PANES-13 | Event      | When the user releases the mouse button after a drag, the system shall copy the selected text to the clipboard, also over SSH.       | User, 2026-11-11 |
+| PANES-69 | Event      | When the user copies twice, the system shall give the copies to the clipboard tool in their order, so that the clipboard keeps the last copy. | User, 2026-12-15 |
 | PANES-35 | Ubiquitous | The system shall look for the borders of a table at most 100 rows up and down from the start of the selection. Where the rows of a pane end before a border, the border on the other side shall be enough. | User, 2026-11-13 |
 | PANES-36 | Unwanted   | If a selection starts outside a table, or in a table drawn with `\|`, `-` and `+`, then the system shall select the text line by line. | User, 2026-11-13 |
 | PANES-40 | Event      | When the user copies a selection in a table, the system shall put a tab between the cells of a row, leave out the lines and the rules of the table, and leave out the rows with no text. | Design |
@@ -67,16 +68,17 @@ and `x` cuts; the keys are in `[selection]` of the [keymap](keymap.md).
 | PANES-38 | Unwanted   | If no text is selected, then the system shall type the keys of the actions `selection.copy` and `selection.cut` as text. | User, 2026-11-13 |
 | PANES-39 | Ubiquitous | The system shall take the keys of PANES-37 from `[selection]` of the keymap, and show them in the help of write mode and of the chat as a section of their own. | User, 2026-11-13 |
 
-Tests that verify detailed requirements: the tests of `src/text/boxtable_tests.rs` (PANES-34,
+Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/boxtable_tests.rs` (PANES-34,
 PANES-35, PANES-36, PANES-40, PANES-41), `the_keys_of_read_mode_select_in_a_column`,
 `a_drag_from_before_a_table_goes_line_by_line` and
 `a_selection_in_a_table_of_the_transcript_keeps_to_the_column` (PANES-34, PANES-36), the tests of
-`src/text/softstop_tests.rs`, `the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on` and
+`crates/zendo-base/src/text/softstop_tests.rs`, `the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on` and
 `the_keys_of_the_transcript_stop_at_the_edge_of_a_cell` (PANES-42),
 `ctrl_or_shift_selects_whole_lines_in_a_table` (PANES-43), `alt_marks_the_selection_for_the_chat` and
 `alt_and_a_drag_put_the_selection_into_the_chat` (PANES-44, PANES-45),
 `c_copies_and_x_cuts_the_selection_in_write_mode` and `x_cuts_the_selection_in_the_chat_input`
 (PANES-37), `without_a_selection_c_and_x_are_text` (PANES-38),
-`the_selection_keys_are_in_the_keymap_and_the_help` (PANES-39).
+`the_selection_keys_are_in_the_keymap_and_the_help` (PANES-39),
+`the_copies_reach_the_tool_in_their_order` in `crates/zendo-runtime/src/runtime/screen/copy_worker_tests.rs` (PANES-69).
 
 The identifiers keep the topic `PANES`: they came from [Panes and layouts](panes.md).

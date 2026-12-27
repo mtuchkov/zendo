@@ -5,7 +5,7 @@ date: "2026-11-18"
 sources:
   - "The user, 2026-11-18: the chat shall show the current state of the agent, so that the user is calm and does not switch to Claude Code; the same detail for a Claude Code session; answers to Claude Code in the chat; the latest Claude Code."
   - "../../zendo/activity.md, ../../zendo/checklist.md, ../../zendo/live-status.md, ../../zendo/interactivity.md, ../../zendo/cli-activity.md"
-  - "The pinned adapter @agentclientprotocol/claude-agent-acp 0.106.0 (src/setup/config/profile.rs), read on 2026-11-18: dist/v1/acp-agent.js, dist/async-tasks.js, dist/tool-calls/client-capabilities.js, dist/context-compaction.js, dist/prompt-suggestions.js, dist/elicitation.js."
+  - "The pinned adapter @agentclientprotocol/claude-agent-acp 0.106.0 (crates/zendo-runtime/src/setup/config/profile.rs), read on 2026-11-18: dist/v1/acp-agent.js, dist/async-tasks.js, dist/tool-calls/client-capabilities.js, dist/context-compaction.js, dist/prompt-suggestions.js, dist/elicitation.js."
   - "The crate agent-client-protocol 5.2.0 with agent-client-protocol-schema 1.17.0: v1 SessionUpdate, elicitation."
   - "Claude Code 2.1.327: the hook events and the decision of the PermissionRequest hook, read from its binary on 2026-11-18."
   - "ADR 0001 (Claude through ACP), ADR 0005 (sessions in own terminals)"

@@ -4,7 +4,7 @@ approved: "2026-12-03"
 revision: "1"
 date: "2026-12-03"
 parent: "zendo.md"
-prev: "chat.md"
+prev: "chat-attachments.md"
 next: "chat-chips.md"
 level: "the model and the reasoning effort of the agent session, set from the chat input"
 note: "Draft from the request of the user on 2026-12-03 in chat: `/model` works with Claude, and the user wants the model and the effort to change with Codex too. AGENTSET-6 (`/models`) comes from the request of the user on 2026-12-03 in chat. Approved by the user on 2026-12-03, with the answer no to both open points: a new thread starts with the default of the agent, and no key of the keymap lists the values. The decision is ADR 0030."
@@ -48,7 +48,7 @@ default of the agent.
 ### Acceptance tests
 
 **`zendo_sets_the_model_and_the_effort_when_the_agent_has_no_command`** (mock agent; verifies
-AGENTSET-1, AGENTSET-3, AGENTSET-4, AGENTSET-6) in `tests/chat_flows.rs`
+AGENTSET-1, AGENTSET-3, AGENTSET-4, AGENTSET-6) in `tests/chat/chat_flows.rs`
 
 - Given the mock agent, which offers the settings `model` and `reasoning_effort`, lists no command
   for them, and refuses the model `broken`.
@@ -60,14 +60,14 @@ AGENTSET-1, AGENTSET-3, AGENTSET-4, AGENTSET-6) in `tests/chat_flows.rs`
   effort.
 
 **`models_shows_the_ids_and_names_of_the_models`** (unit test; verifies AGENTSET-6) in
-`src/agent/settings_tests.rs`
+`crates/zendo-runtime/src/agent/settings_tests.rs`
 
 - Given an agent that lists `/model` of its own and offers the setting of the model.
 - When zendo makes the list of commands and gets `/models`.
 - Then the list has `/models`, and the thread gets the ID and the name of each model.
 
 **`a_command_of_the_agent_wins_over_the_one_of_zendo`** (unit test; verifies AGENTSET-2) in
-`src/agent/settings_tests.rs`
+`crates/zendo-runtime/src/agent/settings_tests.rs`
 
 - Given an agent that lists `/model` and offers the settings of the model and of the effort.
 - When zendo makes the list of commands and gets `/model x` and `/effort high`.
@@ -82,4 +82,4 @@ AGENTSET-1, AGENTSET-3, AGENTSET-4, AGENTSET-6) in `tests/chat_flows.rs`
 | AGENTSET-4 | Unwanted | If the agent does not offer the value that the user names, or refuses it, then the system shall keep the setting and show in the thread the values that the agent offers. | Design |
 | AGENTSET-5 | Ubiquitous | The system shall take a value by its ID or by its name, with no difference between capital and small letters. | Design |
 
-Test of AGENTSET-5: `a_value_matches_by_id_or_name_in_any_case` in `src/agent/settings_tests.rs`.
+Test of AGENTSET-5: `a_value_matches_by_id_or_name_in_any_case` in `crates/zendo-runtime/src/agent/settings_tests.rs`.
