@@ -14,7 +14,7 @@ jobs:
       pull-requests: read
     steps:
     - uses: actions/checkout@v4
-    - name: A pull request that closes a Feature or a Task summarizes its requirement changes
+    - name: The description has the architecture note, and the requirement changes of a Feature or a Task
       env:
         GH_TOKEN: ${{ github.token }}
         PR: ${{ github.event.pull_request.number }}

@@ -1,12 +1,12 @@
 ---
 status: "draft"
-revision: "1"
-date: "2026-11-17"
+revision: "2"
+date: "2026-12-15"
 parent: "zendo.md"
 prev: "trust-records.md"
-next: "threads.md"
+next: "questions-options.md"
 level: "the questions of the agent before a tool call: which ones zendo answers, the quick action in the chat, its keys, a shell command in a terminal of zendo"
-note: "Draft from the requests of the user on 2026-11-17. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Replaces CLAUDE-3 and CLAUDE-33. See ADR 0019. ASK-14 (a mark on a command that ran without a question) is withdrawn: the user does not want it (2026-11-17); the ID is not reused. The answers of the user on 2026-11-18: `up` goes to the options first (ASK-5), and not for Claude Code in a terminal: ASK-16 is withdrawn, and the ID is not reused. On 2026-12-01 the text of ASK-5 and 8 (the actions of `options` are new) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Draft from the requests of the user on 2026-11-17. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Replaces CLAUDE-3 and CLAUDE-33. See ADR 0019. ASK-14 (a mark on a command that ran without a question) is withdrawn: the user does not want it (2026-11-17); the ID is not reused. The answers of the user on 2026-11-18: `up` goes to the options first (ASK-5), and not for Claude Code in a terminal: ASK-16 is withdrawn, and the ID is not reused. On 2026-12-01 the text of ASK-5 and 8 (the actions of `options` are new) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 (2026-12-15, issue #238), to keep each document within two pages: rows ASK-8 to ASK-12 moved unchanged to questions-options.md."
 ---
 
 # Questions of the agent
@@ -21,18 +21,9 @@ NOTESREP-4), and a tool of the MCP server `zendo`, shown as one tool line. Each 
 to the user: a shell command, `Monitor`, a web fetch, a read outside the workspace, a tool of
 another MCP server, a tool that zendo does not know.
 
-**The quick action.** zendo shows the question at the end of the transcript of the thread: the
-tool, and what it will do: the full command, or the input of the tool. The options stand under it
-in one row, as for a question of the agent with choices (ACT-4 in [Activity](activity.md)), and the
-status line shows `waits for your answer` (ACT-5).
-
-- For a shell command: `Run in zendo shell`, `No`, `Say what to do instead`.
-- For another tool: the options of the agent, for example `Allow once` and `No`, and
-  `Say what to do instead`.
-
-**The keys.** While a question waits, `up` on the first line of the chat input moves to the
-options. `left` and `right` choose, `enter` answers, `esc` or `down` go back to the input, which
-keeps its text. A click on an option answers too. Questions come one at a time, in their order.
+**The quick action.** zendo shows the question at the end of the transcript of the thread, with
+its options in one row under it; `up` on the first line of the chat input moves to them. See
+[Options of a question](questions-options.md).
 
 **The mode of the agent.** zendo keeps the permission mode, also `auto`. A command that the
 classifier of `auto` or an `allow` rule of the user allows runs in Claude Code, as a usual tool
@@ -114,11 +105,8 @@ The tests are in `tests/questions.rs`. They use the mock agent, and `bash` as th
 
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
-| ASK-8  | State      | While the options have the focus, the system shall move between them with the actions `options.prev` and `options.next`, answer with `options.answer`, and go back to the input with `esc` or `options.back`. | User, 2026-11-17 |
-| ASK-9  | Event      | When the user clicks an option, the system shall answer with it. | Design |
-| ASK-10 | Ubiquitous | The system shall show one question at a time for each thread, in the order of the requests. | Design |
-| ASK-11 | Event      | When the user answers `No` to a shell command, the system shall answer *no* to the agent, and `command_result` shall report the command as refused. | Design |
-| ASK-12 | Event      | When the user stops the answer while a question waits, the system shall remove the question and cancel the request. | Design; CLAUDE-11 |
 | ASK-13 | Ubiquitous | The system shall take a shell command that the agent wants to run in the background as any other shell command. | Design |
 | ASK-15 | Ubiquitous | The system shall not change the permission mode of the agent. | User, 2026-11-17 |
+
+ASK-8 to ASK-12, on the options, are in [Options of a question](questions-options.md).
 
