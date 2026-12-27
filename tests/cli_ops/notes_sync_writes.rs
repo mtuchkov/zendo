@@ -3,15 +3,18 @@
 //! root `tests/`).
 use std::fs::OpenOptions;
 use std::io::Write;
+#[cfg(target_os = "linux")]
 use std::os::unix::fs as unix_fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
+use std::process;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread::JoinHandle;
 use std::time::Duration;
-use std::{fs as std_fs, process, str, thread};
+use std::{fs as std_fs, str, thread};
 use zendo::atomic;
 use zendo::atomic::{Step, disk};
 use zendo::setup::sync::{commit_in, git};
@@ -162,6 +165,7 @@ fn end_hook((_, gate): &(PathBuf, PathBuf)) {
 /// hook `hook` runs: what the git gave. No lock of the index is there before it. The limit is a
 /// time: a git that the machine did not bring to its hook within it runs again, at most three
 /// runs (AGENTS.md, Tests); the lock of the index that such a git left, and its record, go first.
+#[cfg(target_os = "linux")]
 fn commit_ended_in_its_hook(repo: &Path, (runs, _): &(PathBuf, PathBuf)) -> Result<String, String> {
     let lock = repo.join(".git/index.lock");
     assert!(
@@ -285,6 +289,7 @@ fn whole_big_text(blob: &[u8]) -> bool {
 
 /// The notes repo with a note, and `.git/index.lock` that zendo's own commit left when zendo ended
 /// it at the time limit while its hook ran, as recorded in `.git/zendo/killed-lock`.
+#[cfg(target_os = "linux")]
 fn a_lock_that_zendo_left(name: &str) -> (PathBuf, PathBuf, PathBuf) {
     let (base, repo, locks) = notes_repo(name);
     std_fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
