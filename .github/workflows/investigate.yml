@@ -5,6 +5,8 @@ name: Investigate
 # for a Feature it suggests the behavior and the requirements in a comment. It never merges: the
 # owner approves the requirements and merges. It acts with the token of the owner
 # (ZENDO_AUTOMATION_PAT), so that the checks of the pull request run and the author is the owner.
+# After a failure the issue keeps the label "queued" and gets "investigation failed": the queue skips
+# it until the owner removes that label.
 
 on:
   issues:
@@ -39,6 +41,7 @@ jobs:
     - name: Read the type of the issue
       id: issue
       run: |
+        echo "since=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
         type=$(gh api "repos/$GITHUB_REPOSITORY/issues/$N" -q '.type.name // ""')
         case $type in
           Bug | Task) echo "mode=fix" >> "$GITHUB_OUTPUT" ;;
@@ -57,7 +60,7 @@ jobs:
         claude_args: >-
           --model claude-opus-5-5
           --max-turns 200
-          --allowedTools "Read,Edit,Write,Grep,Glob,Bash(cargo:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(git add:*),Bash(git commit:*),Bash(git switch -c fix/issue-${{ github.event.issue.number }}:*),Bash(git push -u origin fix/issue-${{ github.event.issue.number }}:*),Bash(.githooks/commit-msg:*),Bash(sh .githooks/version-bump.sh:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*),Bash(gh pr view:*)"
+          --allowedTools "Read,Edit,Write,Grep,Glob,Bash(cargo:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(git add:*),Bash(git commit:*),Bash(git switch -c fix/issue-${{ github.event.issue.number }}:*),Bash(git push -u origin fix/issue-${{ github.event.issue.number }}:*),Bash(.githooks/commit-msg:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*),Bash(gh pr view:*)"
         prompt: |
           Fix issue #${{ github.event.issue.number }} of ${{ github.repository }}, a ${{ steps.issue.outputs.type }}.
 
@@ -69,14 +72,21 @@ jobs:
           - Work on a new branch `fix/issue-${{ github.event.issue.number }}` from `main`. Test first:
             a test that fails, then the code that makes it pass. For a Task, change the requirement
             text in its specification first and keep the status of that specification `draft`.
-          - Raise the version as `VERSION.md` says. Check each commit message with
-            `.githooks/commit-msg`. No commit message, file or pull request names any tool, model or
-            assistant, and no `Co-Authored-By` line.
+          - Do not change the version in `Cargo.toml`: only a release changes it (`VERSION.md`).
+            Check each commit message with `.githooks/commit-msg`. No commit message, file or pull
+            request names any tool, model or assistant, and no `Co-Authored-By` line.
           - Run `cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo test --doc`;
             commit only a tree that passes.
+          - Where the fix changes what the screen shows, follow "Visual evidence" of `AGENTS.md`:
+            update the snapshots of the scenarios with `ZENDO_UPDATE_SNAPSHOTS=1`, only where the
+            change of the screen is the purpose of the fix, and commit the snapshots. The workflow
+            of the pull request shows each changed snapshot before and after. While the code has
+            no perception tests, describe in words in the pull request a change of what the user
+            perceives over time.
           - Push the branch and open a draft pull request to `main` with `gh pr create --draft`. Its
             description follows `.github/pull_request_template.md`, starts with
-            `Closes #${{ github.event.issue.number }}`, and for a Task has the section
+            `Closes #${{ github.event.issue.number }}`, has the section `## Architecture` written
+            from `docs/guides/templates/architecture-note.md`, and for a Task has the section
             `## Requirement changes`. Do not merge.
           - Post one comment on the issue with `gh issue comment ${{ github.event.issue.number }} --body-file -`.
             Its first line is `**Investigation (automatic)**: not reviewed by the owner yet.` Then:
@@ -109,9 +119,19 @@ jobs:
             Suggested behavior, Suggested requirements (in the EARS style of `AGENTS.md`, without
             new IDs: the owner assigns them), Open questions for the owner.
           - Do not name any tool, model or assistant in the comment.
+    - name: Check that the investigation posted its comment
+      env:
+        SINCE: ${{ steps.issue.outputs.since }}
+      run: |
+        posted=$(gh api "repos/$GITHUB_REPOSITORY/issues/$N/comments?since=$SINCE" \
+          -q '[.[] | select(.body | startswith("**Investigation (automatic)**"))] | length')
+        if [ "$posted" = "0" ]; then
+          echo "::error::the investigation ended without its comment on #$N"
+          exit 1
+        fi
     - name: Swap the label
       if: success()
       run: gh issue edit "$N" -R "$GITHUB_REPOSITORY" --remove-label investigate --add-label investigated
-    - name: Take the label back after a failure, so that a person can add it again
+    - name: Keep the issue in the queue and mark the failure
       if: failure() || cancelled()
-      run: gh issue edit "$N" -R "$GITHUB_REPOSITORY" --remove-label investigate
+      run: gh issue edit "$N" -R "$GITHUB_REPOSITORY" --remove-label investigate --add-label queued --add-label "investigation failed"

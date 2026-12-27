@@ -7,7 +7,7 @@ parent: "internals.md"
 prev: "layout-and-mouse.md"
 next: "active-panel-and-overlays.md"
 level: "the division of the model into components, their isolation, and the messages between them through the parent"
-note: "From the chapter Components of the zendo book, the target architecture (User, 2026-11-20). COMP-9 and COMP-10 come from the decision of the user of 2026-11-21 on the nesting of the components of the tea demo."
+note: "From the chapter Components of the zendo book, the target architecture (User, 2026-11-20). COMP-9 and COMP-10 come from the decision of the user of 2026-11-21 on the nesting of the components of the tea demo. In step R1 of the plan of real boundaries (#177, 2026-12-26) the text check of COMP-2 retired: the compiler holds a part of it, and review the rest (ADR 0050); the requirements did not change."
 ---
 
 # Components
@@ -15,6 +15,9 @@ note: "From the chapter Components of the zendo book, the target architecture (U
 Sources: the chapter [Components](../../book/07-components.md) of the zendo book.
 
 Parent: [Internals of the TUI](internals.md).
+
+Decision record: [ADR 0048](../../architecture/decisions/0048-opaque-modules-and-decisions-with-their-data.md),
+a draft that changes COMP-2, COMP-3 and COMP-5 in part.
 
 ## A small core inside the large one
 
@@ -67,11 +70,10 @@ to take related children off a parent with too many (User, 2026-11-21).
 - Then the `update` of the tree returns the delete command, the question closes, and the file
   stays in the tree until the runtime confirms that it does not exist (User, 2026-12-01).
 
-**`a_component_names_no_neighbor`** (unit test, `tests/core_source.rs`; verifies COMP-2)
-
-- Given the source code of the core.
-- When the test looks in the files of each component for a type of a sibling component.
-- Then it finds none.
+COMP-2 has no acceptance test (ADR 0050): the private fields of each model and the visibility of
+the children of a pillar hold a part of it (E0616, E0603). A component that names a type of a
+sibling or of its parent is a known limit that review holds: Rust lets a child module see what its
+parent sees.
 
 **`the_parent_routes_an_out_message`** (unit test; verifies COMP-3)
 

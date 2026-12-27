@@ -5,12 +5,13 @@ revision: "1"
 date: "2026-11-21"
 parent: "../internals.md"
 prev: "../file-writes/file-writes.md"
+next: "../pillars.md"
 children:
   - "document-edits.md"
   - "annotations.md"
   - "large-documents.md"
 level: "the layers of a document and the part that owns each layer: the text and the geometry in the model, the decoration in the cache of the view"
-note: "From the chapter The document of the zendo book, the target architecture (User, 2026-11-20)."
+note: "From the chapter The document of the zendo book, the target architecture (User, 2026-11-20). On 2026-12-11 a link to ADR 0039 names the one exception to DOC-3 that the user approved in chat; no requirement changed."
 ---
 
 # The document
@@ -53,6 +54,10 @@ The decoration does not change the geometry, as an animation does not ([VIEW-5](
 highlight only gives colors to symbols that are already in their positions. When it comes, nothing
 jumps: not the rows, not the cursor, not the hit map.
 
+One exception: the core holds the highlight of the code inside the comments with markdown of a code
+file and inside the hover
+([ADR 0039](../../../architecture/decisions/0039-the-core-holds-the-highlight-of-code-in-comments-and-in-the-hover.md)).
+
 The cursor is a position in the text, not a row. When the width changes, the wrap changes, and the
 cursor stays on the same symbol.
 
@@ -70,13 +75,13 @@ does not wrap: one line of the text is one row on the screen.
 
 ### Acceptance tests
 
-**`an_edit_changes_the_text_and_its_version`** (unit test, `src/core/editor_tests.rs`; verifies DOC-1)
+**`an_edit_changes_the_text_and_its_version`** (unit test, `crates/zendo-core/src/core/app/files_apply_tests.rs`; verifies DOC-1)
 
 - Given a model with a note in write mode.
 - When the message of a typed symbol comes, and then the view draws two times.
 - Then the text has the symbol and a new version after the message, and the draws change neither.
 
-**`update_moves_the_cursor_by_screen_rows`** (`tests/layout.rs`; verifies DOC-2)
+**`update_moves_the_cursor_by_screen_rows`** (`tests/ui_panes/layout.rs`; verifies DOC-2)
 
 - Given a model with a paragraph that wraps to three rows, the cursor on its first row, an empty
   cache, and no frame drawn.
@@ -89,7 +94,8 @@ does not wrap: one line of the text is one row on the screen.
 - When the view draws, the decoration comes, and the view draws again.
 - Then the symbols, the cursor and the hit map of the two frames are equal, and only styles differ.
 
-**`the_cursor_stays_on_its_symbol_after_a_resize`** (`tests/document_text.rs`; verifies DOC-4)
+**`the_cursor_stays_on_its_symbol_after_a_resize`** (`tests/editor/document_text.rs`; verifies
+DOC-4)
 
 - Given a model with the cursor on a symbol in the third row of a wrapped paragraph.
 - When the message of a narrower screen comes.

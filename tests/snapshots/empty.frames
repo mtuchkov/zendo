@@ -1,0 +1,79 @@
+zendo snapshot 1
+frame 100 30 cursor -
+|  main · docs/notes                                                               [music]  [sound]  |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|            No notes yet.                                                                           |
+|                                                                                                    |
+|            Press n to write the first one. It goes to docs/notes.                                  |
+|            Press c to talk to the agent, alt-? for keys.                                           |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|────────────────────────────────────────────────────────────────────────────────────────────────────|
+|   READ   alt-? keys   h/j/k/l cursor                   no project-structure.toml · run zendo init  |
+s 0 0 90 #8B8D94 #16171A - Reset
+s 0 91 97 #7FB4CA #16171A - Reset
+s 0 98 99 #8B8D94 #16171A - Reset
+s 1 0 99 #D6D3CB #16171A - Reset
+s 2 0 99 #D6D3CB #16171A - Reset
+s 3 0 99 #D6D3CB #16171A - Reset
+s 4 0 99 #D6D3CB #16171A - Reset
+s 5 0 99 #D6D3CB #16171A - Reset
+s 6 0 99 #D6D3CB #16171A - Reset
+s 7 0 99 #D6D3CB #16171A - Reset
+s 8 0 99 #D6D3CB #16171A - Reset
+s 9 0 99 #D6D3CB #16171A - Reset
+s 10 0 11 #D6D3CB #16171A - Reset
+s 10 12 24 #D6D3CB #16171A BOLD Reset
+s 10 25 99 #D6D3CB #16171A - Reset
+s 11 0 99 #D6D3CB #16171A - Reset
+s 12 0 11 #D6D3CB #16171A - Reset
+s 12 12 65 #8B8D94 #16171A - Reset
+s 12 66 99 #D6D3CB #16171A - Reset
+s 13 0 11 #D6D3CB #16171A - Reset
+s 13 12 56 #8B8D94 #16171A - Reset
+s 13 57 99 #D6D3CB #16171A - Reset
+s 14 0 99 #D6D3CB #16171A - Reset
+s 15 0 99 #D6D3CB #16171A - Reset
+s 16 0 99 #D6D3CB #16171A - Reset
+s 17 0 99 #D6D3CB #16171A - Reset
+s 18 0 99 #D6D3CB #16171A - Reset
+s 19 0 99 #D6D3CB #16171A - Reset
+s 20 0 99 #D6D3CB #16171A - Reset
+s 21 0 99 #D6D3CB #16171A - Reset
+s 22 0 99 #D6D3CB #16171A - Reset
+s 23 0 99 #D6D3CB #16171A - Reset
+s 24 0 99 #D6D3CB #16171A - Reset
+s 25 0 99 #D6D3CB #16171A - Reset
+s 26 0 99 #D6D3CB #16171A - Reset
+s 27 0 99 #D6D3CB #16171A - Reset
+s 28 0 99 #2A2D33 #16171A - Reset
+s 29 0 1 #D6D3CB #16171A - Reset
+s 29 2 7 #16171A #E2B15B BOLD Reset
+s 29 8 14 #D6D3CB #16171A - Reset
+s 29 15 22 #8B8D94 #16171A - Reset
+s 29 23 29 #D6D3CB #16171A - Reset
+s 29 30 39 #8B8D94 #16171A - Reset
+s 29 40 55 #D6D3CB #16171A - Reset
+s 29 56 97 #8B8D94 #16171A - Reset
+s 29 98 99 #D6D3CB #16171A - Reset
+end

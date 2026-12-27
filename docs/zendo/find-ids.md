@@ -1,13 +1,13 @@
 ---
 status: "implemented"
-approved: "2026-11-17"
-revision: "2"
-date: "2026-11-17"
+approved: "2026-12-11"
+revision: "3"
+date: "2026-12-11"
 parent: "zendo.md"
 prev: "find-modes.md"
 next: "find-background.md"
 level: "a `#` query in the find panel: tags and requirement IDs"
-note: "Design that the user decided and approved on 2026-11-17. Revision 2 (the user, 2026-11-17): `requirement_id` becomes the list `tag_patterns`, and zendo doctor warns about many patterns (FIND-48)."
+note: "Design that the user decided and approved on 2026-11-17. Revision 2 (the user, 2026-11-17): `requirement_id` becomes the list `tag_patterns`, and zendo doctor warns about many patterns (FIND-48). Revision 3 (2026-12-10, approved by the user on 2026-12-11; the code implements it since 2026-12-11): the ID search is no longer the only search in the text of code (find-code.md)."
 ---
 
 # Find: tags and requirement IDs
@@ -18,10 +18,9 @@ A query that starts with `#` finds a tag or a requirement ID, in every mode:
 
 - When the word after `#` has the form of a requirement ID, for example `#FIND-9`, the list shows
   the files of the mode with an ID that starts with the word: `#FIND-1` finds `FIND-1` and `FIND-12`,
-  not `XFIND-1`. Files with the whole ID come first. In Code mode this is the only search in the
-  text of code. Each row shows up to two lines with the ID.
+  not `XFIND-1`. Files with the whole ID come first. Each row shows up to two lines with the ID.
 - Otherwise the list shows the notes and the docs of the mode with a tag that starts with the word
-  (NOTE-13). Code has no tags.
+  (NOTE-13). A file of Code that is not markdown has no tags.
 
 The forms of a requirement ID are the tag patterns: the list `tag_patterns` in the `[project]` table
 of `project-structure.toml`, for example `["[A-Z]+-[0-9]+", "ADR-[0-9]{4}"]`. Without the list,
@@ -34,7 +33,7 @@ when there are more than five.
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| FIND-32 | Event      | When the query starts with `#` and the word after it matches the requirement ID pattern, the system shall list the files of the mode with an ID that starts with the word, the files with the whole ID first, with up to two lines that show it. | User, 2026-11-17 |
+| FIND-32 | Event      | When the query starts with `#` and the word after it matches the requirement ID pattern, the system shall list the files of the mode with an ID that starts with the word, in rank the files with the whole ID first (FIND-61), with up to two lines that show it. | User, 2026-11-17 |
 | FIND-34 | Optional   | Where `project-structure.toml` sets `tag_patterns` in `[project]`, the system shall use those regular expressions as the forms of a requirement ID, and `[A-Z][A-Z0-9]*-[0-9]+` otherwise. | User, 2026-11-17 |
 
 ### Acceptance tests

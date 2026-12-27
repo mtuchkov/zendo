@@ -4,7 +4,7 @@ approved: "2026-11-14"
 revision: "1"
 date: "2026-11-14"
 parent: "files.md"
-prev: "files-code.md"
+prev: "files-code-comments.md"
 next: "files-worktree-changes.md"
 level: "the two views of the worktree of the agent session: what they list, how they follow the session, what opening a file does"
 note: "Draft from the requests of the user on 2026-11-14. Approved by the user on 2026-11-14. Implemented in zendo 0.62.0. The recap is in files-worktree-recap.md (split by the user, 2026-11-14). Depends on Sessions (../sessions.md, draft). On 2026-12-01 the user approved the new text of FILES-31 and 82: a requirement names the action of the keymap, not its key."
@@ -35,7 +35,8 @@ its agent changes code the first time; then `v` skips the two views.
 **What "changed" means.** A file is changed when it differs from the merge base of the branch of
 the worktree and `main`: a changed file, a new file (also one that git does not track yet), or a
 deleted file. The merge base is the commit of `main` that the branch started from, or the last
-commit of `main` that was merged into the branch. The agent commits in its worktree, so a comparison with the `HEAD` of the worktree
+commit of `main` that was merged into the branch. The user can choose another base than `main` or
+`origin/main` ([Base of the changed view](files-worktree-base.md)). The agent commits in its worktree, so a comparison with the `HEAD` of the worktree
 would show an empty list after each commit (Design). A deleted file shows as a struck row and does
 not open.
 
@@ -57,7 +58,7 @@ the same files, so a popup asks the user to confirm each action first.
 
 ### Acceptance tests
 
-The tests are in `tests/worktree.rs`.
+The tests are in `tests/tree_worktrees/worktree.rs`.
 
 **`the_worktree_view_lists_the_files_of_the_session_worktree`** (unit test; verifies FILES-26)
 
@@ -85,7 +86,7 @@ The tests are in `tests/worktree.rs`.
 | FILES-82 | State      | While agent session 0 is active, the system shall show `W` in the strip in the dim color, and a click on it, the action `tree.view` and the hint shall not choose the worktree view. | User, 2026-11-18 |
 | FILES-37 | State      | While the agent of the session of the worktree answers, the system shall ask the user in a popup to confirm a rename, a move, a delete or a new file or folder in a worktree view, and do it only after the confirmation. | User, 2026-11-14 |
 
-Tests that verify detailed requirements, in `tests/worktree.rs`:
+Tests that verify detailed requirements, in `tests/tree_worktrees/worktree.rs`:
 `the_worktree_views_follow_the_agent_session` (FILES-31, FILES-32),
 `the_changed_view_lists_what_differs_from_main` (FILES-33, FILES-35),
 `a_file_of_the_worktree_opens_with_the_worktree_in_its_head` and

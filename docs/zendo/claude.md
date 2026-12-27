@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "work.md"
 next: "agent-env.md"
 level: "the connection to Claude: what zendo sends, what Claude may do, the agents, failures"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. Revision 4 moved the threads to threads.md. Revision 5: CLAUDE-26 names the choice of the open document (chat-chips.md), asked by the user on 2026-11-17; not reviewed yet. The flags: `--claude` of doctor is `--agent`, and `--agent CMD` is `--agent-cmd CMD`, on the request of the user on 2026-11-18 (approved by the user on 2026-11-18). Revision 6 (draft, not reviewed): the questions of the agent moved to questions.md; CLAUDE-3, CLAUDE-12 and CLAUDE-33 retired (the user, 2026-11-17). Revision 7, from the user on 2026-11-21: zendo does not wait for Claude at the start (CLAUDE-1, ZENDO-2); not reviewed."
+note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. Revision 4 moved the threads to threads.md. Revision 5: CLAUDE-26 names the choice of the open document (chat-chips.md), asked by the user on 2026-11-17; not reviewed yet. The flags: `--claude` of doctor is `--agent`, and `--agent CMD` is `--agent-cmd CMD`, on the request of the user on 2026-11-18 (approved by the user on 2026-11-18). Revision 6 (draft, not reviewed): the questions of the agent moved to questions.md; CLAUDE-3, CLAUDE-12 and CLAUDE-33 retired (the user, 2026-11-17). Revision 7, from the user on 2026-11-21: zendo does not wait for Claude at the start (CLAUDE-1, ZENDO-2); not reviewed. Revision 8, from the user on 2026-12-10: the open document goes only while the user selected it (CLAUDE-26, TOOLS-3); approved by the user on 2026-12-10."
 ---
 
 # Claude
@@ -54,7 +54,7 @@ Claude Code sessions that run in the background while the user works in zendo ar
 
 The tests of the questions of the agent (ASK-1 to ASK-7) are in
 [Questions of the agent](questions.md). `shell_is_blocked_and_resume_replays` in
-`tests/acp_mock.rs` becomes `resume_replays_the_thread` and verifies CLAUDE-6 only.
+`tests/chat/acp_mock.rs` becomes `resume_replays_the_thread` and verifies CLAUDE-6 only.
 
 ## Detailed requirements
 
@@ -62,7 +62,7 @@ The tests of the questions of the agent (ASK-1 to ASK-7) are in
 | --------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | CLAUDE-4  | Unwanted   | If the agent stops while zendo runs, then the system shall show the reason in the chat and start the agent with the next question. | Design      |
 | CLAUDE-9  | Event      | When the first question of a thread goes to Claude, the system shall send `.zendo/prompt.md`, if it exists. | Design |
-| CLAUDE-26 | Event      | When a question goes to Claude and the open file did not go with one of the last 20 questions, the system shall attach the file and send the project rules for it, unless the user unselected `open document` (CLAUDE-55). | User, 2026-11-12; User, 2026-11-17 |
+| CLAUDE-26 | Event      | When a question goes to Claude with the open file (the user selected `open document`, TOOLS-3, or the question is about that file, TOOLS-14) and the file did not go with one of the last 20 questions, the system shall attach the file and send the project rules for it. | User, 2026-11-12; User, 2026-11-17 |
 | CLAUDE-13 | Ubiquitous | The system shall work with Claude and with Codex through their pinned ACP adapters, and with any ACP agent command.         | User, 2026-11-11 |
 | CLAUDE-14 | Unwanted   | If the agent cannot do a feature, then the system shall turn off only the keys and hints of that feature.                   | User, 2026-11-11 |
 | CLAUDE-11 | Event      | When the user presses `esc` during an answer, the system shall stop the answer.                                              | Design           |
@@ -72,4 +72,4 @@ CLAUDE-35, CLAUDE-40) are in [Threads](threads.md).
 
 Retired in revision 1: CLAUDE-2 (wait for the decision of the user on an edit), CLAUDE-7 (show a proposed edit inline in the note) and CLAUDE-8 (`e` opens a proposed edit in the editor), because zendo does not wait for the user on an edit (User, 2026-11-12). Retired in revision 6: CLAUDE-3 (reject each shell command without a question), CLAUDE-33 (allow each call that is not a shell command; the queue of [Chat](chat.md), which had the same ID, is now CLAUDE-66) and CLAUDE-12 (do not tell the agent that zendo runs commands): the user, 2026-11-17, wants each other call as a question in the chat, and a shell command in a terminal of zendo; ASK-1 and ASK-2 replace them. Retired identifiers are never reused.
 
-Tests: `one_thread_for_every_file_and_the_file_goes_once` (CLAUDE-26) in `tests/chat_flows.rs`.
+Tests: `one_thread_for_every_file_and_the_file_goes_once` (CLAUDE-26) in `tests/chat/chat_flows.rs`.

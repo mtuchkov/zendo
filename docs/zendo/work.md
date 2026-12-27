@@ -1,44 +1,41 @@
 ---
-status: "draft"
-revision: "1"
-date: "2026-11-11"
+status: "approved"
+approved: "2026-12-11"
+revision: "2"
+date: "2026-12-11"
 parent: "zendo.md"
-prev: "files/files.md"
+prev: "language-server-choice.md"
 next: "claude.md"
 level: "visits that count as work, the delta pane, recaps"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of WORK-11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "WORK-20 added on 2026-12-21 (#316), auto-approved for the final review of the user (2026-12-21). Rewrite of the reference of zendo 0.9.1. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of WORK-11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-10 the text of WORK-6 changed to add the branch `main` as a third base (issue #104). On 2026-12-10 WORK-6 changed again and WORK-14 to WORK-17 came, from the request of the user: the worktree base is the default, and `origin/main` is a base too (issue #104). The user approved the new text of WORK-6 and WORK-14 to WORK-17 on 2026-12-10. WORK-18 (`auto_recap`) and the condition of WORK-2 were approved by the user on 2026-12-11 in chat. Revision 2 (2026-12-11): WORK-18 splits off WORK-19, the error case (the user, 2026-12-11). The user approved the text of WORK-19 on 2026-12-11 in chat. The user approved this document on 2026-12-11 in chat."
 ---
 
 # Work, delta and recaps
 
 zendo tells a short look at a file from real work on it. A visit counts as work only when the user
 edits the file, or scrolls and clicks in it many times. When such a visit ends, zendo keeps the text
-of the file as the base for the delta.
+of the file as the last-visit base of the delta.
 
-The delta pane shows what changed in the open file, in the style of git-delta: line numbers, and the
-changed words marked inside the changed lines. The base is the last visit that counted, or the git
-`HEAD`. The delta notices changes from outside zendo, for example from Claude Code, git or another
-editor.
+The delta pane shows the changes of the open file, the changed words marked. The base is the worktree base, the last visit that
+counted, the git `HEAD`, or the last commit of `main` or `origin/main`. The default is the worktree
+base: the merge base of `HEAD` and the base of the
+[worktree changed view](files/files-worktree-base.md).
 
 A recap is a short summary of a file by Claude. The user asks for one, or zendo writes recaps itself
-while Claude and the user are idle. Recaps never go into the chat. A recap says what the file is
-about as a whole, and what its changes against git `HEAD` do; when there are none, what the last
-commit of the file did. It has no open questions.
+while Claude and the user are idle; `auto_recap = false` in the settings turns that off. Recaps
+never go into the chat. What a recap says is in WORK-12.
 
-A review is on request: `ctrl-r` twice. Claude reads the file and finds the lines that a reader
-finds confusing. The summary and each line with why show at the top of the file, under the recap,
-and the lines show marked in read mode and write mode until the user opens another file. zendo
-does not keep a review.
+A review is on request: Claude finds the lines that a reader finds confusing, as WORK-13 says.
 
-Keys: `d` in read mode or `ctrl-d` in write mode opens the delta; in the delta, `b` switches the
-base and `a` asks Claude about the changes. `r` asks for a recap now; `R` shows or hides the recap; `ctrl-r` twice asks for a review.
+Keys: `d` or `ctrl-d` opens the delta, `b` switches its base, `a` asks about it; `r` asks for a
+recap, `R` shows or hides it; `ctrl-r` twice asks for a review.
 
 ## Architecturally significant requirements
 
 | ID     | Pattern    | Requirement                                                                                                                                                                      | Source           |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | WORK-1 | Ubiquitous | The system shall count a visit to a file as work only when the user edits the file, or scrolls and clicks in it more times than a set number. A short open shall not count.     | User, 2026-11-11 |
-| WORK-2 | State      | While Claude is idle and the user does not use zendo for a set time, the system shall write a recap of each file that the user worked on recently and that changed since its last recap. | User, 2026-11-11 |
+| WORK-2 | State      | While Claude is idle and the user does not use zendo for a set time, the system shall write a recap of each file that the user worked on recently and that changed since its last recap, unless WORK-18 turns it off. | User, 2026-11-11 |
 | WORK-3 | Ubiquitous | The system shall write each recap in a separate Claude session without tools and without edits, and shall not show it in the chat.                                                | Design           |
 
 ### Acceptance tests
@@ -67,16 +64,28 @@ base and `a` asks Claude about the changes. `r` asks for a recap now; `R` shows 
 | ------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | WORK-4  | Event      | When a visit that counts ends, the system shall keep the text of the file as the base for the delta.                              | User, 2026-11-11 |
 | WORK-5  | Ubiquitous | The system shall show the delta with line numbers, and mark the changed words in the changed lines.                               | User, 2026-11-11 |
-| WORK-6  | Event      | When the user runs the action `delta.base`, the system shall switch the base between the last visit that counted and the git `HEAD`. | Design           |
+| WORK-6  | Event      | When the user runs the action `delta.base`, the system shall switch the base in turn to the worktree base, the last visit that counted, the git `HEAD`, the last commit of `main`, and the last commit of `origin/main`. | Issue #104; User, 2026-12-10 |
 | WORK-7  | Event      | When a file changes outside zendo, the system shall show the change in the note and the delta without a restart.                   | Design           |
 | WORK-8  | Event      | When the user runs the action `delta.ask` and sends an empty question, the system shall ask Claude a default question about the changes. | Design      |
 | WORK-9  | Event      | When the user runs the action `read.recap` or `delta.recap`, the system shall ask Claude for a recap of the open file.                          | User, 2026-11-11 |
 | WORK-10 | Ubiquitous | The system shall write the recaps of the most recently worked files first, and only a set number of recaps in each hour.          | Design           |
 | WORK-11 | Event      | When the user runs the action `read.recap_toggle`, the system shall show or hide the recap above the note.                                                | Design           |
+| WORK-20 | State      | While Claude writes the recap of the open file, the system shall show above the note that a new recap is on its way. | User, 2026-12-21 |
 | WORK-12 | Ubiquitous | The system shall have each recap say what the file is about, and what its changes against git `HEAD` do, or else what the last commit of the file did, without open questions. | User, 2026-11-12 |
+| WORK-18 | Optional   | Where the settings set `auto_recap = false`, the system shall write no recap while Claude and the user are idle (WORK-2), and shall still write a recap on request (WORK-9). | User, 2026-12-11 |
+| WORK-19 | Unwanted   | If `auto_recap` has an error, then the system shall write no recap while Claude and the user are idle (PROFILE-14). | User, 2026-12-11 |
 | WORK-13 | Event      | When the user runs the action `read.review` or `write.review` twice, the system shall ask Claude for the confusing lines of the file, show the summary at the top, and mark the lines until the user opens another file, without keeping the review. | User, 2026-11-12 |
+| WORK-14 | Ubiquitous | The system shall open the delta with the worktree base: the merge base of `HEAD` and the base of the worktree changed view of the checkout of the file (FILES-93, FILES-97). | User, 2026-12-10 |
+| WORK-15 | Ubiquitous | The system shall name the base of the delta at the top of the delta pane. | User, 2026-12-10 |
+| WORK-16 | Event      | When the base of the worktree changed view of a checkout changes, the system shall compare the delta of a file of that checkout with the new worktree base. | Design |
+| WORK-17 | Unwanted   | If the system cannot find the worktree base of a file, then the system shall compare the delta with the git `HEAD` and say at its top that the worktree base is missing. | Design |
 
 Tests that verify detailed requirements: `recaps_on_request_and_when_idle` (WORK-12),
+`auto_recap_off_keeps_the_recap_on_request` (WORK-18),
+`auto_recap_false_or_an_error_turns_the_idle_recaps_off` (WORK-18, WORK-19),
 `ctrl_r_twice_marks_the_confusing_lines` and `a_review_has_a_summary_and_lines` (WORK-13),
 `changed_words_are_marked` (WORK-5),
+`the_base_goes_in_turn_to_head_and_main` and `the_delta_reads_main_for_the_main_base` (WORK-6, WORK-14),
+`the_delta_compares_with_the_base_of_the_worktree` (WORK-14, WORK-15, WORK-16),
+`a_new_worktree_base_reads_the_base_again` (WORK-16), `a_missing_worktree_base_compares_with_head` (WORK-17),
 `counts_and_numbers` (WORK-5).

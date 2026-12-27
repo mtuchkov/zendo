@@ -1,0 +1,113 @@
+//! The line of the status bar as a component (COMP-1, COMP-4): a message that shows for a while,
+//! and the messages that wait for it to end, so that no message hides another (ENV-7). It also
+//! says the failures that the runtime tells the root (FAIL-1). The time comes from the message of
+//! the root, which the parent gives to `update` beside each message: the component reads no clock
+//! (MSG-3).
+use crate::core::shared::watches::WatchFailed;
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+
+/// How long a message shows.
+pub const FLASH: Duration = Duration::from_secs(4);
+
+/// The message of the status bar.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Status {
+    /// The message that shows, and since when.
+    flash: Option<(String, Instant)>,
+    /// The messages that wait for the one that shows to end (ENV-7).
+    later: VecDeque<String>,
+}
+
+/// What the status bar shows of the component (VIEW-1).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Shown {
+    /// The message that shows, if one does.
+    pub said: Option<String>,
+}
+
+/// A message of the status bar.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Msg {
+    /// Show this now, in place of the message that shows.
+    Say(String),
+    /// Show these one after another, each for the time of a message (ENV-7).
+    SayEach(Vec<String>),
+    /// Show the message that shows with these words after it, in place of it.
+    Append(String),
+    /// The time of the root passed: a message whose time is over goes, and the next that waits
+    /// shows.
+    Tick,
+    /// The message that shows goes when it is this one, no longer true, and the next that waits
+    /// shows.
+    Unsay(String),
+    /// A watch did not start, for this reason (FAIL-1): of the folders of the documents, and the
+    /// look of each second goes on; of the folders of the tree, and the tree walks at its
+    /// interval.
+    Watch(WatchFailed),
+}
+
+impl Status {
+    /// Take the message `msg` of the parent at the time `at` of the message of the root (MSG-3).
+    pub fn update(&mut self, msg: Msg, at: Instant) {
+        match msg {
+            Msg::Say(text) => self.flash = Some((text, at)),
+            Msg::SayEach(texts) => {
+                self.later.extend(texts);
+                if self.flash.is_none() {
+                    self.next(at);
+                }
+            }
+            Msg::Append(more) => {
+                let said = self.flash.take().map(|(text, _)| text).unwrap_or_default();
+                self.flash = Some((format!("{said} · {more}"), at));
+            }
+            Msg::Tick if self.over(at) => self.next(at),
+            Msg::Unsay(text) if self.shows(&text) => self.next(at),
+            Msg::Tick | Msg::Unsay(_) => {}
+            Msg::Watch(WatchFailed::Disk(why)) => {
+                let text =
+                    format!("the watch of {why} did not start: changes show within a second");
+                self.flash = Some((text, at));
+            }
+            Msg::Watch(WatchFailed::Tree(why)) => {
+                let text = format!(
+                    "the watch of the folders of the tree did not start ({why}): changes show within 5 seconds"
+                );
+                self.flash = Some((text, at));
+            }
+        }
+    }
+
+    /// What the status bar shows (VIEW-1).
+    pub fn view(&self) -> Shown {
+        Shown {
+            said: self.flash.as_ref().map(|(text, _)| text.clone()),
+        }
+    }
+
+    /// The time at which the message that shows is over.
+    pub fn ends_at(&self) -> Option<Instant> {
+        self.flash.as_ref().map(|(_, at)| *at + FLASH)
+    }
+
+    /// The time of the message that shows is over at `at`.
+    fn over(&self, at: Instant) -> bool {
+        let from = self.flash.as_ref().map(|(_, from)| *from);
+        from.is_some_and(|from| at.saturating_duration_since(from) > FLASH)
+    }
+
+    /// The message that shows is `text`.
+    fn shows(&self, text: &str) -> bool {
+        self.flash.as_ref().is_some_and(|(shown, _)| shown == text)
+    }
+
+    /// The next message that waits shows from `at`, if one waits.
+    fn next(&mut self, at: Instant) {
+        self.flash = self.later.pop_front().map(|text| (text, at));
+    }
+}
+
+#[cfg(test)]
+#[path = "status_tests.rs"]
+mod tests;

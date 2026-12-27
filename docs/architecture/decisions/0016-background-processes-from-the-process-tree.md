@@ -8,7 +8,7 @@ sources:
   - "../../zendo/background.md (BG-1 to BG-10)"
   - "ADR 0014 and ADR 0015: on ACP v1 the adapter gives the life of a background task only to JetBrains AIR; ACP v2 is a draft behind `--experimental`."
   - "Claude Code 2.1.327, read from its binary on 2026-11-18: the Bash tool spawns its shell with `detached: true`; a background terminal runs as `claude bg-pty-host`."
-  - "src/session/pty.rs: zendo already reads the foreground process group of its own terminals."
+  - "crates/zendo-runtime/src/session/pty.rs: zendo already reads the foreground process group of its own terminals."
   - "ADR 0005 (sessions in own terminals)"
 ---
 
