@@ -1,25 +1,27 @@
 ---
-status: "draft"
+status: "approved"
 approved: "2026-12-09"
-revision: "2"
-date: "2026-12-27"
+revision: "1"
+date: "2026-12-09"
 parent: "document.md"
 prev: "annotations.md"
+next: "large-changes.md"
 level: "a document larger than the budget of its windows: what stays in memory, the reads off the loop, the edit and the save"
-note: "The user approved the requirements DOC-27 to DOC-32 on 2026-12-09, with two decisions: the save of a large document reads the whole file under the lock (DOC-31), and a large document is editable (DOC-32). Decisions of the user of 2026-12-09 after the review: DOC-27 holds the head, the tail and the windows of the places viewed, in the ring of the document, together within 10 MB, not at most three windows; the base that the save of DOC-31 checks is the length and the block sums of the file; a large document shows no line numbers (DOC-34), a file of 10 MB or less is held whole and read again after a change from outside, and DOC-33, the bound on the scans that make the line numbers right, is not a requirement any more. The code implements DOC-27, DOC-28, DOC-30 and DOC-34 for the documents, and the save of DOC-31 without its wiring into write mode; the transcript (DOC-27), the read ahead of DOC-29, the wiring of DOC-31 and DOC-32 are not implemented yet. On 2026-12-09 the user approved DOC-35: an open note that grows past the budget shows as plain rows, whole and at its place (A6W-121). Revision 1 was approved on 2026-12-09. Revision 2, a draft for issue #72 (2026-12-27), not reviewed by the user: DOC-31 keeps the edited text in `name~~` when the file only grew since the last scan, and the scan that finds a change sends the save; the prose of the save states what the save does not change and what happens when `name~~` is not written."
+note: "The user approved the requirements DOC-27 to DOC-32 on 2026-12-09, with two decisions: the save of a large document reads the whole file under the lock (DOC-31), and a large document is editable (DOC-32). Decisions of the user of 2026-12-09 after the review: DOC-27 holds the head, the tail and the windows of the places viewed, in the ring of the document, together within 10 MB, not at most three windows; the base that the save of DOC-31 checks is the length and the block sums of the file; a large document shows no line numbers (DOC-34), a file of 10 MB or less is held whole and read again after a change from outside, and DOC-33, the bound on the scans that make the line numbers right, is not a requirement any more. The code implements DOC-27, DOC-28, DOC-30 and DOC-34 for the documents, and the save of DOC-31 without its wiring into write mode; the transcript (DOC-27), the read ahead of DOC-29, the wiring of DOC-31 and DOC-32 are not implemented yet. On 2026-12-09 the user approved DOC-35: an open note that grows past the budget shows as plain rows, whole and at its place (A6W-121)."
 ---
 
 # The document: large documents
 
 Parent: [The document](document.md). The writes of user data are in
-[File writes](../file-writes/file-writes.md).
+[File writes](../file-writes/file-writes.md). A change from outside during write mode is in
+[Changes from outside](large-changes.md).
 
 ## The windows
 
 The text of a large document is not all in memory. In memory are the head, the start of the
 file; the tail, its end; and the windows of the places viewed, the lines round each view, in the
 ring of the document. Each window has a margin, and together they stay within 10 MB. The rest of
-the text stays on the disk, also for the transcript.
+the text stays on the disk. The transcript keeps its text in the same way.
 
 Each document keeps its buffers in a ring of its own. A read for one document never pushes out
 the buffers of another.
@@ -43,17 +45,13 @@ lock. If the length and the block sums of the file are those of the last scan, t
 document, the save applies the edits and writes the file with the rules of the
 [writes of user data](../file-writes/file-writes.md). The memory holds the whole text only then.
 
-An append from another program keeps the old bytes: the save puts the edits over them in
-`name~~` (WRITE-19), and the file keeps the append. The scan that finds the change sends this
-save. A `name~~` not written whole is not there; the edits stay.
-
 ## Architecturally significant requirements
 
 | ID | Pattern | Requirement | Source |
 | -- | ------- | ----------- | ------ |
 | DOC-27 | Ubiquitous | The system shall hold in memory, of the text of a document or of the transcript, only the head, the tail and the windows of the places viewed, in the ring of the document, each with a margin, together within 10 MB, and shall keep the rest of the text on the disk. | User, 2026-12-09 |
 | DOC-28 | State | While the view needs text that is not in memory, the system shall read it off the loop, and the view shall show a "loading" row in its place until the read ends and then the text. | User, 2026-12-09 |
-| DOC-31 | Event | When the system saves a document that is larger than its windows, or a scan finds a change of its unsaved file, the system shall read the whole file on the disk under its lock, and, if the length and each block sum of the file are those of the last scan, apply the edits and write the file with the rules of the writes of user data; else, if the file only grew, keep the edits over its old bytes in `name~~` (WRITE-19); else it shall write nothing and send the conflict message. | User, 2026-12-09; issue #72 |
+| DOC-31 | Event | When the system saves a document that is larger than its windows, the system shall read the whole file on the disk under its lock, and, if the length and each block sum of the file are those of the last scan, apply the edits and write the file with the rules of the writes of user data; else it shall write nothing and send the conflict message. | User, 2026-12-09 |
 | DOC-32 | Ubiquitous | The system shall let the user edit a document of each size in write mode. | User, 2026-12-09 |
 
 ### Acceptance tests
