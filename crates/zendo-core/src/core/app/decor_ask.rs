@@ -1,0 +1,42 @@
+//! The asks for the highlight of the code that the screen shows (DOC-3, ASYNC-4, TICKET-9): before
+//! each frame after messages, the core asks the runtime for the highlight of the windows of the
+//! documents that show. The runtime puts it into the cache of the view, away from the loop, and
+//! the view draws plain code until it is there (DOC-6). An ask of what the cache has costs the
+//! runtime no work.
+use super::{App, Cmd, Commands, Focus};
+use crate::core::app::info;
+use crate::core::shared::read_place::Pass;
+use crate::core::ui;
+use crate::text::decor::{Highlight, asks, near};
+
+/// The asks for the code of the windows of the documents that show: the note pane, the float, and
+/// the preview of the find panel; and of the messages of the chat. Each ask carries the text of its run, which the model shares: the
+/// runtime never needs more lines.
+pub(in crate::core) fn ask(app: &App, cmds: &mut Commands) {
+    let h = usize::from(app.screen.height).max(1);
+    let passes: &[Pass] = if app.docs.float_open() {
+        &[Pass::Screen, Pass::Front]
+    } else {
+        &[Pass::Front]
+    };
+    let mut out = Vec::new();
+    for pass in passes {
+        out.extend(app.docs.highlight_asks_in(*pass, h));
+    }
+    if let Some((kept, line)) = app.docs.find_view().preview.and_then(|p| p.rows) {
+        out.extend(asks(kept, near(kept.row_of_line(line), h)));
+    }
+    // The code of the messages of the chat: at the end of the thread that the session view that
+    // waits draws, else around the window of the chat pane (DOC-3, ASYNC-4, HANDOFF-1).
+    if ui::layout(app, Pass::Front).base == ui::Base::Hold {
+        let tail = app.agent.chat_tail(&info::key(app), app.now);
+        out.extend(tail.asks(tail.len().saturating_sub(2 * h)..tail.len()));
+    } else if app.agent.chat_shown() {
+        let on = app.agent.transcript_on() && app.focus == Focus::Claude;
+        let (rows, start) = app.agent.chat_window(h, on);
+        out.extend(rows.asks(near(start, h)));
+    }
+    // The asks of a frame name each run that a window wants, also none: a parse of a run that no
+    // window wants stops (TICKET-10).
+    cmds.push(Cmd::Highlight(Box::new(Highlight::Frame(out))));
+}

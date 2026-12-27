@@ -2,7 +2,7 @@
 status: "approved"
 approved: "2026-11-29"
 date: "2026-11-21"
-note: "The decision is of the user (2026-11-20)."
+note: "The decision is of the user (2026-11-20). ADR 0048 (draft, 2026-12-22) supersedes in part COMP-2, COMP-3 and COMP-5, which come from this record."
 sources:
   - "The user, 2026-11-20: the TUI follows The Elm Architecture; all IO is asynchronous and never blocks the UI."
   - "The user, 2026-11-20: docs/book is the target architecture; specifications take the place of docs/architecture/tui-architecture."

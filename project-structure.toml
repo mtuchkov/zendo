@@ -15,7 +15,7 @@ claude = """
 - Follow AGENTS.md for the requirements style and project-structure.toml for the new file location.
 - Do not change this file or the top-level folders unless the user asks for it. A change of code does not change this file.
 - Every change keeps `cargo test` green and adds a test for new behavior when one is possible.
-- Bump the version in Cargo.toml for every change that users get, and keep Cargo.lock in step.
+- Bump the version in Cargo.toml on each release tag (ADR 0041), and keep Cargo.lock in step.
 - install.sh is POSIX sh only, and it must never wait for input: it runs piped."""
 
 # ----- Project-wide files and folders at the root --------------------------------------------
@@ -38,14 +38,14 @@ about = "The GitHub Actions workflows of the repository."
 
 [[entry]]
 path = ".skills"
-about = "Skills for coding agents and people: git-commit, the format of commit messages, with its linter; zendo-boyscout, the review of each pull request against the core and the runtime and the discipline of the requirements."
+about = "Skills for coding agents and people: one folder for each skill, with its SKILL.md."
 claude = "Follow .skills/git-commit/SKILL.md for every commit message."
 
 [[entry]]
 path = ".boyscout"
 label = "Boyscout"
 about = "The evidence of the boyscout review of each pull request: .boyscout/pr-<number>.boyscout, written with the skill zendo-boyscout: the review of the change by an architect against the core and the runtime (part I, TEA), by a reviewer against the discipline of the requirements (part II), and the agreement of a critic with each part. In git; each pull request deletes the files that main already holds."
-claude = "Before a pull request leaves draft, run .skills/zendo-boyscout/SKILL.md and commit .boyscout/pr-<number>.boyscout. Run it again after a change of a Rust file or of a file of docs/. As the last step, delete each .boyscout file that main already holds."
+claude = "Follow the section Boyscout review of AGENTS.md: it says when to run .skills/zendo-boyscout/SKILL.md, again and last."
 
 [[entry]]
 path = ".agents"
@@ -182,10 +182,68 @@ about = "Notes written with zendo in this repository, when the notes repo is off
 
 [[entry]]
 path = "src"
-about = "The zendo crate, one module for each capability: the terminal app, the agent connection (ACP), setup and doctor, the notes repo sync, the keymap, markdown and code highlighting. src/bin holds the mock agent for tests."
+about = "The root package zendo, the one that ships: the program and its commands, `zendo setup` and `zendo doctor`, the build values, and the modules of the member crates under their old paths (ADR 0049). src/bin holds the mock programs of the tests."
 claude = """
-- Keep the ACP protocol details in the agent module; the rest of zendo sees only commands and events.
-- Every failed check of setup or doctor prints what failed and how to fix it. Setup and the start must not need the network when everything is installed.
+- Every failed check of setup or doctor prints what failed and how to fix it. Setup and the start must not need the network when everything is installed."""
+
+[[entry]]
+path = "crates/zendo-core/src/core/docs"
+about = "The Documents pillar of the core: the note, the tabs, the file tree, find, the backups."
+
+[[entry]]
+path = "crates/zendo-core/src/core/agent"
+about = "The Agent pillar of the core: the chat, the sessions, the terminals, the board."
+
+[[entry]]
+path = "crates/zendo-core/src/core/codenav"
+about = "The Code navigation pillar of the core: the jumps, the hover, the occurrences."
+
+[[entry]]
+path = "crates/zendo-core/src/core/screen"
+about = "The Screen and input pillar of the core: the panes, the keys, the mouse, the status bar, the theme."
+
+[[entry]]
+path = "crates/zendo-core/src/core/machine"
+about = "The Machine setup pillar of the core: the questions about the machine."
+
+[[entry]]
+path = "crates/zendo-core/src/core/media"
+about = "The Media pillar of the core: the bell and the music."
+
+[[entry]]
+path = "crates/zendo-runtime/src/runtime/platform"
+about = "The platform of the runtime, which belongs to no pillar: the engine, the terminal, the test driver and the file layer."
+
+[[entry]]
+path = "crates/zendo-runtime/src/runtime/docs"
+about = "The handler of the Documents pillar in the runtime."
+
+[[entry]]
+path = "crates/zendo-runtime/src/runtime/agent"
+about = "The handler of the Agent pillar in the runtime."
+
+[[entry]]
+path = "crates/zendo-runtime/src/runtime/codenav"
+about = "The handler of the Code navigation pillar in the runtime."
+
+[[entry]]
+path = "crates/zendo-runtime/src/runtime/screen"
+about = "The handler of the Screen and input pillar in the runtime."
+
+[[entry]]
+path = "crates/zendo-runtime/src/runtime/machine"
+about = "The handler of the Machine setup pillar in the runtime."
+
+[[entry]]
+path = "crates/zendo-runtime/src/runtime/media"
+about = "The handler of the Media pillar in the runtime."
+
+[[entry]]
+path = "crates"
+about = "The member crates of the cargo workspace, one folder for each crate (ADR 0049). The root package stays the one that ships."
+claude = """
+- A member crate has the version 0.0.0 and publish = false; only the root package has the version of zendo (ADR 0049).
+- Keep the ACP protocol details in the agent module of the runtime; the rest of zendo sees only commands and events.
 - Git for the notes repo runs with no prompts and a time limit; the sync never delays the start or the screen."""
 
 [[entry]]

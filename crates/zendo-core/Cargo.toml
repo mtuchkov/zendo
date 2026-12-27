@@ -1,0 +1,45 @@
+[package]
+name = "zendo-core"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.89"
+license = "Apache-2.0"
+publish = false
+
+# ADR 0049 (The standard library): the lib is the only code of the crate, so that the forbid of the
+# lints of clippy in lib.rs covers all of it; a doc test would be a crate of its own.
+[lib]
+doctest = false
+
+# The core of the TUI (ADR 0028, ADR 0049): the model, `update`, the view and the jobs of the agent.
+# It does no IO and depends only on base among the crates of zendo; the runtime and the root
+# re-export its modules by name.
+[dependencies]
+zendo-base = { path = "../zendo-base" }
+chrono = { version = "0.4.45", features = ["serde"] }
+ratatui = "0.30.2"
+regex = "1.13.1"
+serde_json = "1.0.154"
+similar = { version = "3.2.1", features = ["inline"] }
+smart-default = "0.7"
+toml = "1.2.1"
+unicode-segmentation = "1.13.3"
+unicode-width = "0.2.3"
+vt100 = "0.18.1"
+
+[dev-dependencies]
+# The helpers of the tests that build the types of base (ADR 0049): only the tests turn them on.
+zendo-base = { path = "../zendo-base", features = ["testing"] }
+# The folders and the helpers of the tests (ADR 0049): a dev-dependency only.
+zendo-test-support = { path = "../zendo-test-support" }
+proptest = { version = "1", default-features = false, features = ["std"] }
+syn = { version = "2", features = ["full", "visit"] }
+
+# `testing`: the test hooks of the core for the unit tests of the crates above it (the module
+# `core::app::testing`). Only a dev-dependency turns it on, so that no build of the program
+# compiles them.
+[features]
+testing = []
+
+[lints]
+workspace = true

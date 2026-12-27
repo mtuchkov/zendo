@@ -31,7 +31,7 @@ nothing. The text, its colors and the cursor do not change.
 
 ### Acceptance tests
 
-The tests are in `tests/code_search.rs` and use the mock language server.
+The tests are in `tests/code_nav/code_search.rs` and use the mock language server.
 
 **`the_occurrences_of_a_name_have_a_background`** (mock agent; verifies NAV-28)
 

@@ -10,7 +10,7 @@ note: "Draft of the decisions of the user of 2026-11-19: the telemetry is a log 
 
 # Telemetry log
 
-Sources: the decisions of the user in chat on 2026-11-19.
+Source: the decisions of the user in chat, 2026-11-19.
 
 Parent: [zendo](zendo.md). What goes into an event: [Usage counts](usage.md) and
 [Responsiveness of actions](responsiveness.md). The mechanism of the files:
@@ -18,15 +18,15 @@ Parent: [zendo](zendo.md). What goes into an event: [Usage counts](usage.md) and
 
 ## What the log holds
 
-Each action of the keymap becomes one event: its keymap pane, its action name and its trigger
-([Usage counts](usage.md)), and the time that the user waited for its result
-([Responsiveness of actions](responsiveness.md)). The log holds events, not counts: the analytics
-service makes the counts and the distributions (User, 2026-11-19). An event holds only statistics
-of the use of zendo, and nothing that identifies the user (User, 2026-11-19).
+Each action of the keymap becomes one event: its keymap pane, its action name and its trigger (usage
+counts), and the time that the user waited for its result (responsiveness). The log holds events,
+not counts: the analytics service makes the counts and the distributions (User, 2026-11-19). An
+event holds only statistics of the use of zendo, and nothing that identifies the user (User,
+2026-11-19).
 
-The log also holds the events of the measurements of the TUI (User, 2026-11-21): see
-[The frame and the time budget: measurements](internals/frame-and-budget-measurements.md). The
-rules of this document hold for each kind of event.
+The log also holds the events of
+[The frame and the time budget: measurements](internals/frame-and-budget-measurements.md), under
+the same rules (User, 2026-11-21).
 
 Design: each event is one line of JSON:
 
@@ -36,18 +36,16 @@ Design: each event is one line of JSON:
 
 ## Sharing
 
-A later step sends the log to an analytics service; the service and that step come later
-(User, 2026-11-19). zendo sends nothing before the user agrees to share the statistics: at its
-first try to send the log, zendo shows a popup that asks the user (User, 2026-11-19). The code of
-zendo is public, so the user can see what an event holds and what zendo sends.
+A later step sends the log to an analytics service (User, 2026-11-19). zendo sends nothing before
+the user agrees to share the statistics, in a popup at its first try to send (User, 2026-11-19). The
+code of zendo is public: the user can see what an event holds and what zendo sends.
 
 ## Where and when zendo writes the log
 
 The log is in `telemetry/` of the data folder of zendo (`~/.local/share/zendo`, or
-`$XDG_DATA_HOME/zendo`), outside every repository. It rolls at 1 MB for each file and 50 files for
-all zendo processes together, about 50 MB; the oldest files go first (User, 2026-11-19). Design:
-each process writes only files of its own. The folders `usage/` and `responsiveness/` of earlier
-versions go at the start (User, 2026-11-19).
+`$XDG_DATA_HOME/zendo`), outside every repository. It rolls at 1 MB a file and 50 files for all
+zendo processes together, about 50 MB; the oldest files go first (User, 2026-11-19). The folders
+`usage/` and `responsiveness/` of earlier versions go at the start (User, 2026-11-19).
 
 The new events stay in memory, and a thread of their own writes them every 15 seconds and at the
 exit, so that keys and the draw never wait for the disk (User, 2026-11-19). A crash loses at most
@@ -67,7 +65,7 @@ the last 15 seconds. `stats = false` in `~/.zendo/config.toml` turns the log off
 
 ### Acceptance tests
 
-**`an_action_becomes_one_event`** (integration test with a test clock in `tests/telemetry.rs`; verifies TELEM-1)
+**`an_action_becomes_one_event`** (integration test with a test clock in `tests/cli_ops/telemetry.rs`; verifies TELEM-1)
 
 - Given a note in read mode with a selection, and an empty data folder.
 - When the user does `add_to_chat` with its key, the clock moves 10 ms before the draw, and zendo
@@ -87,7 +85,7 @@ the last 15 seconds. `stats = false` in `~/.zendo/config.toml` turns the log off
 - When zendo writes more than 1 MB of events.
 - Then no file is larger than 1 MB, 50 files stay, and the oldest files are gone.
 
-**`nothing_leaves_the_machine_without_the_agreement`** (integration test in `tests/telemetry.rs`; verifies TELEM-13)
+**`nothing_leaves_the_machine_without_the_agreement`** (integration test in `tests/cli_ops/telemetry.rs`; verifies TELEM-13)
 
 - Given the code of the telemetry log, while zendo has no agreement of the user.
 - When the test looks for the calls that open a connection to another machine.

@@ -68,7 +68,7 @@ code do nothing, as [Keys of code](code-keys.md) states.
 
 ### Acceptance tests
 
-The tests are in `tests/code_search.rs` and use the mock language server.
+The tests are in `tests/code_nav/code_search.rs` and use the mock language server.
 
 **`the_uses_of_a_name_open_in_the_symbols_tab`** (mock agent; verifies NAV-29, NAV-30)
 
