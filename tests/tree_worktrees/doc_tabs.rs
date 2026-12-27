@@ -792,6 +792,35 @@ async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
     let _ = fs::remove_dir_all(&d);
 }
 
+// TABS-4: a file that find opens, as the user opens it (`alt-/`, its name, `enter`), goes into
+// the active tab. The read of the file waits, as in the runtime; the frame after it names the file
+// in the tab row at once, with no tick, and the tab keeps it after the next step (issue #85).
+#[tokio::test]
+async fn find_puts_its_file_into_the_active_tab() {
+    let d = scratch("find-open");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    alt(&mut a, '/');
+    typ(&mut a, "c.md");
+    a.settle_find();
+    let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+    a.send_waiting(core_app::Msg::Key(enter));
+    assert!(current(&a).ends_with("docs/a.md"), "the read waits");
+    // The draw does the commands that wait first: the file comes, then the frame.
+    let came = draw(&mut a, 120, 30)[1].clone();
+    a.tick();
+    let after = draw(&mut a, 120, 30)[1].clone();
+    assert_eq!(
+        (current(&a).ends_with("docs/c.md"), tabs(&a)),
+        (true, (vec!["docs/c.md".into()], 0)),
+        "find replaces the document of the active tab"
+    );
+    for row in [came, after] {
+        assert!(row.contains(" c.md ") && !row.contains(" a.md "), "{row}");
+    }
+    let _ = fs::remove_dir_all(&d);
+}
+
 // TABS-13: an active index past the end in the state file does not hold the place still.
 #[tokio::test]
 async fn an_active_index_past_the_end_lets_the_cursor_move() {
