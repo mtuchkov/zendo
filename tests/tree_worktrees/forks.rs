@@ -4,7 +4,7 @@ use crate::common;
 use crate::common::session_key;
 
 use common::waits::{looked_again, tick_until};
-use common::{app, config, ctrl, key, repo, saved, typ, until};
+use common::{app, config, ctrl, draw, key, repo, saved, typ, until};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -21,6 +21,7 @@ use zendo::core::{agent as core_agent, app as core_app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::Driver as App;
 use zendo::setup::codex_trust;
+use zendo::text::select::Region;
 use zendo::text::session_ids as ids;
 use zendo::{board, mcp, runtime};
 
@@ -432,6 +433,53 @@ async fn a_fork_with_no_question_shows_the_history_of_its_thread_at_once() {
         "the tab shows the copy before any message"
     );
     assert_eq!(items_of(&a, CHAT_KEY), parent, "the thread does not change");
+    assert!(
+        record(&root, "mock-forks.json").is_empty(),
+        "no question, no fork of the session yet"
+    );
+    remove(&[&root, &dir]);
+}
+
+/// The rows of the chat pane on the screen of `a`, 160 by 40, after a frame that tells its width.
+fn panel_rows(a: &mut App) -> Vec<String> {
+    let _ = draw(a, 160, 40);
+    let screen = draw(a, 160, 40);
+    let b = a
+        .screen()
+        .regions()
+        .iter()
+        .find(|(r, _)| *r == Region::Panel)
+        .map(|(_, r)| *r)
+        .expect("the chat pane is on the screen");
+    screen[b.y as usize..b.bottom() as usize].to_vec()
+}
+
+// FORK-1, FORK-6: the action `chat.fork` opens the tab of the fork, and the chat pane draws the
+// history of its thread at once, before the first message of the user (issue #83).
+#[tokio::test]
+async fn the_action_chat_fork_draws_the_history_of_its_thread_at_once() {
+    let (root, dir, mut a) = fork_app("fork-history-drawn");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    let answer = query::agent(&a).threads()[CHAT_KEY]
+        .items()
+        .iter()
+        .find_map(|i| match i {
+            Item::Agent(s) => s.split_whitespace().find(|w| w.len() > 3).map(String::from),
+            _ => None,
+        })
+        .expect("the parent answered");
+    alt(&mut a, 'f');
+    assert_eq!(shown(&a), "(fork 0-0)", "the tab of the fork shows");
+    let rows = panel_rows(&mut a).join("\n");
+    assert!(
+        rows.contains("first"),
+        "the question of the parent:\n{rows}"
+    );
+    assert!(
+        rows.contains(&answer),
+        "the answer of the parent, {answer:?}:\n{rows}"
+    );
     assert!(
         record(&root, "mock-forks.json").is_empty(),
         "no question, no fork of the session yet"
