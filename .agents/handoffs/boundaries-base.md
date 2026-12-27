@@ -269,6 +269,8 @@ The rules of the user of 2026-12-25 and the tables per pass are in
 3. The stacked removal of 12a.3 (`r1-12a-removal`) as its own pull request; the gate PR (11.4) and
    part 12b after G1.
 4. S7–S8.
+5. The pull request `boundaries/base` → `main` takes its section `## Architecture` from the
+   draft [architecture-note.md](boundaries-base/architecture-note.md) (AGENTS.md, Architecture).
 
 ## 5. Watch
 
