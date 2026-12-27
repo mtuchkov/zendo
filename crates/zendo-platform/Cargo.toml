@@ -17,9 +17,9 @@ ignore = "0.4.34"
 ratatui = { version = "0.30.2", features = ["unstable-backend-writer"] }
 serde_json = "1.0.154"
 syntect = { version = "5.3.0", default-features = false, features = ["default-syntaxes", "parsing", "regex-fancy", "yaml-load"] }
-# Only the parts of tokio that the platform uses: `rt-multi-thread` and `macros` for the tests,
-# `sync` for the channels and `Notify`, `time` for the timeouts and sleeps.
-tokio = { version = "1.54.1", features = ["io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }
+# Only the parts of tokio that the platform uses (#192): `rt` and `macros` for `#[tokio::test]`,
+# `macros` for `select!`, `sync` for the channels and `Notify`, `time` for the timeouts and sleeps.
+tokio = { version = "1.54.1", features = ["macros", "rt", "sync", "time"] }
 # The terminal of the loop and the locks of the files (ADR 0016).
 rustix = { version = "1.1.6", features = ["process", "fs", "termios", "event"] }
 sha2 = "0.10"
