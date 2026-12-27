@@ -184,7 +184,9 @@ impl Library {
         // A file that opens in a renamed folder opens under its new name (B4B-262).
         let mut reopen = None;
         let effect = match (op, result) {
-            (FileOp::Delete { path }, Ok(_)) => Out::Deleted(self.deleted(&path)),
+            (FileOp::Delete { path } | FileOp::DeleteFolder { path }, Ok(_)) => {
+                Out::Deleted(self.deleted(&path))
+            }
             (
                 FileOp::Move {
                     old,

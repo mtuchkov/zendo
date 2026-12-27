@@ -10,7 +10,7 @@ use std::iter;
 use std::path::{Path, PathBuf};
 
 impl Library {
-    /// Ask about a file: `d` delete, `r` rename, `m` move.
+    /// Ask about a file: `d` delete, `r` rename, `m` move; or `D` delete a folder (FILES-126).
     pub(super) fn ask_file(&mut self, rel: Option<PathBuf>, what: char) -> Option<Out> {
         let Some(rel) = rel else {
             return super::out::flash("select a file first");
@@ -25,6 +25,7 @@ impl Library {
             .unwrap_or_default();
         self.prompt = Some(match what {
             'd' => FilePrompt::Delete(rel),
+            'D' => FilePrompt::DeleteFolder(rel),
             'r' => FilePrompt::Rename(rel, name.into()),
             _ => FilePrompt::Move(rel, dir.into()),
         });
@@ -45,7 +46,10 @@ impl Library {
         self.prompt_why = None;
         let Some(text) = prompt.field_mut() else {
             return match (&prompt, act) {
-                (FilePrompt::Delete(rel), Some(QuestionAct::Yes)) => self.delete(root, rel),
+                (FilePrompt::Delete(rel), Some(QuestionAct::Yes)) => self.delete(root, rel, false),
+                (FilePrompt::DeleteFolder(rel), Some(QuestionAct::Yes)) => {
+                    self.delete(root, rel, true)
+                }
                 _ => None,
             };
         };
@@ -65,7 +69,8 @@ impl Library {
 
     fn finish(&mut self, prompt: FilePrompt, root: &Path) -> Option<Out> {
         match prompt {
-            FilePrompt::Delete(rel) => self.delete(root, &rel),
+            FilePrompt::Delete(rel) => self.delete(root, &rel, false),
+            FilePrompt::DeleteFolder(rel) => self.delete(root, &rel, true),
             FilePrompt::Rename(rel, name) => self.rename(root, &rel, name.text()),
             FilePrompt::Move(rel, folder) => self.move_to(root, &rel, folder.text()),
             FilePrompt::NewFile(path) => self.make_file(root, path.text()),
@@ -73,9 +78,12 @@ impl Library {
         }
     }
 
-    fn delete(&mut self, root: &Path, rel: &Path) -> Option<Out> {
-        Some(Out::File(FileOp::Delete {
-            path: root.join(rel),
+    /// The file `rel`, or the `folder` `rel` only while it is empty (FILES-126, FILES-127).
+    fn delete(&mut self, root: &Path, rel: &Path, folder: bool) -> Option<Out> {
+        let path = root.join(rel);
+        Some(Out::File(match folder {
+            true => FileOp::DeleteFolder { path },
+            false => FileOp::Delete { path },
         }))
     }
 

@@ -296,7 +296,7 @@ move = ["m"]  # move the file to a folder
 new_file = ["f3"]  # new file
 new_folder = ["f4"]  # new folder
 new_note = ["n"]  # a new note, in the notes view
-delete = ["delete"]  # delete the file
+delete = ["delete"]  # delete the file or empty folder
 
 # features
 add_to_chat = ["a"]  # add the file to the chat

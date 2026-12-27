@@ -27,8 +27,8 @@ impl Msg {
         Msg::Library(library::Msg::NewFile { folder, works, at })
     }
 
-    /// `d`, `r` or `m` (`what`) on the file `rel` of the tree, from its root (FILES-37); `works`
-    /// and `at` as in `NewFile`.
+    /// `d`, `r` or `m` (`what`) on the file `rel` of the tree, or `D` on its folder `rel`
+    /// (FILES-126), from its root (FILES-37); `works` and `at` as in `NewFile`.
     pub(in crate::core::docs) fn library_file_act(
         rel: Option<PathBuf>,
         what: char,

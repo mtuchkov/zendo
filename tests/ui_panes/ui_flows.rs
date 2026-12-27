@@ -12,6 +12,7 @@ use zendo::core::shared::agent::Event;
 use zendo::core::shared::file_prompt::FilePrompt;
 use zendo::core::shared::read_place;
 use zendo::core::shared::state::Recap;
+use zendo::core::shared::tree::{Kind, View as TreeView};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::Driver;
 
@@ -88,6 +89,118 @@ fn f4_starts_in_the_folder_of_the_selection_and_tab_completes() {
         query::docs(&a).library_view().prompt.cloned(),
         Some(FilePrompt::NewFile("docs/zendo/".into()))
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// FILES-18, FILES-19 (issue #80): `f3` on a folder and a name with `.md` make a file from the
+// template of the folder, and the tree shows it as a file, not as a folder.
+#[test]
+fn f3_with_a_markdown_name_makes_a_file_not_a_folder() {
+    let mut with_template = files();
+    with_template.push((
+        "project-structure.toml",
+        "[project]\nname = \"t\"\n[[entry]]\npath = \"docs/zendo\"\nmain = true\ntemplate = \"docs/spec.md\"\n",
+    ));
+    with_template.push(("docs/spec.md", "# Title\n\n## Requirements\n"));
+    let root = repo("flow-new-md", &with_template);
+    let mut a = in_tree(&root, "docs/zendo");
+    key(&mut a, KeyCode::F(3));
+    assert_eq!(
+        query::docs(&a).library_view().prompt.cloned(),
+        Some(FilePrompt::NewFile("docs/zendo/".into()))
+    );
+    typ(&mut a, "at-spec.md");
+    key(&mut a, KeyCode::Enter);
+    let made = root.join("docs/zendo/at-spec.md");
+    assert!(made.is_file(), "{} is a file", made.display());
+    let text = fs::read_to_string(&made).unwrap();
+    assert!(
+        text.contains("# At spec\n") && text.contains("## Requirements"),
+        "{text}"
+    );
+    a.tree(docs::Msg::tree_scan_again());
+    a.settle();
+    let tree = query::docs(&a).tree_view();
+    let row = tree
+        .rows
+        .iter()
+        .find(|r| r.rel == Path::new("docs/zendo/at-spec.md"));
+    assert_eq!(
+        row.map(|r| r.kind.clone()),
+        Some(Kind::File),
+        "the row of the new file"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// An app with the text view of the tree, which shows every folder (FILES-17), and the folder
+/// `rel` selected.
+fn on_folder(root: &Path, rel: &str) -> Driver {
+    let mut a = app(root);
+    a.toggle_tree();
+    a.settle();
+    a.tree(docs::Msg::tree_show_view(TreeView::Text));
+    a.tree(docs::Msg::tree_scan_again());
+    a.settle();
+    draw(&mut a, 140, 30);
+    a.focus_on(Focus::Tree);
+    a.tree(docs::Msg::tree_reveal(rel.into()));
+    let tree = query::docs(&a).tree_view();
+    let picked = tree
+        .rows
+        .get(tree.sel)
+        .map(|r| (r.rel.clone(), r.kind.clone()));
+    assert!(
+        matches!(&picked, Some((at, Kind::Dir { .. })) if at == Path::new(rel)),
+        "the tree selects the folder {rel}: {picked:?}"
+    );
+    a
+}
+
+// FILES-126 (issue #80): `delete` on an empty folder asks, and `y` deletes the folder.
+#[test]
+fn delete_and_yes_delete_an_empty_folder() {
+    let root = repo("flow-del-dir", &files());
+    fs::create_dir_all(root.join("docs/zendo/at-spec.md")).unwrap();
+    let mut a = on_folder(&root, "docs/zendo/at-spec.md");
+    key(&mut a, KeyCode::Delete);
+    assert_eq!(
+        query::docs(&a).library_view().prompt.cloned(),
+        Some(FilePrompt::DeleteFolder("docs/zendo/at-spec.md".into()))
+    );
+    key(&mut a, KeyCode::Char('y'));
+    assert!(
+        !root.join("docs/zendo/at-spec.md").exists(),
+        "the folder is gone"
+    );
+    assert!(root.join("docs/zendo/zendo.md").is_file());
+    let _ = fs::remove_dir_all(&root);
+}
+
+// FILES-127 (issue #80): a folder that holds a file or a folder keeps all that it holds, also
+// what the tree does not show, and the status bar says why.
+#[test]
+fn delete_of_a_folder_that_is_not_empty_deletes_nothing() {
+    let root = repo("flow-del-full", &files());
+    fs::create_dir_all(root.join("docs/zendo/inner")).unwrap();
+    fs::write(root.join("docs/zendo/picture.bin"), [0u8, 159, 146, 150]).unwrap();
+    let mut a = on_folder(&root, "docs/zendo");
+    key(&mut a, KeyCode::Delete);
+    key(&mut a, KeyCode::Char('y'));
+    let kept = [
+        "docs/zendo/zendo.md",
+        "docs/zendo/notes.md",
+        "docs/zendo/picture.bin",
+    ];
+    for file in kept {
+        assert!(root.join(file).is_file(), "{file} stays");
+    }
+    assert!(
+        root.join("docs/zendo/inner").is_dir(),
+        "the inner folder stays"
+    );
+    let said = query::status(&a).view().said.unwrap_or_default();
+    assert!(said.contains("not empty"), "the status bar: {said}");
     let _ = fs::remove_dir_all(&root);
 }
 

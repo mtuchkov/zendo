@@ -1,5 +1,6 @@
 //! Where the files that the commands name are: the new notes that got another name than the core
 //! asked for, and the files and the folders that moved (NOTE-35, FILES-13).
+use crate::core::app::FileOp;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -43,6 +44,37 @@ impl Placed {
     /// each folder of it that moved, but not where a file of the same name went (B4B-190).
     pub(in crate::runtime) fn inside(&self, path: PathBuf) -> PathBuf {
         self.follow(path, false)
+    }
+
+    /// The operation on the files as they are: a note that got a different name is under that
+    /// name, and a name inside a folder that moved before is inside its new name, also the target
+    /// of a move (B4B-190).
+    pub(in crate::runtime) fn op(&self, op: FileOp) -> FileOp {
+        match op {
+            FileOp::Delete { path } => FileOp::Delete {
+                path: self.real(path),
+            },
+            FileOp::DeleteFolder { path } => FileOp::DeleteFolder {
+                path: self.real(path),
+            },
+            FileOp::Move { old, target, done } => FileOp::Move {
+                old: self.real(old),
+                target: self.inside(target),
+                done,
+            },
+            FileOp::Make {
+                path,
+                title,
+                template,
+            } => FileOp::Make {
+                path: self.inside(path),
+                title,
+                template,
+            },
+            FileOp::MakeFolder { path } => FileOp::MakeFolder {
+                path: self.inside(path),
+            },
+        }
     }
 
     /// `path` through the steps of its folders, and with `whole` the steps of itself too.

@@ -200,7 +200,7 @@ fn safe(command: SafeCmd, context: &Context) {
 /// A change of a file of the user: a move, a copy, a delete, after a backup that waits. The
 /// answer is the result of the message of the root (`FileDone`).
 fn file(context: &Context, op: &FileOp) -> Result<Option<String>, Refusal> {
-    let real = files::in_place(context, op.clone());
+    let real = context.placed.lock().unwrap().op(op.clone());
     let result = perform_backup::file_op_waits(&real)
         .map_or_else(|| files::file_op(&context.locks, &real), Err);
     // The commands that wait in the queue still name the file as it was: they go to the

@@ -8,6 +8,11 @@ pub enum FileOp {
     Delete {
         path: PathBuf,
     },
+    /// Delete the folder `path` only while it is empty: the runtime deletes no file and no folder
+    /// in it, also one that the tree does not show (FILES-126, FILES-127).
+    DeleteFolder {
+        path: PathBuf,
+    },
     /// Rename or move: the runtime makes the folder of `target`, and refuses a target that is
     /// there. `done` is the word for the message, "renamed" or "moved"; none for a move that the
     /// model made by itself and shows already.

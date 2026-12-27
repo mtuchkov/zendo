@@ -245,6 +245,10 @@ fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     };
     let (badge, ask) = match p {
         FilePrompt::Delete(rel) => ("DELETE", format!("delete {}? ", name(rel))),
+        FilePrompt::DeleteFolder(rel) => (
+            "DELETE",
+            format!("delete the folder {}/ if it is empty? ", name(rel)),
+        ),
         FilePrompt::Rename(rel, _) => ("RENAME", format!("{} → ", name(rel))),
         FilePrompt::Move(rel, _) => ("MOVE", format!("{} to folder ", name(rel))),
         FilePrompt::NewFile(_) => ("NEW FILE", String::new()),

@@ -32,8 +32,8 @@ pub enum Msg {
         works: bool,
         at: String,
     },
-    /// `d`, `r` or `m` (`what`) on the file `rel` of the tree, from its root (FILES-37); `works`
-    /// and `at` as in `NewFile`.
+    /// `d`, `r` or `m` (`what`) on the file `rel` of the tree, or `D` on its folder `rel`
+    /// (FILES-126), from its root (FILES-37); `works` and `at` as in `NewFile`.
     FileAct {
         rel: Option<PathBuf>,
         what: char,

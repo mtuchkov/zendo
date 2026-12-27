@@ -182,9 +182,18 @@ impl FileTree {
 
     /// The selected row of the tree, when it is a file.
     pub(super) fn tree_file(&self) -> Option<PathBuf> {
+        self.selected_rel(|kind| *kind == Kind::File)
+    }
+
+    /// The selected row of the tree, when it is a folder (FILES-126).
+    pub(super) fn tree_folder(&self) -> Option<PathBuf> {
+        self.selected_rel(|kind| matches!(kind, Kind::Dir { .. }))
+    }
+
+    fn selected_rel(&self, of: impl Fn(&Kind) -> bool) -> Option<PathBuf> {
         let rows = self.tree.rows();
         rows.get(self.tree.sel)
-            .filter(|r| r.kind == Kind::File)
+            .filter(|r| of(&r.kind))
             .map(|r| r.rel.clone())
     }
 }

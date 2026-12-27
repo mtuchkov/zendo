@@ -191,6 +191,25 @@ fn a_key_on_the_selected_file_tells_the_file() {
     fake_disk::remove_dir_all(&root);
 }
 
+// COMP-4, FILES-126: `delete` on a selected folder tells the folder; a rename or a move of a folder
+// tells no file, as before.
+#[test]
+fn delete_on_the_selected_folder_tells_the_folder() {
+    let (root, mut f) = repo("folder-keys");
+    up(&mut f, Msg::Reveal("docs".into()));
+    assert!(
+        matches!(&up(&mut f, Msg::Key(TreeAct::Delete))[..], [Out::File { rel: Some(rel), what: 'D' }] if rel == Path::new("docs")),
+        "delete on the folder"
+    );
+    for (key, what) in [(TreeAct::Rename, 'r'), (TreeAct::Move, 'm')] {
+        assert!(
+            matches!(&up(&mut f, Msg::Key(key))[..], [Out::File { rel: None, what: said }] if *said == what),
+            "{key:?}"
+        );
+    }
+    fake_disk::remove_dir_all(&root);
+}
+
 // COMP-4, FILES-86: the button of a move selects the place that it leads to and opens its file;
 // the old place of a move is a deleted file, which only shows.
 #[test]

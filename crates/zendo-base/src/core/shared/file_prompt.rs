@@ -9,6 +9,8 @@ use std::path::PathBuf;
 pub enum FilePrompt {
     /// Delete this file? `y` deletes it.
     Delete(PathBuf),
+    /// Delete this folder? `y` deletes it while it is empty (FILES-126, FILES-127).
+    DeleteFolder(PathBuf),
     /// The new name of this file, as the user types it.
     Rename(PathBuf, Field),
     /// The folder to move this file to, from the repository root, as the user types it.
@@ -23,7 +25,7 @@ impl FilePrompt {
     /// The text field of the question, when it has one.
     pub fn field(&self) -> Option<&Field> {
         match self {
-            FilePrompt::Delete(_) => None,
+            FilePrompt::Delete(_) | FilePrompt::DeleteFolder(_) => None,
             FilePrompt::Rename(_, t)
             | FilePrompt::Move(_, t)
             | FilePrompt::NewFile(t)
@@ -34,7 +36,7 @@ impl FilePrompt {
     /// The text field of the question to type in, when it has one.
     pub fn field_mut(&mut self) -> Option<&mut Field> {
         match self {
-            FilePrompt::Delete(_) => None,
+            FilePrompt::Delete(_) | FilePrompt::DeleteFolder(_) => None,
             FilePrompt::Rename(_, t)
             | FilePrompt::Move(_, t)
             | FilePrompt::NewFile(t)

@@ -169,7 +169,13 @@ impl FileTree {
             rel: tree.tree_file(),
             what,
         };
+        let folder = self.tree_folder();
         match act {
+            // FILES-126: a folder too.
+            Key::Delete if folder.is_some() => Some(Out::File {
+                rel: folder,
+                what: 'D',
+            }),
             Key::Delete => Some(file(self, 'd')),
             Key::Rename => Some(file(self, 'r')),
             Key::Move => Some(file(self, 'm')),

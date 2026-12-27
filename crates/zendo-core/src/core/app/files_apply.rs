@@ -272,7 +272,7 @@ pub(in crate::core) fn file_refused(
         }
     };
     let text = match &op {
-        FileOp::Delete { .. } => format!("delete failed: {why}"),
+        FileOp::Delete { .. } | FileOp::DeleteFolder { .. } => format!("delete failed: {why}"),
         FileOp::Move { done, .. } => format!("{} failed: {why}", done.unwrap_or("rename")),
         FileOp::Make { .. } => format!("could not make the file: {why}"),
         FileOp::MakeFolder { .. } => format!("could not make the folder: {why}"),
