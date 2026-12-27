@@ -253,10 +253,10 @@ pub(in crate::core) fn copy_after_turn(
     let Some(session) = (0..SESSIONS).find(|n| session_key(*n) == key) else {
         return;
     };
-    let saved = app.state.threads.get(&app.cfg.threads_key());
-    let saved = saved.into_iter().flat_map(|m| m.keys());
-    let saved = saved.filter(|k| fork_id(k).is_some()).cloned().collect();
-    let wish = AgentWish::CopyForks { session, go, saved };
+    let kept = app.state.threads.get(&app.cfg.threads_key());
+    let kept = kept.into_iter().flat_map(|m| m.keys());
+    let kept = kept.filter(|k| fork_id(k).is_some()).cloned().collect();
+    let wish = AgentWish::CopyForks { session, go, kept };
     events::agent_msg(app, cmds, AgentMsg::Wish(wish));
 }
 

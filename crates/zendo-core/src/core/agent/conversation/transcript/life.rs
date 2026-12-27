@@ -100,10 +100,7 @@ fn copy(threads: &mut Threads, from: &str, to: &str) {
 /// The items of the turns of `t` that ended, without a question of the agent that waits: a turn
 /// that runs starts at the question of the user that `send` gave it last.
 fn ended_turns(t: &Thread) -> Vec<Item> {
-    let runs = t.busy.is_some() && t.turn.is_some();
-    let started = runs
-        .then(|| t.items.iter().rposition(|i| matches!(i, Item::User(_))))
-        .flatten();
+    let started = t.busy.and(t.turn).and_then(|_| t.items.last_user());
     let end = started.unwrap_or(t.items.len());
     t.items
         .iter()

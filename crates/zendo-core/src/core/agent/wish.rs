@@ -71,12 +71,12 @@ pub enum Wish {
     ReopenSides,
     /// The turn of the thread of agent session `session` ended: each fork of it shows the thread
     /// again, if its first question went now (`go`), or if it asked nothing yet and the
-    /// repository keeps no session of it (`saved`, the forks that the root keeps) (FORK-1,
-    /// FORK-13).
+    /// repository keeps no session of it (`kept`, the forks whose sessions the root keeps)
+    /// (FORK-1, FORK-13).
     CopyForks {
         session: usize,
         go: Vec<String>,
-        saved: Vec<String>,
+        kept: Vec<String>,
     },
     /// The chat key: a chat that shows hides and lets go of its pin, and the group tells
     /// `Told::ChatHidden`; else it tells `Out::OpenPanel`, as the open of the chat falls on the
@@ -148,7 +148,7 @@ impl Agent {
             Wish::Input(wish) => self.input_wish(wish, at, out),
             Wish::QuestionBack { key, fallback } => self.question_back(&key, fallback, at, out),
             Wish::ReopenSides => self.reopen_sides(at, out),
-            copy @ Wish::CopyForks { .. } => self.copy_forks(copy, at, out),
+            Wish::CopyForks { session, go, kept } => self.copy_forks((session, go, kept), at, out),
             Wish::ToggleChat if self.chat_shown() => {
                 self.route(Msg::view_hide(), at, out);
                 self.route(Msg::view_unpin(), at, out);
