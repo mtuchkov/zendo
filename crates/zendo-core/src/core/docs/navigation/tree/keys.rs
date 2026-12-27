@@ -182,18 +182,20 @@ impl FileTree {
 
     /// The selected row of the tree, when it is a file.
     pub(super) fn tree_file(&self) -> Option<PathBuf> {
-        self.selected_rel(|kind| *kind == Kind::File)
+        self.selected_rel(|row| row.kind == Kind::File)
     }
 
-    /// The selected row of the tree, when it is a folder (FILES-126).
+    /// The selected row of the tree, when it is a folder and not a section of the structure view:
+    /// a group of materials or the notes, whose path is not the folder that the row shows
+    /// (FILES-126).
     pub(super) fn tree_folder(&self) -> Option<PathBuf> {
-        self.selected_rel(|kind| matches!(kind, Kind::Dir { .. }))
+        self.selected_rel(|row| matches!(row.kind, Kind::Dir { .. }) && !row.section)
     }
 
-    fn selected_rel(&self, of: impl Fn(&Kind) -> bool) -> Option<PathBuf> {
+    fn selected_rel(&self, of: impl Fn(&tree::Row) -> bool) -> Option<PathBuf> {
         let rows = self.tree.rows();
         rows.get(self.tree.sel)
-            .filter(|r| of(&r.kind))
-            .map(|r| r.rel.clone())
+            .filter(|row| of(row))
+            .map(|row| row.rel.clone())
     }
 }

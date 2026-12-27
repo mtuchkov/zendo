@@ -134,6 +134,25 @@ impl Library {
         }))
     }
 
+    /// The runtime moved `old` to `target`: what the parent hears, and the open of the file that
+    /// opens under its new name. The model follows a move that it made by itself (no `done`)
+    /// already, since it asked for the move (`move_file`); else the file that opens, or its
+    /// folder, moved (B4B-262, B4B-282).
+    pub(super) fn move_done(
+        &mut self,
+        old: PathBuf,
+        target: PathBuf,
+        done: Option<&'static str>,
+    ) -> (Out, Option<Out>) {
+        let Some(done) = done else {
+            return (Out::Followed { old, target }, None);
+        };
+        let file = self.open_moved(|path| (path == old.as_path()).then(|| target.clone()));
+        self.moved(&old, &target);
+        let reopen = self.moved_inside(&old, &target).or(file);
+        (Out::Moved { old, target, done }, reopen)
+    }
+
     /// The file `old` is `target` now: the open document and the lists follow it, with no read.
     pub(super) fn moved(&mut self, old: &Path, target: &Path) {
         if self.current.as_deref() == Some(old) {

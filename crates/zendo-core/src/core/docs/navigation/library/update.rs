@@ -187,29 +187,11 @@ impl Library {
             (FileOp::Delete { path } | FileOp::DeleteFolder { path }, Ok(_)) => {
                 Out::Deleted(self.deleted(&path))
             }
-            (
-                FileOp::Move {
-                    old,
-                    target,
-                    done: Some(done),
-                },
-                Ok(_),
-            ) => {
-                // The file that opens, or its folder, moved (B4B-262, B4B-282).
-                let file = self.open_moved(|path| (path == old.as_path()).then(|| target.clone()));
-                self.moved(&old, &target);
-                reopen = self.moved_inside(&old, &target).or(file);
-                Out::Moved { old, target, done }
+            (FileOp::Move { old, target, done }, Ok(_)) => {
+                let moved;
+                (moved, reopen) = self.move_done(old, target, done);
+                moved
             }
-            // The model follows the file since it asked for the move (`move_file`).
-            (
-                FileOp::Move {
-                    old,
-                    target,
-                    done: None,
-                },
-                Ok(_),
-            ) => Out::Followed { old, target },
             (FileOp::Make { path, .. }, Ok(body)) => {
                 self.made(&path, &body.unwrap_or_default(), at);
                 Out::MadeFile(path)

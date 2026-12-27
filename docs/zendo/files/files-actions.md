@@ -24,9 +24,9 @@ regular expression for the path, as in the find panel ([Find: regex](../find-reg
 
 `f2` renames the selected file in its folder, `m` moves it to another folder, and `delete` deletes
 it after a `y`. `delete` on a folder deletes the folder only while it is empty: a folder that holds
-anything, also a file that the view does not show, stays as it is. `f3` makes a new file and `f4` a new folder; their field starts with the folder of
-the selection, and `tab` completes a folder name. The question and its field take the line of the
-status bar while the question is open (PANES-49).
+anything, also a file that the view does not show, stays as it is. `f3` makes a new file and `f4` a
+new folder; their field starts with the folder of the selection, and `tab` completes a folder name.
+The question and its field take the line of the status bar while the question is open (PANES-49).
 
 ## Detailed requirements
 
@@ -35,7 +35,7 @@ status bar while the question is open (PANES-49).
 | FILES-11 | Event | When the user types after `` ` `` in the file tree, the system shall show only the files whose path has every typed word, without regard to letter case. | User, 2026-11-12; key: User, 2026-11-17 |
 | FILES-67 | Event | When the user clicks `[.*]` at the end of the filter line or runs the action `list.regex` in the filter of the file tree, the system shall match the typed text as a regular expression in the path, without regard to letter case, or as words again. | User, 2026-11-17 |
 | FILES-12 | Event | When the user runs the action `tree.delete` on a file, the system shall ask, and delete the file only after the action `question.yes`. | User, 2026-11-12 |
-| FILES-126 | Event | When the user runs the action `tree.delete` on a folder, the system shall ask, and delete the folder only after the action `question.yes` and only while the folder is empty. | User, issue #80 |
+| FILES-126 | Event | When the user runs the action `tree.delete` on a folder, the system shall ask, and delete the folder only after the action `question.yes` and only while the folder is empty. | User, issue #80; Design (empty only, open for the user) |
 | FILES-127 | Unwanted | If the folder of a delete holds a file or a folder, then the system shall delete nothing in it and shall show that the folder is not empty. | Design; issue #80 |
 | FILES-13 | Event | When the user runs the action `tree.rename` on a file and types a name, the system shall rename the file in its folder, keep the extension when the name has none. | User, 2026-11-12 |
 | FILES-14 | Event | When the user runs the action `tree.move` on a file and types a folder of the repository, the system shall move the file there, make the folder when it is not there. | User, 2026-11-12 |
