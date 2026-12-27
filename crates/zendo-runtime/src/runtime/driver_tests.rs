@@ -238,8 +238,8 @@ async fn the_quit_asks_for_a_command_that_no_look_saw_yet() {
 // CORE-3, COMP-5, MSG-8: the driver gives a message of the chat input to the core through
 // `update`, wrapped by the root and the agent group: the text goes into the input of the active
 // session, and leaves it. Only a message marks that the next draw sends `Frame` first, as the loop
-// does. `tea_runtime_past_update` of the app graph checks that the driver names no function of the
-// core for it.
+// does. The driver names no function of the core for it: the handlers of the root are
+// `pub(in crate::core)`.
 #[test]
 fn the_messages_of_the_driver_go_through_update() {
     let root = test_folder::temp("zendo-driver-sends");

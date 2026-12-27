@@ -36,7 +36,7 @@ check missed: a rename, an alias, an associated type, a macro, a child module, a
 The second option (the user, 2026-12-26). The project shall have no check that reads the source to
 hold a rule of the core. Each rule has a class: (a) visibility, a crate or a lint holds all of it;
 (b) it holds a part, and the rest is a known limit; (c) no compiler form exists: review holds
-the rule, and the graph of the app while it lives.
+the rule (ADR 0051).
 
 | Rule | Class | Compiler form | Known limit |
 | -- | -- | -- | -- |
@@ -53,12 +53,12 @@ the rule, and the graph of the app while it lives.
 | One arm for each message and command (#186) | b | the match is exhaustive; `on_msg` and `perform` forbid `wildcard_enum_match_arm` and `match_wildcard_for_single_variants`; `unreachable_patterns` | a guard or a narrowed field gives a second arm |
 | No glob import (#304) | b | clippy `wildcard_imports` | the code that is built only for tests |
 | A6W-8 | b | base forbids IO, so `text/windows` does none | the parsers of `src/lsp` and `src/docs/link_find.rs` in the root package |
-| MSG-2, nothing past `update` | b | the handlers of the root are `pub(in crate::core)` (E0603, E0425) | `step::update`, the hooks of the feature `testing`, `info::flash_red` and `info::flash_each` are public; the keys `tea_runtime_past_update` and `tea_tests_past_update` hold them until 12b |
+| MSG-2, nothing past `update` | b | the handlers of the root are `pub(in crate::core)` (E0603, E0425) | `step::update`, the hooks of the feature `testing`, `info::flash_red` and `info::flash_each` are public; review holds them (ADR 0051) |
 | KEYMAP-5, TICKET-1, MSG-3, MODEL-7, the constructors of the groups (#304), the visible declaration of a component in a pillar | c | — | review |
 
 Dropped by decision (G4): `frame_reads` and MOUSE-2, `app_methods` (COMP-1), VIEW-4,
-S13B-3, TICKET-2 and `parent_doors` (COMP-11). `tests/core-baseline.toml`, `core_source.rs` and
-`core_update.rs` retire once each key is 0 at the base of the removal.
+S13B-3, TICKET-2 and `parent_doors` (COMP-11). The baseline of the core and its two counting
+checks retired once each key was 0, with the graph of the app (ADR 0051).
 
 The agent shall not add code that reads the source to check a rule of the core. The agent shall
 hold a new rule of the core with a compiler form where one exists, and shall record the rest as a
@@ -68,8 +68,7 @@ known limit in this record.
 
 - AGENTS.md, the skills `tea-component` and `zendo-boyscout`, `model.md` and `components.md`
   name the compiler forms; MODEL-3 and COMP-2 have no acceptance test.
-- A break of a rule of class (c), or of a known limit, shows only in review, and in the graph of
-  the app until 12b.
+- A break of a rule of class (c), or of a known limit, shows only in review (ADR 0051).
 - The checks of the project in AGENTS.md are out of this record.
 
 ## Verification

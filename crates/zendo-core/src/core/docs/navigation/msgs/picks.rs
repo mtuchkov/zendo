@@ -1,7 +1,7 @@
 //! The messages of the base window and of the search of a link as the navigation group takes
 //! them, built here for the constructors of the docs group, so that the docs group names no
 //! message of a child of the navigation group (COMP-2, COMP-5, D-S6-1). Each one is written by
-//! hand: the graph of the app sees a function as an item, not one that a macro writes.
+//! hand: the search of the code sees a function as an item, not one that a macro writes.
 use crate::core::docs::navigation::Msg;
 use crate::core::docs::navigation::{base_pick, link_open};
 use crate::core::shared::field_msg::FieldMsg;

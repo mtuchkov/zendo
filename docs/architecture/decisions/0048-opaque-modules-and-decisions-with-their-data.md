@@ -71,7 +71,9 @@ COMP-7 stays as it is.
 
 ## Consequences
 
-The checks of `crates/zendo-checks/tests/governance/app_graph/`:
+[ADR 0051](0051-the-compiler-the-instructions-and-review-hold-the-architecture.md) dropped the graph
+of the app on 2026-12-26: the keys below and their tests are gone, and review holds rules 1 to 3.
+The list keeps the checks of 2026-12-22:
 
 - New key `graph_public_model_fields`: each field of the state of `crates/zendo-core/src/core` that is visible
   outside the module that declares it, also inside its component. The state is a model and the
@@ -102,9 +104,5 @@ The checks of `crates/zendo-checks/tests/governance/app_graph/`:
 
 ## Verification
 
-- Tests on small sources (`crates/zendo-checks/tests/governance/app_graph/`): a public field of the state counts, of
-  a record, an enum payload or a message does not; a decision outside its owner through a query,
-  `&mut Commands` or a message sent to `update` counts; a forward, a read for the view and a
-  `pub fn` that gives no message do not.
-- `crates/zendo-checks/tests/governance/baseline_check.rs`: a key that enters `[information]` leaves the gate only
-  approved.
+- Review: the architecture note of each pull request and part I of the boyscout review check rules
+  1 to 3; the private fields of the models hold the form of rule 1 (ADR 0050, ADR 0051).

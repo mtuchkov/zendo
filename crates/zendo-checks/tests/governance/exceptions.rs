@@ -19,11 +19,7 @@ pub const LISTS: &str = "tests/lists-baseline.toml";
 /// The table of each baseline that gives each number above 0 its reason and its end.
 const NUMBERS: &str = "numbers";
 
-/// The table of the graph baseline that names the keys of a report with no gate (ADR 0048): its
-/// items are no exceptions. Another baseline has no such table (`.githooks/baseline-check.sh`).
-const INFORMATION: (&str, &str) = ("tests/graph-baseline.toml", "information");
-
-/// The key of the count of all exceptions, which is no exception itself.
+/// The key of the count of all exceptions, which is no exception itself: a key of `LISTS`.
 pub const COUNT: &str = "governance_exceptions";
 
 fn script() -> PathBuf {
@@ -134,15 +130,12 @@ fn parse(file: &str, text: &str) -> toml::Table {
     text.parse().unwrap_or_else(|e| panic!("{file}: {e}"))
 }
 
-/// The items of each table of the baseline `text` of the file `file`, by table and name, but the
-/// table `[information]` of the graph baseline, whose items are no exceptions (ADR 0048).
+/// The items of each table of the baseline `text` of the file `file`, by table and name.
 pub fn of_text(file: &str, text: &str) -> Vec<Exception> {
     let tables = parse(file, text)
         .into_iter()
         .filter_map(|(table, value)| match value {
-            toml::Value::Table(items) if (file, table.as_str()) != INFORMATION => {
-                Some((table, items))
-            }
+            toml::Value::Table(items) => Some((table, items)),
             _ => None,
         });
     let items = tables.flat_map(|(table, items)| {
@@ -285,13 +278,12 @@ fn each_exception_names_its_issue_or_its_approval() {
         "{LISTS} is a baseline of tests/"
     );
     // The check reads each item of the files, not fewer: the count of the items is the number
-    // `governance_exceptions` of the graph baseline.
-    let graph = fs::read_to_string(zendo_checks::at("tests/graph-baseline.toml")).unwrap();
-    let number = graph
+    // `governance_exceptions` of the baseline of the lists.
+    let number = read(LISTS)
         .lines()
         .find_map(|line| line.strip_prefix(&format!("{COUNT} = ")))
         .and_then(|n| n.trim().parse::<usize>().ok())
-        .unwrap_or_else(|| panic!("{COUNT} in tests/graph-baseline.toml"));
+        .unwrap_or_else(|| panic!("{COUNT} in {LISTS}"));
     assert_eq!(
         all().len(),
         number,
@@ -440,8 +432,10 @@ fn the_script_reads_the_issues_of_the_check() {
         .collect();
     listed.sort();
     found.sort();
+    // Both lists may be empty: no exception of the repository names an issue since the graph
+    // baseline went (2026-12-26); `a_closed_issue_of_an_exception_fails_in_ci` holds the reading
+    // of an issue with a baseline of its own.
     assert_eq!(listed, found);
-    assert!(!listed.is_empty());
 }
 
 // Issue #229: the script reads the issue of an item, not a text in its reason.

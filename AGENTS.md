@@ -156,7 +156,7 @@ Rules:
   of its names need no line; only a name that the base did not name needs it.
 - The number of exceptions of each check shall only go down.
   `crates/zendo-checks/tests/governance/exceptions.rs` checks the form of each item in `cargo test`,
-  and `governance_exceptions` of `tests/graph-baseline.toml` counts the items. In CI,
+  and `governance_exceptions` of `tests/lists-baseline.toml` counts the items. In CI,
   `.githooks/baseline-check.sh --base` fails on a new exception, a changed end or field, a changed
   reason (but the text of the reason of an item of `[numbers]`), or a new program or call without
   its line, on an end that is not new where the end has to be new (an issue that an exception of the
@@ -402,8 +402,8 @@ Terms:
 - A defect is a test that fails or passes only by chance, a check of CI that fails, or code or a
   document that breaks a rule of this file. A failure is not a defect when the agent shows its
   cause outside the files of zendo, such as an outage of a service or a fault of the machine. A
-  gap that a baseline of a check counts, such as `tests/graph-baseline.toml`, is not a defect in
-  this sense: the rules of that check apply to it.
+  gap that a baseline of a check counts, such as `tests/traceability-baseline.toml`, is not a
+  defect in this sense: the rules of that check apply to it.
 - The change of the task is the set of files that the task changes.
 
 Rules:

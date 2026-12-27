@@ -48,7 +48,7 @@ Out of scope:
 
 ## The counters
 
-Each key only goes down; each pull request lowers its numbers in the same commit.
+Each key only went down; each pull request lowered its numbers in the same commit.
 
 | Key | Baseline | Counts | Start | Target |
 | --- | -------- | ------ | ----: | -----: |
@@ -57,8 +57,9 @@ Each key only goes down; each pull request lowers its numbers in the same commit
 | `tea_tests_past_update` | `tests/graph-baseline.toml` | Calls of free functions of the core past the same seam in the unit tests of `crates/zendo-runtime/src/runtime` and in the integration tests of `tests/`; a helper of the core that reads no model counts, a type or a constant counts not (CORE-3). | 159 | 0 |
 | `parent_doors` | `tests/core-baseline.toml` | Public fields of the parents and their functions that give a `&mut` (COMP-11). | 26 | 2 |
 
-`crates/zendo-checks/tests/governance/app_graph.rs` computes the three keys of the graph, and
-`crates/zendo-checks/tests/governance/core_update.rs` computes `parent_doors`; `tests/app-graph.md` lists the items.
+`app_graph.rs` and `core_update.rs` computed them until
+[ADR 0051](../architecture/decisions/0051-the-compiler-the-instructions-and-review-hold-the-architecture.md)
+removed them.
 
 ## Temporary behavior
 
@@ -95,12 +96,9 @@ No temporary requirement gets an ID.
 The milestone is accepted when:
 
 - `graph_core_to_io` (since S6, the build holds it), `tea_runtime_past_update` and
-  `tea_tests_past_update` are 0, have left `tests/graph-baseline.toml`, and their checks are strict;
-- `parent_doors` is 3: `agent`, `Agent::board_mut`, `keys`;
-- `governance_exceptions` has gone down by the items of the three keys of the graph; the item of
-  `tea_tests_past_update` goes with the last step of #188, and the item of `parent_doors` stays
-  for the fuse test;
-- `graph_cross_edges` is not above 1230, its value at the start of the phase;
+  `tea_tests_past_update` reached 0; the build holds the seam (ADR 0050, ADR 0051);
+- at most 3 doors of a parent stay: `agent`, `Agent::board_mut`, `keys`;
+- `governance_exceptions` has gone down;
 - each function that performs the commands of a component returns its typed answer, and the doc
   test with `compile_fail` of ADR 0043 passes;
 - the acceptance test `the_runtime_does_only_what_the_core_asks` of
@@ -110,12 +108,7 @@ The milestone is accepted when:
 
 ## Open items
 
-After the merge, `main` drops the lines at 0 of `tea_runtime_past_update`,
-`tea_tests_past_update` and `graph_core_to_io` from `tests/graph-baseline.toml`.
-
-The item of `parent_doors` ends `by_design = "2026-12-16"`, not with an issue: the user forbade
-new issues, and #160 ends its last door. The body of the pull request approves it
-(`Exception approved: numbers.parent_doors`).
+The graph baseline and the core baseline went with ADR 0051.
 
 On 2026-12-16 the user chose the default of each decision of the plan of #188: D1, the key
 `tea_tests_past_update`, an exception until it reaches 0; D2 and D3, as above.

@@ -7,6 +7,12 @@
 # in CI while an item names a closed issue. A list only gets shorter: fix the code in the place of a
 # new exception.
 
+# The number of the exceptions of the checks of crates/zendo-checks/tests/governance/ (issue #229):
+# the items of the tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is
+# no exception itself, and it only goes down: an exception that the user approves raises it in the
+# same pull request (.githooks/baseline-check.sh).
+governance_exceptions = 70
+
 # The files of src that start a program, with the programs that the file names as a text
 # (crates/zendo-checks/tests/governance/external_programs.rs; AGENTS.md, Code: zendo needs no
 # utility). The programs of 2026-11-20 came with the rule; the language servers were approved by the

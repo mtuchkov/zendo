@@ -29,8 +29,10 @@ Out of scope: the workspace of #191, which cuts the crates by layer after this m
 
 - A module stays in its folder of today until the move of its pillar. PILLAR-1 holds after the
   last move.
-- No move raises a number of `tests/graph-baseline.toml`.
-- The key `graph_platform_to_pillar` does not rise.
+- No move raises a number of a baseline of `tests/`. The graph baseline and its key
+  `graph_platform_to_pillar` went with the graph
+  ([ADR 0051](../architecture/decisions/0051-the-compiler-the-instructions-and-review-hold-the-architecture.md));
+  the dependencies of `zendo-platform` hold PILLAR-18.
 
 ## The plan of the moves
 
@@ -72,8 +74,8 @@ Today no module of the platform names a pillar: the moves took the names out of 
 ## Acceptance
 
 The milestone is accepted when these acceptance tests of the specification pass:
-`each_module_lives_in_one_place` (not written yet) and `the_graph_keeps_the_pillars`;
-`a_pillar_shows_only_its_interface` moves to step S6 (D1).
+`each_module_lives_in_one_place` (not written yet) and `the_graph_keeps_the_pillars` (gone with
+the graph, ADR 0051); `a_pillar_shows_only_its_interface` moves to step S6 (D1).
 
 ## Open items
 

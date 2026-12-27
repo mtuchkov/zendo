@@ -1,7 +1,7 @@
 //! The messages of the terminals that the agent group forwards for the root and the test driver,
 //! built here so that the agent group names no message of the terminals, a child of the sessions
-//! (COMP-2, COMP-5, step S6). Each one is written by hand: the graph of the app sees a function as
-//! an item, not one that a macro writes. A slot `n` is an agent session, or `shell(i)` for
+//! (COMP-2, COMP-5, step S6). Each one is written by hand: the search of the code sees a function
+//! as an item, not one that a macro writes. A slot `n` is an agent session, or `shell(i)` for
 //! terminal `i`.
 use super::Msg;
 use super::terms_io::Msg as Term;

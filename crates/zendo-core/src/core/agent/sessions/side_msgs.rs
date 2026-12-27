@@ -1,7 +1,7 @@
 //! The messages of the side chats and the forks, the second row of tabs, that the agent group
 //! forwards for the root, built here so that the agent group names no message of the side chats,
 //! a child of the sessions (COMP-2, COMP-5, step S6).
-//! Each one is written by hand: the graph of the app sees a function as an item, not one that a
+//! Each one is written by hand: the search of the code sees a function as an item, not one that a
 //! macro writes.
 use super::Msg;
 use super::side_chats::Msg as Side;

@@ -1,6 +1,6 @@
 //! The news and the commands of the children of the docs group as those of the group (COMP-5),
 //! so that the root names only its child: `Msg::docs(library::News::..)` (issue #304). Each
-//! `impl` is written by hand: the graph of the app sees an `impl` as an item, not one that a
+//! `impl` is written by hand: the search of the code sees an `impl` as an item, not one that a
 //! macro writes.
 use super::{Cmd, News, PlainMsg};
 use crate::core::shared::{backup_io, editor_io as editor, large_read as large, writes_io};

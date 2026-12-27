@@ -1,6 +1,6 @@
 //! The news of the runtime for the children of the navigation group, as the messages that the
-//! docs group gives it (COMP-6). Each one is written by hand: the graph of the app sees a function
-//! as an item, not one that a macro writes.
+//! docs group gives it (COMP-6). Each one is written by hand: the search of the code sees a
+//! function as an item, not one that a macro writes.
 use crate::core::docs::navigation::{Msg, base_pick, find, tree};
 
 impl Msg {

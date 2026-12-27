@@ -2,7 +2,7 @@
 //! S6): the root changes and edits an input with these constructors, and builds a message of the
 //! chat input itself only where it carries a type of `text` (below). A slot is an agent session,
 //! or the tab of a side chat or a fork after them (ASIDE-12). Each one is written by hand: the
-//! graph of the app sees a function as an item, not one that a macro writes.
+//! search of the code sees a function as an item, not one that a macro writes.
 use super::Msg;
 use super::conversation::{self, ComposerMsg, EditMsg};
 use crate::core::shared::agent::Attachment;

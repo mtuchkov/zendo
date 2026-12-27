@@ -1,6 +1,6 @@
-//! `.githooks/baseline-check.sh --base <rev>` (issue #223): a number of `tests/graph-baseline.toml`
-//! or `tests/core-baseline.toml` shall not go above its value at the base, and the baseline shall
-//! not get a named exception that the base does not have. CI runs it against the merge base of a
+//! `.githooks/baseline-check.sh --base <rev>` (issue #223): a number of a baseline of `tests/` shall
+//! not go above its value at the base, and the baseline shall not get a named exception that the
+//! base does not have. CI runs it against the merge base of a
 //! pull request, or against the commit before a push. A key that the tests of the base do not
 //! name is new: its number and its names are the start. A key that the tests of the base name and
 //! the baseline of the base does not hold was strict at 0.
@@ -28,10 +28,10 @@ fn script() -> PathBuf {
     zendo_checks::at(".githooks/baseline-check.sh")
 }
 
-/// The graph baseline of the base: two keys and a table of named exceptions.
+/// A baseline of keys of the base: two keys and a table of named exceptions.
 const GRAPH: &str = "# The graph.\ngraph_a = 5\ntea_b = 2\n\n[tea_b_kept]\n\"x::Msg::Key\" = { reason = \"input\", issue = 187 }\n";
 
-/// The core baseline of the base.
+/// A baseline of counts of the base.
 const CORE: &str = "# The core.\nold_pattern = 3\n";
 
 /// A baseline of the base that is neither the graph nor the core one (issue #227).
@@ -101,8 +101,8 @@ fn repo_on(name: &str, extra: &[(&str, &str)], date: Option<&str>) -> PathBuf {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     git(&dir, &["init", "-q", "-b", "main"]);
-    write(&dir, "tests/graph-baseline.toml", GRAPH);
-    write(&dir, "tests/core-baseline.toml", CORE);
+    write(&dir, "tests/keys-baseline.toml", GRAPH);
+    write(&dir, "tests/counts-baseline.toml", CORE);
     write(&dir, "tests/docs-baseline.toml", DOCS);
     write(&dir, "tests/governance/check.rs", TESTS);
     for (rel, text) in extra {
@@ -177,22 +177,22 @@ fn a_number_above_the_base_fails() {
     let dir = repo("above");
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &GRAPH.replace("graph_a = 5", "graph_a = 6"),
     );
     fails_with(
         &check(&dir),
-        "`graph_a` of tests/graph-baseline.toml is 6, above 5 at the base",
+        "`graph_a` of tests/keys-baseline.toml is 6, above 5 at the base",
     );
     let dir = repo("above-core");
     write(
         &dir,
-        "tests/core-baseline.toml",
+        "tests/counts-baseline.toml",
         "# The core.\nold_pattern = 4\n",
     );
     fails_with(
         &check(&dir),
-        "`old_pattern` of tests/core-baseline.toml is 4, above 3 at the base",
+        "`old_pattern` of tests/counts-baseline.toml is 4, above 3 at the base",
     );
 }
 
@@ -201,7 +201,7 @@ fn a_number_below_the_base_and_a_key_at_0_that_leaves_pass() {
     let dir = repo("below");
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &GRAPH
             .replace("graph_a = 5", "graph_a = 0")
             .replace("tea_b = 2", "tea_b = 1"),
@@ -210,7 +210,7 @@ fn a_number_below_the_base_and_a_key_at_0_that_leaves_pass() {
     commit(&dir, "graph_a at 0");
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &GRAPH
             .replace("graph_a = 5\n", "")
             .replace("tea_b = 2", "tea_b = 1"),
@@ -223,12 +223,12 @@ fn a_key_that_was_strict_at_the_base_fails() {
     let dir = repo("strict");
     write(
         &dir,
-        "tests/core-baseline.toml",
+        "tests/counts-baseline.toml",
         "# The core.\nold_pattern = 3\ngone = 1\n",
     );
     fails_with(
         &check(&dir),
-        "`gone` of tests/core-baseline.toml is 1, and the base had no line: it was strict at 0",
+        "`gone` of tests/counts-baseline.toml is 1, and the base had no line: it was strict at 0",
     );
 }
 
@@ -237,7 +237,7 @@ fn a_new_key_and_its_names_pass() {
     let dir = repo("new");
     let text = GRAPH.replace("tea_b = 2\n", "tea_b = 2\ntea_c = 9\n")
         + "\n[tea_c_kept]\n\"y::Cmd::Log\" = { reason = \"a log\", issue = 187 }\n";
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     passes(&check(&dir));
 }
 
@@ -245,15 +245,15 @@ fn a_new_key_and_its_names_pass() {
 fn a_new_named_exception_fails() {
     let dir = repo("named");
     let text = format!("{GRAPH}\"x::Msg::Paste\" = {{ reason = \"input\", issue = 187 }}\n");
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     fails_with(
         &check(&dir),
-        "tea_b_kept.x::Msg::Paste of tests/graph-baseline.toml is a named exception that the base does not have",
+        "tea_b_kept.x::Msg::Paste of tests/keys-baseline.toml is a named exception that the base does not have",
     );
     let dir = repo("removed");
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         "# The graph.\ngraph_a = 5\ntea_b = 2\n\n[tea_b_kept]\n",
     );
     passes(&check(&dir));
@@ -271,8 +271,8 @@ fn a_base_without_the_baselines_passes_and_a_wrong_base_fails() {
             "rm",
             "-q",
             "--cached",
-            "tests/graph-baseline.toml",
-            "tests/core-baseline.toml",
+            "tests/keys-baseline.toml",
+            "tests/counts-baseline.toml",
             "tests/governance/check.rs",
         ],
     );
@@ -325,10 +325,10 @@ fn a_line_that_the_check_cannot_read_fails() {
     ];
     for (name, text, line) in cases {
         let dir = repo(name);
-        write(&dir, "tests/graph-baseline.toml", &text);
+        write(&dir, "tests/keys-baseline.toml", &text);
         fails_with(
             &check(&dir),
-            &format!("line {line} of tests/graph-baseline.toml: the check cannot read it"),
+            &format!("line {line} of tests/keys-baseline.toml: the check cannot read it"),
         );
     }
 }
@@ -486,7 +486,7 @@ fn the_check_reads_each_baseline_file_of_tests() {
         .collect();
     listed.sort();
     assert!(
-        found.len() >= 4,
+        found.len() >= 3,
         "the baselines of tests/ should be found: {found:?}"
     );
     assert_eq!(
@@ -505,7 +505,7 @@ fn a_renamed_baseline_file_keeps_the_numbers_of_the_base() {
         &dir,
         &[
             "mv",
-            "tests/core-baseline.toml",
+            "tests/counts-baseline.toml",
             "tests/core2-baseline.toml",
         ],
     );
@@ -562,12 +562,12 @@ fn a_key_above_0_that_vanishes_or_gets_a_new_name_fails() {
     let dir = repo("vanished-key");
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &GRAPH.replace("graph_a = 5\n", ""),
     );
     fails_with(
         &check(&dir),
-        "`graph_a` of tests/graph-baseline.toml was 5 at the base, and no baseline of the checkout holds it",
+        "`graph_a` of tests/keys-baseline.toml was 5 at the base, and no baseline of the checkout holds it",
     );
     let dir = repo("renamed-key");
     write(
@@ -587,13 +587,13 @@ fn a_renamed_table_of_named_exceptions_keeps_the_names_of_the_base() {
     // holds such a name goes on from the base, so a new name in it fails.
     let renamed = GRAPH.replace("[tea_b_kept]", "[tea_b_kept2]");
     let dir = repo("renamed-table");
-    write(&dir, "tests/graph-baseline.toml", &renamed);
+    write(&dir, "tests/keys-baseline.toml", &renamed);
     passes(&check(&dir));
     let text = format!("{renamed}\"new::N\" = {{ reason = \"r\", issue = 187 }}\n");
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     fails_with(
         &check(&dir),
-        "tea_b_kept2.new::N of tests/graph-baseline.toml is a named exception that the base does not have",
+        "tea_b_kept2.new::N of tests/keys-baseline.toml is a named exception that the base does not have",
     );
 }
 
@@ -606,20 +606,20 @@ fn a_table_of_named_exceptions_leaves_only_empty() {
         "[tea_b_kept]\n\"x::Msg::Key\" = { reason = \"input\", issue = 187 }\n",
         "[tea_c_kept]\n\"y::Other\" = { reason = \"r\", issue = 187 }\n",
     );
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     fails_with(
         &check(&dir),
-        "table [tea_b_kept] of tests/graph-baseline.toml held named exceptions at the base",
+        "table [tea_b_kept] of tests/keys-baseline.toml held named exceptions at the base",
     );
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         "# The graph.\ngraph_a = 5\ntea_b = 2\n\n[tea_b_kept]\n",
     );
     commit(&dir, "empty table");
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         "# The graph.\ngraph_a = 5\ntea_b = 2\n",
     );
     passes(&check_against(&dir, "HEAD"));
@@ -657,13 +657,13 @@ fn a_name_of_one_table_of_the_base_copied_into_another_fails() {
     // takes the place of its table.
     let two = format!("{GRAPH}\n[tea_c_kept]\n\"y::Z\" = {{ reason = \"r\", issue = 187 }}\n");
     let dir = repo("copied-name");
-    write(&dir, "tests/graph-baseline.toml", &two);
+    write(&dir, "tests/keys-baseline.toml", &two);
     commit(&dir, "two tables");
     let text = format!("{two}\"x::Msg::Key\" = {{ reason = \"input\", issue = 187 }}\n");
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     fails_with(
         &check_against(&dir, "HEAD"),
-        "tea_c_kept.x::Msg::Key of tests/graph-baseline.toml is a named exception that the base does not have",
+        "tea_c_kept.x::Msg::Key of tests/keys-baseline.toml is a named exception that the base does not have",
     );
 }
 
@@ -696,8 +696,8 @@ fn a_new_exception_with_a_new_issue_and_its_approval_passes() {
     // body of the pull request.
     let dir = repo("approved");
     let text = format!("{GRAPH}\"x::Msg::Paste\" = {{ reason = \"input\", issue = 240 }}\n");
-    write(&dir, "tests/graph-baseline.toml", &text);
-    let named = "tea_b_kept.x::Msg::Paste of tests/graph-baseline.toml is a named exception that the base does not have";
+    write(&dir, "tests/keys-baseline.toml", &text);
+    let named = "tea_b_kept.x::Msg::Paste of tests/keys-baseline.toml is a named exception that the base does not have";
     fails_with(&check_with_body(&dir, "No line."), named);
     fails_with(
         &check_with_body(&dir, "No line."),
@@ -721,14 +721,14 @@ fn a_new_exception_with_an_issue_of_the_base_or_a_date_before_the_repository_fai
     let dir = repo("old-end");
     let body = "Exception approved: tea_b_kept.x::Msg::Paste";
     let with = |end: &str| format!("{GRAPH}\"x::Msg::Paste\" = {{ reason = \"input\", {end} }}\n");
-    write(&dir, "tests/graph-baseline.toml", &with("issue = 187"));
+    write(&dir, "tests/keys-baseline.toml", &with("issue = 187"));
     fails_with(
         &check_with_body(&dir, body),
         "its end, issue 187, is not new: an approved exception names a new issue or the date of its approval",
     );
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &with("by_design = \"2000-01-01\""),
     );
     fails_with(
@@ -738,13 +738,13 @@ fn a_new_exception_with_an_issue_of_the_base_or_a_date_before_the_repository_fai
     let today = date_of(&dir, "HEAD");
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &with(&format!("by_design = \"{today}\"")),
     );
     passes(&check_with_body(&dir, body));
 }
 
-/// The graph baseline of the base with the item `x::Msg::Paste` and its end `end`.
+/// The baseline of keys of the base with the item `x::Msg::Paste` and its end `end`.
 fn graph_with_paste(end: &str) -> String {
     format!("{GRAPH}\"x::Msg::Paste\" = {{ reason = \"input\", {end} }}\n")
 }
@@ -759,7 +759,7 @@ fn a_true_date_of_approval_before_the_base_passes() {
     let base = commit_on(&dir, "below", "2026-01-10T12:00:00Z");
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &graph_with_paste("by_design = \"2026-01-05\""),
     );
     commit_on(&dir, "head", "2026-01-10T13:00:00Z");
@@ -768,7 +768,7 @@ fn a_true_date_of_approval_before_the_base_passes() {
     // The line of the user is the gate: the same old date fails without it.
     fails_with(
         &check_body_against(&dir, &base, ""),
-        "tea_b_kept.x::Msg::Paste of tests/graph-baseline.toml is a named exception that the base does not have",
+        "tea_b_kept.x::Msg::Paste of tests/keys-baseline.toml is a named exception that the base does not have",
     );
 }
 
@@ -781,7 +781,7 @@ fn the_window_of_a_date_of_approval_is_one_day_wider_than_the_commits_in_utc() {
     let body = "Exception approved: tea_b_kept.x::Msg::Paste";
     let check_end = |date: &str| {
         let end = format!("by_design = \"{date}\"");
-        write(&dir, "tests/graph-baseline.toml", &graph_with_paste(&end));
+        write(&dir, "tests/keys-baseline.toml", &graph_with_paste(&end));
         commit_on(&dir, date, "2026-01-10T23:30:00-08:00");
         check_body_against(&dir, &base, body)
     };
@@ -822,7 +822,7 @@ fn the_window_starts_at_the_earliest_of_several_first_commits() {
     );
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &graph_with_paste("by_design = \"2026-01-03\""),
     );
     commit_on(&dir, "head", "2026-01-10T12:00:00Z");
@@ -863,13 +863,13 @@ fn a_shallow_clone_fails_with_a_message_that_it_needs_the_whole_history() {
 fn a_changed_date_before_the_date_that_it_replaces_fails() {
     // Issue #293: a new approval of an exception comes after the approval that it replaces.
     let old = graph_with_paste("by_design = \"2026-01-08\"");
-    let extra = [("tests/graph-baseline.toml", old.as_str())];
+    let extra = [("tests/keys-baseline.toml", old.as_str())];
     let dir = repo_on("older", &extra, Some("2026-01-01T12:00:00Z"));
     let base = git(&dir, &["rev-parse", "HEAD"]);
     let body = "Exception approved: tea_b_kept.x::Msg::Paste";
     let check_end = |date: &str| {
         let end = format!("by_design = \"{date}\"");
-        write(&dir, "tests/graph-baseline.toml", &graph_with_paste(&end));
+        write(&dir, "tests/keys-baseline.toml", &graph_with_paste(&end));
         commit_on(&dir, date, "2026-01-10T12:00:00Z");
         check_body_against(&dir, &base, body)
     };
@@ -888,11 +888,11 @@ fn a_new_exception_with_the_name_of_another_table_replaces_no_date() {
         "{}\n[tea_c_kept]\n\"y::Z\" = {{ reason = \"r\", issue = 187 }}\n",
         graph_with_paste("by_design = \"2026-01-10\"")
     );
-    let extra = [("tests/graph-baseline.toml", base.as_str())];
+    let extra = [("tests/keys-baseline.toml", base.as_str())];
     let dir = repo_on("other-table", &extra, Some("2026-01-01T12:00:00Z"));
     let first = git(&dir, &["rev-parse", "HEAD"]);
     let new = "\"x::Msg::Paste\" = { reason = \"input\", by_design = \"2026-01-05\" }\n";
-    write(&dir, "tests/graph-baseline.toml", &format!("{base}{new}"));
+    write(&dir, "tests/keys-baseline.toml", &format!("{base}{new}"));
     commit_on(&dir, "head", "2026-01-10T13:00:00Z");
     let body = "Exception approved: tea_c_kept.x::Msg::Paste";
     passes(&check_body_against(&dir, &first, body));
@@ -906,12 +906,12 @@ fn a_renamed_table_keeps_the_end_of_its_own_name_only() {
         "{}\n[old_t]\n\"x::Msg::Paste\" = {{ reason = \"r\", issue = 187 }}\n",
         graph_with_paste("by_design = \"2026-01-10\"")
     );
-    let extra = [("tests/graph-baseline.toml", base.as_str())];
+    let extra = [("tests/keys-baseline.toml", base.as_str())];
     let dir = repo_on("renamed-own-end", &extra, Some("2026-01-01T12:00:00Z"));
     let first = git(&dir, &["rev-parse", "HEAD"]);
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &base.replace("[old_t]", "[new_t]"),
     );
     commit_on(&dir, "renamed", "2026-01-10T13:00:00Z");
@@ -920,7 +920,7 @@ fn a_renamed_table_keeps_the_end_of_its_own_name_only() {
         "reason = \"r\", issue = 187",
         "reason = \"r\", by_design = \"2026-01-05\"",
     );
-    write(&dir, "tests/graph-baseline.toml", &dated);
+    write(&dir, "tests/keys-baseline.toml", &dated);
     commit_on(&dir, "dated", "2026-01-10T14:00:00Z");
     let body = "Exception approved: new_t.x::Msg::Paste";
     passes(&check_body_against(&dir, &first, body));
@@ -939,16 +939,16 @@ fn two_merged_tables_keep_the_ends_of_both() {
         table("o2", "by_design = \"2026-01-08\""),
         table("o3", "issue = 2")
     );
-    let extra = [("tests/graph-baseline.toml", base.as_str())];
+    let extra = [("tests/keys-baseline.toml", base.as_str())];
     let dir = repo_on("merged-tables", &extra, Some("2026-01-01T12:00:00Z"));
     let first = git(&dir, &["rev-parse", "HEAD"]);
     let merged = |end: &str| format!("{GRAPH}\n[n]\n\"y::P\" = {{ reason = \"r\", {end} }}\n");
-    write(&dir, "tests/graph-baseline.toml", &merged("issue = 2"));
+    write(&dir, "tests/keys-baseline.toml", &merged("issue = 2"));
     commit_on(&dir, "merged", "2026-01-10T12:00:00Z");
     passes(&check_body_against(&dir, &first, ""));
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &merged("by_design = \"2026-01-05\""),
     );
     commit_on(&dir, "older", "2026-01-10T13:00:00Z");
@@ -959,7 +959,7 @@ fn two_merged_tables_keep_the_ends_of_both() {
     );
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &merged("by_design = \"2026-01-09\""),
     );
     commit_on(&dir, "newer", "2026-01-10T14:00:00Z");
@@ -967,7 +967,7 @@ fn two_merged_tables_keep_the_ends_of_both() {
     // The line of the user is the gate: the same date fails without it.
     fails_with(
         &check_body_against(&dir, &first, ""),
-        "n.y::P of tests/graph-baseline.toml has the end by_design 2026-01-09",
+        "n.y::P of tests/keys-baseline.toml has the end by_design 2026-01-09",
     );
 }
 
@@ -978,7 +978,7 @@ fn a_date_that_is_no_day_of_the_calendar_fails() {
     let base = git(&dir, &["rev-parse", "HEAD"]);
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &graph_with_paste("by_design = \"2026-02-30\""),
     );
     commit_on(&dir, "head", "2026-03-10T12:00:00Z");
@@ -1020,10 +1020,10 @@ fn a_changed_end_of_an_exception_of_the_base_needs_its_approval() {
     // Issue #229: an exception of the base that gets another end is approved as a new one is.
     let dir = repo("changed-end");
     let text = GRAPH.replace("issue = 187", "issue = 241");
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     fails_with(
         &check_with_body(&dir, ""),
-        "tea_b_kept.x::Msg::Key of tests/graph-baseline.toml has the end issue 241, and the base has issue 187",
+        "tea_b_kept.x::Msg::Key of tests/keys-baseline.toml has the end issue 241, and the base has issue 187",
     );
     passes(&check_with_body(
         &dir,
@@ -1032,10 +1032,10 @@ fn a_changed_end_of_an_exception_of_the_base_needs_its_approval() {
     // Another reason is a change of the exception too (defect found in the review of #363, R-2):
     // the user approves it, and its end stays (review round 3, F-1).
     let text = GRAPH.replace("reason = \"input\"", "reason = \"the input\"");
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     fails_with(
         &check_with_body(&dir, ""),
-        "tea_b_kept.x::Msg::Key of tests/graph-baseline.toml has the reason \"the input\", and the base has \"input\"",
+        "tea_b_kept.x::Msg::Key of tests/keys-baseline.toml has the reason \"the input\", and the base has \"input\"",
     );
     passes(&check_with_body(
         &dir,
@@ -1052,17 +1052,17 @@ fn a_number_that_goes_down_with_another_reason_needs_no_line() {
     let text = GRAPH_229
         .replace("tea_b = 2\n", "tea_b = 1\n")
         .replace("reason = \"b\"", "reason = \"b, one left\"");
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     passes(&check_with_body(&dir, ""));
     // A field more is a change of the item, which the user approves (review round 4, N-2).
     let field = text.replace(
         "tea_b = { reason = \"b, one left\", issue = 187 }",
         "tea_b = { reason = \"b, one left\", issue = 187, scope = \"x\" }",
     );
-    write(&dir, "tests/graph-baseline.toml", &field);
+    write(&dir, "tests/keys-baseline.toml", &field);
     fails_with(
         &check_with_body(&dir, ""),
-        "numbers.tea_b of tests/graph-baseline.toml has the fields",
+        "numbers.tea_b of tests/keys-baseline.toml has the fields",
     );
     passes(&check_with_body(&dir, "Exception approved: numbers.tea_b"));
     // Its end is a change that the user approves, as in each table.
@@ -1070,10 +1070,10 @@ fn a_number_that_goes_down_with_another_reason_needs_no_line() {
         "tea_b = { reason = \"b, one left\", issue = 187 }",
         "tea_b = { reason = \"b, one left\", issue = 240 }",
     );
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     fails_with(
         &check_with_body(&dir, ""),
-        "numbers.tea_b of tests/graph-baseline.toml has the end issue 240, and the base has issue 187",
+        "numbers.tea_b of tests/keys-baseline.toml has the end issue 240, and the base has issue 187",
     );
 }
 
@@ -1082,11 +1082,11 @@ fn the_count_of_the_exceptions_rises_only_by_the_approved_ones() {
     // Issue #229: `governance_exceptions` only goes down, but for each approved new exception.
     let dir = repo("count");
     let base = GRAPH.replace("tea_b = 2\n", "tea_b = 2\ngovernance_exceptions = 1\n");
-    write(&dir, "tests/graph-baseline.toml", &base);
+    write(&dir, "tests/keys-baseline.toml", &base);
     commit(&dir, "count");
     let text = format!("{base}\"x::Msg::Paste\" = {{ reason = \"input\", issue = 240 }}\n")
         .replace("governance_exceptions = 1", "governance_exceptions = 2");
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     let out = Command::new("sh")
         .arg(script())
         .args(["--base", "HEAD"])
@@ -1097,7 +1097,7 @@ fn the_count_of_the_exceptions_rises_only_by_the_approved_ones() {
     passes(&out);
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &text.replace("governance_exceptions = 2", "governance_exceptions = 3"),
     );
     let out = Command::new("sh")
@@ -1109,7 +1109,7 @@ fn the_count_of_the_exceptions_rises_only_by_the_approved_ones() {
         .unwrap();
     fails_with(
         &out,
-        "`governance_exceptions` of tests/graph-baseline.toml is 3, above 1 at the base and its 1 approved new exceptions",
+        "`governance_exceptions` of tests/keys-baseline.toml is 3, above 1 at the base and its 1 approved new exceptions",
     );
 }
 
@@ -1118,7 +1118,7 @@ fn the_body_of_the_pull_request_comes_from_a_file_too() {
     // Issue #229: by hand, `--body <file>` gives the body that CI gives in `PR_BODY`.
     let dir = repo("body-file");
     let text = format!("{GRAPH}\"x::Msg::Paste\" = {{ reason = \"input\", issue = 240 }}\n");
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     write(
         &dir,
         "body.md",
@@ -1141,26 +1141,26 @@ fn the_item_of_a_new_number_is_its_start() {
     let dir = repo("numbers");
     let text = GRAPH.replace("tea_b = 2\n", "tea_b = 2\ntea_c = 9\n")
         + "\n[numbers]\ntea_c = { reason = \"new\", issue = 240 }\ngraph_a = { reason = \"a\", issue = 241 }\n";
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     passes(&check_with_body(&dir, ""));
     commit(&dir, "numbers");
     let text = text.replace(
         "graph_a = { reason = \"a\", issue = 241 }\n",
         "graph_a = { reason = \"a\", issue = 241 }\ntea_b = { reason = \"b\", issue = 242 }\n",
     );
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     let out = check_against(&dir, "HEAD");
     fails_with(
         &out,
-        "numbers.tea_b of tests/graph-baseline.toml is a named exception that the base does not have",
+        "numbers.tea_b of tests/keys-baseline.toml is a named exception that the base does not have",
     );
     let text = GRAPH.replace("tea_b = 2\n", "tea_b = 2\ntea_c = 9\ntea_d = 3\n")
         + "\n[numbers]\ntea_c = { reason = \"new\", issue = 240 }\ngraph_a = { reason = \"a\", issue = 241 }\ntea_d = { reason = \"d\", issue = 243 }\n";
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     passes(&check_against(&dir, "HEAD"));
 }
 
-/// The graph baseline of a base that knows the exceptions of #229: the count, and the item of each
+/// The baseline of keys of a base that knows the exceptions of #229: the count, and the item of each
 /// number above 0.
 const GRAPH_229: &str = "# The graph.\ngraph_a = 5\ntea_b = 2\ngovernance_exceptions = 3\n\n[numbers]\ngraph_a = { reason = \"a\", issue = 187 }\ntea_b = { reason = \"b\", issue = 187 }\n\n[tea_b_kept]\n\"x::Msg::Key\" = { reason = \"input\", issue = 187 }\n";
 
@@ -1169,7 +1169,7 @@ fn repo_229(name: &str) -> PathBuf {
     repo_with(
         name,
         &[
-            ("tests/graph-baseline.toml", GRAPH_229),
+            ("tests/keys-baseline.toml", GRAPH_229),
             ("tests/governance/exceptions.rs", "// #229\n"),
         ],
     )
@@ -1184,7 +1184,7 @@ fn a_base_with_the_checks_in_their_crate_knows_their_keys_and_exceptions() {
     let dir = repo_with(
         "checks-crate",
         &[
-            ("tests/graph-baseline.toml", GRAPH_229),
+            ("tests/keys-baseline.toml", GRAPH_229),
             (&format!("{checks}/exceptions.rs"), "// #229\n"),
             (&format!("{checks}/check.rs"), TESTS),
         ],
@@ -1194,20 +1194,20 @@ fn a_base_with_the_checks_in_their_crate_knows_their_keys_and_exceptions() {
     let base = git(&dir, &["rev-parse", "HEAD"]);
     write(
         &dir,
-        "tests/core-baseline.toml",
+        "tests/counts-baseline.toml",
         "# The core.\nold_pattern = 3\ngone = 1\n",
     );
     fails_with(
         &check_against(&dir, &base),
-        "`gone` of tests/core-baseline.toml is 1, and the base had no line: it was strict at 0",
+        "`gone` of tests/counts-baseline.toml is 1, and the base had no line: it was strict at 0",
     );
-    write(&dir, "tests/core-baseline.toml", CORE);
+    write(&dir, "tests/counts-baseline.toml", CORE);
     let sneaky = GRAPH_229.replace("governance_exceptions = 3", "governance_exceptions = 4")
         + "\n[sneaky_list]\n\"src/x.rs\" = { reason = \"x\", issue = 240 }\n";
-    write(&dir, "tests/graph-baseline.toml", &sneaky);
+    write(&dir, "tests/keys-baseline.toml", &sneaky);
     fails_with(
         &check_body_against(&dir, &base, ""),
-        "sneaky_list.src/x.rs of tests/graph-baseline.toml is a named exception that the base does not have",
+        "sneaky_list.src/x.rs of tests/keys-baseline.toml is a named exception that the base does not have",
     );
 }
 
@@ -1220,17 +1220,17 @@ fn a_new_table_of_exceptions_needs_its_approval() {
         GRAPH_229.replace("governance_exceptions = 3", "governance_exceptions = 4")
             + &format!("\n[sneaky_list]\n\"src/x.rs\" = {{ reason = \"x\", {end} }}\n")
     };
-    write(&dir, "tests/graph-baseline.toml", &with("issue = 187"));
+    write(&dir, "tests/keys-baseline.toml", &with("issue = 187"));
     fails_with(
         &check_with_body(&dir, ""),
-        "sneaky_list.src/x.rs of tests/graph-baseline.toml is a named exception that the base does not have",
+        "sneaky_list.src/x.rs of tests/keys-baseline.toml is a named exception that the base does not have",
     );
     let body = "Exception approved: sneaky_list.src/x.rs";
     fails_with(
         &check_with_body(&dir, body),
         "its end, issue 187, is not new",
     );
-    write(&dir, "tests/graph-baseline.toml", &with("issue = 240"));
+    write(&dir, "tests/keys-baseline.toml", &with("issue = 240"));
     passes(&check_with_body(&dir, body));
 }
 
@@ -1246,10 +1246,10 @@ fn the_item_of_a_new_number_needs_its_approval_once_the_base_knows_exceptions() 
             "[tea_b_kept]",
             "tea_c = { reason = \"c\", issue = 240 }\n\n[tea_b_kept]",
         );
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     fails_with(
         &check_with_body(&dir, ""),
-        "numbers.tea_c of tests/graph-baseline.toml is a named exception that the base does not have",
+        "numbers.tea_c of tests/keys-baseline.toml is a named exception that the base does not have",
     );
     passes(&check_with_body(&dir, "Exception approved: numbers.tea_c"));
 }
@@ -1261,7 +1261,7 @@ fn a_date_of_approval_after_the_head_fails() {
     let text = format!(
         "{GRAPH}\"x::Msg::Paste\" = {{ reason = \"input\", by_design = \"2999-01-01\" }}\n"
     );
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     fails_with(
         &check_with_body(&dir, "Exception approved: tea_b_kept.x::Msg::Paste"),
         "its end, by_design 2999-01-01, is after the day of the head",
@@ -1275,21 +1275,21 @@ fn an_end_in_the_text_of_a_reason_is_no_end() {
         "reason = \"input\"",
         "reason = \"input, issue = 240, by_design = \\\"x\\\"\"",
     );
-    let dir = repo_with("decoy", &[("tests/graph-baseline.toml", &decoy)]);
+    let dir = repo_with("decoy", &[("tests/keys-baseline.toml", &decoy)]);
     passes(&check_with_body(&dir, ""));
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &decoy.replace("issue = 187", "issue = 241"),
     );
     fails_with(
         &check_with_body(&dir, ""),
-        "tea_b_kept.x::Msg::Key of tests/graph-baseline.toml has the end issue 241, and the base has issue 187",
+        "tea_b_kept.x::Msg::Key of tests/keys-baseline.toml has the end issue 241, and the base has issue 187",
     );
     let dir = repo("decoy-new");
     let text =
         format!("{GRAPH}\"x::Msg::Paste\" = {{ reason = \"a, issue = 187,\", issue = 241 }}\n");
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     passes(&check_with_body(
         &dir,
         "Exception approved: tea_b_kept.x::Msg::Paste",
@@ -1302,7 +1302,7 @@ fn an_approval_is_a_line_or_an_item_of_a_list_outside_code() {
     // CI shows the approved names in the summary of the job.
     let dir = repo("bullet");
     let text = format!("{GRAPH}\"x::Msg::Paste\" = {{ reason = \"input\", issue = 240 }}\n");
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     passes(&check_with_body(
         &dir,
         "## Exceptions\n\n- Exception approved: `tea_b_kept.x::Msg::Paste`\n",
@@ -1335,7 +1335,7 @@ fn a_pull_request_that_closes_an_issue_of_an_exception_fails() {
     let dir = repo("closes");
     fails_with(
         &check_with_body(&dir, "Text.\nCloses #187\n"),
-        "the pull request closes #187, and exceptions still name it: tea_b_kept.x::Msg::Key of tests/graph-baseline.toml",
+        "the pull request closes #187, and exceptions still name it: tea_b_kept.x::Msg::Key of tests/keys-baseline.toml",
     );
     fails_with(&check_with_body(&dir, "fixes: #187"), "closes #187");
     passes(&check_with_body(
@@ -1351,16 +1351,16 @@ fn an_end_in_a_literal_string_of_a_reason_is_no_end() {
         "{ reason = \"input\", issue = 187 }",
         "{ reason = 'input, issue = 5, see', by_design = \"2026-01-01\" }",
     );
-    let dir = repo_with("literal", &[("tests/graph-baseline.toml", &decoy)]);
+    let dir = repo_with("literal", &[("tests/keys-baseline.toml", &decoy)]);
     passes(&check_with_body(&dir, ""));
     write(
         &dir,
-        "tests/graph-baseline.toml",
+        "tests/keys-baseline.toml",
         &decoy.replace("2026-01-01", "2026-01-02"),
     );
     fails_with(
         &check_with_body(&dir, ""),
-        "tea_b_kept.x::Msg::Key of tests/graph-baseline.toml has the end by_design 2026-01-02, and the base has by_design 2026-01-01",
+        "tea_b_kept.x::Msg::Key of tests/keys-baseline.toml has the end by_design 2026-01-02, and the base has by_design 2026-01-01",
     );
 }
 
@@ -1945,14 +1945,14 @@ fn a_number_with_a_literal_reason_rewords_it_with_no_line() {
     let dir = repo_with(
         "burn-down-literal",
         &[
-            ("tests/graph-baseline.toml", &base),
+            ("tests/keys-baseline.toml", &base),
             ("tests/governance/exceptions.rs", "// #229\n"),
         ],
     );
     let text = base
         .replace("tea_b = 2\n", "tea_b = 1\n")
         .replace("reason = 'b'", "reason = 'b, one left'");
-    write(&dir, "tests/graph-baseline.toml", &text);
+    write(&dir, "tests/keys-baseline.toml", &text);
     passes(&check_with_body(&dir, ""));
 }
 
@@ -2152,104 +2152,31 @@ fn a_moved_file_that_git_sees_less_than_90_percent_alike_needs_its_approval() {
 }
 
 #[test]
-fn a_key_of_the_base_above_0_leaves_the_gate_into_the_table_of_information() {
-    // ADR 0048: a key that the table `[information]` of the graph baseline names leaves the gate,
-    // also above 0 at the base. Its item is no named exception, and the check compares no number
-    // of the table; a key that enters the table needs the line `Exception approved:
-    // information.<key>`, and once the base names it, no line. A key that leaves with no item
-    // there still fails, and another baseline has no such table.
+fn a_table_of_information_holds_named_exceptions_as_any_table() {
+    // #229, the removal of the graph (decision of the user, 2026-12-26): no baseline has a table
+    // whose items are no exceptions. An item of a table `[information]` is a named exception as
+    // in any other table, and a key of the base above 0 that moves into it leaves above 0.
     let dir = repo_229("information");
     let moved = GRAPH_229
         .replace("graph_a = 5\n", "")
-        .replace("governance_exceptions = 3", "governance_exceptions = 2")
         .replace("graph_a = { reason = \"a\", issue = 187 }\n", "")
-        + "\n[information]\ngraph_a = { reason = \"shown only\" }\n";
-    write(&dir, "tests/graph-baseline.toml", &moved);
+        + "\n[information]\ngraph_a = { reason = \"shown only\", issue = 240 }\n";
+    write(&dir, "tests/keys-baseline.toml", &moved);
+    let out = check_with_body(&dir, "Exception approved: information.graph_a");
     fails_with(
-        &check_with_body(&dir, ""),
-        "information.graph_a of tests/graph-baseline.toml is new: a key leaves the gate only when the user approves it",
+        &out,
+        "`graph_a` of tests/keys-baseline.toml was 5 at the base, and no baseline of the checkout holds it",
     );
-    passes(&check_with_body(
-        &dir,
-        "Exception approved: information.graph_a",
-    ));
-    commit(&dir, "graph_a is information");
-    passes(&check_against(&dir, "HEAD"));
-    let gone = moved.replace("graph_a = { reason = \"shown only\" }\n", "");
-    write(&dir, "tests/graph-baseline.toml", &gone);
-    fails_with(
-        &check_against(&dir, "HEAD~1"),
-        "`graph_a` of tests/graph-baseline.toml was 5 at the base, and no baseline of the checkout holds it",
-    );
-    write(&dir, "tests/graph-baseline.toml", &moved);
-    let docs = format!("{DOCS}\n[information]\nlong_docs = {{ reason = \"r\" }}\n");
-    write(&dir, "tests/docs-baseline.toml", &docs);
-    fails_with(
-        &check_against(&dir, "HEAD"),
-        "tests/docs-baseline.toml has a table [information]: only tests/graph-baseline.toml has one",
-    );
-}
-
-#[test]
-fn a_new_key_or_a_key_at_0_enters_the_table_of_information_only_approved() {
-    // ADR 0048, #229: a key that the base does not hold, or holds at 0, also leaves the gate only
-    // with the line `Exception approved: information.<key>`. The base of the second case holds
-    // `graph_z = 0`.
-    let at_0 = GRAPH_229.replace("tea_b = 2\n", "tea_b = 2\ngraph_z = 0\n");
-    let cases = [
-        (
-            "graph_new",
-            repo_229("information-new"),
-            GRAPH_229.to_string(),
-        ),
-        (
-            "graph_z",
-            repo_with(
-                "information-at-0",
-                &[
-                    ("tests/graph-baseline.toml", &at_0),
-                    ("tests/governance/exceptions.rs", "// #229\n"),
-                ],
-            ),
-            GRAPH_229.to_string(),
-        ),
-    ];
-    for (key, dir, base) in cases {
-        let text = base + &format!("\n[information]\n{key} = {{ reason = \"shown only\" }}\n");
-        write(&dir, "tests/graph-baseline.toml", &text);
-        fails_with(
-            &check_with_body(&dir, ""),
-            &format!("information.{key} of tests/graph-baseline.toml is new"),
-        );
-        let body = format!("Exception approved: information.{key}");
-        passes(&check_with_body(&dir, &body));
-    }
-}
-
-#[test]
-fn a_key_of_the_information_of_the_base_returns_to_the_gate() {
-    // ADR 0048: a key that leaves the table `[information]` of the base for a number is back in
-    // the gate: its number is the start, and the check says so; the item of its number is a new
-    // exception, as for any new number.
-    let info = GRAPH_229
-        .replace("graph_a = 5\n", "")
-        .replace("governance_exceptions = 3", "governance_exceptions = 2")
-        .replace("graph_a = { reason = \"a\", issue = 187 }\n", "")
-        + "\n[information]\ngraph_a = { reason = \"shown only\" }\n";
-    let dir = repo_with(
-        "information-back",
-        &[
-            ("tests/graph-baseline.toml", &info),
-            ("tests/governance/exceptions.rs", "// #229\n"),
-        ],
-    );
-    write(&dir, "tests/graph-baseline.toml", GRAPH_229);
-    let out = check_with_body(&dir, "Exception approved: numbers.graph_a");
     let text = String::from_utf8_lossy(&out.stdout);
-    assert!(
-        text.contains(
-            "`graph_a` of tests/graph-baseline.toml returns from [information] to the gate at 5"
-        ) && !text.contains("strict at 0"),
-        "{text}"
+    assert!(!text.contains("leaves the gate"), "{text}");
+    let docs = format!("{DOCS}\n[information]\nlong_docs = {{ reason = \"r\", issue = 241 }}\n");
+    write(&dir, "tests/keys-baseline.toml", GRAPH_229);
+    write(&dir, "tests/docs-baseline.toml", &docs);
+    let out = check_with_body(&dir, "");
+    fails_with(
+        &out,
+        "information.long_docs of tests/docs-baseline.toml is a named exception that the base does not have",
     );
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(!text.contains("only tests/"), "{text}");
 }
