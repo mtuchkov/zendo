@@ -85,11 +85,11 @@ pillars.
 - Then the build fails (E0433), and review finds a model or a decision on the own types of
   `shared`.
 
-**`the_platform_names_neither_the_core_nor_a_pillar`** (unit test, `crates/zendo-checks/tests/governance`; verifies PILLAR-18)
+**`the_checks_and_the_test_support_depend_on_no_crate_of_zendo`** (unit test, `crates/zendo-checks/tests/governance/workspace.rs`; verifies PILLAR-18)
 
-- Given the crate `zendo-platform`.
-- When the test reads its dependencies.
-- Then it needs only `zendo-base` and names no pillar.
+- Given the metadata of the crates of the workspace.
+- When the test reads the dependencies of `zendo-platform`.
+- Then it needs only `zendo-base`, so it can name neither the core nor a pillar.
 
 ## Detailed requirements
 
