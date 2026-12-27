@@ -526,6 +526,34 @@ user decides.
 CI of `ci/chain-tip` `d0b2b75a` (on `1a87459c`) passed every job, also macOS and `description`;
 `baselines` failed only by the eight known `information.*` gates of the graph baseline.
 
+## The CLAUDE.md files of the crates and the row 20 kit (2026-12-26)
+
+The decisions of the user of 2026-12-26: a `CLAUDE.md` with the bar of each crate (`33cd192b`),
+and a self-contained kit for the manual pass, `row20/` (`9edb7db8`). The critic of the files,
+[critic-claude-md](critics/critic-claude-md.md), accepted them with seven low findings, each
+open here by the rule that a low finding goes to the handoff:
+
+1. `AGENTS.md`: "Each crate has a `CLAUDE.md`" — the root package has none; read "each crate of
+   `crates/`".
+2. `crates/zendo-tea-demo/CLAUDE.md`: the root depends on the demo; `MAY_USE` has no row for the
+   root, and `the_demo_uses_no_zendo_code` holds "only `main` names it".
+3. `crates/zendo-platform/CLAUDE.md`: the hooks of `testing` are not "std only"
+   (`platform/testing.rs` uses `tokio::time::Instant`; its own doc comment says the same wrong
+   thing).
+4. `crates/zendo-core/CLAUDE.md` and `crates/zendo-test-support/CLAUDE.md`: the limit "a wait
+   helper under a name that `clippy.toml` does not list" applies today:
+   `testing::host::{spawn, sleep, channel, recv_timeout}` are not banned for the core.
+5. `crates/zendo-core/CLAUDE.md`: "no crate of IO" means no direct dependency; crossterm comes
+   through ratatui, and `clippy.toml` bans its calls.
+6. `crates/zendo-base/CLAUDE.md`: a test of base may print and use `dbg!`
+   (`allow-print-in-tests`, `allow-dbg-in-tests`).
+7. `crates/zendo-runtime/CLAUDE.md`: A6W-8 is a row of ADR 0050, not a requirement of a
+   specification.
+
+The kit was tested into `/data0/tmp-s4/manual-pass-kittest` (setup twice, the second a removal
+and rebuild; a process guard and a refused path; every check ran with the expected FAILs), then
+deleted. No `CLAUDE.md` was added at the runtime pillars: the crate file holds their bar.
+
 ## For the plan (no new tickets)
 
 - The chip column layout chooses by the shape of the text (rows with different leading empty
