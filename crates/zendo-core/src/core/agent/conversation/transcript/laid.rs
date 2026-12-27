@@ -69,6 +69,9 @@ pub struct Laid {
     guesses: Vec<Range<isize>>,
     /// The stamp of the last change of the items that the entries show.
     seen: u64,
+    /// The number of the list of items that the entries show: the stamps of a new list start
+    /// again, so its entries are laid again (`Items::number`).
+    list: u64,
     /// The bytes of the items that one cycle counts.
     budget: usize,
     /// The corrections of the sums that moved a row.
@@ -86,6 +89,7 @@ impl Default for Laid {
             fronts: 0,
             guesses: Vec::new(),
             seen: 0,
+            list: 0,
             budget: follow::COUNT_BYTES,
             moves: 0,
             memory: memory::Memory::default(),
