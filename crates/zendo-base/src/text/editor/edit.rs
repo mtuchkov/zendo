@@ -39,26 +39,35 @@ impl Editor {
     }
 
     /// Enter. With `continue_list`, a list item starts the next item, and Enter on an empty item
-    /// ends the list: the item becomes an empty line, and the cursor goes to a new line under it,
-    /// so the next line starts a new block (TEXT-8, TEXT-9, TEXT-12).
+    /// ends the list: the item becomes an empty line, and under a line with text the cursor goes
+    /// to a new line, so the next line starts a new block (TEXT-8, TEXT-9, TEXT-12).
     pub fn split_line(&mut self, continue_list: bool) {
-        let mut prefix = String::new();
         let item = list::marker(&self.lines[self.row])
             .filter(|(len, _)| continue_list && self.col >= *len);
-        if let Some((len, next)) = item {
-            if len == self.len(self.row) {
+        let prefix = match item {
+            Some((len, _)) if len == self.len(self.row) => {
                 self.lines[self.row].clear();
                 self.col = 0;
-            } else {
-                prefix = next;
+                if !self.text_above() {
+                    self.touch(self.row..self.row + 1);
+                    return;
+                }
+                String::new()
             }
-        }
+            Some((_, next)) => next,
+            None => String::new(),
+        };
         let b = self.byte(self.row, self.col);
         let tail = self.lines[self.row].split_off(b);
         self.row += 1;
         self.lines.insert(self.row, format!("{prefix}{tail}"));
         self.col = prefix.chars().count();
         self.touch(self.row - 1..self.row + 1);
+    }
+
+    /// A line with text is above the cursor: an empty line must part it from the next line.
+    fn text_above(&self) -> bool {
+        self.row > 0 && !self.lines[self.row - 1].trim().is_empty()
     }
 
     pub fn backspace(&mut self) {

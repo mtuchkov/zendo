@@ -62,6 +62,22 @@ fn enter_on_an_empty_item_ends_the_list() {
     }
 }
 
+// TEXT-8, TEXT-12: with no line of text above the empty item, the item becomes an empty line and
+// the cursor stays on it: no second empty line, and no empty line at the start of the text.
+#[test]
+fn an_empty_item_with_no_text_above_stays_one_empty_line() {
+    for (text, want, row) in [
+        ("- ", "", 0),
+        ("> ", "", 0),
+        ("x\n\n- ", "x\n\n", 2),
+        ("x\n  \n1. ", "x\n  \n", 2),
+    ] {
+        let e = enter_at_end(text);
+        assert_eq!(e.text(), want, "{text:?}");
+        assert_eq!((e.row, e.col), (row, 0), "{text:?}");
+    }
+}
+
 // TEXT-8, TEXT-9: the line typed after the end of a list is no part of its last item (#86).
 #[test]
 fn the_line_after_an_ended_list_starts_a_new_block() {
