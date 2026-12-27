@@ -59,7 +59,7 @@ back button works (NAV-23).
 | NAV-40 | State   | While a language server runs a check after its first indexing, as `cargo check` of rust-analyzer after a save, the system shall send the requests of code navigation, of the hover, of the occurrences and of the Symbols tab to it at once, and shall not wait for the check. | User, 2026-12-11 |
 | NAV-50 | Event | When no work of a language server has been open for 3 s in a row after its first work, the system shall end the first indexing of the server. | User, 2026-12-11 |
 
-Tests that verify detailed requirements are in `tests/code_navigation.rs`,
+Tests that verify detailed requirements are in `tests/code_nav/code_navigation.rs`,
 `src/core/app/code_nav*_tests.rs` and, for NAV-40, `a_check_after_the_first_indexing_holds_no_request_back`
 and `only_the_first_indexing_holds_the_requests_back`, and for NAV-50
 `a_work_within_settle_extends_the_first_indexing`, `a_work_after_the_first_indexing_holds_nothing`

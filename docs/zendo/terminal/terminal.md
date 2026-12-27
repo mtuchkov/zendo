@@ -3,13 +3,17 @@ status: "draft"
 revision: "5"
 date: "2026-11-17"
 parent: "../zendo.md"
-prev: "../background.md"
+prev: "../background-tree.md"
 next: "../attention.md"
 children:
   - "shell-blocks.md"
   - "terminal-view.md"
+  - "terminal-keys.md"
+  - "terminal-buttons.md"
   - "terminal-output.md"
+  - "terminal-command-end.md"
   - "terminal-watch.md"
+  - "terminal-watch-agent.md"
   - "terminal-mouse.md"
 level: "the terminals of zendo as a whole: what a terminal is, how many, who runs a command"
 note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Revision 3: split into children by topic (user, 2026-11-12). Depends on Sessions (sessions.md, draft) and ADR 0005. Revision 5: the child terminal-watch.md, ADR 0018; TERM-2 takes `Run in zendo shell` of ADR 0019 (user, 2026-11-17). On 2026-12-01 the user approved the new text of TERM-2: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of TERM-17 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
@@ -58,7 +62,7 @@ zendo asks first. With `--offline` and with each agent, the `F5` terminal is ava
 
 ### Acceptance tests
 
-The tests are in `tests/terminal.rs`. They put answers with ` ```sh ` blocks into the thread, and use
+The tests are in `tests/sessions_term/terminal.rs`. They put answers with ` ```sh ` blocks into the thread, and use
 `/bin/sh` as the shell. `f5_puts_the_block_into_the_shell_and_does_not_run_it` and
 `a_busy_f5_terminal_opens_a_new_one` in [Shell blocks](shell-blocks.md) also verify TERM-5 and
 TERM-6.
