@@ -321,7 +321,8 @@ Parts A, C and B are on `boundaries/base`: `678a7b9b` (A, the cycle into `app` c
 (C, the architecture note in every pull request) and `01dc207a` (B, the graph and its checks
 dropped). Their critics: [critic-a](critics/critic-a.md), [critic-c](critics/critic-c.md)
 and [critic-b](critics/critic-b.md) (round 1: F1, F2 medium and F3, F4 low, each fixed in the
-part) with [critic-b2](critics/critic-b2.md) (round 2: accepted, N1 and N2 low). Each item is auto-approved for the final review of the user, but the gates, which only the
+part) with [critic-b2](critics/critic-b2.md) (round 2: accepted, N1 and N2 low); the integration critic
+[critic-int-abc](critics/critic-int-abc.md) (M1, M2, L1–L3, fixed here). Each item is auto-approved for the final review of the user, but the gates, which only the
 user decides.
 
 ### The decisions of the user
@@ -330,9 +331,9 @@ user decides.
   that, we will rely on CLAUDE.md with instructions and arch documents instead."
 - The rules of the architecture rest on AGENTS.md and the architecture documents (ADR 0051,
   draft); the compiler holds what it can (crates, visibility, clippy bans, type pins).
-- Each pull request to `main` publishes an architecture note (section `## Architecture`, from
-  `docs/guides/templates/architecture-note.md`); `.githooks/pr-requirements.sh` checks that it is
-  there and not empty.
+- Each pull request publishes an architecture note on how it stands against the rot of the
+  architecture (verbatim: "make the rules to publish arch notes in every PR. like how it stands
+  against the architecture rot."). How part C holds it is in D-C1 to D-C8 below.
 - The critics check only that the compiler or the hook holds what a change claims; a bypass form
   that they let through is a known limit, not a finding.
 
@@ -354,8 +355,9 @@ user decides.
 - **D-B3:** `the_check_reads_each_baseline_file_of_tests` finds three baselines, not four;
   `the_script_reads_the_issues_of_the_check` accepts empty lists, as no exception names an issue
   now.
-- **D-B4:** the fixtures of `baseline_check.rs` and `test_binaries.rs` name no removed file
-  (`keys-baseline.toml`, `counts-baseline.toml`, `code_size/`).
+- **D-B4:** the fixtures of `baseline_check.rs` and `test_binaries.rs` name no removed file: they
+  are renamed from `graph-baseline.toml`, `core-baseline.toml` and `core_source/` to
+  `keys-baseline.toml`, `counts-baseline.toml` and `code_size/`.
 - **D-B5:** ADR 0051 (new, draft: the compiler, AGENTS.md and review hold the architecture), with
   reference edits in the drafts ADR 0047 (note), 0048, 0049, 0050, `pillars.md` revision 9 and
   `pillars-move.md`.
@@ -364,7 +366,34 @@ user decides.
   graph; F3 added `picks.rs` and `view_msgs.rs`.
 - **D-B7:** `.boyscout/pr-176.boyscout` stays unchanged: evidence of an old review that no test
   reads.
-- Part C has no decision of its own; its two project-structure diffs are gates (below).
+- **D-C1 to D-C8** (part C; the text of the handback of impl-c, each auto-approved for the final
+  review of the user). The hook rule: each pull request to `main` has the section
+  `## Architecture` from `docs/guides/templates/architecture-note.md` with text other than an HTML
+  comment, and `.githooks/pr-requirements.sh` fails the job `description` without it.
+  - **D-C1:** the hook checks the section `## Architecture` on every pull request to `main`, not
+    only on a Feature or a Task, drafts included, as the job of the requirement changes already
+    runs on drafts.
+  - **D-C2:** the offline mode `--body <file> [--closes <text>] [--changed <file>]` mirrors the
+    `--body <file>` convention of `.githooks/baseline-check.sh`; the `gh` path is tested through a
+    `gh` of the test on the PATH of the child process, with no change of the environment of the
+    test process.
+  - **D-C3, a stricter existing check:** HTML comments are removed from the whole description
+    before either section is read. Since `1a87459c`, an item of `## Requirement changes` inside an
+    HTML comment no longer counts (the commented example item of the template, FILES-13; test
+    `a_requirement_item_in_a_comment_is_no_item`), and a heading inside a comment is no section.
+  - **D-C4:** the parts of the architecture note are headings `###` under `## Architecture`,
+    because a heading `##` ends the section; the template says so and a test covers it.
+  - **D-C5:** the Elm debt test is stated in AGENTS.md, because it lived only in the handoff, which
+    `main` deletes; CORE-1 stands in the list of the rules that review holds, and the introduction
+    says that the clippy files hold its form.
+  - **D-C6:** the bullet of `.githooks/baseline-check.sh` and the pointer to the skill
+    tea-component stay in the section: other baselines remain after part B, and part B rewrites
+    the skill.
+  - **D-C7:** the name of the workflow and of its job `description` stay unchanged, because they
+    may be required checks; only the name of the step changes.
+  - **D-C8:** the prompt of `.github/workflows/investigate.yml` names the section
+    `## Architecture`, so that the automatic pull requests pass the check.
+- The two project-structure diffs of part C are gates (below).
 
 ### The orchestrator decisions
 
@@ -392,13 +421,15 @@ user decides.
   `main`) exits 1 by five lines of `tests/core-baseline.toml`: `frame_reads` 3, `test_arrange` 2,
   `model_changers` 1, `parent_doors` 26, `model_cells` 2. `main` has no graph baseline, so the
   graph keys do not show there. No approval line can pass a key that leaves above 0: the pull
-  request to `main` fails the job `baselines` by these five lines until the user decides.
+  request to `main` fails the job `baselines` by these five lines until the user decides. Against
+  this base the check also lets two rises through (critic-b, "Known limits" below): a new named
+  exception in `tests/lists-baseline.toml`, and `documents_over_limit` up to 16.
 - **Traceability:** `tests/traceability-baseline.toml` is unchanged and the traceability test
   passes. `pillars.md` (draft) retires PILLAR-7 and names
   `the_checks_and_the_test_support_depend_on_no_crate_of_zendo` as the acceptance test of
   PILLAR-18 (F1).
 - **G-C1, the missing `CLAUDE.md`.** The words of the user name `CLAUDE.md`; the repository has
-  none, and Claude Code reads AGENTS.md only through it. The proposal, not applied (it changes the
+  none. The proposal, not applied (it changes the
   project structure): a new file `CLAUDE.md` with the one line `@AGENTS.md`, and an entry of
   `project-structure.toml` (about "The entry file of Claude Code: one line, @AGENTS.md, that
   loads the rules for agents.", claude "Keep the one line @AGENTS.md; write each rule in
@@ -443,7 +474,15 @@ user decides.
 - **critic-b, KL1–KL3:** a `Mutex` or an atomic field in a pinned model passes (ADR 0050 names
   it); a group that names a type of its sibling or its parent compiles (ADR 0050). Review holds
   COMP-1, COMP-4, COMP-7, COMP-8, CORE-3, ADR 0048 rules 2 and 3, KEYMAP-5, TICKET-1, TICKET-2,
-  MSG-3 and MODEL-7. Against a base before B, `baseline-check.sh` compares `governance_exceptions`
+  MSG-3, MODEL-7, and the public `step::update` and the testing hooks (MSG-2 row).
+- **critic-b, against `main`** (a bypass of a guarded rule; verbatim): "Not part B, recorded only:
+  against main (`31f37065`), P8b and P10 pass. Main has no `lists-baseline.toml`, so its tables
+  are new (the documented rule of a new table), and main's `documents_over_limit` is 16." P8b is a
+  new item in `[external_programs]` of `tests/lists-baseline.toml` with `governance_exceptions`
+  raised to match; P10 is `documents_over_limit` 0 -> 1. So `baseline-check.sh` against the merge
+  base with `main` lets through a new named exception and a rise of `documents_over_limit` up to
+  16; against `boundaries/base` both fail. `exceptions.rs` still asserts the real count of the
+  exceptions, and `doc_limits.rs` the real count of the documents over the limit. Against a base before B, `baseline-check.sh` compares `governance_exceptions`
   of `lists-baseline.toml` with 79 of the graph baseline; `exceptions.rs` still asserts the real
   count, so it is no bypass.
 

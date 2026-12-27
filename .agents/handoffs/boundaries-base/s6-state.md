@@ -411,6 +411,11 @@ equals its source, checked at the tip:
 | `1a87459c` | C: the template of the architecture note, the hook `pr-requirements.sh` checks `## Architecture`, AGENTS.md Architecture on the compiler and review, the draft note of the boundaries PR | clone `archnote`, `part-c`, `229dfba5..94298069` (4 commits) | [critic-c](critics/critic-c.md) (accepted, #1 low, a known limit) |
 | `01dc207a` | B: `app_graph`, `core_source`, `core_update`, `graph_changes`, the graph and core baselines and the workflow Graph changes go; ADR 0051 (draft) | clone `rmg`, `part-b`, `ec2fdbd0..5d4d9da7` (7 commits; START = A + C cherry-picked, D-O9) | [critic-b](critics/critic-b.md) (round 1: F1–F4 fixed in the part), [critic-b2](critics/critic-b2.md) (round 2: accepted, N1 and N2 low, to the handoff) |
 
+The integration critic, [critic-int-abc](critics/critic-int-abc.md), found the trees, the squash
+messages, the gate lines and the note sound; its M1 (the decisions D-C1 to D-C8), M2 (the limit of
+`baseline-check.sh` against `main`) and L1–L3 are fixed in the docs commit that completes the
+records.
+
 Numbers: A brought `graph_component_cycle_cut` 5 -> 0, `graph_core_cross_edges` 241 -> 236 and
 `governance_exceptions` 80 -> 79; B removed the graph baseline and the core baseline with every key
 in them, and `governance_exceptions` moved to `tests/lists-baseline.toml` at 70 (D-B1). Part A
