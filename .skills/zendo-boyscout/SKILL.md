@@ -25,6 +25,14 @@ file of `docs/` still runs both parts: the architect and the reviewer say so.
 
 ## Part I: TEA
 
+The architect writes or checks the architecture note of the pull request: the section
+`## Architecture` of its description, from the
+[architecture note template](../../docs/guides/templates/architecture-note.md). Each row of the
+note matches the diff: the crates, the pillars, the components, the new `pub` items and the new
+dependencies; each answer against The Elm Architecture; the known limits of ADR 0050 that the
+change uses or adds; and the verdict, with its follow-up for "erodes". A wrong or missing row is a
+finding of part I.
+
 The architect starts from the diff of `tests/app-graph.md` and `tests/graph-baseline.toml`
 (`git diff origin/main...HEAD -- tests/app-graph.md tests/graph-baseline.toml`): each edge
 between components that comes or goes, each item of a key `tea_*` that comes or goes, each change
