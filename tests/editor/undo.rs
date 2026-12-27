@@ -174,6 +174,34 @@ async fn the_undo_of_an_external_change_asks_first() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// UNDO-18: `write.undo` again while the question is open, as when the user presses `ctrl-z` again
+// and again, keeps the question and changes nothing; `y` still undoes the change of the agent.
+#[tokio::test]
+async fn the_undo_key_again_keeps_the_question() {
+    let (root, mut a) = agent_wrote("undo-agent-again");
+    ctrl(&mut a, 'z');
+    assert!(query::docs(&a).asks_external(), "the first undo asks");
+    for _ in 0..3 {
+        ctrl(&mut a, 'z');
+        assert!(
+            query::docs(&a).asks_external(),
+            "the undo key again keeps the question"
+        );
+    }
+    assert!(
+        text(&a).starts_with("theirs") && text(&a).ends_with("mine"),
+        "nothing changes before the answer: {}",
+        text(&a)
+    );
+    key(&mut a, KeyCode::Char('y'));
+    assert!(
+        !text(&a).contains("theirs") && text(&a).ends_with("mine"),
+        "{}",
+        text(&a)
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
 // UNDO-14: `n` keeps the change of the agent and undoes the change of the user before it; `esc`
 // does nothing.
 #[tokio::test]

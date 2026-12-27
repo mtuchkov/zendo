@@ -75,9 +75,14 @@ pub(super) fn write_redo(app: &mut App, cmds: &mut Commands) -> Option<bool> {
 }
 
 /// A key while the question is open: `y` undoes the external change, `n` keeps it and undoes
-/// the change of the user before it, `esc` and every other key do nothing (UNDO-12, UNDO-14).
+/// the change of the user before it, `esc` and every other key close the question and change
+/// nothing (UNDO-12, UNDO-14). The undo key again keeps the question open, so that a run of
+/// undos stops at it (UNDO-18).
 pub(super) fn key_external_question(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
-    use crate::keys::QuestionAct;
+    use crate::keys::{QuestionAct, WriteAct};
+    if app.keys.get::<WriteAct>(&k) == Some(WriteAct::Undo) {
+        return;
+    }
     let answer = match app.keys.get::<QuestionAct>(&k) {
         Some(QuestionAct::Yes) => Some(true),
         Some(QuestionAct::No) => Some(false),
