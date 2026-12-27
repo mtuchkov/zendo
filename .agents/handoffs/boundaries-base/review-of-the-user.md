@@ -177,7 +177,7 @@ parts ([r1e](critics/r1e-user-items.txt), [r1f](critics/r1f-user-items.txt),
 
 *Superseded on 2026-12-26 (evening) by D-O10: part B removes the graph with no gate pull
 request; G1 is now the keys that leave above 0, in "From the steering of 2026-12-26
-(evening)".*
+(evening)". G1 resolved by decision of the user, 2026-12-26: the checks relying on the graph are removed; baseline-check skips the retired core and graph baselines; no Exception approved line is needed.*
 
 - **G1:** the body of the gate PR (11.4) needs eight `Exception approved: information.<key>` lines
   (`graph_core_cross_edges`, `graph_split_structs`, `graph_public_model_fields`,
@@ -403,13 +403,19 @@ user decides.
   above 0 is gate G1 for the user. No `Exception approved:` line is written (none passes a key
   that leaves above 0), and `baseline-check.sh` is not changed to pass it. This replaces the
   eight lines of the gate pull request of 11.4 (below, "G1, open"): that pull request and the
-  stacked branch `r1-12a-removal` are not needed, as part B removes 12a.3 and 12b.
+  stacked branch `r1-12a-removal` are not needed, as part B removes 12a.3 and 12b. The user
+  then decided G1 (2026-12-26): `baseline-check.sh` skips the retired core and graph baselines
+  (Gates, G1 resolved).
 - **D-O11:** the body of the CI pull request #436 got a section `## Architecture` that points to
   the draft note of the handoff, since the hook of part C needs it.
 - The integration: one commit per part, each tree equal to its source; no conflict.
 
 ### Gates (only the user decides)
 
+- **G1, resolved.** G1 resolved by decision of the user, 2026-12-26: the checks relying on the graph are removed; baseline-check skips the retired core and graph baselines; no Exception approved line is needed. The script names `tests/core-baseline.toml` and
+  `tests/graph-baseline.toml` in one list (`retired`) and reads them on neither side; the
+  baselines `doc-limits`, `lists` and `traceability` keep their full check. The two items below
+  record the state before the decision.
 - **G1, the keys that leave above 0** (D-O10). `.githooks/baseline-check.sh --base 1a87459c`
   (A and C, the tree of the start of B) exits 1 by eleven lines of `tests/graph-baseline.toml`:
   `graph_core_cross_edges` 236, `graph_split_structs` 52, `graph_public_model_fields` 129,
@@ -421,7 +427,8 @@ user decides.
   `main`) exits 1 by five lines of `tests/core-baseline.toml`: `frame_reads` 3, `test_arrange` 2,
   `model_changers` 1, `parent_doors` 26, `model_cells` 2. `main` has no graph baseline, so the
   graph keys do not show there. No approval line can pass a key that leaves above 0: the pull
-  request to `main` fails the job `baselines` by these five lines until the user decides. Against
+  request to `main` failed the job `baselines` by these five lines until the user decided
+  (G1 resolved, above). Against
   this base the check also lets two rises through (critic-b, "Known limits" below): a new named
   exception in `tests/lists-baseline.toml`, and `documents_over_limit` up to 16.
 - **Traceability:** `tests/traceability-baseline.toml` is unchanged and the traceability test

@@ -236,8 +236,8 @@ The rules of the user of 2026-12-25 and the tables per pass are in
 - **Parts A, C and B**: on `boundaries/base`, pushed with their docs commit `a8a31821`. The stacked
   branch `r1-12a-removal` (`c5c48419`, also `wip/r1-12a-removal-2`) and the gate PR of 11.4 (the
   draft patch [critics/r1g-gate-pr.patch](boundaries-base/critics/r1g-gate-pr.patch)) are
-  superseded: part B removes 12a.3 and 12b (D-O10). Gate G1 is now the keys that leave above 0
-  (review-of-the-user.md, "From the steering of 2026-12-26 (evening)").
+  superseded: part B removes 12a.3 and 12b (D-O10). G1 resolved by decision of the user, 2026-12-26: the checks relying on the graph are removed; baseline-check skips the retired core and graph baselines; no Exception approved line is needed.
+  (review-of-the-user.md, "From the steering of 2026-12-26 (evening)", Gates).
 - **The saved branches.** The head of each clone is on origin, pushed without force:
 
   | Branch | Head | Branch | Head |
@@ -283,8 +283,8 @@ The rules of the user of 2026-12-25 and the tables per pass are in
 ## 4. Next
 
 1. Push the docs commit `docs(handoff): complete the records of parts A, C and B`, then the merge
-   commit of `ci/chain-tip`. Watch CI after each push: the job `baselines` against `main` fails by
-   the five lines of G1.
+   commit of `ci/chain-tip`. Watch CI after each push: the job `baselines` against `main` passes,
+   as `baseline-check.sh` skips the retired core and graph baselines (G1 resolved).
 2. Row 20, next: waits for the user: the manual pass of the seven flows with the guided script
    [row20-guide.md](boundaries-base/row20-guide.md).
 3. S7–S8.
@@ -337,8 +337,7 @@ drafts ADR 0047, ADR 0048, ADR 0049, `pillars.md` revision 4 and `seams.md`; fro
 `pillars.md` revision 8, `seams.md` revision 5, the decisions D-R1-*, D-R*, D-O1 to D-O8 and the
 known limits L1–L27; from the end of the graph, ADR 0051, `pillars.md` revision 9, D-A1, D-A2,
 D-B1 to D-B7, D-C1 to D-C8, D-O9 to D-O11, LA-1, LA-2, G-C1 (the missing `CLAUDE.md`), G-C2 and the status changes
-of approved documents. Gate G1 is open: `baseline-check.sh` fails by the keys of the deleted
-baselines that leave above 0 (D-O10), and only the user decides it.
+of approved documents. G1 resolved by decision of the user, 2026-12-26: the checks relying on the graph are removed; baseline-check skips the retired core and graph baselines; no Exception approved line is needed.
 
 ### Open follow-ups
 

@@ -388,7 +388,8 @@ State after R1:
   keys; the rebase drops `graph_cross_edges`, which the user removed on 2026-12-26 (commit
   `892334f6`), so the gate PR moves eight keys: `INFORMATION` 2 -> 10, `failure_tests.rs` names
   eight keys, and `governance_exceptions` goes 80 -> 72. The body already lists eight. Its eight
-  `Exception approved:` lines are G1; only the user writes them, and part 12b waits for them.
+  `Exception approved:` lines were G1. Superseded: part B removed 12b (D-O10), and the user
+  resolved G1 on 2026-12-26 (below, "A, C and B").
 - The open items and decisions are in [review-of-the-user.md](review-of-the-user.md), "From R1".
 
 Perf of P1 on a quiet machine (`/data0/tmp-s4/s6/perf-p1-report.txt`, 2026-12-26 01:52):
@@ -431,9 +432,10 @@ State after the three parts:
 - The removal of 12a.3 and 12b is done by part B: the stacked branch `r1-12a-removal`
   (`c5c48419`, also `wip/r1-12a-removal-2`) and the gate pull request of 11.4 are superseded
   (D-O10).
-- `baseline-check.sh` against a base that holds a deleted baseline fails by the keys that leave
-  above 0: gate G1 (D-O10), with its exact lines in
-  [review-of-the-user.md](review-of-the-user.md), "From the steering of 2026-12-26 (evening)".
+- G1 resolved by decision of the user, 2026-12-26: the checks relying on the graph are removed; baseline-check skips the retired core and graph baselines; no Exception approved line is needed. Before the decision, `baseline-check.sh` against a
+  base that holds a deleted baseline failed by the keys that leave above 0 (D-O10), with its exact
+  lines in [review-of-the-user.md](review-of-the-user.md), "From the steering of 2026-12-26
+  (evening)".
 - Row 17 (S6) is done: the three pillars are closed to the compiler and the large removal of
   D-S6-3 is on `boundaries/base`.
 
