@@ -155,7 +155,7 @@ fn io_in(tree: &str) -> Vec<String> {
 /// the calendar of ratatui that the root turns on, which base does not build.
 fn tree_of_base() -> String {
     let out = Command::new(env!("CARGO"))
-        .args(["tree", "--offline", "--edges", "normal", "--target", "all"])
+        .args(["tree", "--locked", "--edges", "normal", "--target", "all"])
         .args(["--prefix", "none"])
         .args(["--format", "{p}", "--package", BASE])
         .current_dir(zendo_checks::root())
