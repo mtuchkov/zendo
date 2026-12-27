@@ -1,12 +1,12 @@
 ---
-status: "implemented"
+status: "draft"
 approved: "2026-11-18"
-revision: "1"
+revision: "2"
 date: "2026-11-18"
 parent: "text-input.md"
 next: "date-selector.md"
 level: "how a rich editor formats markdown as the user types: marks, lists, quotes, tasks, code blocks"
-note: "Written from the requests of the user on 2026-11-17 and 2026-11-18; approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/editor/text_input.rs pass. On 2026-12-01 the text of TEXT-10 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of TEXT-5, 7, 8, 9 and 12 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Written from the requests of the user on 2026-11-17 and 2026-11-18; approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/editor/text_input.rs pass. On 2026-12-01 the text of TEXT-10 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of TEXT-5, 7, 8, 9 and 12 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 1 was approved by the user on 2026-11-18 and its code passed the acceptance tests. Revision 2, a draft for issue #86 (2026-12-27): Enter on an empty item leaves an empty line under the list, so the next line starts a new block; the prose of Lists and the acceptance test `write_mode_closes_fences_and_counts_on` changed, the requirement text did not; the change waits for the review of the user."
 ---
 
 # Formatting
@@ -22,7 +22,9 @@ selection, these chars are text.
 **Lists.** Enter on a list item starts the next item with the same indent and marker: `-`, `*`, `+`,
 a task `- [ ]`, or a number with `.` or `)`. A number counts on from the number of the item, also
 from a number with more digits; the whitespace after the marker stays as the user typed it. Enter
-on an empty item ends the list. A quote goes on with `>` in the same way.
+on an empty item ends the list: the item becomes an empty line and the cursor goes to a new line
+under it, so the next line starts a new block and is no part of the last item. A quote goes on
+with `>` and ends in the same way.
 
 **Tasks.** Read mode and write mode show a task as a box: `☐` open, `☑` done. A click on the box
 checks the task, or opens it again, in the file. Enter on a done task starts an open task.
@@ -63,7 +65,8 @@ everywhere; `ctrl-j` and `shift-enter` make a new line.
 
 - Given write mode at an empty line.
 - When the user types `7. seven`, Enter, `eight`, Enter twice, ```` ```sh ````, Enter and `ls`.
-- Then the note ends with `7. seven`, `8. eight`, ```` ```sh ````, `ls` and ```` ``` ````.
+- Then the note ends with `7. seven`, `8. eight`, an empty line, ```` ```sh ````, `ls` and
+  ```` ``` ````.
 
 ## Detailed requirements
 

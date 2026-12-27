@@ -39,9 +39,9 @@ impl Editor {
     }
 
     /// Enter. With `continue_list`, a list item starts the next item, and Enter on an empty item
-    /// ends the list (TEXT-8, TEXT-9).
+    /// ends the list: the item becomes an empty line, and the cursor goes to a new line under it,
+    /// so the next line starts a new block (TEXT-8, TEXT-9, TEXT-12).
     pub fn split_line(&mut self, continue_list: bool) {
-        let b = self.byte(self.row, self.col);
         let mut prefix = String::new();
         let item = list::marker(&self.lines[self.row])
             .filter(|(len, _)| continue_list && self.col >= *len);
@@ -49,11 +49,11 @@ impl Editor {
             if len == self.len(self.row) {
                 self.lines[self.row].clear();
                 self.col = 0;
-                self.touch(self.row..self.row + 1);
-                return;
+            } else {
+                prefix = next;
             }
-            prefix = next;
         }
+        let b = self.byte(self.row, self.col);
         let tail = self.lines[self.row].split_off(b);
         self.row += 1;
         self.lines.insert(self.row, format!("{prefix}{tail}"));

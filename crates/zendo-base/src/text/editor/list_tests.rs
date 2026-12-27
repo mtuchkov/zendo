@@ -51,14 +51,38 @@ fn a_number_alone_is_not_a_list() {
     }
 }
 
-// TEXT-8, TEXT-9: Enter on an empty item ends the list.
+// TEXT-8, TEXT-9: Enter on an empty item ends the list: the item becomes an empty line, and the
+// cursor goes to a new line under it, so the next line starts a new block (#86).
 #[test]
 fn enter_on_an_empty_item_ends_the_list() {
     for line in ["- ", "12. ", "  - [ ] "] {
         let e = enter_at_end(&format!("x\n{line}"));
-        assert_eq!(e.text(), "x\n", "{line:?}");
-        assert_eq!((e.row, e.col), (1, 0));
+        assert_eq!(e.text(), "x\n\n", "{line:?}");
+        assert_eq!((e.row, e.col), (2, 0));
     }
+}
+
+// TEXT-8, TEXT-9: the line typed after the end of a list is no part of its last item (#86).
+#[test]
+fn the_line_after_an_ended_list_starts_a_new_block() {
+    let mut e = Editor::new("");
+    e.type_str("- a");
+    e.split_line(true);
+    e.type_str("b");
+    e.split_line(true);
+    e.split_line(true);
+    e.type_str("7. x");
+    assert_eq!(e.text(), "- a\n- b\n\n7. x");
+}
+
+// TEXT-8: an empty item between items ends the list there and keeps the items under it.
+#[test]
+fn an_empty_item_in_the_middle_ends_the_list_there() {
+    let mut e = Editor::new("- a\n- \n- c");
+    (e.row, e.col) = (1, 2);
+    e.split_line(true);
+    assert_eq!(e.text(), "- a\n\n\n- c");
+    assert_eq!((e.row, e.col), (2, 0));
 }
 
 // TEXT-8: the text after the cursor goes into the new item.
@@ -70,7 +94,8 @@ fn the_tail_goes_into_the_new_item() {
     assert_eq!(e.text(), "3. one\n4.  two");
 }
 
-// TEXT-12: a quote goes on with `>` on the next line; Enter on an empty quote line ends it.
+// TEXT-12: a quote goes on with `>` on the next line; Enter on an empty quote line ends it and
+// leaves an empty line, so the next line is no part of the quote.
 #[test]
 fn quotes_go_on_and_end() {
     let e = enter_at_end("> a");
@@ -78,7 +103,8 @@ fn quotes_go_on_and_end() {
     let e = enter_at_end("  > a");
     assert_eq!(e.lines[1], "  > ");
     let e = enter_at_end("x\n> ");
-    assert_eq!(e.text(), "x\n");
+    assert_eq!(e.text(), "x\n\n");
+    assert_eq!((e.row, e.col), (2, 0));
 }
 
 // TEXT-13: `*`, `_`, `` ` `` and `>` typed on a selection mark it bold, italic, code or quote.

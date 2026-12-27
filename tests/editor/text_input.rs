@@ -142,7 +142,8 @@ fn write_mode_closes_fences_and_counts_on() {
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "eight");
     key(&mut a, KeyCode::Enter);
-    // Enter on the empty item ends the list: the line is empty again.
+    // Enter on the empty item ends the list: the item becomes an empty line, and the cursor goes
+    // to a new line under it.
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "```sh");
     key(&mut a, KeyCode::Enter);
@@ -151,11 +152,34 @@ fn write_mode_closes_fences_and_counts_on() {
     let tail: Vec<&str> = lines
         .iter()
         .rev()
-        .take(5)
+        .take(6)
         .rev()
         .map(String::as_str)
         .collect();
-    assert_eq!(tail, ["7. seven", "8. eight", "```sh", "ls", "```"]);
+    assert_eq!(tail, ["7. seven", "8. eight", "", "```sh", "ls", "```"]);
+    let _ = fs::remove_dir_all(&root);
+}
+
+// TEXT-8, TEXT-9: after the end of a list in write mode, an empty line keeps the next line out of
+// the last item (#86).
+#[test]
+fn ending_a_list_in_write_mode_leaves_an_empty_line() {
+    let (root, mut a) = writing("text-write-list-end");
+    typ(&mut a, "- a");
+    key(&mut a, KeyCode::Enter);
+    typ(&mut a, "b");
+    key(&mut a, KeyCode::Enter);
+    key(&mut a, KeyCode::Enter);
+    typ(&mut a, "7. x");
+    let lines = query::docs(&a).edit_lines();
+    let tail: Vec<&str> = lines
+        .iter()
+        .rev()
+        .take(4)
+        .rev()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(tail, ["- a", "- b", "", "7. x"]);
     let _ = fs::remove_dir_all(&root);
 }
 
