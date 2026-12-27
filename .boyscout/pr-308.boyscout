@@ -1,0 +1,73 @@
+pr = 308
+reviewed = "f5e9c40af461a4b92038bb8457d4d3600dca45ea"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main ead30a9a -> port/ci/investigate-copilot f5e9c40a"
+table = """
+| test | step | reference | gate | origin/main | port/ci/investigate-copilot | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.852 ms | 0.904 ms | +6.1 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.696 ms | 0.726 ms | +4.3 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.750 ms | 0.655 ms | -12.7 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.671 ms | 0.651 ms | -3.0 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.516 ms | 0.504 ms | -2.3 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.611 ms | 0.599 ms | -2.0 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.655 ms | 0.680 ms | +3.8 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.510 ms | 0.504 ms | -1.2 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.524 ms | 0.510 ms | -2.7 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.533 ms | 0.535 ms | +0.4 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.856 ms | 0.918 ms | +7.2 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.679 ms | 0.600 ms | -11.6 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.754 ms | 0.726 ms | -3.7 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.712 ms | 0.663 ms | -6.9 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.513 ms | 0.508 ms | -1.0 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.633 ms | 0.541 ms | -14.5 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.765 ms | 0.659 ms | -13.9 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.516 ms | 0.500 ms | -3.1 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.528 ms | 0.508 ms | -3.8 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.612 ms | 0.660 ms | +7.8 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.171 ms | 8.105 ms | -0.8 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 3.833 ms | 4.435 ms | +15.7 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.871 ms | 3.672 ms | -5.1 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.381 ms | 4.245 ms | -3.1 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.777 ms | 3.978 ms | +5.3 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.332 ms | 4.378 ms | +1.1 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.114 ms | 3.199 ms | +2.7 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.418 ms | 6.286 ms | -2.1 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.717 ms | 0.776 ms | +8.2 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.714 ms | 0.768 ms | +7.6 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 9.911 ms | 9.937 ms | +0.3 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.618 ms | 0.619 ms | +0.2 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.655 ms | 0.613 ms | -6.4 % | within |
+"""
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "Code: the workflow does what its comments say"
+where = ".github/workflows/investigate.yml:122"
+summary = "shell(git push) and shell(git switch) allow any branch; only the prompt names fix/issue-<n>. A push to main is blocked by the ruleset of main."
+fix = "Decision of the owner in #308, which this pull request replaces: the pull request stays a swap of the model provider."
+outcome = "skipped"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "No AI attribution; Commits"
+where = ".github/workflows/investigate.yml:122"
+summary = "git commit --no-verify skips the hook that refuses a Co-authored-by line; nothing checks the commits after the model."
+fix = "Decision of the owner in #308, which this pull request replaces: the pull request stays a swap of the model provider."
+outcome = "skipped"
