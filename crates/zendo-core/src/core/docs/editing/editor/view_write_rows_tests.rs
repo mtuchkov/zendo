@@ -1,5 +1,6 @@
-//! The spans of the rows of write mode of a note with front matter, whose title the head shows
-//! above the rows of the front matter (COMP-4): a writer, its messages, and its rows.
+//! The spans of the rows of write mode of a note whose title is not on its first line: after front
+//! matter, whose rows the head shows the title above, or after a blank line (COMP-4): a writer, its
+//! messages, and its rows.
 use crate::core::docs::editing::editor::{self, DocumentChange, Msg, Pass, Writer};
 use crate::core::shared::row_span::{WrittenRows, cursor_span};
 use crate::core::times;
@@ -14,11 +15,16 @@ const HEAD: usize = 3;
 const TEXT: &str = "---\nstatus: \"draft\"\n---\n\n# zendo\n\nThe first paragraph.\n";
 const TITLE: usize = 4;
 
-/// The rows of write mode of `TEXT` with the cursor at `(row, col)`, as the fit and the view make
-/// them: the cursor line shows as source, but on the title, which the head shows.
+/// The rows of write mode of `TEXT` with the cursor at `(row, col)`.
 fn rows_at(row: usize, col: usize) -> (Writer, WrittenRows) {
+    rows_of(TEXT, row, col)
+}
+
+/// The rows of write mode of `text` with the cursor at `(row, col)`, as the fit and the view make
+/// them: the cursor line shows as source, but on the title, which the head shows.
+fn rows_of(text: &str, row: usize, col: usize) -> (Writer, WrittenRows) {
     let mut w = Writer::default();
-    w.start_on(TEXT, "/r/w.md".into());
+    w.start_on(text, "/r/w.md".into());
     editor::update(&mut w, Msg::Cursor { row, col }, times::now());
     let title = w.title_line_in(Pass::Front);
     let live = (row, title != Some(row));
@@ -103,4 +109,31 @@ fn the_rows_of_the_text_do_not_reach_into_the_title_after_front_matter() {
         rows_in_order.windows(2).all(|p| p[0] < p[1]),
         "the spans go by the rows on the screen: {rows_in_order:?}"
     );
+}
+
+// NOTE-30, NOTE-32 (#74): a blank line above the title, as an enter at the start of the title of a
+// note with no front matter makes it: the title shows only in the head, the spans go by the rows
+// on the screen, and down from the title goes to the blank line, not into the paragraph.
+#[test]
+fn a_blank_line_above_the_title_keeps_the_title_in_the_head() {
+    let (w, rows) = rows_of("\n# zendo\n\nThe first paragraph.\n", 1, 0);
+    assert_eq!(w.title_line_in(Pass::Front), Some(1));
+    assert_eq!(
+        rows_of_line(&rows, 1),
+        vec![0],
+        "only the head holds the title"
+    );
+    let rows_in_order: Vec<usize> = rows.spans.iter().map(|s| s.row).collect();
+    assert!(
+        rows_in_order.windows(2).all(|p| p[0] < p[1]),
+        "the spans go by the rows on the screen: {rows_in_order:?}"
+    );
+    let cur = cursor_span(&rows.spans, (1, 0)).expect("a span of the cursor");
+    assert_eq!(
+        rows.spans[cur].row, 0,
+        "the cursor on the title row of the head"
+    );
+    assert_eq!(rows.spans[cur].text(), "# zendo");
+    let down = rows.spans.get(cur + 1).expect("a row under the title");
+    assert_eq!(down.at_x(0), (0, 0), "down from the title: the blank line");
 }
