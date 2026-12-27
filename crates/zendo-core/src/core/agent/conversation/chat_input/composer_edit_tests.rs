@@ -65,3 +65,29 @@ fn the_chat_input_types_the_date_of_the_update() {
         "the date of another update: {second}"
     );
 }
+
+// COMP-4, CLAUDE-71: the first char typed over the default question of an action takes its place,
+// also a char that puts marks around a selection; `delete` takes the question away.
+#[test]
+fn a_typed_char_or_delete_takes_the_place_of_the_default_question() {
+    let mut c = Composer::default();
+    c.set_default("What changed?".into(), "the changes");
+    update(&mut c, ty('*'), times::now());
+    assert_eq!(c.input().text(), "*", "the char in place of the question");
+    update(&mut c, ty('x'), times::now());
+    assert_eq!(c.input().text(), "*x");
+    let mut c = Composer::default();
+    c.add_chip("sel".into(), Some("text".into()), None, false);
+    c.set_default("Why?".into(), "the selection");
+    let delete = EditMsg::Act {
+        act: ChatAct::Delete,
+        width: 40,
+        history: Vec::new(),
+    };
+    update(&mut c, delete, times::now());
+    assert_eq!(
+        (c.input().text(), c.chips().len()),
+        ("⟦sel⟧ ".into(), 1),
+        "delete takes only the question"
+    );
+}

@@ -10,7 +10,7 @@ use ratatui::{Terminal, buffer};
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
-use zendo::core::app::{Cmd, Focus, Msg};
+use zendo::core::app::{Cmd, DELTA_QUESTION, Focus, Msg};
 use zendo::core::docs::Cmd::Work as WorkAsk;
 use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::core::shared::read_place;
@@ -602,8 +602,9 @@ fn a_switch_of_documents_shows_the_diff_of_each() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// ASYNC-4, WORK-8 (D26-8): the ask about the changes makes its diff in a command: the key asks the
-// runtime, and the chat gets the changes with the answer.
+// ASYNC-4, WORK-8 (D26-8), CLAUDE-71: the ask about the changes makes its diff in a command: the
+// key asks the runtime, and the chat gets the changes with the answer, and its default question in
+// the input as selected text.
 #[tokio::test]
 async fn the_ask_about_the_changes_diffs_in_a_command() {
     let (root, mut a) = opened("delta-ask", &base(40), &changed(40));
@@ -622,6 +623,11 @@ async fn the_ask_about_the_changes_diffs_in_a_command() {
     assert!(
         query::agent(&a).chat_shown(),
         "the chat opens with the changes"
+    );
+    assert_eq!(
+        (common::input::text(&a), common::input::selection(&a)),
+        (DELTA_QUESTION.to_string(), Some(DELTA_QUESTION.to_string())),
+        "the question shows selected in the input"
     );
     let _ = fs::remove_dir_all(&root);
 }

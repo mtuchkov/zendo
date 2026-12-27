@@ -1,6 +1,5 @@
 //! The composer without an app (ADR 0008).
 use super::{AtKey, Attachment, Composer, PathBuf};
-use crate::core::app::DELTA_QUESTION;
 use crate::core::shared::agent::Command;
 use crate::core::shared::history::{SavedChip, Sent};
 use crate::keys;
@@ -66,31 +65,55 @@ fn the_question_takes_the_context_and_the_files_of_its_chips() {
     assert!(c.input().is_empty() && c.chips().is_empty() && !c.has_context());
 }
 
-// ADR 0008: with a context and no words of the user, the default question goes.
+// ADR 0008, CLAUDE-71: the default question of an action shows in the input as selected text,
+// after the chips; it goes as the input shows it, and nothing is added at the send. Words of the
+// user stay, and no default question comes then.
 #[test]
-fn only_chips_send_the_default_question() {
+fn an_action_puts_its_default_question_selected_into_the_input() {
     let mut c = Composer::default();
     c.set_context("the delta".into());
     c.set_default("What changed?".into(), "the changes");
     assert_eq!(c.about(), "the changes");
+    assert_eq!(
+        (c.input().text(), c.input().selected_text()),
+        ("What changed?".into(), Some("What changed?".into())),
+        "the question is in the input, selected"
+    );
     assert_eq!(c.take_question(&Default::default()).text, "What changed?");
+    assert_eq!(c.take_context().as_deref(), Some("the delta"));
     c.add_chip("sel".into(), Some("text".into()), None, false);
+    c.set_default("Why?".into(), "the selection");
+    assert_eq!(
+        (c.input().text(), c.input().selected_text()),
+        ("⟦sel⟧ Why?".into(), Some("Why?".into())),
+        "the question after the chip"
+    );
+    c.set_default("What breaks?".into(), "the changes");
+    assert_eq!(
+        c.input().text(),
+        "⟦sel⟧ What breaks?",
+        "a new default question takes the place of the one that waits"
+    );
     assert_eq!(
         c.take_question(&Default::default()).text,
-        format!("⟦text⟧ {}", DELTA_QUESTION),
-        "no default left: the question of the delta"
+        "⟦text⟧ What breaks?"
     );
-    assert_eq!(c.take_context().as_deref(), Some("the delta"));
     c.input_mut().type_str("plain");
+    c.set_default("What changed?".into(), "the changes");
+    assert_eq!(
+        (c.input().text(), c.input().selected_text()),
+        ("plain".into(), None),
+        "the words of the user stay"
+    );
     assert_eq!(
         c.take_question(&Default::default()).text,
         "plain",
-        "no context: the text as it is"
+        "the text as it is"
     );
 }
 
-// CLAUDE-68: a text chip sent alone, with no context and no default question of an action, goes
-// without a question of zendo (issue #78); a default question of an action still goes after it.
+// CLAUDE-68: text chips sent alone go with no question of zendo, also while a context waits
+// (issue #78).
 #[test]
 fn a_chip_alone_without_a_default_question_sends_only_its_text() {
     let mut c = Composer::default();
@@ -100,17 +123,12 @@ fn a_chip_alone_without_a_default_question_sends_only_its_text() {
         "⟦pasted⟧",
         "no question of the changes after a pasted text"
     );
-    c.set_default("Say it here.".into(), "the mark");
-    c.add_chip("say".into(), Some("place".into()), None, false);
-    assert_eq!(
-        c.take_question(&Default::default()).text,
-        "⟦place⟧ Say it here."
-    );
+    c.set_context("the delta".into());
     c.add_chip("paste".into(), Some("again".into()), None, false);
     assert_eq!(
         c.take_question(&Default::default()).text.trim_end(),
         "⟦again⟧",
-        "the default question went with the chip of its action"
+        "no question of the changes while a context waits"
     );
 }
 

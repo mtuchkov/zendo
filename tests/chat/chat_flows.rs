@@ -13,7 +13,7 @@ use zendo::core::app::{
 use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::core::{agent, app as core_app};
-use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, Pane};
 use zendo::runtime::Driver as App;
 use zendo::setup::state::load as load_state;
 use zendo::text::terminal;
@@ -361,10 +361,10 @@ fn the_chip_of_the_chat_has_its_own_color(a: &mut App) {
     );
 }
 
-// NOTE-25, NOTE-33: say here puts a chip with the line of the mark in the input; sent alone, it
-// asks the default question.
+// NOTE-25, NOTE-33, CLAUDE-71: say here puts a chip with the line of the mark in the input, and
+// after it the default question as selected text; enter sends them as the input shows them.
 #[tokio::test]
-async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
+async fn say_here_is_a_chip_with_the_line_and_a_selected_default_question() {
     let root = repo("chat-say", &files());
     let mut a = app(&root);
     a.open_file(root.join(A));
@@ -376,7 +376,11 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
         .unwrap();
     a.reader(docs::Msg::read_place(at, 0));
     a.on_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::ALT));
-    assert_eq!(common::input::text(&a), "⟦write here :3⟧ ");
+    assert_eq!(
+        (common::input::text(&a), common::input::selection(&a)),
+        (format!("⟦write here :3⟧ {SAY_HERE}"), Some(SAY_HERE.into())),
+        "the question shows selected after the chip"
+    );
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the question in the chat", |a| {
         query::agent(a)
@@ -400,6 +404,29 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
     assert!(
         asked.starts_with("⟦write here :3\u{2063}") && asked.ends_with(&format!("⟧ {}", SAY_HERE)),
         "{asked}"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// NOTE-5, CLAUDE-71: the ask about the selection puts its default question into the input as
+// selected text; the first typed char takes its place, and only the typed text goes.
+#[tokio::test]
+async fn the_ask_about_the_selection_shows_its_question_selected() {
+    let root = repo("chat-ask-selection", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    draw(&mut a, 140, 30);
+    let ask_key = common::key_of(&a, Pane::Read, "ask");
+    a.on_key(ask_key);
+    let question = common::input::text(&a);
+    assert!(
+        !question.is_empty() && common::input::selection(&a) == Some(question.clone()),
+        "the question shows selected: {question:?}"
+    );
+    let answer = ask(&mut a, "why").await;
+    assert!(
+        answer.contains("You asked: \"why\"") && !answer.contains(&question),
+        "{answer}"
     );
     let _ = fs::remove_dir_all(&root);
 }
