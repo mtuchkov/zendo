@@ -265,7 +265,10 @@ async fn a_tab_outside_the_repository_has_the_danger_color() {
     let root = d.join("repo");
     let mut a = on_a(&root);
     a.freeze();
-    ctrl_click(&mut a, "outside.md", 2);
+    // The path of the link breaks across lines by the length of the temp folder: the click goes to
+    // its start, which a break does not split.
+    let link = d.join("outside.md").display().to_string();
+    ctrl_click(&mut a, &link[..12], 2);
     assert!(current(&a).ends_with("outside.md"));
     let (paths, index) = tabs(&a);
     assert!(
