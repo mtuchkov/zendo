@@ -190,32 +190,51 @@ zendo is built as a core that decides and a runtime that does
 WHERE a decision needs the state of several components, the agent shall use a pattern of
 [Refactoring toward The Elm Architecture](docs/guides/elm-refactoring.md).
 
-- The core shall do no IO (CORE-1): no file, process, network, clock, thread, channel or terminal
-  call. An effect is a `Cmd` that the runtime performs; its result comes back as a `Msg`.
+The compiler holds the rules of the core where it can: the crates and their dependencies
+([ADR 0049](docs/architecture/decisions/0049-crates-by-layer-with-a-base-below-the-core.md)), the
+visibility `pub(in …)` of the pillars and the private fields of each model, the bans of
+`clippy.toml` and of the clippy file of each crate, and the type pins of the core
+([ADR 0050](docs/architecture/decisions/0050-the-compiler-holds-the-rules-of-the-core.md)). Review
+holds the rest: the architecture note of each pull request, part I of the boyscout review, and the
+critics. ADR 0050 names each known limit, a break that the compiler lets through, and review looks
+for it. The agent shall write no check that reads the source to hold a rule of the core: it shall
+hold a new rule with a compiler form where one exists, and shall record the rest as a known limit
+in ADR 0050.
+
+The compiler holds the form of these rules, and review the rest:
+
 - New code that does IO shall live in `crates/zendo-runtime/src/runtime` or
   `crates/zendo-platform/src`, or in a module that only the runtime calls. It shall not live in a
   module that holds a model, also where older code does so (`crates/zendo-runtime/src/docs`).
 - The model shall be data only (MODEL-2), and only `update` shall change it, as the response to a
   message (MODEL-3). The model shall hold no handle, lock, cell or atomic.
 - A module that owns state shall keep the fields of its model, and of the state that the model
-  holds, private, and shall expose `pub fn`s. A read through them is no decision of rule 2, and
-  `graph_core_cross_edges` still counts it across components, but for a parent through the query
-  of its child
+  holds, private, and shall expose `pub fn`s; a read through them is no decision
   ([ADR 0048](docs/architecture/decisions/0048-opaque-modules-and-decisions-with-their-data.md),
-  rule 1).
-- A function that gives a `Cmd`, a `Msg` or an out-message from the state of a component shall live
-  in that component, the one that owns the data (ADR 0048, rule 2).
-- WHERE a part has truly local state, such as a picker, a dropdown or a terminal, it shall be a
-  component with its own model, messages, `update`, view and out-messages. Other parts shall be
-  modules called from one `update`. The existing groups stay, and new code shall not add a group
-  only for the rules (ADR 0048, rule 3). A component shall not change the model of another
-  component, and shall not name a type of its parent or of a sibling (ADR 0048).
+  rule 1). A component shall not name a type of its parent or of a sibling (COMP-2).
+
+Review holds these semantic rules, which have no compiler form or only a part of one:
+
+- A decision shall live with its data: a function that gives a `Cmd`, a `Msg` or an out-message
+  from the state of a component shall live in that component (ADR 0048, rule 2). A decision that
+  needs only the state of one component and the event, and whose results are acts of that
+  component, is debt in any other place; a decision that needs the state of several components is
+  coordination, and their nearest common parent makes it.
+- A component shall not change the model of another component, also through a `pub fn` of that
+  model (MODEL-3, COMP-2).
+- The core shall do no IO (CORE-1): no file, process, network, clock, thread, channel or terminal
+  call. An effect is a `Cmd` that the runtime performs; its result comes back as a `Msg`, and the
+  runtime makes no decision of its own (CORE-3).
 - WHEN an action of a component needs a change in another component, the component shall return
   an out-message, and the nearest common parent shall decide which messages its children get
   (COMP-3, COMP-7).
 - The message of a parent shall wrap the message of each child component: keys, clicks, pastes
   and answers reach a component as its own messages, not as calls into its model. A group may have
   messages of its own (ADR 0048).
+- WHERE a part has truly local state, such as a picker, a dropdown or a terminal, it shall be a
+  component with its own model, messages, `update`, view and out-messages. Other parts shall be
+  modules called from one `update`. The existing groups stay, and new code shall not add a group
+  only for the rules (ADR 0048, rule 3).
 - The runtime shall give the result of a command as a message of the component that asked, with
   its ticket or key, and the core shall apply it only while the model still waits for it
   (COMP-6, TICKET-1).
@@ -223,35 +242,20 @@ WHERE a decision needs the state of several components, the agent shall use a pa
   core shall name no key but `esc`: keys come from the actions of the keymap (KEYMAP-5).
 - A test of a component shall give its model and a message, and check its model, its commands and
   its out-messages, with no other component (COMP-4).
-- The compiler holds these rules where it can: visibility, the crates, the clippy files and the type
-  pins of the core
-  ([ADR 0050](docs/architecture/decisions/0050-the-compiler-holds-the-rules-of-the-core.md)). The
-  graph of the app, while it lives, and review hold the rest; ADR 0050 names each known limit. The
-  agent shall write no text check of a rule of the core: it shall hold a new rule with a compiler
-  form where one exists, and shall record the rest as a known limit in ADR 0050. Each named
-  exception follows the rule of the exceptions of section Code.
-- `crates/zendo-checks/tests/governance/app_graph.rs` builds the graph of the types of `src/` and
-  checks its numbers in `tests/graph-baseline.toml` (ADR 0040). The agent shall not raise a number
-  of the baseline, and shall lower it in the same commit WHEN it removes an old pattern. The keys
-  are the cohesion keys `graph_*`, the keys of the opaque modules `graph_public_model_fields` and
-  `graph_decisions_outside_owner` (ADR 0048), and the TEA keys `tea_*` of COMP-1, COMP-2, COMP-4,
-  COMP-7, COMP-8 and CORE-3. `tea_edges_past_the_parent` and `graph_foreign_reads` are information:
-  the report lists their items, and the table `[information]` names them with no number; a key
-  enters that table only with the line `Exception approved: information.<key>`. A key at 0 leaves
-  the baseline, and its check is then strict. A failure names the requirement, each new item at its
-  place, and its fix. `ZENDO_UPDATE_GRAPH=1` writes the report `tests/app-graph.md` and the full
-  graph `tests/app-graph.dot`.
+
+Process:
+
+- The description of each pull request to `main` shall have a section `## Architecture`, the
+  architecture note, written from the [architecture note template](docs/guides/templates/architecture-note.md): what
+  the change touches, how it stands against these rules, the known limits that it uses or adds, and
+  the verdict "keeps", "improves" or "erodes" with its reason and, for "erodes", its follow-up.
+  `.githooks/pr-requirements.sh` checks in CI that the section has text.
+- WHEN the agent adds or moves a component, the agent shall follow the skill
+  [.skills/tea-component/SKILL.md](.skills/tea-component/SKILL.md).
 - CI runs `.githooks/baseline-check.sh --base <rev>` (job `baselines`): a number of a baseline
   of `tests/` (each file `tests/*-baseline.toml`) above its value at the base, a key of the base
   above 0 that no baseline holds, or a named exception that the base does not have, fails; a new
   exception that the user approved passes with its line in the pull request (section Code).
-- WHEN the agent adds or moves a component, the agent shall first read the component tree of
-  `tests/app-graph.md`, and shall follow the skill
-  [.skills/tea-component/SKILL.md](.skills/tea-component/SKILL.md), which names the key of
-  `tests/graph-baseline.toml` that checks each step.
-- WHEN a change alters the graph, the agent shall commit the report and the full graph with the
-  change, and the pull request shall name each edge between components that the change adds or
-  removes.
 - IF a change cannot keep these rules, THEN the agent shall stop and ask the user, and shall not
   add an exception, a public field or a door into a model. WHERE the user asked directly in the
   session to work autonomously, the agent shall not stop to ask: it shall change the code so that

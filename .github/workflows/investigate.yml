@@ -85,7 +85,8 @@ jobs:
             perceives over time.
           - Push the branch and open a draft pull request to `main` with `gh pr create --draft`. Its
             description follows `.github/pull_request_template.md`, starts with
-            `Closes #${{ github.event.issue.number }}`, and for a Task has the section
+            `Closes #${{ github.event.issue.number }}`, has the section `## Architecture` written
+            from `docs/guides/templates/architecture-note.md`, and for a Task has the section
             `## Requirement changes`. Do not merge.
           - Post one comment on the issue with `gh issue comment ${{ github.event.issue.number }} --body-file -`.
             Its first line is `**Investigation (automatic)**: not reviewed by the owner yet.` Then:
