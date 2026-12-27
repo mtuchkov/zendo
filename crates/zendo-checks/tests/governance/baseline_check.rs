@@ -1,6 +1,6 @@
-//! `.githooks/baseline-check.sh --base <rev>` (issue #223): a number of `tests/graph-baseline.toml`
-//! or `tests/core-baseline.toml` shall not go above its value at the base, and the baseline shall
-//! not get a named exception that the base does not have. CI runs it against the merge base of a
+//! `.githooks/baseline-check.sh --base <rev>` (issue #223): a number of a baseline of `tests/` shall
+//! not go above its value at the base, and the baseline shall not get a named exception that the
+//! base does not have. CI runs it against the merge base of a
 //! pull request, or against the commit before a push. A key that the tests of the base do not
 //! name is new: its number and its names are the start. A key that the tests of the base name and
 //! the baseline of the base does not hold was strict at 0.
@@ -31,7 +31,7 @@ fn script() -> PathBuf {
 /// The graph baseline of the base: two keys and a table of named exceptions.
 const GRAPH: &str = "# The graph.\ngraph_a = 5\ntea_b = 2\n\n[tea_b_kept]\n\"x::Msg::Key\" = { reason = \"input\", issue = 187 }\n";
 
-/// The core baseline of the base.
+/// A baseline of counts of the base.
 const CORE: &str = "# The core.\nold_pattern = 3\n";
 
 /// A baseline of the base that is neither the graph nor the core one (issue #227).
@@ -102,7 +102,7 @@ fn repo_on(name: &str, extra: &[(&str, &str)], date: Option<&str>) -> PathBuf {
     fs::create_dir_all(&dir).unwrap();
     git(&dir, &["init", "-q", "-b", "main"]);
     write(&dir, "tests/graph-baseline.toml", GRAPH);
-    write(&dir, "tests/core-baseline.toml", CORE);
+    write(&dir, "tests/counts-baseline.toml", CORE);
     write(&dir, "tests/docs-baseline.toml", DOCS);
     write(&dir, "tests/governance/check.rs", TESTS);
     for (rel, text) in extra {
@@ -187,12 +187,12 @@ fn a_number_above_the_base_fails() {
     let dir = repo("above-core");
     write(
         &dir,
-        "tests/core-baseline.toml",
+        "tests/counts-baseline.toml",
         "# The core.\nold_pattern = 4\n",
     );
     fails_with(
         &check(&dir),
-        "`old_pattern` of tests/core-baseline.toml is 4, above 3 at the base",
+        "`old_pattern` of tests/counts-baseline.toml is 4, above 3 at the base",
     );
 }
 
@@ -223,12 +223,12 @@ fn a_key_that_was_strict_at_the_base_fails() {
     let dir = repo("strict");
     write(
         &dir,
-        "tests/core-baseline.toml",
+        "tests/counts-baseline.toml",
         "# The core.\nold_pattern = 3\ngone = 1\n",
     );
     fails_with(
         &check(&dir),
-        "`gone` of tests/core-baseline.toml is 1, and the base had no line: it was strict at 0",
+        "`gone` of tests/counts-baseline.toml is 1, and the base had no line: it was strict at 0",
     );
 }
 
@@ -272,7 +272,7 @@ fn a_base_without_the_baselines_passes_and_a_wrong_base_fails() {
             "-q",
             "--cached",
             "tests/graph-baseline.toml",
-            "tests/core-baseline.toml",
+            "tests/counts-baseline.toml",
             "tests/governance/check.rs",
         ],
     );
@@ -505,7 +505,7 @@ fn a_renamed_baseline_file_keeps_the_numbers_of_the_base() {
         &dir,
         &[
             "mv",
-            "tests/core-baseline.toml",
+            "tests/counts-baseline.toml",
             "tests/core2-baseline.toml",
         ],
     );
@@ -1194,14 +1194,14 @@ fn a_base_with_the_checks_in_their_crate_knows_their_keys_and_exceptions() {
     let base = git(&dir, &["rev-parse", "HEAD"]);
     write(
         &dir,
-        "tests/core-baseline.toml",
+        "tests/counts-baseline.toml",
         "# The core.\nold_pattern = 3\ngone = 1\n",
     );
     fails_with(
         &check_against(&dir, &base),
-        "`gone` of tests/core-baseline.toml is 1, and the base had no line: it was strict at 0",
+        "`gone` of tests/counts-baseline.toml is 1, and the base had no line: it was strict at 0",
     );
-    write(&dir, "tests/core-baseline.toml", CORE);
+    write(&dir, "tests/counts-baseline.toml", CORE);
     let sneaky = GRAPH_229.replace("governance_exceptions = 3", "governance_exceptions = 4")
         + "\n[sneaky_list]\n\"src/x.rs\" = { reason = \"x\", issue = 240 }\n";
     write(&dir, "tests/graph-baseline.toml", &sneaky);

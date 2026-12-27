@@ -359,11 +359,11 @@ fn an_undeclared_file_of_a_program_is_found() {
 // not the path of the next `mod`.
 #[test]
 fn the_declarations_that_rustc_reads_are_seen() {
-    let main = "#[path = \"core_source/paths.rs\"]\nmod paths;\n#[cfg(test)] mod x;\nmod note; // a note\n#[path=\"other.rs\"]\nmod other_name;\n#[path = \"inner\"]\nmod inner {\n}\nmod after;\n";
+    let main = "#[path = \"code_size/paths.rs\"]\nmod paths;\n#[cfg(test)] mod x;\nmod note; // a note\n#[path=\"other.rs\"]\nmod other_name;\n#[path = \"inner\"]\nmod inner {\n}\nmod after;\n";
     let files = [
         ("p/main.rs", main),
-        ("p/core_source/paths.rs", "mod y;\n"),
-        ("p/core_source/y.rs", ""),
+        ("p/code_size/paths.rs", "mod y;\n"),
+        ("p/code_size/y.rs", ""),
         ("p/x.rs", ""),
         ("p/note.rs", ""),
         ("p/other.rs", ""),

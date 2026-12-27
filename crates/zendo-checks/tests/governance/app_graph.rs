@@ -45,7 +45,7 @@ mod macros;
 #[path = "app_graph/macros_tests.rs"]
 mod macros_tests;
 #[path = "app_graph/members.rs"]
-pub(crate) mod members;
+mod members;
 #[path = "app_graph/nodes.rs"]
 mod nodes;
 #[path = "app_graph/nodes_tests.rs"]
@@ -53,13 +53,13 @@ mod nodes_tests;
 #[path = "app_graph/origins.rs"]
 mod origins;
 #[path = "app_graph/paths.rs"]
-pub(crate) mod paths;
+mod paths;
 #[path = "app_graph/pillar_keys.rs"]
 mod pillar_keys;
 #[path = "app_graph/pillar_keys_tests.rs"]
 mod pillar_keys_tests;
 #[path = "app_graph/pillars.rs"]
-pub(crate) mod pillars;
+mod pillars;
 #[path = "app_graph/public_fields.rs"]
 mod public_fields;
 #[path = "app_graph/public_fields_tests.rs"]
@@ -79,7 +79,7 @@ mod returns;
 #[path = "app_graph/returns_tests.rs"]
 mod returns_tests;
 #[path = "app_graph/rust_files.rs"]
-pub(crate) mod rust_files;
+mod rust_files;
 #[path = "app_graph/scopes.rs"]
 mod scopes;
 #[path = "app_graph/shapes.rs"]
@@ -210,12 +210,7 @@ pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
     graph
 }
 
-/// The graph of the app, with no tests: what the checks outside this file read (`parent_models`).
-pub(crate) fn app() -> Graph {
-    graph(&sources(), &[])
-}
-
-/// The parents of the core for the door check (COMP-11, `core_update.rs`): each model that holds a
+/// The parents of the core (COMP-11): each model that holds a
 /// model of another component in a field, with its component (`root` for the root), sorted. The
 /// groups and the holders give them, so no list names a parent (#363). A model of a component is a
 /// model that a component of the core owns (`tea::owner`): a type with `update` of base or of
