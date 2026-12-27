@@ -116,7 +116,7 @@ fn waiting_in_two_threads() -> (Shared, UnboundedReceiver<Event>, Arc<Mutex<Vec<
     let s = Shared::new(events);
     let said = Arc::new(Mutex::new(Vec::new()));
     for (n, (id, key)) in [("s1", "k1"), ("s2", "k2")].into_iter().enumerate() {
-        s.keys.lock().unwrap().insert(id.into(), key.into());
+        s.state().keys.insert(id.into(), key.into());
         let to = said.clone();
         let respond = move |r: CreateElicitationResponse| {
             to.lock()
@@ -131,10 +131,7 @@ fn waiting_in_two_threads() -> (Shared, UnboundedReceiver<Event>, Arc<Mutex<Vec<
                 .push(format!("{key} permission: {option:?}"));
         });
         let request = 100 + n as u64;
-        s.answers
-            .lock()
-            .unwrap()
-            .insert(request, (key.into(), answer));
+        s.state().answers.insert(request, (key.into(), answer));
     }
     // The questions told the app; the test reads the events after them.
     while rx.try_recv().is_ok() {}
@@ -143,20 +140,9 @@ fn waiting_in_two_threads() -> (Shared, UnboundedReceiver<Event>, Arc<Mutex<Vec<
 
 /// The thread keys of the questions and of the permission requests that still wait.
 fn waiting(s: &Shared) -> (Vec<String>, Vec<String>) {
-    let replies = s
-        .replies
-        .lock()
-        .unwrap()
-        .values()
-        .map(|(k, _)| k.clone())
-        .collect();
-    let answers = s
-        .answers
-        .lock()
-        .unwrap()
-        .values()
-        .map(|(k, _)| k.clone())
-        .collect();
+    let state = s.state();
+    let replies = state.replies.values().map(|(k, _)| k.clone()).collect();
+    let answers = state.answers.values().map(|(k, _)| k.clone()).collect();
     (replies, answers)
 }
 
