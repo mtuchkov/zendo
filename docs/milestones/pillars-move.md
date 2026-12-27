@@ -72,8 +72,8 @@ Today no module of the platform names a pillar: the moves took the names out of 
 ## Acceptance
 
 The milestone is accepted when these acceptance tests of the specification pass:
-`each_module_lives_in_one_place` (not written yet) and `the_graph_keeps_the_pillars`;
-`a_pillar_shows_only_its_interface` moves to step S6 (D1).
+`each_module_lives_in_one_place` (not written yet) and `the_graph_keeps_the_pillars` (gone with
+the graph, ADR 0051); `a_pillar_shows_only_its_interface` moves to step S6 (D1).
 
 ## Open items
 

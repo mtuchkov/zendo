@@ -1,7 +1,7 @@
 ---
 status: "draft"
 date: "2026-12-14"
-note: "Auto-approved for the final review of the user (2026-12-22): the defaults of issue #307 hold until the user reviews this record. From the chat of the user on 2026-12-14: one model for the links of the code, each part automated. Changed by the user on 2026-12-14: no check reads the history of git. Measured on the head of pull request #306 (99a7d1aa), and on main (31f37065) for the history; the keys start at their values of 2026-12-22."
+note: "Auto-approved for the final review of the user (2026-12-22): the defaults of issue #307 hold until the user reviews this record. From the chat of the user on 2026-12-14: one model for the links of the code, each part automated. Changed by the user on 2026-12-14: no check reads the history of git. Measured on the head of pull request #306 (99a7d1aa), and on main (31f37065) for the history; the keys start at their values of 2026-12-22. ADR 0051 dropped the graph on 2026-12-26: the status superseded waits for the final review of the user."
 sources:
   - "Issue #307 and its first comment, the draft of this record (numbered 0042 there)"
   - "ADR 0040 (code size, the cohesion of the app, and formatting); ADR 0028 (a core that decides and a runtime that does)"

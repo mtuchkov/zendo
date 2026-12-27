@@ -106,7 +106,7 @@ turns one off; a test may print. Each file shall repeat the root keys.
 - The paths in the code, the checks and `AGENTS.md` follow each move; the project structure gains
   `crates/` (D4).
 - C6 removed each source check that the compiler or clippy replaces, with a planted mistake as
-  proof (D5); the app graph stays.
+  proof (D5); the app graph stayed until ADR 0051.
 - Limitations: a call that no list names passes clippy. The stream lints read the outermost macro
   call, so a print macro inside a local `macro_rules!` passes. CI lints only unix targets, so code
   under `cfg(not(unix))` gets no lint; the two such blocks of base (`lsp/position.rs`) only convert
