@@ -2390,3 +2390,19 @@ fn the_library_tells_each_change_of_the_load_that_waits() {
     assert_eq!(waits(&f.update(failed, times::now())), [None]);
     fake_disk::remove_dir_all(&root);
 }
+
+// CLAUDE-9, COMP-4: a new thread starts with the prompt file of the repository as the last look
+// found it; with no file it starts with no words of zendo (issue #78).
+#[test]
+fn a_thread_starts_with_the_prompt_file_or_with_nothing() {
+    let (root, mut f) = repo("first_words");
+    let mine = Seen {
+        prompt: Some("my words".into()),
+        ..Seen::default()
+    };
+    f.seen(mine, 0);
+    assert_eq!(f.view().prompt_text, Some("my words"));
+    f.seen(Seen::default(), 0);
+    assert_eq!(f.view().prompt_text, None, "no file: no first words");
+    fake_disk::remove_dir_all(&root);
+}

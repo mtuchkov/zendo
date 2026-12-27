@@ -1,17 +1,13 @@
-use super::{DEFAULT_PROMPT, State};
+use super::State;
 
-// CLAUDE-9: the default prompt does not tell the agent to write into the note of the user; the
-// agent edits a note only when the user asks for it.
+// CLAUDE-45, CLAUDE-71: the draft of the chat input of an older zendo, which kept a default
+// question apart from the text, still reads: the text stays, the question goes (issue #78).
 #[test]
-fn the_default_prompt_does_not_ask_the_agent_to_edit_the_note() {
-    assert!(
-        !DEFAULT_PROMPT.contains("edit the note"),
-        "{DEFAULT_PROMPT}"
-    );
-    assert!(
-        DEFAULT_PROMPT.contains("Ask one question when something is unclear."),
-        "the rest stays"
-    );
+fn a_draft_with_a_default_question_of_an_older_zendo_still_reads() {
+    let text = r#"{"drafts": {"0": {"text": "mine", "default": "What changed?"}}}"#;
+    let s: State = serde_json::from_str(text).expect("the state reads");
+    assert_eq!(s.drafts[&0].text, "mine");
+    assert!(!s.text().contains("What changed?"), "{}", s.text());
 }
 
 // PROFILE-10: a rename and a delete of a file reach its thread in every agent and every profile.

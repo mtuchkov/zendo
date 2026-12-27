@@ -3,7 +3,6 @@
 //! app. The chips are in `chips.rs`, the suggestions in `slash.rs` and `at.rs`.
 use crate::core::shared;
 use crate::core::shared::Chip;
-use crate::core::shared::DELTA_QUESTION;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::chip_text::shown_chip;
 use crate::core::shared::history::Sent;
@@ -35,8 +34,9 @@ pub struct Composer {
     at_templates: bool,
     /// Text attached to the next question, e.g. the delta.
     context: Option<String>,
-    /// The question sent when the input is empty and there is a context.
-    default: Option<String>,
+    /// The selection of the input is the default question of an action: the first typed char takes
+    /// its place (CLAUDE-71).
+    offer: bool,
     /// What the context is, for the input placeholder: "the changes", "the selection".
     about: &'static str,
     /// The last `alt-o`: the index of its terminal, and the input before it (TERM-28).
@@ -68,7 +68,7 @@ impl Default for Composer {
             at_asked: false,
             at_templates: false,
             context: None,
-            default: None,
+            offer: false,
             about: "",
             pick: None,
             recall: None,
@@ -121,7 +121,7 @@ impl Composer {
     pub(in crate::core::agent::conversation::chat_input::composer) fn clear(&mut self) {
         self.input.take();
         self.chips.clear();
-        self.recall = None;
+        (self.recall, self.offer) = (None, false);
     }
 
     /// `up` on the first row: the message before in `history`, the oldest first, with its text
@@ -238,20 +238,37 @@ impl Composer {
         self.context = None;
     }
 
-    /// The question that goes when the user writes none, and what the context is about.
+    /// The default question of an action, and what the context is about: while the input holds no
+    /// words of the user, the question goes into it after the chips as selected text, in place of
+    /// the default question that waits there; words of the user stay (CLAUDE-71).
     pub(in crate::core::agent::conversation::chat_input::composer) fn set_default(
         &mut self,
         question: String,
         about: &'static str,
     ) {
-        (self.default, self.about) = (Some(question), about);
+        self.about = about;
+        if mem::take(&mut self.offer) {
+            self.input.delete_selection();
+        }
+        if !bare(&self.input.text()).trim().is_empty() {
+            return;
+        }
+        let e = &mut self.input;
+        e.clear_selection();
+        e.move_to_end();
+        if e.col > 0 && !e.lines[e.row].ends_with(char::is_whitespace) {
+            e.insert(' ');
+        }
+        let start = (e.row, e.col);
+        e.insert_str(&question);
+        e.anchor = Some(start);
+        self.offer = true;
     }
 
-    /// The context for the question that goes now; the default question goes away with it.
+    /// The context for the question that goes now.
     pub(in crate::core::agent::conversation::chat_input::composer) fn take_context(
         &mut self,
     ) -> Option<String> {
-        self.default = None;
         self.context.take()
     }
 
@@ -281,7 +298,7 @@ impl Composer {
     pub(in crate::core::agent::conversation::chat_input::composer) fn take_message(
         &mut self,
     ) -> (String, Vec<Chip>) {
-        self.recall = None;
+        (self.recall, self.offer) = (None, false);
         let q = self.input.take();
         let chips = mem::take(&mut self.chips)
             .into_iter()
@@ -292,8 +309,7 @@ impl Composer {
 
     /// The question to send: the text of the input, with each chip at its place (CLAUDE-59,
     /// CLAUDE-60), as the transcript shows it and as it goes to the agent. The files of the chips go
-    /// to the attachments. Only chips, or nothing, with a context: the default question goes after
-    /// the chips. A chip alone with no default question and no context goes alone (CLAUDE-68).
+    /// to the attachments. Nothing is added: chips alone go alone (CLAUDE-68, CLAUDE-71).
     pub(in crate::core::agent::conversation::chat_input::composer) fn take_question(
         &mut self,
         absent: &BTreeSet<PathBuf>,
@@ -305,36 +321,22 @@ impl Composer {
             .filter_map(|c| c.attach.clone())
             .filter(|a| !absent.contains(a.path()))
             .collect();
-        let (mut shown, mut text) = (
-            chips::inline(&q, &chips, shown_chip),
-            chips::inline(&q, &chips, sent_chip),
-        );
-        let bare = chips::chip_ranges(&q)
-            .into_iter()
-            .rev()
-            .fold(q.clone(), |t, (a, b)| {
-                t.chars().take(a).chain(t.chars().skip(b)).collect()
-            });
-        let brings = self.context.is_some() || chips.iter().any(|c| c.context.is_some());
-        let alone = bare.trim().is_empty() && brings;
-        if let Some(default) = alone.then(|| self.take_default()).flatten() {
-            shown = format!("{} {default}", shown.trim()).trim().to_string();
-            text = format!("{} {default}", text.trim()).trim().to_string();
-        }
         Question {
-            shown,
-            text,
+            shown: chips::inline(&q, &chips, shown_chip),
+            text: chips::inline(&q, &chips, sent_chip),
             ..Question::default()
         }
     }
+}
 
-    /// The question that goes after chips alone: the default of the action that set the input,
-    /// which goes once, else the question of the changes while a context waits, else none
-    /// (CLAUDE-68).
-    fn take_default(&mut self) -> Option<String> {
-        let delta = self.context.is_some().then(|| DELTA_QUESTION.to_string());
-        self.default.take().or(delta)
-    }
+/// The text without its chips: the words of the user.
+fn bare(text: &str) -> String {
+    chips::chip_ranges(text)
+        .into_iter()
+        .rev()
+        .fold(text.to_string(), |t, (a, b)| {
+            t.chars().take(a).chain(t.chars().skip(b)).collect()
+        })
 }
 
 /// A chip as it goes to the agent: its text, or its label with the file attached (CLAUDE-59,

@@ -3,7 +3,6 @@
 use super::{Library, Out};
 use crate::core::shared::Changed;
 use crate::core::shared::disk::{Look, Seen, Stamp, StructureNow};
-use crate::core::shared::state::DEFAULT_PROMPT;
 use crate::core::shared::structure::Structure;
 use crate::text::worktree;
 use std::collections::BTreeMap;
@@ -212,9 +211,9 @@ impl Library {
     }
 
     /// The text that starts each new thread: the prompt file of the repository as the last look
-    /// found it, else the prompt of zendo.
-    pub fn prompt_text(&self) -> &str {
-        self.first_words.as_deref().unwrap_or(DEFAULT_PROMPT)
+    /// found it; none with no file, as zendo has no words of its own for it (CLAUDE-9).
+    pub fn prompt_text(&self) -> Option<&str> {
+        self.first_words.as_deref()
     }
 
     /// The project structure file is there, as the last look found it.
