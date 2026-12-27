@@ -16,7 +16,10 @@ pub(in crate::core) fn docs_update(
     let asks = |o: &docs::Out| {
         matches!(
             o,
-            docs::Out::Cmd(_) | docs::Out::Cancel { .. } | docs::Out::Do(docs::Cmd::Library(_))
+            docs::Out::HeldWrite(_)
+                | docs::Out::Move(_)
+                | docs::Out::Cancel { .. }
+                | docs::Out::Do(docs::Cmd::Library(_))
         )
     };
     let (asks, outs): (Vec<_>, Vec<_>) = outs.into_iter().partition(asks);

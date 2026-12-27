@@ -11188,7 +11188,6 @@ digraph app {
   "core::docs::navigation_feed::fn" -> "core::docs::out::fn" [label="uses"];
   "core::docs::navigation_feed::fn" -> "core::shared::library_io::Out" [label="uses"];
   "core::docs::navigation_feed::fn" -> "core::shared::tree_io::Out" [label="uses"];
-  "core::docs::out::Out" -> "core::app::cmd::Cmd" [label="has"];
   "core::docs::out::Out" -> "core::docs::cmd::Cmd" [label="has"];
   "core::docs::out::Out" -> "core::docs::say::SayStart" [label="has"];
   "core::docs::out::Out" -> "core::shared::editor_io::Out" [label="has"];
@@ -11401,7 +11400,6 @@ digraph app {
   "core::docs::storage::Storage" -> "core::shared::At" [label="reads"];
   "core::docs::storage::Storage" -> "core::shared::At" [label="uses"];
   "core::docs::storage::Storage" -> "text::shared::Shared" [label="uses"];
-  "core::docs::storage_feed::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::docs::storage_feed::fn" -> "core::docs::cmd::Cmd" [label="uses"];
   "core::docs::storage_feed::fn" -> "core::docs::loads::fn" [label="uses"];
   "core::docs::storage_feed::fn" -> "core::docs::out::Out" [label="uses"];

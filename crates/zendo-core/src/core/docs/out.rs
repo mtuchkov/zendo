@@ -1,5 +1,6 @@
 //! What the docs group tells the root, and the outs of its children that become its own.
 use super::Cmd;
+use crate::core::shared as core_shared;
 use crate::core::shared::editor_io::Out as EditorOut;
 use crate::core::shared::file_op::FileOp;
 use crate::core::shared::find_io::Out as FindOut;
@@ -13,7 +14,6 @@ use crate::core::shared::state::LastDoc;
 use crate::core::shared::tree_io::Out as TreeOut;
 use crate::core::shared::work_io::{Cmd as WorkCmd, Out as WorkOut};
 use crate::core::shared::{AfterWrite, Task};
-use crate::core::{app, shared as core_shared};
 use crate::text::field::Typed;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -130,9 +130,12 @@ pub enum Out {
     /// A write of a document that the writes ask for: the root sends it with its own commands, in
     /// their order (WRITE-2, WRITE-13).
     Write(Cmd),
-    /// A command that the library asks for: a load of the documents, a hash, a move. It goes to the
-    /// runtime after the commands of the root.
-    Cmd(app::Cmd),
+    /// A held write that goes now, after the moves of the same step (B4B-82, B4B-93): the root
+    /// sends it to the runtime after its own commands, in the part of the library.
+    HeldWrite(Cmd),
+    /// A move that waited for the move before it goes (S76-35): the root sends it to the runtime
+    /// after its own commands, in the part of the library.
+    Move(FileOp),
     /// A move that the core asked for goes to the runtime now, in the order of the commands of the
     /// root, which sends it after the keys of the moved file follow (S76-35).
     MoveNow(FileOp),
