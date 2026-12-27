@@ -1,13 +1,13 @@
 ---
-status: "approved"
+status: "draft"
 approved: "2026-11-18"
-revision: "1"
-date: "2026-11-14"
+revision: "2"
+date: "2026-12-27"
 parent: "cli.md"
 prev: "init.md"
 next: "keymap-wizard.md"
 level: "what zendo doctor checks, and what its flags --fix, --agent and --live add"
-note: "Draft from the requests of the user on 2026-11-14, split from commands.md. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. The flags: `--claude` of doctor is `--agent`, and `--agent CMD` is `--agent-cmd CMD`, on the request of the user on 2026-11-18 (approved by the user on 2026-11-18). On 2026-12-10 the user decided that a question of doctor comes again only when its state changed, also when trust or hooks are gone (CMD-32 and CMD-33, new identifiers, approved by the user on 2026-12-10)."
+note: "Draft from the requests of the user on 2026-11-14, split from commands.md. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. The flags: `--claude` of doctor is `--agent`, and `--agent CMD` is `--agent-cmd CMD`, on the request of the user on 2026-11-18 (approved by the user on 2026-11-18). On 2026-12-10 the user decided that a question of doctor comes again only when its state changed, also when trust or hooks are gone (CMD-32 and CMD-33, new identifiers, approved by the user on 2026-12-10). Revision 1 was approved by the user on 2026-11-18. Revision 2, a draft for issue #82 (2026-12-27): CMD-40 is new, its text is not reviewed by the user."
 ---
 
 # Doctor
@@ -69,6 +69,8 @@ counts as not persisted, and its question comes again in a popup when zendo star
 | CMD-33 | Unwanted | If the system cannot persist an answer of the user, then the system shall ask the question again when zendo starts next. | User, 2026-12-10 |
 | CMD-7  | Event   | When the user runs `zendo doctor --live`, the system shall send one short prompt to Claude and show the answer.                                                                              | Design           |
 | CMD-15 | Event   | When the user runs `zendo doctor --fix`, the system shall do each repair that needs no agent and no answer of the user, on the machine and in the repository, and report each file that it changes; the record of the trust of the hooks of zendo in the Codex config asks the user (CODEXCLI-10, CODEXCLI-11). | User, 2026-11-14; User, 2026-12-10 |
+| CMD-40 | Unwanted | If the adapter is not installed and npm cannot reach the registry, then `zendo doctor` shall not start the agent through npx, and shall show that the handshake did not start and the fix `zendo setup`. | User, issue #82 |
 
 Tests that verify detailed requirements: `doctor_fix_repairs_the_repository_and_the_machine` and
-`fix_without_claude_does_not_call_the_agent` (CMD-15), in `tests/cli_ops/doctor_fix.rs`.
+`fix_without_claude_does_not_call_the_agent` (CMD-15), in `tests/cli_ops/doctor_fix.rs`;
+`doctor_starts_no_npx_without_the_registry` (CMD-40), in `tests/cli_ops/doctor_npx.rs`.

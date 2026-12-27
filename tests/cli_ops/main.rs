@@ -5,6 +5,8 @@ mod common;
 
 mod dev_scripts;
 mod doctor_fix;
+#[cfg(unix)]
+mod doctor_npx;
 mod hooks;
 mod install_script;
 mod mcp;

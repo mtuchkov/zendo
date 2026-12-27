@@ -9,12 +9,13 @@ use std::fs;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;
 
+/// Node, and for npx the registry. Whether the agent can start: npx needs the registry (CMD-40).
 pub(super) async fn check_node(
     cmd: &str,
     source: Source,
     env: &BTreeMap<String, String>,
     o: &mut Out,
-) {
+) -> bool {
     // Node.
     let uses_node = cmd.starts_with("node") || cmd.starts_with("npx");
     if uses_node {
@@ -42,25 +43,32 @@ pub(super) async fn check_node(
             }
         }
     }
-    if source == Source::Npx {
-        match run("npm", &["ping"], env, 60).await {
-            Some((true, _)) => o.ok("registry", "npm can reach the registry"),
-            Some((false, out)) => {
-                if is_tls_error(&out) {
-                    o.fail(
-                        "registry",
-                        "TLS: npm does not trust the certificate of your network",
-                    );
-                    o.more(npm_errors(&out));
-                    o.hint("Run `zendo setup`: it installs the adapter once and fixes this if your system trusts the CA.");
-                } else {
-                    o.fail("registry", "npm cannot reach the registry");
-                    o.more(npm_errors(&out));
-                }
-            }
-            None => o.fail("npm", "not found"),
+    source != Source::Npx || check_registry(env, o).await
+}
+
+/// `npm ping`: whether npx can fetch the adapter.
+async fn check_registry(env: &BTreeMap<String, String>, o: &mut Out) -> bool {
+    match run("npm", &["ping"], env, 60).await {
+        Some((true, _)) => {
+            o.ok("registry", "npm can reach the registry");
+            return true;
         }
+        Some((false, out)) => {
+            if is_tls_error(&out) {
+                o.fail(
+                    "registry",
+                    "TLS: npm does not trust the certificate of your network",
+                );
+                o.more(npm_errors(&out));
+                o.hint("Run `zendo setup`: it installs the adapter once and fixes this if your system trusts the CA.");
+            } else {
+                o.fail("registry", "npm cannot reach the registry");
+                o.more(npm_errors(&out));
+            }
+        }
+        None => o.fail("npm", "not found"),
     }
+    false
 }
 
 /// The installed adapter and, for Codex, its login. The kind of agent the command is.
@@ -150,9 +158,19 @@ pub(super) async fn handshake(
     paths: &Paths,
     cmd: &str,
     source: Source,
+    reachable: bool,
     env: &BTreeMap<String, String>,
     o: &mut Out,
 ) -> Option<(agent::AgentHandle, UnboundedReceiver<Event>)> {
+    // CMD-40: npx without the registry waits for npm for minutes, and starts nothing.
+    if !reachable {
+        o.fail(
+            "handshake",
+            "not started: npx needs the npm registry to fetch the adapter",
+        );
+        o.hint("Run `zendo setup` to install the adapter once; after that, zendo needs no npm.");
+        return None;
+    }
     let log = config::data_dir().join("doctor.log");
     let _ = fs::create_dir_all(config::data_dir());
     let _ = fs::remove_file(&log);
