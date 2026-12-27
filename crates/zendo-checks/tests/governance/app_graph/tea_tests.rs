@@ -758,130 +758,11 @@ fn a_parent_that_delegates_to_its_child_is_no_cross_edge() {
     );
 }
 
-// CORE-3 (issue #225): the runtime that names the messages, the commands and what they carry
-// adds no pair to `graph_cross_edges`; a type of the core past them still counts.
-#[test]
-fn a_runtime_that_names_the_messages_and_the_commands_is_no_cross_edge() {
-    let app = format!("{APP}pub enum Cmd {{ Go(Load) }}\npub struct Load;\npub struct Seen;\n");
-    let runtime = "pub fn run(m: crate::core::app::Msg) {\n\
-                   let _ = crate::core::app::Cmd::Go(crate::core::app::Load);\n\
-                   let _: (crate::core::app::Seen, crate::core::a::Msg) = todo!(); }\n";
-    let graph = tree(&[("core::app", &app), ("runtime", runtime)], &[]);
-    assert_eq!(
-        pairs_of(&graph, "graph_cross_edges"),
-        ["runtime::fn → core::app::Seen (uses)"]
-    );
-}
-
-// CORE-3 (issue #188): a call of the runtime into `core::app::query`, whose every function reads
-// `&App`, changes nothing and gives a value, goes through the door of the seam and adds no pair to
-// `graph_cross_edges`. A call into another function of the core still counts, and so does a call
-// into the module of the queries once a function of it changes the model, reads another model, or
-// gives a model that the graph cannot type (`Option<&A>`, a tuple, a slice).
-#[test]
-fn a_call_of_a_query_of_the_root_is_no_cross_edge() {
-    let query = "pub fn quit(app: &crate::core::app::App) -> bool { todo!() }\n";
-    let other = "pub fn count(app: &crate::core::app::App) -> usize { 0 }\n";
-    let runtime = "pub fn run(app: &crate::core::app::App) {\n\
-                   let _ = (crate::core::app::query::quit(app), crate::core::app::other::count(app)); }\n";
-    let with = |query: &str| {
-        let changed = [
-            ("core::app::query", query),
-            ("core::app::other", other),
-            ("runtime", runtime),
-        ];
-        let mut pairs = pairs_of(&tree(&changed, &[]), "graph_cross_edges");
-        pairs.sort();
-        pairs
-    };
-    let other_pair = "runtime::fn → core::app::other::fn (uses)";
-    let query_pair = "runtime::fn → core::app::query::fn (uses)";
-    assert_eq!(with(query), [other_pair], "a query is the door");
-    let poke = format!("{query}pub fn poke(app: &mut crate::core::app::App) {{}}\n");
-    assert_eq!(
-        with(&poke),
-        [other_pair, query_pair],
-        "a change is no query"
-    );
-    let child = format!("{query}pub fn a(a: &crate::core::a::A) -> usize {{ 0 }}\n");
-    assert_eq!(
-        with(&child),
-        [other_pair, query_pair],
-        "a read of a child is no query of the root"
-    );
-    let unit = format!("{query}pub fn look(app: &crate::core::app::App) {{}}\n");
-    assert_eq!(
-        with(&unit),
-        [other_pair, query_pair],
-        "a function with no value is no query"
-    );
-    for item in ["pub const N: usize = 1;", "pub static N: usize = 1;"] {
-        assert_eq!(
-            with(&format!("{query}{item}\n")),
-            [other_pair, query_pair],
-            "a constant or a static closes the door: {item}"
-        );
-    }
-    // A model that the graph cannot type in the value of a query would hide each read through it.
-    for value in [
-        "Option<&crate::core::a::A>",
-        "(&crate::core::a::A, usize)",
-        "&[crate::core::a::A]",
-    ] {
-        let hidden =
-            format!("{query}pub fn a(app: &crate::core::app::App) -> {value} {{ todo!() }}\n");
-        assert_eq!(
-            with(&hidden),
-            [other_pair, query_pair],
-            "a query that gives {value} closes the door"
-        );
-    }
-}
-
-// CORE-3 (issue #188, G4 of the review of step 10): the graph names each item of `core::app::query`
-// that closes the door of the seam, so that the failure of the check names it too.
-#[test]
-fn the_graph_names_the_query_that_closes_the_door() {
-    let query = "pub fn quit(app: &crate::core::app::App) -> bool { todo!() }\n\
-                 pub fn a(app: &crate::core::app::App) -> Option<&crate::core::a::A> { todo!() }\n\
-                 pub const N: usize = 1;\n";
-    let runtime =
-        "pub fn run(app: &crate::core::app::App) -> bool { crate::core::app::query::quit(app) }\n";
-    let graph = tree(&[("core::app::query", query), ("runtime", runtime)], &[]);
-    assert_eq!(
-        graph.closers,
-        ["core::app::query::a", "core::app::query::N"]
-    );
-    let open = tree(
-        &[(
-            "core::app::query",
-            &query[..query.find("pub fn a").unwrap()],
-        )],
-        &[],
-    );
-    assert!(open.closers.is_empty(), "{:?}", open.closers);
-}
-
-// CORE-3 (issue #188): the door of the queries is a door of the runtime only: a call into
-// `core::app::query` from another top module still counts in `graph_cross_edges`.
-#[test]
-fn a_call_of_a_query_from_another_top_module_counts() {
-    let query = "pub fn quit(app: &crate::core::app::App) -> bool { todo!() }\n";
-    let docs =
-        "pub fn d(app: &crate::core::app::App) -> bool { crate::core::app::query::quit(app) }\n";
-    let graph = tree(&[("core::app::query", query), ("docs", docs)], &[]);
-    let pairs = pairs_of(&graph, "graph_cross_edges");
-    assert!(
-        pairs.contains(&"docs::fn → core::app::query::fn (uses)".to_string()),
-        "{pairs:?}"
-    );
-}
-
 // COMP-2, CORE-3 (issue #188): a method call or a field read on the value of a query of the root
 // reads the type of that value, as the same read through the field of `App` does: it counts in
-// `graph_cross_edges` and `graph_foreign_reads`, also through a name that a `use` gives the query,
-// and a model that a query gives does not become a type of the seam. A query of a plain value adds
-// no read.
+// `graph_foreign_reads`, also through a name that a `use` gives the query, and a model that a
+// query gives does not become a type of the seam: a path of the runtime to it counts in
+// `tea_runtime_past_update`. A query of a plain value adds no read.
 #[test]
 fn a_read_through_a_query_of_the_root_counts() {
     let query = "pub fn quit(app: &crate::core::app::App) -> bool { todo!() }\n\
@@ -889,12 +770,11 @@ fn a_read_through_a_query_of_the_root_counts() {
     let read = "runtime::fn → core::a::A (reads)";
     let pairs = |runtime: &str| {
         let graph = tree(&[("core::app::query", query), ("runtime", runtime)], &[]);
-        let foreign = pairs_of(&graph, "graph_foreign_reads");
-        (pairs_of(&graph, "graph_cross_edges"), foreign)
+        pairs_of(&graph, "graph_foreign_reads")
     };
     let plain =
         "pub fn run(app: &crate::core::app::App) -> bool { crate::core::app::query::quit(app) }\n";
-    assert_eq!(pairs(plain), (vec![], vec![]), "a plain value is no read");
+    assert!(pairs(plain).is_empty(), "a plain value is no read");
     let call = "pub fn run(app: &crate::core::app::App) -> usize { crate::core::app::query::a(app).count() }\n";
     let field =
         "pub fn run(app: &crate::core::app::App) -> usize { crate::core::app::query::a(app).n }\n";
@@ -903,10 +783,16 @@ fn a_read_through_a_query_of_the_root_counts() {
     let renamed = "use crate::core::app::query::a as b;\n\
                    pub fn run(app: &crate::core::app::App) -> usize { b(app).count() }\n";
     for runtime in [call, field, bound, renamed] {
-        let (cross, foreign) = pairs(runtime);
-        assert_eq!(cross, [read], "{runtime}");
-        assert_eq!(foreign, [read], "{runtime}");
+        assert_eq!(pairs(runtime), [read], "{runtime}");
     }
+    let named = "pub fn run(a: &crate::core::a::A) -> usize { a.n }\n";
+    let graph = tree(&[("core::app::query", query), ("runtime", named)], &[]);
+    let past = items(&graph, "tea_runtime_past_update");
+    let model = |item: &String| item.ends_with("runtime → core::a::A (path)");
+    assert!(
+        past.iter().any(model),
+        "the model of a query is past the seam: {past:?}"
+    );
 }
 
 // COMP-2 (issue #225): a parent that calls a method of its child named `draw`, which changes the

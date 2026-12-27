@@ -107,7 +107,7 @@ fn a_parent_builds_the_plain_parameters_of_the_view_and_the_query_of_its_child_f
 
 // COMP-2, COMP-7 (issue #254, decision of 2026-12-18): the parameter types of a view or a query
 // of a child are free only for its direct parent and only where they are plain values. A
-// grandparent, a sibling or the runtime that names them counts; so does the parent that names a
+// grandparent or a sibling that names them counts; so does the parent that names a
 // parameter type that holds a borrow (`Lens`), a part of the model (`Wrap` that holds `Kept`), or
 // that the view takes only behind a reference (`Far`), and a plain parameter type of a method that
 // is no view and no query: a method that changes the child (`Input`), a view of the unit tests
@@ -125,21 +125,6 @@ fn a_parameter_type_of_a_view_counts_past_the_parent_and_when_it_is_no_plain_val
         let (cross, _) = pairs(module, code);
         assert!(cross.contains(&pair.to_string()), "{module}: {cross:?}");
     }
-    let runtime = "pub fn g() -> crate::core::c::Cell { todo!() }\n";
-    let graph_cross = {
-        let (a, b) = (model("A", "c: crate::core::c::C"), model("B", ""));
-        let changed = [
-            ("core::a", a.as_str()),
-            ("core::b", b.as_str()),
-            ("core::c", CHILD),
-            ("runtime", runtime),
-        ];
-        pairs_of(&tree(&changed, &[]), "graph_cross_edges")
-    };
-    assert!(
-        graph_cross.contains(&"runtime::fn → core::c::Cell (uses)".to_string()),
-        "{graph_cross:?}"
-    );
     let plain_not = [
         ("Lens", "crate::core::c::Lens { s: \"x\" }"),
         (

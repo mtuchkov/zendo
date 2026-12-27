@@ -43,7 +43,7 @@ impl Msg {
 
 /// A message of the tree that a test sends, as a key, a click or a part of the core sends it. It
 /// keeps the message itself, which only `TryFrom` builds: a copy of `ShowView` would name the view
-/// of the tree a second time (`graph_cross_edges`).
+/// of the tree a second time (a pair across two top modules).
 #[derive(Debug)]
 pub struct TreePlain(tree::Msg);
 

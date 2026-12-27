@@ -14,7 +14,7 @@ use std::path::PathBuf;
 /// The root still builds two messages of the input itself, with `input` and `edit`: the key of the
 /// date selector and the typed char with the format of the date. Each carries a type of `text`
 /// (`DateKey`, `DateFormat`): a constructor would name it in the group, a new pair of
-/// `graph_cross_edges` that no baseline may take (step S6).
+/// the group across two top modules (step S6).
 impl Msg {
     /// A message of the chat input of slot `n`: its changes.
     pub fn input(n: usize, msg: ComposerMsg) -> Msg {

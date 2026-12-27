@@ -4,7 +4,6 @@
 
 use super::edges::EdgeKind;
 use super::nodes::{Index, Source, inner_path, self_path};
-use super::tea_tests::pairs_of;
 use super::{edges_of, fixture};
 
 /// `atomic` declares the module `update` and brings its function `update` with a `use`, as
@@ -44,7 +43,7 @@ fn with_atomic<'a>(more: &[(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
 
 // COMP-2, issue #254: a call `atomic::update(..)`, whose last name is a module and a
 // function that its parent brings, names the function, through `crate` and through a `use` of
-// the parent; the cross edge counts in `graph_cross_edges`.
+// the parent.
 #[test]
 fn a_call_of_a_function_named_as_a_module_names_the_function() {
     let setup = "use crate::atomic;\npub fn save() { atomic::update(); }\n";
@@ -56,11 +55,6 @@ fn a_call_of_a_function_named_as_a_module_names_the_function() {
         "setup::fn → atomic::update::fn",
     ];
     assert_eq!(edges_of(&graph, EdgeKind::Uses), uses);
-    let pairs = pairs_of(&graph, "graph_cross_edges");
-    assert!(
-        pairs.contains(&"main::fn → atomic::update::fn (uses)".to_string()),
-        "{pairs:?}"
-    );
 }
 
 // COMP-2, issue #254: a function that the parent declares itself with the name of its child

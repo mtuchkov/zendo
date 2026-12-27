@@ -18,7 +18,7 @@ fn script() -> PathBuf {
 const TOP: &str = "digraph app_top {\n  rankdir=LR;\n  \"agent\" [label=\"agent\"];\n  \"agent\" -> \"core/shared\" [label=\"27\"];\n  \"agent\" -> \"mcp\" [label=\"2\"];\n  \"core/docs\" -> \"core/large\" [label=\"4\"];\n}\n";
 
 /// The graph baseline of the base: two keys and a table of named exceptions.
-const BASELINE: &str = "# The graph.\ngraph_cross_edges = 10\ntea_flat_messages = 3\n\n[tea_kept]\n\"x::Msg\" = { reason = \"input\", issue = 187 }\n";
+const BASELINE: &str = "# The graph.\ngraph_split_structs = 10\ntea_flat_messages = 3\n\n[tea_kept]\n\"x::Msg\" = { reason = \"input\", issue = 187 }\n";
 
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
@@ -139,7 +139,7 @@ fn a_changed_key_of_the_baseline_shows() {
     );
     write(&dir, "tests/graph-baseline.toml", &baseline);
     let text = comment(&dir);
-    has(&text, "`graph_cross_edges` | 10 | 8");
+    has(&text, "`graph_split_structs` | 10 | 8");
     has(&text, "`new_key` | — | 4");
     assert!(
         !text.contains("tea_flat_messages"),
@@ -172,7 +172,7 @@ fn a_base_without_a_baseline_lists_each_key_as_new() {
     );
     write(&dir, "tests/graph-baseline.toml", BASELINE);
     let text = comment(&dir);
-    has(&text, "`graph_cross_edges` | — | 10");
+    has(&text, "`graph_split_structs` | — | 10");
     has(&text, "`tea_flat_messages` | — | 3");
 }
 
@@ -352,7 +352,7 @@ fn an_empty_count_or_name_fails() {
         (
             "empty-name",
             "tests/graph-baseline.toml",
-            "graph_cross_edges = 10",
+            "graph_split_structs = 10",
             " = 10",
         ),
     ] {

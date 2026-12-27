@@ -163,9 +163,6 @@ pub struct Graph {
     pub models: BTreeSet<usize>,
     pub tea: Vec<(&'static str, Vec<Item>)>,
     pub delegations: BTreeSet<Edge>,
-    pub seam: BTreeSet<usize>,
-    /// The items of `core::app::query` that close the door of the seam (CORE-3), by name.
-    pub closers: Vec<String>,
     /// The view or the query whose value each read reads, none for a read on another value.
     pub origins: BTreeMap<Edge, BTreeSet<Option<origins::Method>>>,
     /// Each function of the code with what it reads (`decisions.rs`).
@@ -198,8 +195,6 @@ pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
         ..Graph::default()
     };
     graph.delegations = delegations::delegations(&graph, &index, sources);
-    graph.seam = tea_paths::seam_of(&graph, &index, sources);
-    graph.closers = tea_paths::closers_of_the_door(&graph, &index, sources);
     graph.tea = tea::keys(&graph, &index, sources, tests);
     graph.state = decisions::state(&graph, &public_fields::closed(&index, sources));
     graph.opaque = vec![
@@ -346,12 +341,6 @@ fn pairs(graph: &Graph, keep: &dyn Fn(&Edge, &Node, &Node) -> bool, fix: &Ends) 
 /// report and in no gate (ADR 0048).
 pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
     let none = |_: &Node, _: &Node| String::new();
-    let seam = |e: &Edge, a: &Node| top(&a.module) == "runtime" && graph.seam.contains(&e.to);
-    let cross = pairs(
-        graph,
-        &|e, a, b| names(e.kind) && top(&a.module) != top(&b.module) && !seam(e, a),
-        &none,
-    );
     let delegates = |e: &Edge| graph.delegations.contains(e);
     let core_cross = pairs(
         graph,
@@ -380,7 +369,6 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
         &none,
     );
     let mut keys = vec![
-        ("graph_cross_edges", cross),
         ("graph_core_cross_edges", core_cross),
         ("graph_split_structs", split.collect()),
         ("graph_foreign_reads", foreign),
@@ -524,14 +512,7 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
         wrong.is_empty(),
         "has or implements into free code: {wrong:?}"
     );
-    let mut failures = failure::check(&table, &keys, &report::listed(&before));
-    if !failures.is_empty() && !graph.closers.is_empty() {
-        // The door of the queries is closed: each call of the runtime into it counts (CORE-3).
-        let names = graph.closers.join(", ");
-        failures.push(format!(
-            "the door of core::app::query is closed by: {names}"
-        ));
-    }
+    let failures = failure::check(&table, &keys, &report::listed(&before));
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
     let written = fs::read_to_string(zendo_checks::at("tests/app-graph.md")).unwrap_or_default();
     assert_eq!(
@@ -842,8 +823,9 @@ fn the_groups_are_the_module_the_top_module_and_the_core_component() {
     assert_eq!(group(&module("text::decor")), "text");
 }
 
-// COMP-2: an edge between two top modules counts; an edge between two components counts unless
-// one is `shared`, and a read across them is a foreign read.
+// COMP-2: an edge between two components counts unless one is `shared`, and a read across them is
+// a foreign read. An edge between two top modules is no key: most of them are legitimate, so the
+// user removed `graph_cross_edges` (2026-12-26).
 #[test]
 fn the_keys_count_the_edges_across_the_groups() {
     let app = "pub struct App { pub docs: crate::core::docs::Docs, s: crate::core::shared::S }\n\
@@ -857,7 +839,8 @@ fn the_keys_count_the_edges_across_the_groups() {
         ("runtime", "pub enum Cmd { Go }\n"),
         ("text", "pub struct Line;\n"),
     ]);
-    assert_eq!(count(&graph, "graph_cross_edges"), 2, "runtime and text");
+    let names: Vec<&str> = keys(&graph).iter().map(|(key, _)| *key).collect();
+    assert!(!names.contains(&"graph_cross_edges"), "{names:?}");
     assert_eq!(
         count(&graph, "graph_core_cross_edges"),
         2,
@@ -1214,19 +1197,20 @@ fn a_name_of_another_crate_names_no_type_below() {
 // so that a swap of two edges shows in its diff.
 #[test]
 fn the_report_lists_the_items_of_each_key() {
-    let app = "pub fn run() { let _ = crate::runtime::Cmd::Go; }\n";
-    let graph = fixture(&[("core::app", app), ("runtime", "pub enum Cmd { Go }\n")]);
+    let a = "pub fn run() { let _ = crate::core::b::B; }\n";
+    let graph = fixture(&[("core::a", a), ("core::b", "pub struct B;\n")]);
     let text = report::markdown(&graph, &keys(&graph));
+    assert!(!text.contains("graph_cross_edges"), "a removed key: {text}");
     let at = text
-        .find("### `graph_cross_edges`")
+        .find("### `graph_core_cross_edges`")
         .expect("a section of the key");
     let section = &text[at..];
     assert!(
-        section.contains("- `core::app::fn → runtime::Cmd` (uses)"),
+        section.contains("- `core::a::fn → core::b::B` (uses)"),
         "{section}"
     );
     assert!(
-        !section.contains("src/core/app.rs"),
+        !section.contains("src/core/a.rs"),
         "no place in the code: {section}"
     );
 }

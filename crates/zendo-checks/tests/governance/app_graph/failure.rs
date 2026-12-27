@@ -45,12 +45,7 @@ pub const SENTENCES: [(&str, &str); 8] = [
 /// Each key with the requirements that it checks, and the fix of an item that has none of its own.
 /// A rule whose key ends with `_` is the rule of each key that starts with it
 /// (`graph_pillar_lcom4_<pillar>`).
-pub const RULES: [(&str, &[&str], &str); 20] = [
-    (
-        "graph_cross_edges",
-        &["COMP-2"],
-        "move the type into the top module that uses it, or let the other module give it in a message (COMP-2)",
-    ),
+pub const RULES: [(&str, &[&str], &str); 19] = [
     (
         "graph_core_cross_edges",
         &["COMP-2"],

@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use syn::visit::Visit;
 
 use super::edges::{Locals, Paths};
-use super::nodes::{Index, Kind, Node, Source, inner_path, walk};
+use super::nodes::{Index, Kind, Source, inner_path, walk};
 use super::{Graph, Item, top};
 use syn::visit;
 
@@ -87,100 +87,6 @@ fn queries(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet<(Vec<St
         });
     }
     found
-}
-
-/// The module of the queries of the root: the door through which the runtime reads the model.
-const QUERY_MODULE: [&str; 3] = ["core", "app", "query"];
-
-/// True if a parameter of `sig` is a shared reference to `App`, the model of the root.
-fn reads_the_root(index: &Index, module: &[String], sig: &syn::Signature) -> bool {
-    let root = |input: &syn::FnArg| match input {
-        syn::FnArg::Typed(t) => match &*t.ty {
-            syn::Type::Reference(r) if r.mutability.is_none() => inner_path(&r.elem)
-                .and_then(|path| index.resolve(module, &path, None))
-                .is_some_and(|n| {
-                    let node = &index.nodes[n];
-                    node.name == "App" && node.module == ["core", "app"]
-                }),
-            _ => false,
-        },
-        syn::FnArg::Receiver(_) => false,
-    };
-    sig.inputs.iter().any(root)
-}
-
-/// True if the value of `sig` names a model that the graph cannot type by the outer path of the
-/// value (`Option<&A>`, a tuple, a slice): a read through it would count nowhere (COMP-2).
-fn hides_a_model(graph: &Graph, index: &Index, module: &[String], sig: &syn::Signature) -> bool {
-    let syn::ReturnType::Type(_, ty) = &sig.output else {
-        return false;
-    };
-    let typed = inner_path(ty).and_then(|path| index.resolve(module, &path, None));
-    let mut named = Paths::default();
-    named.visit_type(ty);
-    named
-        .0
-        .iter()
-        .filter_map(|(path, _)| index.resolve(module, path, None))
-        .any(|n| graph.models.contains(&n) && Some(n) != typed)
-}
-
-/// The items of `core::app::query` that close the door (`query_door`), each by name, and whether
-/// the module has a function at all: a function that is no query of the root, that hides a model
-/// in its value, a constant or a static.
-fn door_closers(
-    graph: &Graph,
-    index: &Index,
-    sources: &[Source],
-    queries: &BTreeSet<(Vec<String>, String)>,
-) -> (bool, Vec<String>) {
-    let (mut any, mut closers) = (false, Vec::new());
-    for source in sources.iter().filter(|s| s.module == QUERY_MODULE) {
-        walk(
-            &source.tree.items,
-            &source.module,
-            &mut |item, module| match item {
-                syn::Item::Fn(f) => {
-                    let query = queries.contains(&(module.to_vec(), f.sig.ident.to_string()));
-                    any = true;
-                    let open = query
-                        && reads_the_root(index, module, &f.sig)
-                        && !hides_a_model(graph, index, module, &f.sig);
-                    if !open {
-                        closers.push(format!("{}::{}", module.join("::"), f.sig.ident));
-                    }
-                }
-                syn::Item::Const(c) => closers.push(format!("{}::{}", module.join("::"), c.ident)),
-                syn::Item::Static(c) => closers.push(format!("{}::{}", module.join("::"), c.ident)),
-                _ => {}
-            },
-        );
-    }
-    (any, closers)
-}
-
-/// The free node of `core::app::query` when each of its functions is a query of the root: it
-/// reads `&App`, changes nothing and gives a value (CORE-3). `graph_cross_edges` does not count a
-/// call of the runtime into it, as it does not count a type of the seam: it is the door of the
-/// seam. A function of another kind, a function that hides a model in its value, a constant or a
-/// static in the module closes the door: the free node stands for them too.
-fn query_door(
-    graph: &Graph,
-    index: &Index,
-    sources: &[Source],
-    queries: &BTreeSet<(Vec<String>, String)>,
-) -> Option<usize> {
-    let (any, closers) = door_closers(graph, index, sources, queries);
-    let free = |n: &Node| n.kind == Kind::Free && n.module == QUERY_MODULE;
-    (any && closers.is_empty()).then(|| graph.nodes.iter().position(free))?
-}
-
-/// The items of `core::app::query` that close the door of the seam, by name (G4 of #188): the
-/// failure of the graph check names them, as the door closing adds a pair for each call of the
-/// runtime into the queries.
-pub fn closers_of_the_door(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<String> {
-    let queries = queries(graph, index, sources);
-    door_closers(graph, index, sources, &queries).1
 }
 
 /// The paths of one item of the program, without its local names and its inline modules, which
@@ -276,8 +182,6 @@ pub struct Seam {
     queries: BTreeSet<(Vec<String>, String)>,
     functions: BTreeSet<(Vec<String>, String)>,
     pub types: BTreeSet<usize>,
-    /// The free node of the module of the queries of the root, when it is a door (`query_door`).
-    pub door: Option<usize>,
 }
 
 impl Seam {
@@ -293,12 +197,10 @@ impl Seam {
                 }
             });
         }
-        let door = query_door(graph, index, sources, &queries);
         Seam {
             queries,
             functions,
             types,
-            door,
         }
     }
 
@@ -323,15 +225,6 @@ impl Seam {
         };
         (top(&node.module) == "core" && !allowed).then_some(text)
     }
-}
-
-/// The nodes of the core that the runtime may name (CORE-3): the messages, the commands, the
-/// subscriptions and what they carry, the types of the signatures of the seam and of the
-/// queries, and the module of the queries of the root when it is a door (`query_door`).
-/// `graph_cross_edges` does not count an edge of the runtime into one of them.
-pub fn seam_of(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet<usize> {
-    let seam = Seam::of(graph, index, sources);
-    seam.types.into_iter().chain(seam.door).collect()
 }
 
 /// The paths past the seam, each `(file, module → node)` at its first line.

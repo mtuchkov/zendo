@@ -134,8 +134,6 @@ Keys:
 - `tea_tests_past_update` (CORE-3) counts the calls of free functions of the core past that seam
   in the unit tests of `crates/zendo-runtime/src/runtime` and in the integration tests of `tests/`: a test of the
   component sends its message or presses the key of the user, and reads the model through a query.
-- `graph_cross_edges` (COMP-2, CORE-1) counts an edge of `crates/zendo-runtime/src/runtime` into the core past that
-  seam; the command and the answer of the component add none.
 
 A command that a service of the runtime takes (`Music`, `Term`, `Find`, the send of `Lsp`) goes
 through `Services::take` in `crates/zendo-runtime/src/runtime/services.rs`, which gives it to the one function
