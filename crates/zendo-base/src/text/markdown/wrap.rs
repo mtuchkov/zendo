@@ -72,11 +72,11 @@ impl<S: Copy + Default> Rows<'_, S> {
     }
 
     /// How the next row continues the row that is done: after the spaces at its end, the break
-    /// was at a space; with none, inside a word (PANES-70).
+    /// was at a space; with none, inside a word (PANES-70). The spaces of the hang that starts the
+    /// row (its first piece) are no break.
     fn cont(&self) -> Cont {
         let chars: usize = self.cur.iter().map(|(t, _)| t.chars().count()).sum();
-        let spaces = self
-            .cur
+        let spaces = self.cur[1..]
             .iter()
             .rev()
             .flat_map(|(t, _)| t.chars().rev())

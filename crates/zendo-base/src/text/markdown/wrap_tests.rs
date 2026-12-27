@@ -250,3 +250,11 @@ fn a_cut_token_of_ideographs_joins_with_nothing() {
         "{rows:?}"
     );
 }
+
+// PANES-70: in a row narrower than the hang, a row that holds only the hang is no break at a space:
+// the rows join back to the text with no stray space.
+#[test]
+fn a_row_of_only_the_hang_is_no_break_at_a_space() {
+    let (conts, text) = marked("abc def", 3, "", "    ");
+    assert_eq!(text, "abc def", "{conts:?}");
+}

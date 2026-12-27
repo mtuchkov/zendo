@@ -33,7 +33,8 @@ pub(in crate::core) fn selection_text(app: &App) -> String {
 }
 
 /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
-/// mode, a row that wraps the line before joins with a space (FIND-19).
+/// mode, a row that the wrap continued joins the row above it as the wrap tells (FIND-19,
+/// PANES-70).
 pub(in crate::core) fn find_seed(app: &App) -> String {
     let in_table = || {
         app.docs

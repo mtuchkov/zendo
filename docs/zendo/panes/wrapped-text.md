@@ -17,7 +17,7 @@ The note pane in read mode and the chat transcript wrap long lines at the width 
 wrap breaks a line at a space, or cuts a word that is wider than a row, such as a long path or a
 web address. The screen shows each part on a row of its own, but the text has no line break there.
 
-**Copy.** A copy gives the text as the source holds it. Rows that the wrap broke join again: with
+**Copy.** A copy gives no line break that only the wrap made. Rows that the wrap broke join again: with
 the space where the wrap broke at a space, and with nothing where it cut a word. The indent that
 the wrap put before a row that goes on, such as the hang of a list item or the bar of a quote, is
 no text. The line breaks of the text stay: between paragraphs, between list items, between the
@@ -26,7 +26,8 @@ mouse, for the paragraph under the cursor, and for the text that goes to the cha
 mouse in read mode copies no annotation, as the keys do. A selection in a table copies its cells
 ([Text selection](selection.md), PANES-40), a selection in a rendered comment copies its source
 with its marks (FILES-123), and write mode copies the source as it is. The head of a note above its
-text, the title and the recap, copies row by row (Design).
+text, the title and the recap, copies row by row (Design). What the view draws in place of a mark of
+markdown stays as it shows: the `•` of a list item, the `│` of a quote, the indent of a code block.
 
 **Links.** A path or a web address that the wrap broke over rows is one link. The user opens it
 from any of its rows, also when it takes three rows or more ([Links](links.md)).
@@ -38,7 +39,7 @@ The copy and the search of a link read that, and use no second guess of where a 
 
 | ID       | Pattern | Requirement | Source |
 | -------- | ------- | ----------- | ------ |
-| PANES-70 | Event   | When the user copies text of the note pane in read mode or of the transcript, or adds it to the chat, the system shall join each row that the word wrap broke to the row before it with the space of the break, or with no char where the wrap cut a word, and shall keep each line break of the text. | User, 2026-12-27 |
+| PANES-70 | Event   | When the user copies text of the transcript, or of the note pane in read mode below the head of the note, or adds it to the chat, the system shall join each row that the word wrap broke to the row before it with the space of the break, or with no char where the wrap cut a word, and shall keep each line break of the text. | User, 2026-12-27 |
 | PANES-71 | Event   | When the user opens a link in the note pane in read mode or in the transcript whose text the word wrap broke over rows, the system shall open the whole target from each of its rows. | User, 2026-12-27 |
 
 ### Acceptance tests
@@ -56,7 +57,8 @@ The copy and the search of a link read that, and use no second guess of where a 
 - Given a message of the agent with a paragraph and a list, and an error with a long path, each
   over several rows of the transcript.
 - When the user copies the message under the cursor.
-- Then the clipboard holds the text as the agent and the error wrote it.
+- Then the clipboard holds each paragraph, each list item and the error on one line, with the whole
+  path.
 
 **`a_path_over_three_rows_opens_from_each_row_in_the_transcript`** (mock agent; verifies PANES-71)
 
@@ -66,3 +68,11 @@ The copy and the search of a link read that, and use no second guess of where a 
 
 Tests that verify the requirements also: `a_drag_in_read_mode_joins_the_rows_that_the_wrap_broke`
 (PANES-70) and `a_path_over_three_rows_opens_from_each_row_in_read_mode` (PANES-71).
+
+## Open points
+
+| Open question | Affects | Answered by |
+| ------------- | ------- | ----------- |
+| Shall the head of a note (its title and its recap) copy with its wrapped rows joined too? The default: it copies row by row. | PANES-70 | User |
+| Shall a copy give the marks of markdown (`-`, `>`, the fence of a code block) in place of what the view draws (`•`, `│`, the indent of a code block)? The default: it copies what the view draws. | PANES-70 | User |
+| Two spaces or more at a break of the wrap copy as one space. Is that enough? The default: yes. | PANES-70 | User |
