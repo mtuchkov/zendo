@@ -384,7 +384,10 @@ State after R1:
   [critics/r1g-gate-pr.patch](critics/r1g-gate-pr.patch) with its body
   [critics/r1g-gate-pr-body.md](critics/r1g-gate-pr-body.md). It was made on `r1g` and does not
   apply to the R1 tip (`app_graph.rs`, `tests/app-graph.md` and `tests/graph-baseline.toml`
-  conflict; the graph regenerates): rebase it when the gate PR opens. Its nine
+  conflict; the graph regenerates): rebase it when the gate PR opens. The patch still moves nine
+  keys; the rebase drops `graph_cross_edges`, which the user removed on 2026-12-26 (commit
+  `892334f6`), so the gate PR moves eight keys: `INFORMATION` 2 -> 10, `failure_tests.rs` names
+  eight keys, and `governance_exceptions` goes 80 -> 72. The body already lists eight. Its eight
   `Exception approved:` lines are G1; only the user writes them, and part 12b waits for them.
 - The open items and decisions are in [review-of-the-user.md](review-of-the-user.md), "From R1".
 

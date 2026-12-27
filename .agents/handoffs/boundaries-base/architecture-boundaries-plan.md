@@ -601,8 +601,9 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
     checks: the compiler holds the rules of the core, ADR 0050 (draft) names each known limit,
     and about 6,000 lines of text checks went. *The large removal:* 12a.3 (`core_source`,
     `core_update`, `tests/core-baseline.toml`) is the stacked branch `r1-12a-removal` (D-O1);
-    12b (the graph) waits for G1, the nine `Exception approved:` lines of the gate PR (11.4,
-    a draft patch), which only the user writes.
+    12b (the graph) waits for G1, the eight `Exception approved:` lines of the gate PR (11.4,
+    a draft patch), which only the user writes; the user removed `graph_cross_edges` on
+    2026-12-26.
 - **S7. Prove it on a real feature.** Build one feature that the user wants and that crosses the
   agent and a document. Record the files and crates that it touched. Compare with one feature of
   the same kind from the history of `main`.

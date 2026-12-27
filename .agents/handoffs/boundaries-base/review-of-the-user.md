@@ -89,14 +89,15 @@ user; the documents stay `status: draft`.
 - **D-S6-4**, auto-approved for the final review of the user: the line of `core-and-runtime.md`
   that names `core_source.rs` names the test that replaces it; the acceptance test names stay, as
   metadata tests in `workspace.rs`.
-- **Gate G1** (plan of R1, `/data0/tmp-s4/s6/r1-plan.md` §6): the nine numbers of the graph and
-  TEA baselines that stay above 0 after R1 (`graph_cross_edges`, `graph_core_cross_edges`,
-  `graph_split_structs`, `graph_public_model_fields`, `graph_root_fan_out`,
-  `graph_component_cycle_cut`, `graph_top_cycle_cut`, `tea_components_without_alone_test` and
-  `tea_edges_through_the_root`) become information in a gate PR (step 11.4), as the offer above
-  says. That PR needs nine `Exception approved: information.<key>` lines in its body. Only the
-  user writes them; no agent does. G1 blocks only part 12b of R1 (the graph removal) and the
-  merge of the gate PR; the rest of R1 goes on without it.
+- **Gate G1** (plan of R1, `/data0/tmp-s4/s6/r1-plan.md` §6): the eight numbers of the graph and
+  TEA baselines that stay above 0 after R1 (`graph_core_cross_edges`, `graph_split_structs`,
+  `graph_public_model_fields`, `graph_root_fan_out`, `graph_component_cycle_cut`,
+  `graph_top_cycle_cut`, `tea_components_without_alone_test` and `tea_edges_through_the_root`)
+  become information in a gate PR (step 11.4), as the offer above says. That PR needs eight
+  `Exception approved: information.<key>` lines in its body. Only the user writes them; no agent
+  does. `graph_cross_edges` was the ninth; the user removed it on 2026-12-26 (G1 below). G1
+  blocks only part 12b of R1 (the graph removal) and the merge of the gate PR; the rest of R1 goes
+  on without it.
 
 ## From P1 (the platform crate)
 
@@ -174,14 +175,30 @@ parts ([r1e](critics/r1e-user-items.txt), [r1f](critics/r1f-user-items.txt),
 
 ### G1, open: only the user writes it
 
-- **G1:** the body of the gate PR (11.4) needs nine `Exception approved: information.<key>` lines
-  (`graph_cross_edges`, `graph_core_cross_edges`, `graph_split_structs`,
-  `graph_public_model_fields`, `graph_root_fan_out`, `graph_component_cycle_cut`,
-  `graph_top_cycle_cut`, `tea_components_without_alone_test`, `tea_edges_through_the_root`). Only
-  the user writes them. Part 12b (the removal of the graph) waits for them. The draft:
+- **G1:** the body of the gate PR (11.4) needs eight `Exception approved: information.<key>` lines
+  (`graph_core_cross_edges`, `graph_split_structs`, `graph_public_model_fields`,
+  `graph_root_fan_out`, `graph_component_cycle_cut`, `graph_top_cycle_cut`,
+  `tea_components_without_alone_test`, `tea_edges_through_the_root`). Only the user writes them.
+  Part 12b (the removal of the graph) waits for them. The draft:
   [critics/r1g-gate-pr.patch](critics/r1g-gate-pr.patch) and
   [critics/r1g-gate-pr-body.md](critics/r1g-gate-pr-body.md); the patch needs a rebase onto the R1
-  tip ([s6-state.md](s6-state.md), R1).
+  tip, which drops `graph_cross_edges` from it ([s6-state.md](s6-state.md), R1).
+- **graph_cross_edges removed by decision of the user, 2026-12-26 (it counts legitimate
+  references; no TEA rule).** Commit `892334f6` removes the key, its number 1167, its item of
+  `[numbers]` and its computation (the door of `core::app::query` that only it used);
+  `governance_exceptions` 81 -> 80. The line that the user must write in the pull request to
+  `main` for it: none. `main` has no `tests/graph-baseline.toml`, so
+  `.githooks/baseline-check.sh` against the merge base `31f37065` never sees the key (its output
+  is the same before and after the removal). Against a base that holds the key (`973b7437`), the
+  check reports "a key leaves at 0", and no `Exception approved:` line passes that check; CI runs
+  it only for pull requests to `main`. Two documents still name the key, and their text is not
+  reference-only: the acceptance item "`graph_cross_edges` is not above 1230" of
+  `docs/milestones/legacy-io-and-seam.md` (draft; the user decides whether it goes) and the list
+  of keys in ADR 0040 (completed; a record of its time, which also lists the retired
+  `graph_core_to_io`). Low finding of its critic, open: the `query &&` part of the model filter
+  of `signature_types` (`app_graph/tea_paths.rs`) has no test of its own (a model that `init`
+  gives stays a type of the seam); the new assertion of `a_read_through_a_query_of_the_root_counts`
+  could also call the query and pin the whole list of `tea_runtime_past_update`.
 
 ### The orchestrator decisions
 
