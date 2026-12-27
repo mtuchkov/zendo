@@ -245,9 +245,15 @@ fn send(a: &mut App, q: &str) {
     key(a, KeyCode::Enter);
 }
 
+/// The thread `key` answered its last question. The tab of a fork shows the copy of its thread,
+/// with its answers, before the first question of the fork: only an answer after the last
+/// question, past the copy, counts.
 fn answered(a: &App, key: &str) -> bool {
     query::agent(a).threads().get(key).is_some_and(|t| {
-        t.busy().is_none() && t.items().iter().any(|i| matches!(i, Item::Agent(_)))
+        let items = t.items().to_vec();
+        let last = items.iter().rposition(|i| matches!(i, Item::User(_)));
+        let after = last.map_or(&items[..], |at| &items[at + 1..]);
+        t.busy().is_none() && !t.only_copy() && after.iter().any(|i| matches!(i, Item::Agent(_)))
     })
 }
 
@@ -400,6 +406,33 @@ async fn a_new_fork_shows_the_history_of_its_thread() {
         items_of(&a, CHAT_KEY).len(),
         parent.len(),
         "the thread does not change"
+    );
+    remove(&[&root, &dir]);
+}
+
+// FORK-1, FORK-6: `/fork` with no question opens the tab of the fork, and the tab shows the history
+// of its thread at once, before the first message of the user (issue #83).
+#[tokio::test]
+async fn a_fork_with_no_question_shows_the_history_of_its_thread_at_once() {
+    let (root, dir, mut a) = fork_app("fork-history-at-once");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    let items_of = |a: &App, key: &str| {
+        let t = query::agent(a).threads().get(key);
+        format!("{:?}", t.map(|t| t.items().to_vec()).unwrap_or_default())
+    };
+    let parent = items_of(&a, CHAT_KEY);
+    send(&mut a, "/fork");
+    until(&mut a, "the tab of the fork", |a| shown(a) == "(fork 0-0)").await;
+    assert_eq!(
+        items_of(&a, "(fork 0-0)"),
+        parent,
+        "the tab shows the copy before any message"
+    );
+    assert_eq!(items_of(&a, CHAT_KEY), parent, "the thread does not change");
+    assert!(
+        record(&root, "mock-forks.json").is_empty(),
+        "no question, no fork of the session yet"
     );
     remove(&[&root, &dir]);
 }

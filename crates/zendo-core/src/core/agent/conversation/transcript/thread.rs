@@ -158,6 +158,11 @@ impl Thread {
         self.session.as_deref()
     }
 
+    /// The thread holds only the copy of the thread of the parent of its fork (FORK-1).
+    pub fn only_copy(&self) -> bool {
+        self.items.len() == self.copied
+    }
+
     /// Context was sent once in this run.
     pub fn primed(&self) -> bool {
         self.primed

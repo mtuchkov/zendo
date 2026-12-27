@@ -7,7 +7,7 @@ use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
 use crate::core::app::side_info::side_session;
 use crate::core::app::{chat, cli, cmd, events, info, questions, side_chat};
-use crate::core::shared::agent::{fork_id, strip_fork};
+use crate::core::shared::agent::{fork_id, fork_key, strip_fork};
 use crate::text::session_ids as ids;
 use io::Then;
 use pending::{WaitMsg, WaitOut, Waiting};
@@ -108,6 +108,10 @@ fn number_told(
         return info::flash(app, "this agent session has 5 forks: close one first");
     }
     side_chat::show_tab(app, cmds);
+    // The tab shows the history of its thread at once; the agent copies the session at the first
+    // question, and the copy of the tab goes again then (FORK-1).
+    let copy = AgentMsg::thread_copy(session_key(parent), fork_key(ids::fork(parent, n)));
+    events::agent_msg(app, cmds, copy);
     let strip = |t: &str| strip_fork(t).unwrap_or_default().to_string();
     let (shown, text) = (strip(&q.shown), strip(&q.text));
     if !text.is_empty() {
@@ -228,6 +232,31 @@ pub(in crate::core) fn forks_after_turn(app: &mut App, cmds: &mut Commands, key:
     });
     for k in go.collect::<Vec<_>>() {
         side_chat::send_fork(app, cmds, &k);
+    }
+}
+
+/// The turn of the thread `key` ended: each of its forks that asked nothing yet shows the thread as
+/// it is now, with no half turn (FORK-1, FORK-13).
+pub(in crate::core) fn copy_after_turn(app: &mut App, cmds: &mut Commands, key: &str) {
+    let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) else {
+        return;
+    };
+    let threads_key = app.cfg.threads_key();
+    let unasked = |k: &String| {
+        let thread = app.agent.threads().get(k);
+        thread.is_some_and(|t| t.session().is_none() && t.only_copy())
+            && app.state.session(&threads_key, k).is_none()
+    };
+    let forks: Vec<String> = app
+        .agent
+        .side_tabs(s)
+        .into_iter()
+        .filter(|t| t.fork.is_some())
+        .map(|t| t.key)
+        .filter(unasked)
+        .collect();
+    for k in forks {
+        events::agent_msg(app, cmds, AgentMsg::thread_copy(key.to_string(), k));
     }
 }
 
