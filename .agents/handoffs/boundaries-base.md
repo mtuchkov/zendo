@@ -286,14 +286,19 @@ The rules of the user of 2026-12-25 and the tables per pass are in
 
 ## 4. Next
 
-1. Push the docs commit `docs(handoff): complete the records of parts A, C and B`, then the merge
-   commit of `ci/chain-tip`. Watch CI after each push: the job `baselines` against `main` passes,
-   as `baseline-check.sh` skips the retired core and graph baselines (G1 resolved).
-2. Row 20, next: waits for the user: the manual pass of the seven flows, in a new session that
-   follows [row20/START.md](boundaries-base/row20/START.md) and runs `row20/setup.sh` itself.
-3. S7–S8.
-4. The pull request `boundaries/base` → `main` takes its section `## Architecture` from the
-   draft [architecture-note.md](boundaries-base/architecture-note.md) (AGENTS.md, Architecture).
+State of 2026-12-27: the manual pass (row 20) is recorded (`row20/results.md`), its one fix is in
+(`18a1f667`, UNDO-18), and the user went to the merge without S7–S8. The squash of this branch
+without the handoffs is PR #438 (branch `boundaries/squash-2`, commit `c45cbcb0` plus the
+boyscout commit `c5f6cce4`, `.boyscout/pr-438.boyscout`); it closes #177 and its 66 open
+sub-issues. PR #437 (`boundaries/squash`, the first squash) is closed: the boyscout review found
+changes (`1a21261a`, `6951d811`, `1aa9aff3` here). Its PR body parts and the findings are under
+`/data0/tmp-s4/squash-prep/`.
+
+1. The user reviews and merges #438 by hand (GitHub "Squash and merge" keeps one commit on `main`).
+2. After the merge: close the superseded draft PRs that #438 lists (#195 to #436) and delete
+   their branches, `boundaries/squash`, `boundaries/squash-2`, `ci/chain-tip` and `wip/s6-*`.
+3. A change of a Rust file or of `docs/` on #438 needs the boyscout review again; a fix goes into
+   this branch first, then a new squash branch (no force-push).
 
 ## 5. Watch
 
