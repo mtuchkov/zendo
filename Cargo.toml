@@ -39,9 +39,9 @@ serde_json = "1.0.154"
 similar = { version = "3.2.1", features = ["inline"] }
 syntect = { version = "5.3.0", default-features = false, features = ["default-syntaxes", "parsing", "regex-fancy", "yaml-load"] }
 # Only the parts of tokio that the root uses (#192): `rt-multi-thread` for `#[tokio::main]`,
-# `tokio::spawn`, the multi-thread tests and `Runtime::new`; `macros` for `#[tokio::main]` and
-# `#[tokio::test]`; `sync` for the channels and `Notify`; `time` for the timeouts and sleeps;
-# `process` for `zendo doctor`.
+# `Runtime::new`, `Builder::new_multi_thread` and the multi-thread tests (it brings `rt` for
+# `tokio::spawn`); `macros` for `#[tokio::main]` and `#[tokio::test]`; `sync` for the channels and
+# `Notify`; `time` for the timeouts and sleeps; `process` for `zendo doctor`.
 tokio = { version = "1.54.1", features = ["macros", "process", "rt-multi-thread", "sync", "time"] }
 toml = "1.2.1"
 toml_edit = "0.25.19"
