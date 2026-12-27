@@ -33,11 +33,10 @@ dependencies; each answer against The Elm Architecture; the known limits of ADR 
 change uses or adds; and the verdict, with its follow-up for "erodes". A wrong or missing row is a
 finding of part I.
 
-The architect starts from the diff of `tests/app-graph.md` and `tests/graph-baseline.toml`
-(`git diff origin/main...HEAD -- tests/app-graph.md tests/graph-baseline.toml`): each edge
-between components that comes or goes, each item of a key `tea_*` that comes or goes, each change
-of the component tree, and each number that changes. The pull request names each changed edge
-between components; a number goes only down.
+The architect starts from the diff (`git diff origin/main...HEAD`): each component, group or
+pillar that comes, goes or moves, each new `pub` item and each new dependency of a crate, and each
+new tie between two components (a type, a field or a call of one in the other). The note names each
+of them; a tie that no rule allows is a finding.
 
 Then the architect reads `AGENTS.md` (section "Architecture: the core and the runtime"), ADR 0028
 and `docs/zendo/internals/core-and-runtime.md`, and checks each changed file of `src/` and
@@ -73,9 +72,8 @@ and `docs/zendo/internals/core-and-runtime.md`, and checks each changed file of 
 - The compiler holds the rules of the core where it can (ADR 0050): clippy and the type pins of the
   core pass, a change adds no text check of a rule of the core and keeps each compiler form (a
   private field, a restricted visibility, a pin, a ban of a clippy file), and a new known limit is
-  in ADR 0050. `crates/zendo-checks/tests/governance/app_graph.rs` passes; the numbers of `tests/graph-baseline.toml` do not go up
-  (`.githooks/baseline-check.sh --base <merge base>`), and a change that removes an old pattern
-  lowers its number in the same commit.
+  in ADR 0050. No number of a baseline of `tests/` goes up
+  (`.githooks/baseline-check.sh --base <merge base>`).
 
 Code of the pull requests merged since the core and the runtime came (issue #160) gets the same
 review line by line, also where the change only touches it. IF a finding of part I cannot be fixed

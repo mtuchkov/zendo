@@ -43,9 +43,9 @@ pub struct Mouse {
 }
 
 /// A key for the program of slot `n` (SESSIONS-9, TERM-13), one value for the message of the
-/// terminals, as `Mouse` is for the mouse. The reason for the wrapper is the graph of the app: the
-/// sessions group forwards the key to the terminals through it and so names no type of `keys`,
-/// which would add the pair `core/sessions -> keys` across two top modules. It removes no
+/// terminals, as `Mouse` is for the mouse. The reason for the wrapper is the coupling of the top
+/// modules: the sessions group forwards the key to the terminals through it and so names no type of
+/// `keys`, which would tie `core/sessions` to `keys` across two top modules. It removes no
 /// dependency: the terminals still name `keys`, since they turn the key into bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TermKey {

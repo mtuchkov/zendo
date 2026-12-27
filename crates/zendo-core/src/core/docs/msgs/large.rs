@@ -1,6 +1,6 @@
 //! The messages of the large that the root and the runtime send, built here so that they
 //! name no message of a child of the group (COMP-5, step S6). Each one is written by hand: the
-//! graph of the app sees a function as an item, not one that a macro writes.
+//! search of the code sees a function as an item, not one that a macro writes.
 use crate::core::docs::{Msg, editing};
 use crate::core::shared::large_doc::{Move, Step};
 use std::path::PathBuf;

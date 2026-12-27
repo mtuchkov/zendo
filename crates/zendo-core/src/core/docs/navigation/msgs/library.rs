@@ -1,6 +1,6 @@
 //! The messages of the library as the navigation group takes them, built here for the constructors
 //! of the docs group, so that the docs group names no message of a child of the navigation
-//! group (COMP-2, COMP-5). Each one is written by hand: the graph of the app sees a function
+//! group (COMP-2, COMP-5). Each one is written by hand: the search of the code sees a function
 //! as an item, not one that a macro writes.
 use crate::core::docs::navigation::Msg;
 use crate::core::docs::navigation::library;

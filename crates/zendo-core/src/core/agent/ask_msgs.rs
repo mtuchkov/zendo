@@ -1,6 +1,6 @@
 //! The messages that the root sends to the waiting view, the titles, the names and the jobs of the
 //! group, built here so that the root names no message of a child (COMP-5, step S6). Each one is
-//! written by hand: the graph of the app sees a function as an item, not one that a macro writes.
+//! written by hand: the search of the code sees a function as an item, not one that a macro writes.
 use super::Msg;
 use super::conversation;
 use super::sessions;
