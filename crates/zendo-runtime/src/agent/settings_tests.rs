@@ -202,12 +202,12 @@ fn a_session_without_options_takes_the_listed_settings() {
         Some(Action::Set { .. })
     ));
     assert_eq!(
-        s.listed.lock().unwrap().len(),
+        s.state().listed.len(),
         1,
         "a session without options keeps the list"
     );
     s.forget(&SessionId::new("with"));
-    assert!(s.settings.lock().unwrap().is_empty());
+    assert!(s.state().settings.is_empty());
 }
 
 // AGENTSET-6: `/models` shows the ID and the name of each model, also where the agent lists a
