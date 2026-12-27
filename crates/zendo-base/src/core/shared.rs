@@ -68,6 +68,8 @@ pub mod state;
 pub mod structure;
 pub mod tab_row;
 pub mod tabs_io;
+pub mod task;
+pub use task::Task;
 pub mod telemetry;
 pub mod theme;
 pub mod tree;

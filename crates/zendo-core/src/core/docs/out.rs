@@ -1,6 +1,5 @@
 //! What the docs group tells the root, and the outs of its children that become its own.
 use super::Cmd;
-use crate::core::shared::AfterWrite;
 use crate::core::shared::editor_io::Out as EditorOut;
 use crate::core::shared::file_op::FileOp;
 use crate::core::shared::find_io::Out as FindOut;
@@ -13,6 +12,7 @@ use crate::core::shared::shown::DocsShown;
 use crate::core::shared::state::LastDoc;
 use crate::core::shared::tree_io::Out as TreeOut;
 use crate::core::shared::work_io::{Cmd as WorkCmd, Out as WorkOut};
+use crate::core::shared::{AfterWrite, Task};
 use crate::core::{app, shared as core_shared};
 use crate::text::field::Typed;
 use std::path::{Path, PathBuf};
@@ -154,11 +154,11 @@ pub enum Out {
         session: usize,
         ticket: core_shared::Ticket,
     },
-    /// Cancel the request `ticket` of the library, the task `task` of the root, which a newer one
-    /// makes old or the library ended (TICKET-6, TICKET-7): the root wraps it in its own safe
-    /// command, after its own commands (COMP-5, ADR 0042).
+    /// Cancel the request `ticket` of the library, the task `task`, which a newer one makes old or
+    /// the library ended (TICKET-6, TICKET-7): the root wraps it in its own safe command, after its
+    /// own commands (COMP-5, ADR 0042).
     Cancel {
-        task: app::Task,
+        task: Task,
         ticket: core_shared::Ticket,
     },
     /// A command of the backup of `path` failed, and its text in no file kept a quit once: the
@@ -205,7 +205,7 @@ impl Out {
         ticket: core_shared::Ticket,
     ) -> Out {
         Out::Cancel {
-            task: app::Task::Large(doc, part),
+            task: Task::Large(doc, part),
             ticket,
         }
     }

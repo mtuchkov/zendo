@@ -34,7 +34,7 @@
 # a type that a model of the child holds, of a plain value that another method gives, or by any
 # other component counts (#254). A known limit: the graph does not expand a macro of the program
 # (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
-graph_core_cross_edges = 241
+graph_core_cross_edges = 238
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -111,7 +111,7 @@ graph_pillar_loose_parts_screen = 0
 # cycle names a parent, the root or a module above (COMP-2, COMP-7).
 
 # The groups are the components of src/core, `shared` too.
-graph_component_cycle_cut = 5
+graph_component_cycle_cut = 2
 
 # The groups are the top modules of src/, without the pairs from the core into the modules that do
 # IO, which the crates keep at none (ADR 0049): with them, the cut would keep the core above the

@@ -21,7 +21,7 @@ use crate::core::shared::tree as docs_tree;
 use crate::core::shared::writes_io;
 use crate::core::shared::{BaseHash, Ticket, Visible};
 use crate::core::times;
-use crate::core::{app, docs, shared as core_shared};
+use crate::core::{docs, shared as core_shared};
 use crate::text::editor::SPARE_FROM;
 use crate::text::field::Typed;
 use crate::text::ink::Ink;
@@ -55,7 +55,7 @@ fn note(path: &str, body: &str) -> Note {
 }
 
 /// The ticket of the load that the library asked for.
-fn load(d: &mut Docs) -> app::Ticket {
+fn load(d: &mut Docs) -> Ticket {
     let outs = d.update(to_library(FilesMsg::Reload), times::now());
     outs.into_iter()
         .find_map(|o| {
@@ -1151,7 +1151,7 @@ fn a_new_load_cancels_the_load_that_waits() {
         .iter()
         .filter_map(|o| {
             if let Out::Cancel {
-                task: app::Task::Notes,
+                task: core_shared::Task::Notes,
                 ticket,
             } = o
             {
@@ -1217,7 +1217,7 @@ fn the_group_passes_up_what_the_large_documents_tell() {
     );
     assert!(
         closed.iter().all(
-            |out| matches!(out, Out::Cancel { task: app::Task::Large(at, _), .. } if at == doc)
+            |out| matches!(out, Out::Cancel { task: core_shared::Task::Large(at, _), .. } if at == doc)
         ) && !closed.is_empty(),
         "{closed:?}"
     );
@@ -2243,8 +2243,8 @@ fn the_news_of_the_library_goes_to_it_and_the_blocks_to_the_editor() {
 // load of the documents and an ask of the marks; an open has none.
 #[test]
 fn a_command_of_the_library_names_the_task_of_its_ticket() {
-    use crate::core::app::Task;
     use crate::core::docs::navigation::library::Cmd as LibraryCmd;
+    use crate::core::shared::Task;
     let ticket = core_shared::Latest::<()>::default().start().0;
     let load = super::Cmd::Library(LibraryCmd::LoadNotes {
         ticket,

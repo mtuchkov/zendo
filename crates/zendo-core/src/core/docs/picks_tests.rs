@@ -1,8 +1,8 @@
 //! The base window and the search of a link in the docs group, without the root (D-S6-1, COMP-4).
 use super::{Cmd, Docs, Msg, Out};
-use crate::core::app::Task;
 use crate::core::docs::navigation::base_pick::{Answer, Cmd as BaseCmd, Found};
 use crate::core::docs::navigation::link_open::{Cmd as LinkCmd, News as LinkNews, Opening};
+use crate::core::shared::Task;
 use crate::core::shared::Ticket;
 use crate::core::shared::base_window::Stage;
 use crate::core::shared::field_msg::FieldMsg;
