@@ -63,7 +63,31 @@ jobs:
         #!/bin/sh
         exec "$(git rev-parse --show-toplevel)/.githooks/pre-commit"
         EOF
-        chmod +x "$hooks/commit-msg" "$hooks/pre-commit"
+        # The pre-push hook lets the bot push only the branch fix/issue-<n>: it refuses each other
+        # ref, a deletion and a tag. It guards against a mistake of the bot, not a deliberate bypass.
+        {
+          echo '#!/bin/sh'
+          echo "allowed=refs/heads/fix/issue-$N"
+          cat <<'EOF'
+        status=0
+        while read -r local_ref local_sha remote_ref remote_sha; do
+          case $local_sha in
+            *[!0]*) ;;
+            *)
+              echo "pre-push: refused the deletion of $remote_ref: push only $allowed" >&2
+              status=1
+              continue
+              ;;
+          esac
+          if [ "$remote_ref" != "$allowed" ]; then
+            echo "pre-push: refused the push of $local_ref to $remote_ref: push only $allowed" >&2
+            status=1
+          fi
+        done
+        exit $status
+        EOF
+        } > "$hooks/pre-push"
+        chmod +x "$hooks/commit-msg" "$hooks/pre-commit" "$hooks/pre-push"
         git config core.hooksPath "$hooks"
         mkdir -p ~/.copilot
         echo '{ "includeCoAuthoredBy": false }' > ~/.copilot/settings.json
