@@ -245,6 +245,10 @@ Review holds these semantic rules, which have no compiler form or only a part of
 
 Process:
 
+- Each crate has a `CLAUDE.md` with the bar of that place: what it may depend on, what the
+  compiler holds there and the known limits that review looks for
+  (`crates/zendo-core/src/core/CLAUDE.md` adds the rules of the components); a change that moves
+  that bar updates the file.
 - The description of each pull request to `main` shall have a section `## Architecture`, the
   architecture note, written from the [architecture note template](docs/guides/templates/architecture-note.md): what
   the change touches, how it stands against these rules, the known limits that it uses or adds, and
