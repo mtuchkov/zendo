@@ -93,7 +93,7 @@ ADR 0001 stays: zendo gives the agent no terminal capability.
 ## Verification
 
 - `tests/terminal_watch.rs`: the acceptance tests of [Watched commands](../../zendo/terminal/terminal-watch.md).
-- `src/mcp/mod_tests.rs`: `command_result` with and without a wait, and the shared position.
+- `crates/zendo-runtime/src/mcp/mod_tests.rs`: `command_result` with and without a wait, and the shared position.
 - A unit test: a command and an output with `</zendo_command_result>` stay inside the tag.
 - `zendo doctor --live` with real Claude: a `▶▶` block wakes the agent, and the agent reads more
   with `command_result`.

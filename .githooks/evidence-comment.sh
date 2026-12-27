@@ -109,13 +109,20 @@ taken() { case $used in *"
 $1
 "*) return 0 ;; *) return 1 ;; esac; }
 
+# Whether the folder lists the name $1 as it is written: a file system that does not tell names
+# apart by case, as the one of macOS, finds m-after.PNG when only m-after.png is there.
+listed() {
+	for g in "${1%-*}"-*; do [ "$g" = "$1" ] && return 0; done
+	return 1
+}
+
 # The picture after for the picture before $1 that no pair has: with "exact", only the same
 # extension in the same case; with "any", the same extension in any case.
 after_of() {
 	b=${1%.*}
 	case ${b##*-} in BEFORE) word=AFTER ;; Before) word=After ;; *) word=after ;; esac
 	exact="$(scenario "$1")-$word.${1##*.}"
-	if usable "$exact" && ! taken "$exact"; then printf '%s' "$exact"; return 0; fi
+	if usable "$exact" && listed "$exact" && ! taken "$exact"; then printf '%s' "$exact"; return 0; fi
 	[ "$2" = any ] || return 0
 	for g in "$(scenario "$1")"-*; do
 		usable "$g" && [ "$(stage "$g")" = after ] && [ "$(scenario "$g")" = "$(scenario "$1")" ] &&

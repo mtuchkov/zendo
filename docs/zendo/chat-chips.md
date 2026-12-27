@@ -57,7 +57,7 @@ Retired in revision 2: CLAUDE-54, CLAUDE-55 and CLAUDE-56, replaced by TOOLS-1 t
 Tests that verify detailed requirements: `a_double_click_on_a_chip_shows_its_text_over_the_input`
 (CLAUDE-48 to CLAUDE-51), `a_file_chip_shows_the_text_of_its_file` (CLAUDE-48),
 `a_double_click_on_an_image_chip_opens_it_outside` and `a_gone_file_shows_its_error_in_the_chip_window` (CLAUDE-52, CLAUDE-53), `a_red_chip_goes_without_its_file` (mock agent; CLAUDE-57), `the_chat_header_does_not_name_the_open_document` (CLAUDE-58) in
-`tests/chip_view.rs`; `two_clicks_on_one_chip_are_a_double_click` (CLAUDE-48) in
+`tests/chat/chip_view.rs`; `two_clicks_on_one_chip_are_a_double_click` (CLAUDE-48) in
 `src/app/chip_view_tests.rs`.
 
 ## Open points

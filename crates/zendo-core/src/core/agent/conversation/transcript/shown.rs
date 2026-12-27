@@ -1,0 +1,321 @@
+//! The rows of the transcript as the cursor and the view read them (MODEL-7, VIEW-1, VIEW-4): the
+//! laid rows of the items of a thread in its model, or in its frozen copy, each item with an empty
+//! row after it, then the rows after the items (the state of the turn, the queue, the agent). The
+//! sums of the model find the item of a row by a binary search. A read changes nothing, and the
+//! time of a run of tools goes into the place of its clock. An item whose rows the model does not
+//! hold shows the rows of its count empty in the view (VIEW-4, VIEW-7): the next cycle lays it.
+//! The steps of `update` that read rows out of the window lay such an item for the read alone.
+//! The rows after the items keep places for what changes with the time or the keymap, which a read
+//! fills at its time and, when it has one, from the keymap (VIEW-8, KEYMAP-11).
+use crate::core::agent::conversation::transcript::laid::{Laid, RowPlace};
+use crate::core::agent::conversation::transcript::lay::after::fill;
+use crate::core::agent::conversation::transcript::lay::steps::shown_time;
+use crate::core::agent::conversation::transcript::lay::{ItemInks, chat_doc, item_inked};
+use crate::core::shared::ink::Rows;
+use crate::core::shared::{At, Item, Items};
+use crate::text::decor::{Ask, Decor};
+use crate::text::ink::Row;
+use ratatui::text::Line;
+use std::{borrow::Cow, ops::Range};
+
+/// The rows of a transcript: the laid items with the sums of their rows, and the rows after them.
+#[derive(Clone, Copy)]
+pub struct Shown<'a> {
+    laid: Option<&'a Laid>,
+    items: Option<&'a Items>,
+    after: &'a [Row],
+    /// The time of the clock of a run of tools that runs, and of the places of the rows after the
+    /// items.
+    now: Option<At>,
+    /// The names of the keys of the rows after the items at their fit: the steps of `update` read
+    /// them (KEYMAP-11).
+    names: &'a [(&'static str, String)],
+    /// A read of an item with no rows lays it for the read: a step of `update`, not the view.
+    lays: bool,
+    /// The cache of the view, whose kinds the view puts on the code of the messages (DOC-3).
+    decor: Option<&'a Decor>,
+}
+
+/// The rows of one item as text, with an empty row before them and the empty row after them: a
+/// table of a message is in its item (PANES-34).
+pub struct Local {
+    /// The row of the transcript of `rows[1]`.
+    first: usize,
+    pub rows: Vec<String>,
+}
+
+impl Local {
+    /// The place `(row, char)` of the transcript in `rows`: a row above the item is the empty row
+    /// before it, a row below it is past the end.
+    pub fn inside(&self, (row, col): (usize, usize)) -> (usize, usize) {
+        (
+            (row + 1).saturating_sub(self.first).min(self.rows.len()),
+            col,
+        )
+    }
+
+    /// The place in the transcript of the place `(row, char)` of `rows`.
+    pub fn outside(&self, (row, col): (usize, usize)) -> (usize, usize) {
+        ((row + self.first).saturating_sub(1), col)
+    }
+}
+
+/// What a row of the transcript is.
+enum Of {
+    /// The row `k` of the item `i`; past its count, the empty row after it.
+    Item(usize, usize),
+    /// A row after the items.
+    After(usize),
+    Past,
+}
+
+impl<'a> Shown<'a> {
+    /// The items `items` with their laid rows `laid`, then the rows `after`; a run of tools that
+    /// runs shows its time at `now`.
+    pub fn new(laid: &'a Laid, items: &'a Items, after: &'a [Row], now: Option<At>) -> Shown<'a> {
+        Shown {
+            laid: Some(laid),
+            items: Some(items),
+            after,
+            now,
+            names: &[],
+            lays: false,
+            decor: None,
+        }
+    }
+
+    /// The same rows for a step of `update`: a read of an item with no rows lays it for the read.
+    pub fn laying(self) -> Shown<'a> {
+        Shown { lays: true, ..self }
+    }
+
+    /// The same rows for the view: an item with no rows shows empty rows (VIEW-4, VIEW-7).
+    pub fn drawn(self) -> Shown<'a> {
+        Shown {
+            lays: false,
+            ..self
+        }
+    }
+
+    /// Rows that are not of items, with their places at `now`.
+    pub fn lines(after: &'a [Row], now: Option<At>) -> Shown<'a> {
+        Shown {
+            laid: None,
+            items: None,
+            after,
+            now,
+            names: &[],
+            lays: false,
+            decor: None,
+        }
+    }
+
+    /// The same rows with the kinds of the code of their messages in `decor` (DOC-3).
+    pub fn lit(self, decor: &'a Decor) -> Shown<'a> {
+        Shown {
+            decor: Some(decor),
+            ..self
+        }
+    }
+
+    /// The asks for the highlight of the code of the held messages of the rows `rows` (ASYNC-4).
+    pub fn asks(&self, rows: Range<usize>) -> Vec<Ask> {
+        let local = |laid: &Laid, i: usize| {
+            rows.start.saturating_sub(laid.first(i))..rows.end.saturating_sub(laid.first(i))
+        };
+        self.laid
+            .into_iter()
+            .flat_map(|laid| {
+                laid.items_in(rows.clone()).filter_map(move |i| {
+                    Some(
+                        laid.rows_of(i)?
+                            .code
+                            .asks(chat_doc(self.items, i), local(laid, i)),
+                    )
+                })
+            })
+            .flatten()
+            .collect()
+    }
+
+    /// The same rows with the names `names` of the keys of the fit in their places, for the steps
+    /// of `update`.
+    pub fn named(self, names: &'a [(&'static str, String)]) -> Shown<'a> {
+        Shown { names, ..self }
+    }
+
+    /// The row `k` after the items, with what changes with the time and the keymap in its places.
+    fn after_row(&self, k: usize) -> Cow<'a, Row> {
+        let row = &self.after[k];
+        if row.places.is_empty() {
+            return Cow::Borrowed(row);
+        }
+        let held = |action: &str| {
+            self.names
+                .iter()
+                .find(|(a, _)| *a == action)
+                .map(|(_, name)| name.clone())
+        };
+        Cow::Owned(
+            row.clone()
+                .with_places(|place| fill(place, self.now.map(|now| now.instant), held)),
+        )
+    }
+
+    /// The rows of the items, with the empty row after each.
+    fn item_rows(&self) -> usize {
+        self.laid.map_or(0, Laid::rows)
+    }
+
+    pub fn len(&self) -> usize {
+        self.item_rows() + self.after.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// The items and the sums of their rows; none of the rows of no items: `read` gets empty ones.
+    fn with_laid<R>(&self, read: impl FnOnce(&Laid) -> R) -> R {
+        match self.laid {
+            Some(laid) => read(laid),
+            None => read(&Laid::default()),
+        }
+    }
+
+    fn of(&self, row: usize) -> Of {
+        let n = self.item_rows();
+        match (self.laid, row.checked_sub(n)) {
+            (_, Some(k)) if k < self.after.len() => Of::After(k),
+            (_, Some(_)) | (None, None) => Of::Past,
+            (Some(laid), None) => laid
+                .item_of(row)
+                .map_or(Of::Past, |i| Of::Item(i, row - laid.first(i))),
+        }
+    }
+
+    /// The rows of item `i`: the ones of the model; else, for a step of `update`, laid now for
+    /// this read, and for the view none, so its rows show empty.
+    fn rows_of(&self, i: usize) -> Cow<'a, ItemInks> {
+        let Some(laid) = self.laid else {
+            return Cow::Owned(ItemInks::default());
+        };
+        match laid.rows_of(i) {
+            Some(rows) => Cow::Borrowed(rows),
+            None if self.lays => Cow::Owned(
+                self.items
+                    .and_then(|items| items.get(i))
+                    .map(|it| item_inked(it, laid.width()))
+                    .unwrap_or_default(),
+            ),
+            None => Cow::Owned(ItemInks::default()),
+        }
+    }
+
+    /// The time that the run of tools `i` shows: the time that it took, or the time since it
+    /// started.
+    fn clock(&self, i: usize) -> Option<String> {
+        let Item::Tools { started, took, .. } = self.items?.get(i)? else {
+            return None;
+        };
+        Some(shown_time(took.unwrap_or_else(|| {
+            self.now
+                .map_or_else(Default::default, |now| now.since(*started))
+        })))
+    }
+
+    /// The place of row `row`: its item and the row in it.
+    pub fn place_of(&self, row: usize) -> RowPlace {
+        let len = self.len();
+        self.with_laid(|laid| laid.place_of(row.min(len)))
+    }
+
+    /// The row of `place` now.
+    pub fn row_of(&self, place: RowPlace) -> usize {
+        self.with_laid(|laid| laid.row_of(place))
+    }
+
+    /// The rows from the first row of the last item of `old` to the end, less the same rows of
+    /// `old`: the rows that came below `old` (PANES-53). The counts of earlier items, which may
+    /// be guesses in one and counted in the other, do not count.
+    pub fn new_below(&self, old: &Shown) -> usize {
+        let Some(last) = old.laid.and_then(Laid::last_item) else {
+            return self.len().saturating_sub(old.len());
+        };
+        (self.len().saturating_sub(self.row_of(last))).saturating_sub(old.len() - old.row_of(last))
+    }
+
+    /// The rows `rows` in the colors that `color` gives a row, with the places that start in them,
+    /// in rows of the transcript: a draw copies only these rows.
+    pub fn window(&self, rows: Range<usize>, color: impl Fn(&Row) -> Line<'static>) -> Rows {
+        let rows = rows.start.min(self.len())..rows.end.min(self.len());
+        let mut out = Rows::default();
+        if let Some(laid) = self.laid {
+            for i in laid.items_in(rows.clone()) {
+                let (first, count, r) = (laid.first(i), laid.count_at(i), self.rows_of(i));
+                let inside = |r: &usize| rows.contains(&(r + first));
+                let shown = rows.start.max(first) - first..(rows.end - first).min(count + 1);
+                let lit = self
+                    .decor
+                    .filter(|_| !r.code.is_empty())
+                    .map(|decor| r.code.lit(decor, chat_doc(self.items, i), shown.clone()));
+                out.lines.extend(shown.map(|k| {
+                    item_row(self, &r, i, k)
+                        .map_or_else(Line::default, |row| color(&r.painted(lit.as_ref(), k, row)))
+                }));
+                out.blocks.extend(
+                    r.blocks
+                        .iter()
+                        .filter(|(a, ..)| inside(a))
+                        .map(|(a, z, c)| (a + first, z + first, c.clone())),
+                );
+                out.steps.extend(
+                    r.steps
+                        .iter()
+                        .filter(|(row, _)| inside(row))
+                        .map(|(row, u)| (row + first, i, *u)),
+                );
+                out.chips.extend(
+                    r.chips
+                        .iter()
+                        .filter(|(row, ..)| inside(row))
+                        .map(|(row, x, w, c)| (row + first, *x, *w, c.clone())),
+                );
+            }
+        }
+        let at = self.item_rows();
+        out.lines.extend(
+            (rows.start.max(at) - at..rows.end.max(at) - at).map(|k| color(&self.after_row(k))),
+        );
+        out
+    }
+}
+
+/// The row `k` of the item `i` of `shown`, whose rows are `rows`, with the time in the place of
+/// its clock; none past the count of the item.
+fn item_row<'r>(shown: &Shown, rows: &'r ItemInks, i: usize, k: usize) -> Option<Cow<'r, Row>> {
+    let row = rows
+        .rows
+        .get(k)
+        .filter(|_| shown.laid.is_some_and(|laid| k < laid.count_at(i)))?;
+    Some(match (row.clock, shown.clock(i)) {
+        (Some(_), Some(time)) => Cow::Owned(row.clone().with_clock(&time)),
+        _ => Cow::Borrowed(row),
+    })
+}
+
+/// The text of the row `k` of the rows `rows` of the item `i`, whatever the count of the item.
+fn row_text(shown: &Shown, rows: &ItemInks, i: usize, k: usize) -> String {
+    match (rows.rows[k].clock, shown.clock(i)) {
+        (Some(_), Some(time)) => rows.rows[k].clone().with_clock(&time).text,
+        _ => rows.rows[k].text.clone(),
+    }
+}
+
+#[path = "shown_text.rs"]
+mod text;
+pub use text::SourceMap;
+
+#[cfg(test)]
+#[path = "shown_tests.rs"]
+pub(in crate::core) mod tests;

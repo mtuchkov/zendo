@@ -40,7 +40,7 @@ restart and the screen does not wait (ADR 0009).
 
 ### Acceptance tests
 
-The tests are in `tests/branch.rs`.
+The tests are in `tests/tree_worktrees/branch.rs`.
 
 **`the_top_line_names_the_branch_of_the_session`** (verifies FILES-59)
 
@@ -71,7 +71,7 @@ The tests are in `tests/branch.rs`.
 | FILES-65 | Ubiquitous | The system shall read the branch from the files of git, without a git process and away from the UI loop, and shall show a change of the branch within one second. | Design (ADR 0009, ADR 0028) |
 | FILES-80 | Ubiquitous | The system shall show the branch at the left end of the top line, after the badge of the profile if there is one (PROFILE-8), before the path of the document, with ` · ` between them; the buttons stay at the right end. | User, 2026-11-18; User, 2026-11-20 |
 
-Tests that verify detailed requirements, in `tests/branch.rs`:
+Tests that verify detailed requirements, in `tests/tree_worktrees/branch.rs`:
 `the_float_names_the_branch_of_the_document` (FILES-62),
 `holding_m_and_u_names_their_branch` (FILES-63),
 `a_worktree_view_without_a_worktree_names_no_branch` (FILES-64),

@@ -57,7 +57,7 @@ after the pointer moved on shows nothing (NAV-16).
 
 ### Acceptance tests
 
-The tests are in `tests/code_hover.rs` and use the mock language server of
+The tests are in `tests/code_nav/code_hover.rs` and use the mock language server of
 [Language servers](../language-servers.md).
 
 **`a_pause_on_a_name_shows_its_hover_and_a_move_hides_it`** (mock agent; verifies NAV-11, NAV-14)
