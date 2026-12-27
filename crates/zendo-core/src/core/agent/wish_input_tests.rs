@@ -175,26 +175,29 @@ fn the_task_of_a_spec_goes_while_claude_code_does_not_run() {
     assert_eq!(flash(&outs), Some("it waits"));
 }
 
-/// The news of the runtime where the shell of terminal 0 ran `make`, whose output is `ok`.
-fn shell_result() -> Msg {
+/// The news of the runtime where the shell of each terminal of `commands` ran its command, whose
+/// output is `ok`.
+fn shell_results(commands: &[&str]) -> Msg {
     use crate::core::shared::session::output::Output;
     use crate::core::shared::session::{Fact, News, State, TermNews};
     use crate::text::terminal::shell;
-    let mut facts = vec![None; shell(1)];
-    let result = Output {
-        command: "make".into(),
-        exit: Some(0),
-        text: "ok".into(),
-        dropped: 0,
-        done: true,
-    };
-    facts[shell(0)] = Some(Fact {
-        state: State::Waits,
-        pid: None,
-        busy: false,
-        pending: None,
-        result: Some(result),
-    });
+    let mut facts = vec![None; shell(commands.len())];
+    for (t, command) in commands.iter().enumerate() {
+        let result = Output {
+            command: (*command).into(),
+            exit: Some(0),
+            text: "ok".into(),
+            dropped: 0,
+            done: true,
+        };
+        facts[shell(t)] = Some(Fact {
+            state: State::Waits,
+            pid: None,
+            busy: false,
+            pending: None,
+            result: Some(result),
+        });
+    }
     let news = News {
         facts,
         ..News::default()
@@ -221,7 +224,7 @@ fn the_result_of_a_terminal_goes_into_the_input() {
     assert_eq!(flash(&outs), Some("no result yet"));
     assert!(g.input_empty(0));
     g.update(Msg::term_open_shell(0, "/repo".into()), times::now());
-    g.update(shell_result(), times::now());
+    g.update(shell_results(&["make"]), times::now());
     let outs = wish(&mut g, terminal_result());
     assert_eq!(flash(&outs), None);
     let text = g.input_text(0);
@@ -263,4 +266,29 @@ fn the_task_of_a_spec_waits_while_claude_code_runs() {
             .iter()
             .any(|i| matches!(i, app::Item::Info(t) if t == "open in Claude Code"))
     );
+}
+
+// TERM-28, TERM-31: the key again takes the next terminal with a result, in place of the result
+// that it put: the input holds one result at a time, and after the last terminal the first again.
+#[test]
+fn the_key_again_takes_the_next_terminal() {
+    let mut g = Agent::default();
+    for t in 0..2 {
+        g.update(Msg::term_open_shell(t, "/repo".into()), times::now());
+    }
+    g.update(shell_results(&["make", "test"]), times::now());
+    let mut names = Vec::new();
+    for _ in 0..3 {
+        wish(&mut g, terminal_result());
+        let text = g.input_text(0);
+        assert_eq!(text.matches("Terminal ").count(), 1, "one result: {text}");
+        names.push(
+            ["t5", "t6"]
+                .into_iter()
+                .find(|n| text.contains(n))
+                .expect("a terminal"),
+        );
+    }
+    assert_ne!(names[0], names[1], "the next terminal: {names:?}");
+    assert_eq!(names[0], names[2], "the first again: {names:?}");
 }
