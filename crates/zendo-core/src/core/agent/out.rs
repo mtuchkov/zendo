@@ -268,8 +268,7 @@ impl Out {
 /// What an act of the root tells its caller (`Wish`): Claude Code runs in the slot, and the thread
 /// said so (SESSIONS-4); a step went into the chat input as a chip (INTER-10); the agent has no
 /// time for the recap of a worktree (FILES-29); a question took a key of the chat input (ACT-5);
-/// the chat key hid the chat, or the chat that does not show waits for the root to open it
-/// (PANES-15).
+/// the chat key hid the chat (PANES-15).
 #[derive(Debug)]
 pub enum Told {
     CliBlocks,
@@ -277,7 +276,6 @@ pub enum Told {
     RecapBusy,
     QuestionTook,
     ChatHidden,
-    ChatWantsShow,
 }
 
 /// What the terminals say, as the out of the group that names its kind.

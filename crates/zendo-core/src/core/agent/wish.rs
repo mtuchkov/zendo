@@ -70,8 +70,8 @@ pub enum Wish {
     /// (ASIDE-24).
     ReopenSides,
     /// The chat key: a chat that shows hides and lets go of its pin, and the group tells
-    /// `Told::ChatHidden`; else it tells `Told::ChatWantsShow`, as the open of the chat falls on
-    /// the root, the float and the look (PANES-15).
+    /// `Told::ChatHidden`; else it tells `Out::OpenPanel`, as the open of the chat falls on the
+    /// root, the float and the look (PANES-15).
     ToggleChat,
 }
 
@@ -144,7 +144,7 @@ impl Agent {
                 self.route(Msg::view_unpin(), at, out);
                 out.push(Out::Told(Told::ChatHidden));
             }
-            Wish::ToggleChat => out.push(Out::Told(Told::ChatWantsShow)),
+            Wish::ToggleChat => out.push(Out::OpenPanel),
         }
     }
 }

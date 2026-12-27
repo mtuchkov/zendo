@@ -141,23 +141,18 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
 
 /// `c` and `[ chat ]`: open the chat, or close it when it is open.
 pub(in crate::core) fn toggle_chat(app: &mut App, cmds: &mut Commands) {
-    use agent::{Out, Told};
-    // The group hides its chat itself; what falls on the root follows its out (D-O7).
+    // The group hides its chat itself, or tells the root to open it (`Out::OpenPanel`, which
+    // `agent_said` opens); what falls on the root after a hide follows its out (D-O7).
     let outs = events::agent_update(app, cmds, agent::Msg::Wish(agent::Wish::ToggleChat));
-    let told = |t: fn(&Told) -> bool| outs.iter().any(|o| matches!(o, Out::Told(x) if t(x)));
-    let (hidden, show) = (
-        told(|t| matches!(t, Told::ChatHidden)),
-        told(|t| matches!(t, Told::ChatWantsShow)),
-    );
+    let hidden = outs
+        .iter()
+        .any(|o| matches!(o, agent::Out::Told(agent::Told::ChatHidden)));
     events::agent_said(app, cmds, outs);
     if hidden {
         steps::drop_step_read(app, cmds);
         if app.focus == Focus::Claude {
             app.focus = Focus::Note;
         }
-    }
-    if show {
-        open_panel(app, cmds);
     }
 }
 
