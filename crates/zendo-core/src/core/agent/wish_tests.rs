@@ -186,3 +186,25 @@ fn the_recap_of_a_worktree_waits_for_the_agent() {
         "{outs:?}"
     );
 }
+
+// PANES-15, D-O7: the chat key hides a chat that shows and lets go of its pin, and the group tells
+// the root; a chat that does not show the group leaves to the root to open, with the float and the
+// look of the root.
+#[test]
+fn the_chat_key_hides_the_chat_or_asks_the_root_to_show_it() {
+    let hidden = |outs: &[Out]| {
+        outs.iter()
+            .any(|o| matches!(o, Out::Told(Told::ChatHidden)))
+    };
+    let mut g = Agent::default();
+    let outs = wish(&mut g, Wish::ToggleChat);
+    assert!(outs.iter().any(|o| matches!(o, Out::OpenPanel)), "{outs:?}");
+    assert!(!hidden(&outs) && !g.chat_shown(), "the root opens it");
+    g.update(Msg::view_show(), times::now());
+    g.update(Msg::view_pin("all".into()), times::now());
+    assert!(g.chat_pinned().is_some(), "the chat is pinned");
+    let outs = wish(&mut g, Wish::ToggleChat);
+    assert!(hidden(&outs) && !outs.iter().any(|o| matches!(o, Out::OpenPanel)));
+    assert!(!g.chat_shown());
+    assert_eq!(g.chat_pinned(), None, "the hide lets go of the pin");
+}

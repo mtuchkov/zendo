@@ -2,6 +2,7 @@
 use super::Cmd;
 use crate::core::shared::AfterWrite;
 use crate::core::shared::editor_io::Out as EditorOut;
+use crate::core::shared::file_op::FileOp;
 use crate::core::shared::find_io::Out as FindOut;
 use crate::core::shared::library_io::Out as LibraryOut;
 use crate::core::shared::link_ask::NoLink;
@@ -132,6 +133,9 @@ pub enum Out {
     /// A command that the library asks for: a load of the documents, a hash, a move. It goes to the
     /// runtime after the commands of the root.
     Cmd(app::Cmd),
+    /// A move that the core asked for goes to the runtime now, in the order of the commands of the
+    /// root, which sends it after the keys of the moved file follow (S76-35).
+    MoveNow(FileOp),
     /// Words of the large documents for the status line (COMP-3).
     Flash(String),
     /// The view of a large document went to the line `0` of a place of an open that a later scan

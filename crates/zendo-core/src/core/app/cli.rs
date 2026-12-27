@@ -184,9 +184,25 @@ pub(in crate::core) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
 /// Other questions of the chat of an agent session whose Claude Code session runs, such as a
 /// split or a question about the delta, do not go (SESSIONS-4). True when it says so.
 pub(in crate::core) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
-    // A side chat asks its fork through the agent, also while the thread runs in a terminal (ASIDE-16).
-    if is_side(&info::key(app)) {
+    let Some((slot, key, words)) = blocks_of(app) else {
         return false;
+    };
+    // The agent group decides whether Claude Code runs in the slot, and says so in the thread.
+    let blocks = core_agent::Wish::CliBlocks { slot, key, words };
+    let outs = events::agent_update(app, cmds, core_agent::Msg::Wish(blocks));
+    let blocked = outs
+        .iter()
+        .any(|o| matches!(o, core_agent::Out::Told(core_agent::Told::CliBlocks)));
+    events::agent_said(app, cmds, outs);
+    blocked
+}
+
+/// The slot, the thread and the words of the Claude Code session that would take a question of
+/// the chat that shows; none for a side chat, which asks its fork through the agent, also while
+/// the thread runs in a terminal (ASIDE-16, SESSIONS-4).
+pub(in crate::core) fn blocks_of(app: &App) -> Option<(usize, String, String)> {
+    if is_side(&info::key(app)) {
+        return None;
     }
     let shows = app
         .keys
@@ -194,18 +210,8 @@ pub(in crate::core) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
         .map(|k| format!(": {k} shows it"))
         .unwrap_or_default();
     let (key, cli) = (info::key(app), info::names(app).cli);
-    // The agent group decides whether Claude Code runs in the slot, and says so in the thread.
-    let blocks = core_agent::Wish::CliBlocks {
-        slot: active(app),
-        key: key.to_string(),
-        words: format!("this agent session is open in {cli}{shows}"),
-    };
-    let outs = events::agent_update(app, cmds, core_agent::Msg::Wish(blocks));
-    let blocked = outs
-        .iter()
-        .any(|o| matches!(o, core_agent::Out::Told(core_agent::Told::CliBlocks)));
-    events::agent_said(app, cmds, outs);
-    blocked
+    let words = format!("this agent session is open in {cli}{shows}");
+    Some((active(app), key, words))
 }
 
 /// No write of a document and no move of a note waits for its answer: the program can end. A move

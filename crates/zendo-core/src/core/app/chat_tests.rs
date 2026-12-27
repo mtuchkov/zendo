@@ -1,4 +1,4 @@
-use super::{input, take_attach, take_message, take_text};
+use super::{input, take_attach, take_message};
 use crate::core::agent;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
@@ -10,7 +10,9 @@ use crate::core::shared::agent::ChatAsk as ChatCmd;
 use std::path::PathBuf;
 
 // CLAUDE-59, CLAUDE-60: the root takes what leaves the chat input as the value that its caller
-// needs: the files that wait for the question, the message for Claude Code with its chips, and the text.
+// needs: the files that wait for the question, and the message for Claude Code with its chips. The
+// text that a question takes leaves in the agent group
+// (`wish_input_tests::send_answers_the_question_with_the_text_of_the_input`).
 #[test]
 fn the_root_takes_what_leaves_the_chat_input() {
     let mut app = tests::app();
@@ -28,10 +30,6 @@ fn the_root_takes_what_leaves_the_chat_input() {
     let (text, chips) = take_message(&mut app, &mut cmds, 0).expect("the message leaves");
     assert!(text.starts_with("why "), "{text}");
     assert_eq!(chips.len(), 1, "{chips:?}");
-    input(&mut app, &mut cmds, |n| {
-        agent::Msg::input_type(n, "again".into())
-    });
-    assert_eq!(take_text(&mut app, &mut cmds), "again");
 }
 
 // CLAUDE-47: the queue of a thread goes back into the input of its session while another session

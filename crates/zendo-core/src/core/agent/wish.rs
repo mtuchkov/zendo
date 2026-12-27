@@ -1,11 +1,11 @@
 //! What the root asks of the agent group, which the group decides with its own facts (ADR 0048,
 //! rule 2; plan part 9): the root names the act and gives its own facts (the focus of its pane,
 //! the words of its status bar), and the group chooses what its terminals and its view do.
-use super::{Agent, Msg, Out, Told};
+use super::{Agent, InputWish, Msg, Out, Told};
 use crate::core::shared::At;
+use crate::core::shared::CHAT_MARK;
 use crate::core::shared::agent::Cmd;
 use crate::core::shared::chip_text::text_label;
-use crate::core::shared::{CHAT_MARK, Item};
 use chrono::{DateTime, Local};
 use std::path::PathBuf;
 use std::time::Instant;
@@ -61,6 +61,18 @@ pub enum Wish {
         key: String,
         words: String,
     },
+    /// An act on a chat input, which the group decides with its inputs and threads.
+    Input(InputWish),
+    /// The question of the thread `key` that did not go goes back into the input of the thread,
+    /// else into the input of slot `fallback` (S72-10, CLAUDE-47).
+    QuestionBack { key: String, fallback: usize },
+    /// The agent stopped: the side chats stay, and their next questions go to new forks
+    /// (ASIDE-24).
+    ReopenSides,
+    /// The chat key: a chat that shows hides and lets go of its pin, and the group tells
+    /// `Told::ChatHidden`; else it tells `Out::OpenPanel`, as the open of the chat falls on the
+    /// root, the float and the look (PANES-15).
+    ToggleChat,
 }
 
 impl Agent {
@@ -121,11 +133,18 @@ impl Agent {
                 self.route(Msg::recap_job(key, rel, hash, String::new(), true), at, out);
             }
             Wish::Place { groups, fallback } => self.place((groups, fallback), at, out),
-            Wish::CliBlocks { slot, .. } if !self.slot_runs(slot) => {}
-            Wish::CliBlocks { key, words, .. } => {
-                self.route(Msg::thread_item(key, Item::Info(words)), at, out);
-                out.push(Out::Told(Told::CliBlocks));
+            Wish::CliBlocks { slot, key, words } => {
+                self.cli_blocks((slot, key, words), at, out);
             }
+            Wish::Input(wish) => self.input_wish(wish, at, out),
+            Wish::QuestionBack { key, fallback } => self.question_back(&key, fallback, at, out),
+            Wish::ReopenSides => self.reopen_sides(at, out),
+            Wish::ToggleChat if self.chat_shown() => {
+                self.route(Msg::view_hide(), at, out);
+                self.route(Msg::view_unpin(), at, out);
+                out.push(Out::Told(Told::ChatHidden));
+            }
+            Wish::ToggleChat => out.push(Out::OpenPanel),
         }
     }
 }

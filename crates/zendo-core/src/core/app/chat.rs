@@ -141,15 +141,18 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
 
 /// `c` and `[ chat ]`: open the chat, or close it when it is open.
 pub(in crate::core) fn toggle_chat(app: &mut App, cmds: &mut Commands) {
-    if app.agent.chat_shown() {
+    // The group hides its chat itself, or tells the root to open it (`Out::OpenPanel`, which
+    // `agent_said` opens); what falls on the root after a hide follows its out (D-O7).
+    let outs = events::agent_update(app, cmds, agent::Msg::Wish(agent::Wish::ToggleChat));
+    let hidden = outs
+        .iter()
+        .any(|o| matches!(o, agent::Out::Told(agent::Told::ChatHidden)));
+    events::agent_said(app, cmds, outs);
+    if hidden {
         steps::drop_step_read(app, cmds);
-        events::agent_msg(app, cmds, agent::Msg::view_hide());
-        events::agent_msg(app, cmds, agent::Msg::view_unpin());
         if app.focus == Focus::Claude {
             app.focus = Focus::Note;
         }
-    } else {
-        open_panel(app, cmds);
     }
 }
 
@@ -162,15 +165,15 @@ pub(in crate::core) fn send_input(app: &mut App, cmds: &mut Commands) {
     let Some(q) = take_question(app, cmds, absent).map(|v| Question { with_doc, ..v }) else {
         return;
     };
-    if app.agent.sends_image_as_link(side_info::input_slot(app)) {
-        info::flash(
-            app,
-            format!(
-                "{} takes no images here: they go as file links",
-                info::agent_label(app)
-            ),
-        );
-    }
+    // The group tells whether the images go as file links (CLAUDE-37, CLAUDE-39).
+    let links = agent::InputWish::ImagesAsLinks {
+        slot: side_info::input_slot(app),
+        words: format!(
+            "{} takes no images here: they go as file links",
+            info::agent_label(app)
+        ),
+    };
+    events::agent_msg(app, cmds, agent::Msg::Wish(agent::Wish::Input(links)));
     let scope = info::scope(app, Pass::Front);
     ask_question(app, cmds, q, scope);
     save_drafts(app, cmds);
@@ -198,9 +201,9 @@ pub(in crate::core) use asks::{ask_about, ask_question, dispatch, open_session, 
 #[path = "chat_inputs.rs"]
 mod inputs;
 pub(in crate::core) use inputs::{
-    add_text_chip, at_key, close_picks, date_key, dropped, input, input_of, label_of, next_pick,
+    add_text_chip, at_key, close_picks, date_key, dropped, input, input_of, label_of,
     paste_into_chat, pasted_into_chat, save_drafts, selected, slash_key, take_attach, take_context,
-    take_message, take_question, take_text,
+    take_message, take_question,
 };
 pub(in crate::core) use inputs::{attach, attach_pasted_image};
 

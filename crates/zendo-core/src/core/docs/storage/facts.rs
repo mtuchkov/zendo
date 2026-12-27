@@ -105,11 +105,6 @@ impl Storage {
             .collect()
     }
 
-    /// A move that the core asked for goes to `path` and waits for its answer (S76-35).
-    pub(in crate::core::docs) fn moves_into(&self, path: &Path) -> bool {
-        self.moving.goes_to(path)
-    }
-
     /// A move that the core asked for goes to `path`, into the folder `path`, or to a name that
     /// holds `path`, and waits for its answer (S76-37, S76-40, S76-41).
     pub(in crate::core::docs) fn moves_under(&self, path: &Path) -> bool {

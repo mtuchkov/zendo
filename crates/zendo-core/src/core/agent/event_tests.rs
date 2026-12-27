@@ -201,8 +201,12 @@ fn the_root_hears_the_events_that_need_it() {
         "no room".into(),
     ));
     let out = g.update(not_sent, times::at(now));
+    // The thread says why first; the root takes the queue and ends the turn.
     assert!(
-        matches!(&out[..], [Out::Heard(Heard::NotSent { key: k, why })] if *k == key && why == "no room"),
+        matches!(&out[..], [
+            Out::Heard(Heard::Error { key: Some(e), text }),
+            Out::Heard(Heard::NotSent { key: k }),
+        ] if *e == key && text.contains("(no room)") && *k == key),
         "{out:?}"
     );
 }

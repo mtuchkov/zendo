@@ -21,17 +21,18 @@ pub fn attach(app: &mut App, cmds: &mut Commands, a: Attachment) {
 /// Put an image from the clipboard into the chat input as the chip `Image #n`, with the lowest
 /// number that no chip in the input has (CLAUDE-17).
 pub fn attach_pasted_image(app: &mut App, cmds: &mut Commands, path: PathBuf) {
-    let labels = app.agent.chip_labels(side_info::input_slot(app));
-    let free = |n: &usize| !labels.contains(&format!("{}Image #{n}{}", chips::OPEN, chips::CLOSE));
-    let n = (1..).find(free).expect("a free number");
-    attach_as(
-        app,
-        cmds,
-        format!("Image #{n}"),
-        Attachment::Image(path.clone()),
-    );
-    // The group chooses how the name model names it (CLAUDE-37, CLAUDE-39, NAMES-15).
-    events::agent_msg(app, cmds, agent::Msg::image_pasted(path));
+    // The group numbers the image by the chips of the input, and the name model names it
+    // (CLAUDE-37, CLAUDE-39, NAMES-15).
+    let paste = agent::InputWish::PasteImage {
+        slot: side_info::input_slot(app),
+        path,
+    };
+    let outs = events::agent_update(app, cmds, agent::Msg::Wish(agent::Wish::Input(paste)));
+    let (label, rest): (Vec<_>, Vec<_>) = outs
+        .into_iter()
+        .partition(|o| matches!(o, agent::Out::Chat(InputOut::Label(_))));
+    flash_attached(app, &label_of(label));
+    events::agent_said(app, cmds, rest);
 }
 
 /// Text pasted into the chat: the chat input asks the runtime whether it is dropped files, and
@@ -93,6 +94,10 @@ fn attach_as(app: &mut App, cmds: &mut Commands, label: String, a: Attachment) {
     let label = label_of(input(app, cmds, |n| {
         agent::Msg::input_chip(n, label, None, Some(a), false)
     }));
+    flash_attached(app, &label);
+}
+
+fn flash_attached(app: &mut App, label: &str) {
     info::flash(
         app,
         format!(
@@ -203,34 +208,6 @@ pub(in crate::core) fn selected(app: &mut App, cmds: &mut Commands, cut: bool) -
                 None
             }
         })
-}
-
-/// The next pick of `n` in the active input.
-pub(in crate::core) fn next_pick(app: &mut App, cmds: &mut Commands, n: usize) -> usize {
-    input(app, cmds, |slot| agent::Msg::input_next_pick(slot, n))
-        .into_iter()
-        .find_map(|o| {
-            if let agent::Out::Chat(InputOut::Pick(v)) = o {
-                Some(v)
-            } else {
-                None
-            }
-        })
-        .unwrap_or(0)
-}
-
-/// The text that leaves the active input.
-pub(in crate::core) fn take_text(app: &mut App, cmds: &mut Commands) -> String {
-    input(app, cmds, agent::Msg::input_take_text)
-        .into_iter()
-        .find_map(|o| {
-            if let agent::Out::Chat(InputOut::Text(v)) = o {
-                Some(v)
-            } else {
-                None
-            }
-        })
-        .unwrap_or_default()
 }
 
 /// The context of the next question, which leaves the active input.

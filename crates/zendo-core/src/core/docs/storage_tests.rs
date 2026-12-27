@@ -59,10 +59,36 @@ fn a_save_under_a_waiting_move_takes_its_base_under_the_new_name() {
         new: new.clone(),
         follow: Follow::Asked,
     };
-    assert!(s.update(moved, times::now()).is_empty());
+    let outs = s.update(moved, times::now());
+    assert!(
+        matches!(&outs[..], [Out::MoveNow { old: o, target }] if o == &old && target == &new),
+        "the move goes to the runtime now: {outs:?}"
+    );
     assert!(s.moves_from(&old) && s.moves_wait());
     assert_eq!(s.save_names(&old, false).first(), Some(&new));
     assert_eq!(s.save_names(&old, true).first(), Some(&old));
+}
+
+// S76-35: a move from a name that a waiting move goes to waits for the answer of that move: the
+// storage gives no command for it now.
+#[test]
+fn a_move_from_the_name_of_a_waiting_move_waits_for_it() {
+    let mut s = Storage::default();
+    let (a, b, c) = (note("a.md"), note("b.md"), note("c.md"));
+    let asked = |old: &PathBuf, new: &PathBuf| Msg::Moved {
+        old: old.clone(),
+        new: new.clone(),
+        follow: Follow::Asked,
+    };
+    let first = s.update(asked(&a, &b), times::now());
+    assert!(matches!(&first[..], [Out::MoveNow { .. }]), "{first:?}");
+    let second = s.update(asked(&b, &c), times::now());
+    assert!(second.is_empty(), "the move waits: {second:?}");
+    let other = s.update(asked(&c, &note("d.md")), times::now());
+    assert!(
+        other.is_empty(),
+        "c is the name of a waiting move: {other:?}"
+    );
 }
 
 // WRITE-19, WRITE-26: a text of zendo that meets the file goes beside it with the text that the

@@ -9,6 +9,7 @@ use crate::core::shared::At;
 use crate::core::shared::agent::Held;
 use crate::core::shared::paint::ChatLook;
 use crate::core::shared::row_map;
+use crate::core::shared::{Ask, Item};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::text::Line;
@@ -146,6 +147,30 @@ impl Conversation {
     /// The chat threads: their items, turns and queues.
     pub(in crate::core::agent) fn threads(&self) -> &Threads {
         &self.threads
+    }
+
+    /// The question that the thread `key` asks, while one waits for the user (ACT-5).
+    pub(in crate::core::agent) fn asking(&self, key: &str) -> Option<&Ask> {
+        self.threads.get(key).and_then(|t| t.asking())
+    }
+
+    /// Questions of the thread `key` wait in its queue (CLAUDE-66).
+    pub(in crate::core::agent) fn queued(&self, key: &str) -> bool {
+        self.threads.get(key).is_some_and(|t| !t.queue.is_empty())
+    }
+
+    /// The last question of the user in the thread `key`.
+    pub(in crate::core::agent) fn last_question(&self, key: &str) -> Option<String> {
+        let items = &self.threads.get(key)?.items;
+        items.iter().rev().find_map(|i| match i {
+            Item::User(q) => Some(q.clone()),
+            _ => None,
+        })
+    }
+
+    /// The Claude session of the thread `key`, while it has one.
+    pub(in crate::core::agent) fn thread_session(&self, key: &str) -> Option<String> {
+        self.threads.get(key)?.session.clone()
     }
 
     /// The session view that waits for the end of a turn (HANDOFF-1).

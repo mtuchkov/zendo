@@ -22,15 +22,14 @@ pub enum Heard {
     Question { key: String, ask: Box<Ask> },
     /// The turn of the thread `key` ended with `stop`.
     TurnEnd { key: String, stop: String },
-    /// The agent cannot make the fork of `key` (ASIDE-6).
-    Refused { key: String, text: String },
     /// An error of the agent, in its thread or in none.
     Error { key: Option<String>, text: String },
     /// The agent process ended.
     Exited { text: String },
     /// The question of the thread `key` did not go to the agent: the write of a note that it
-    /// reads failed, for the reason `why` (COMMAND-7).
-    NotSent { key: String, why: String },
+    /// reads failed, and the thread said why (COMMAND-7). The root takes its queue and ends its
+    /// turn.
+    NotSent { key: String },
 }
 
 /// Where an event of a thread goes: to the transcript, or up to the root.
@@ -131,7 +130,7 @@ impl Agent {
                 To::Thread(Talk::thread_tool(key, tool))
             }
             Event::TurnEnd { key, stop } => To::Root(Heard::TurnEnd { key, stop }),
-            Event::Refused { key, text } => To::Root(Heard::Refused { key, text }),
+            Event::Refused { key, text } => return self.side_refused(key, text, at, out),
             Event::Error { key, text } => To::Root(Heard::Error { key, text }),
             Event::Exited { text } => To::Root(Heard::Exited { text }),
             Event::Commands { list } => {

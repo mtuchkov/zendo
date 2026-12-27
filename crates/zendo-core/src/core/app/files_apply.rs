@@ -79,6 +79,8 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         }
         docs::Out::Write(write) => cmds.push(Cmd::Docs(write)),
         docs::Out::Cmd(cmd) => cmds.files.push(cmd),
+        // A move that the core asked for goes with the commands of the root (S76-35).
+        docs::Out::MoveNow(op) => cmds.push(Cmd::File(op)),
         docs::Out::Cancel { task, ticket } => {
             cmds.files.push(Cmd::Safe(SafeCmd::Cancel(task, ticket)))
         }
