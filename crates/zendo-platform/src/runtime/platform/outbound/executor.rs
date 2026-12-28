@@ -11,7 +11,7 @@ use super::gate::{Gate, Let};
 use super::lane::Lane;
 use super::route::{Route, Serve};
 use super::writer::{Does, Writer};
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::{mem, thread};
 
 /// Does one command; the executor of the program uses `Route::perform`, a test a function of its
@@ -46,8 +46,6 @@ pub struct Executor<R: Route> {
     finished: bool,
     /// The exit gave up the commands that did not end in its time limit (WRITE-7).
     given_up: bool,
-    /// The services got the notice of the quit (WRITE-46).
-    noticed: Cell<bool>,
     /// The abort handles of the tasks of requests with a ticket (TICKET-8).
     aborts: super::abort::Aborts<R::Key>,
     /// The senders of the results at the start: each thread of a command holds one more.
@@ -112,7 +110,6 @@ impl<R: Route> Executor<R> {
             minutes: Default::default(),
             finished: false,
             given_up: false,
-            noticed: Default::default(),
             aborts,
             #[cfg(any(test, feature = "testing"))]
             senders,

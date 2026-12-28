@@ -20,7 +20,11 @@ pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
     if !app.quit && !app.leaving.waits() {
         return;
     }
-    let files = (app.docs.writes_waited(), app.docs.writes_failed());
+    let files = (
+        app.docs.writes_waited(),
+        app.docs.writes_failed(),
+        cli::writes_done(app),
+    );
     let msg = leaving_group::Msg::follow(app.quit, files, app.now.instant);
     leaving::leaving_msg(app, cmds, msg);
 }

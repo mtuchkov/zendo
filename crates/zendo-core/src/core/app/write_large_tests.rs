@@ -1433,6 +1433,8 @@ fn a_refused_save_of_a_left_document_shows_in_the_window() {
 fn programs_that_do_not_stop_show_in_the_window_with_only_the_forced_close() {
     let mut app = tests::app();
     step(&mut app, Msg::leaving(leaving_group::Msg::quit()));
+    step(&mut app, Msg::leaving(leaving_group::Msg::settle()));
+    assert!(app.leaving.noticed(), "the notice of the quit");
     step(&mut app, Msg::leaving(leaving_group::Msg::stopping(2)));
     let at = after(&app, 11);
     app_step::update(&mut app, Msg::Tick, at);
@@ -1468,6 +1470,8 @@ fn a_write_that_fails_after_the_notice_offers_only_the_forced_close() {
     use crate::core::app::Own;
     let mut app = tests::app();
     step(&mut app, Msg::leaving(leaving_group::Msg::quit()));
+    step(&mut app, Msg::leaving(leaving_group::Msg::settle()));
+    assert!(app.leaving.noticed(), "the notice of the quit");
     step(&mut app, Msg::leaving(leaving_group::Msg::stopping(0)));
     step(
         &mut app,

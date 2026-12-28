@@ -1,6 +1,6 @@
 //! The leaving group (WRITE-7), and what the root does with its outs (COMP-3): it quits as the
 //! quit key does, ends the actions that wait, and runs the steps of the quit.
-use super::{App, Commands};
+use super::{App, Cmd, Commands};
 use crate::core::app::leaving_group::{self, Out};
 use crate::core::app::{cli, count, input, quit_wait};
 
@@ -28,6 +28,7 @@ pub(in crate::core) fn leaving_msg(app: &mut App, cmds: &mut Commands, msg: leav
             // (WRITE-49).
             Out::Again(again) => quit_wait::again(app, cmds, again),
             Out::Back => app.quit = false,
+            Out::Quits(quit) => cmds.push(Cmd::Quit(quit)),
         }
     }
 }

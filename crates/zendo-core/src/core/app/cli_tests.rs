@@ -427,3 +427,60 @@ fn the_quit_waits_for_the_programs_that_stop() {
     );
     assert!(!query::exit_waits(&app), "zendo closes");
 }
+
+/// Whether `cmds` hold the command `quit` of the ending for the runtime.
+fn asks(cmds: &[Cmd], quit: leaving_group::QuitCmd) -> bool {
+    cmds.iter()
+        .any(|cmd| matches!(cmd, Cmd::Quit(asked) if *asked == quit))
+}
+
+// WRITE-46, WRITE-47, WRITE-50, CORE-3, SUB-2: the notice of the quit is a command of the core. It
+// goes once the steps decided the quit and no change waits; until then the core keeps its
+// subscriptions, which end with it. Two seconds after it the core asks once to kill what still
+// stops.
+#[test]
+fn the_notice_and_the_kill_are_commands_of_the_core() {
+    use leaving_group::QuitCmd;
+    let mut app = tests::app();
+    let open = core_agent::Msg::term_open_shell(0, "/repo".into());
+    step::run(&mut app, |app, cmds| events::agent_msg(app, cmds, open));
+    let t0 = app.now.instant;
+    at_secs(&mut app, t0, 0, quit_key());
+    at_secs(
+        &mut app,
+        t0,
+        0,
+        Msg::leaving(leaving_group::Msg::in_order(true)),
+    );
+    assert!(
+        settle_with_an_idle_shell(&mut app, t0, 0),
+        "the steps end zendo"
+    );
+    assert!(
+        !sub::subscriptions(&app).is_empty(),
+        "a change waits: the core keeps its subscriptions"
+    );
+    let ended = at_secs(
+        &mut app,
+        t0,
+        1,
+        Msg::leaving(leaving_group::Msg::in_order(false)),
+    );
+    assert!(asks(&ended, QuitCmd::Notice), "the notice: {ended:?}");
+    assert!(sub::subscriptions(&app).is_empty(), "the subscriptions end");
+    at_secs(
+        &mut app,
+        t0,
+        1,
+        Msg::leaving(leaving_group::Msg::stopping(1)),
+    );
+    let early = at_secs(&mut app, t0, 2, Msg::Tick);
+    assert!(!asks(&early, QuitCmd::Kill), "no kill before 2 s");
+    let late = at_secs(&mut app, t0, 3, Msg::Tick);
+    assert!(asks(&late, QuitCmd::Kill), "the kill at 2 s: {late:?}");
+    let again = at_secs(&mut app, t0, 4, Msg::Tick);
+    assert!(
+        !asks(&again, QuitCmd::Kill) && !asks(&again, QuitCmd::Notice),
+        "each goes once"
+    );
+}

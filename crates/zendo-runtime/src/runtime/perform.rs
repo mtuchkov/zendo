@@ -141,7 +141,7 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         // The commands for the system around zendo: the clipboard, the bell, the light model, the
         // signals. The commands of the services have no answer here: the services of the runtime
         // take them before.
-        Cmd::Sound(_) | Cmd::Copies(_) => Vec::new(),
+        Cmd::Sound(_) | Cmd::Copies(_) | Cmd::Quit(_) => Vec::new(),
         // The loop takes it before `perform` and reads the last frame: here it is a defect, whose
         // panic ends zendo (FAIL-9).
         Cmd::Pointer(_) => {

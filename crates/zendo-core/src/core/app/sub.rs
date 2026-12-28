@@ -40,9 +40,9 @@ pub enum Sub {
 
 /// What the core listens to now.
 pub fn subscriptions(app: &App) -> Vec<Sub> {
-    // Once the steps of the quit decided it, the core listens to nothing more: the sources and the
-    // language servers stop (WRITE-46, SUB-2).
-    if app.quit && app.leaving.ends() {
+    // Once the core gave the notice of the quit, it listens to nothing more: the sources and the
+    // language servers stop with the notice, not before (WRITE-46, SUB-2).
+    if app.quit && app.leaving.noticed() {
         return Vec::new();
     }
     let disk = Sub::Disk(files::look(app, branch::branch_paths(app)));

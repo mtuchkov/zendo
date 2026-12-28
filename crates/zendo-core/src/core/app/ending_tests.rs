@@ -53,6 +53,7 @@ fn follow(quit: bool, files: &[&str], now: Instant) -> Msg {
         quit,
         files: files.iter().map(PathBuf::from).collect(),
         unsaved: Vec::new(),
+        writes_done: true,
         now,
     })
 }
@@ -164,7 +165,8 @@ fn a_work_that_does_not_stop_shows_in_the_window_with_only_the_forced_close() {
     let t0 = times::now().instant;
     let secs = |n: u64| t0 + Duration::from_secs(n);
     let mut ending = Ending::default();
-    ending.update(follow(true, &[], t0));
+    ending.update(Msg::Settled(Decided(true)));
+    assert_eq!(ending.update(follow(true, &[], t0)), [Out::Notice]);
     ending.update(Msg::Stopping(2));
     assert_eq!(ending.window(secs(9)), None, "no window before 10 s");
     ending.update(follow(true, &[], secs(600)));
@@ -188,14 +190,15 @@ fn a_work_that_does_not_stop_shows_in_the_window_with_only_the_forced_close() {
     assert!(!ending.holds(true), "the forced close ends the wait");
 }
 
-// WRITE-52, COMP-4: once the runtime told the notice of the quit, a write that fails
+// WRITE-52, COMP-4: once the core gave the notice of the quit, a write that fails
 // after it shows in the window with only the forced close: the services ended, so back cannot
 // return to a working zendo, and try again and back do nothing.
 #[test]
 fn after_the_notice_a_failed_write_offers_only_the_forced_close() {
     let t0 = times::now().instant;
     let mut ending = Ending::default();
-    ending.update(follow(true, &[], t0));
+    ending.update(Msg::Settled(Decided(true)));
+    assert_eq!(ending.update(follow(true, &[], t0)), [Out::Notice]);
     ending.update(Msg::Stopping(0));
     ending.update(failed("/r/db.json", "read-only", Again::State));
     let window = ending.window(t0).expect("the window of the failed write");
@@ -221,6 +224,7 @@ fn a_text_not_saved_is_a_row_whose_buttons_the_ending_takes() {
         quit: true,
         files: Vec::new(),
         unsaved: vec![PathBuf::from("/r/a.md")],
+        writes_done: true,
         now: t0,
     }));
     assert!(ending.holds(true), "the text not saved holds the quit");
@@ -230,4 +234,41 @@ fn a_text_not_saved_is_a_row_whose_buttons_the_ending_takes() {
     );
     ending.update(Msg::Chosen(Chosen(Answer::Force, t0)));
     assert!(!ending.holds(true), "the forced close ends the wait");
+}
+
+// WRITE-46, WRITE-47, WRITE-50, CORE-3, COMP-4: the ending decides the notice of the quit once the
+// steps decided it and no write waits, and the kill of what still stops 2 s after it, each once.
+#[test]
+fn the_ending_decides_the_notice_and_the_kill() {
+    let t0 = times::now().instant;
+    let secs = |n: u64| t0 + Duration::from_secs(n);
+    let step = |quit, writes_done, now| {
+        Msg::Follow(Follow {
+            quit,
+            files: Vec::new(),
+            unsaved: Vec::new(),
+            writes_done,
+            now,
+        })
+    };
+    let mut ending = Ending::default();
+    assert!(
+        ending.update(step(true, false, t0)).is_empty(),
+        "the steps did not decide"
+    );
+    ending.update(Msg::Settled(Decided(true)));
+    assert!(
+        ending.update(step(true, false, t0)).is_empty(),
+        "a write waits"
+    );
+    assert_eq!(ending.update(step(true, true, secs(1))), [Out::Notice]);
+    assert!(
+        ending.update(step(true, true, secs(2))).is_empty(),
+        "the notice goes once"
+    );
+    assert_eq!(ending.update(step(true, true, secs(3))), [Out::Kill]);
+    assert!(
+        ending.update(step(true, true, secs(4))).is_empty(),
+        "the kill goes once"
+    );
 }

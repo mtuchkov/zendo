@@ -9,6 +9,10 @@ use std::time::{Duration, Instant};
 /// attention, Nielsen 1993).
 pub const NO_ANSWER: Duration = Duration::from_secs(10);
 
+/// The time that the programs and works have to end after the notice of the quit; then the core
+/// asks the runtime to kill what is left and to wait for the board no longer (WRITE-47, WRITE-50).
+pub const STOP_LIMIT: Duration = Duration::from_secs(2);
+
 /// How the root sends a failed write again (WRITE-45): the texts and the large documents through
 /// the saves of the quit, the state of zendo, a file operation; `Cannot` for a write that the core
 /// cannot build again, which stays in the window until the user forces the close or goes back.
@@ -88,6 +92,17 @@ impl Window {
     }
 }
 
+/// What the runtime does for the quit, as the core decided it (WRITE-46, WRITE-47, WRITE-50).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QuitCmd {
+    /// The notice to the services: the programs of the terminals get their hang-up, and the
+    /// journal of the board takes no new ask.
+    Notice,
+    /// What still stops after `STOP_LIMIT`: the programs are killed, and the ask of the board is
+    /// waited for no longer.
+    Kill,
+}
+
 /// The wait of a quit for its writes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Wait {
@@ -111,8 +126,12 @@ pub(super) struct Wait {
     /// The user forced the close in the window (WRITE-44).
     forced: bool,
     /// The programs and works that still stop after the notice of the quit; none before the
-    /// runtime told the notice (WRITE-46).
+    /// runtime told the count (WRITE-46).
     stopping: Option<usize>,
+    /// The time of the notice of the quit, once the core decided it (WRITE-46).
+    noticed: Option<Instant>,
+    /// The core asked to kill what still stops after `STOP_LIMIT` (WRITE-47, WRITE-50).
+    killed: bool,
 }
 
 impl Wait {
@@ -128,6 +147,8 @@ impl Wait {
             failures: Vec::new(),
             forced: false,
             stopping: None,
+            noticed: None,
+            killed: false,
         }
     }
 
@@ -201,9 +222,35 @@ impl Wait {
     /// user data while `writes_done` is false, or a work that stops; not once the user forced the
     /// close.
     pub(super) fn holds(&self, writes_done: bool) -> bool {
+        !self.forced && (self.writes(writes_done) || self.stopping.is_some_and(|count| count > 0))
+    }
+
+    /// A write waits or failed, or a change in order runs.
+    fn writes(&self, writes_done: bool) -> bool {
         let failed = !self.failures.is_empty() || !self.unsaved.is_empty();
-        let writes = failed || self.in_order || !writes_done;
-        !self.forced && (writes || self.stopping.is_some_and(|count| count > 0))
+        failed || self.in_order || !writes_done
+    }
+
+    /// The step at `now` of a quit that the steps decided: the notice once no write waits or
+    /// failed, and the kill of what still stops `STOP_LIMIT` after it, each once (WRITE-46,
+    /// WRITE-47, WRITE-50). None once the user forced the close: the end of the exit stops all.
+    pub(super) fn decide(&mut self, writes_done: bool, now: Instant) -> Option<QuitCmd> {
+        if self.forced {
+            return None;
+        }
+        let Some(at) = self.noticed else {
+            let notice = !self.writes(writes_done);
+            self.noticed = notice.then_some(now);
+            return notice.then_some(QuitCmd::Notice);
+        };
+        let kill = !self.killed && now >= at + STOP_LIMIT;
+        self.killed |= kill;
+        kill.then_some(QuitCmd::Kill)
+    }
+
+    /// The core gave the notice of the quit.
+    pub(super) fn noticed(&self) -> bool {
+        self.noticed.is_some()
     }
 
     /// The user forced the close (WRITE-44).
@@ -255,7 +302,7 @@ impl Wait {
             rows,
             failed,
             stops,
-            noticed: self.stopping.is_some(),
+            noticed: self.noticed.is_some(),
         })
     }
 
@@ -282,7 +329,15 @@ impl Wait {
         let seconds = self.at.saturating_duration_since(self.since).as_secs();
         let tick = self.since + Duration::from_secs(seconds + 1);
         let window = Some(self.answered + NO_ANSWER).filter(|at| *at > self.at);
-        (!self.forced).then(|| window.map_or(tick, |window| window.min(tick)))
+        let kill = self
+            .noticed
+            .filter(|_| !self.killed)
+            .map(|at| at + STOP_LIMIT);
+        let next = [window, kill]
+            .into_iter()
+            .flatten()
+            .fold(tick, Instant::min);
+        (!self.forced).then_some(next)
     }
 }
 

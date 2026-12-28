@@ -62,9 +62,8 @@ pub struct Services {
     servers: Servers,
     /// The folder of the locks of the reads of the settings (FIND-57).
     locks: PathBuf,
-    /// When the programs of the terminals that the notice of the quit stopped are killed
-    /// (WRITE-47).
-    kill_at: Option<Instant>,
+    /// Where the quit is, as the commands of the core told it (WRITE-46, WRITE-47).
+    stop: quit::Stop,
 }
 
 #[path = "services_quit.rs"]
@@ -95,7 +94,7 @@ impl Services {
             speaker,
             servers,
             locks,
-            kill_at: None,
+            stop: quit::Stop::Runs,
         }
     }
 
@@ -291,6 +290,10 @@ impl Services {
             }
             Cmd::Agent(core_agent::Cmd::Board(ask)) => {
                 self.board(ask);
+                return None;
+            }
+            Cmd::Quit(cmd) => {
+                self.quit(cmd);
                 return None;
             }
             other => other,

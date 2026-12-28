@@ -7,7 +7,7 @@ use crate::core::app::ending::{self, Ending};
 use std::path::PathBuf;
 use std::time::Instant;
 
-pub use crate::core::app::ending::{Again, Answer, NO_ANSWER, Waiting, Window};
+pub use crate::core::app::ending::{Again, Answer, NO_ANSWER, QuitCmd, Waiting, Window};
 
 /// The models of the leaving group.
 #[derive(Default)]
@@ -55,13 +55,14 @@ impl Msg {
     /// the step (WRITE-7, WRITE-41).
     pub(in crate::core) fn follow(
         quit: bool,
-        (files, unsaved): (Vec<PathBuf>, Vec<PathBuf>),
+        (files, unsaved, writes_done): (Vec<PathBuf>, Vec<PathBuf>, bool),
         now: Instant,
     ) -> Self {
         Msg::Ending(ending::Msg::Follow(ending::Follow {
             quit,
             files,
             unsaved,
+            writes_done,
             now,
         }))
     }
@@ -108,6 +109,9 @@ pub enum Out {
     Again(Vec<Again>),
     /// The quit ends: zendo takes input again (WRITE-49).
     Back,
+    /// A command of the quit for the runtime: the notice to the services, or the kill of what
+    /// still stops (WRITE-46, WRITE-47, WRITE-50).
+    Quits(QuitCmd),
 }
 
 impl Leaving {
@@ -119,6 +123,11 @@ impl Leaving {
     /// The wait of the quit for its writes as the screen shows it (WRITE-41, WRITE-42).
     pub fn waiting(&self) -> Option<Waiting> {
         self.ending.waiting()
+    }
+
+    /// The core gave the services the notice of the quit (WRITE-46).
+    pub fn noticed(&self) -> bool {
+        self.ending.noticed()
     }
 
     /// The group keeps a wait of a quit.
@@ -171,6 +180,8 @@ impl Leaving {
             ending::Out::Settle => Out::Settle,
             ending::Out::Again(again) => Out::Again(again),
             ending::Out::Back => Out::Back,
+            ending::Out::Notice => Out::Quits(QuitCmd::Notice),
+            ending::Out::Kill => Out::Quits(QuitCmd::Kill),
         })
         .collect()
     }

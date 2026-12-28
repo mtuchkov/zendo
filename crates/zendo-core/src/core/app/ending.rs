@@ -10,7 +10,7 @@ use std::time::Instant;
 #[path = "ending_wait.rs"]
 mod wait;
 use wait::Wait;
-pub use wait::{Again, Answer, Failed, NO_ANSWER, Waiting, Window};
+pub use wait::{Again, Answer, Failed, NO_ANSWER, QuitCmd, STOP_LIMIT, Waiting, Window};
 
 /// What the core knows of the ending: whether the steps of the quit ended zendo, and the wait of
 /// the quit for its writes.
@@ -29,6 +29,8 @@ pub struct Follow {
     pub(in crate::core) files: Vec<PathBuf>,
     /// The texts of documents whose write failed, until a write saves them (WRITE-43).
     pub(in crate::core) unsaved: Vec<PathBuf>,
+    /// No write of user data waits (`cli::writes_done`).
+    pub(in crate::core) writes_done: bool,
     pub(in crate::core) now: Instant,
 }
 
@@ -95,6 +97,10 @@ pub enum Out {
     Again(Vec<Again>),
     /// The window of the quit goes, and so does the quit: zendo takes input again (WRITE-49).
     Back,
+    /// Give the services the notice of the quit (WRITE-46).
+    Notice,
+    /// Kill what still stops after the limit of the stop (WRITE-47, WRITE-50).
+    Kill,
 }
 
 impl Ending {
@@ -112,10 +118,7 @@ impl Ending {
                 self.ends = ends;
                 Vec::new()
             }
-            Msg::Follow(follow) => {
-                self.follow(follow);
-                Vec::new()
-            }
+            Msg::Follow(follow) => self.follow(follow),
             Msg::Failed(failed) => {
                 self.wait
                     .iter_mut()
@@ -135,20 +138,30 @@ impl Ending {
     }
 
     /// The wait follows the facts of a step: it starts at the quit and ends with it (WRITE-7).
-    fn follow(&mut self, follow: Follow) {
+    fn follow(&mut self, follow: Follow) -> Vec<Out> {
         let Follow {
             quit,
             files,
             unsaved,
+            writes_done,
             now,
         } = follow;
         if !quit {
             (self.ends, self.wait) = (false, None);
-            return;
+            return Vec::new();
         }
-        self.wait
-            .get_or_insert_with(|| Wait::new(now))
-            .follow(files, unsaved, now);
+        let wait = self.wait.get_or_insert_with(|| Wait::new(now));
+        wait.follow(files, unsaved, now);
+        // Once the steps of the quit decided it, the ending decides the notice and the kill
+        // (WRITE-46, WRITE-47, CORE-3).
+        let decided = self.ends.then(|| wait.decide(writes_done, now)).flatten();
+        decided
+            .map(|cmd| match cmd {
+                QuitCmd::Notice => Out::Notice,
+                QuitCmd::Kill => Out::Kill,
+            })
+            .into_iter()
+            .collect()
     }
 
     /// An answer of the window, while it shows at `now` (WRITE-44, WRITE-45, WRITE-49).
@@ -193,6 +206,11 @@ impl Ending {
     /// The user forced the close in the window of the quit (WRITE-44).
     pub fn forced(&self) -> bool {
         self.wait.as_ref().is_some_and(Wait::forced)
+    }
+
+    /// The core gave the services the notice of the quit (WRITE-46).
+    pub fn noticed(&self) -> bool {
+        self.wait.as_ref().is_some_and(Wait::noticed)
     }
 
     /// The ending keeps a wait of a quit: it follows each step.

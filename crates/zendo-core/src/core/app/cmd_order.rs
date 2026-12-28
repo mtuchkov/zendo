@@ -44,6 +44,7 @@ impl Cmd {
             | Cmd::Agent(agent::Cmd::Term(_))
             | Cmd::Tips { .. }
             | Cmd::Sound(_)
+            | Cmd::Quit(_)
             | Cmd::Agent(agent::Cmd::Board(_))
             | Cmd::Pointer(_) => false,
             Cmd::Look(look::Cmd::Set(_)) | Cmd::LoadState { .. } => true,

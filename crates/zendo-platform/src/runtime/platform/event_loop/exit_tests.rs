@@ -177,45 +177,13 @@ fn not_stopped() -> bool {
     false
 }
 
-// WRITE-46, WRITE-47: once the steps of the quit decided it, the exit gives the services the notice
-// of the quit once, tells the program how many programs still stop, and waits while they stop.
+// WRITE-46, CORE-3: the exit gives no notice itself: the program gives it as a command. Once the
+// services have it, the exit tells the program how many programs still stop, also none, and waits
+// while they stop; before it, it tells nothing.
 #[test]
-fn the_exit_gives_the_notice_and_waits_for_the_programs_that_stop() {
+fn the_exit_tells_the_programs_that_stop_after_the_notice() {
     let services = Services::default();
-    let (quits, stopping) = (Arc::clone(&services.quits), Arc::clone(&services.stopping));
-    *stopping.lock().unwrap() = 2;
-    let (results, _answers) = unbounded_channel();
-    let mut executor = Executor::start_served((did, not_stopped), (), results, services);
-    let (mut program, mut settled) = (quitting(0), 0);
-    assert_eq!(
-        exit_counted(&mut program, &mut executor, &mut settled),
-        Exit::Waits
-    );
-    assert_eq!(
-        (*quits.lock().unwrap(), program.stopping),
-        (1, Some(2)),
-        "the notice, and the fact"
-    );
-    assert_eq!(
-        exit_counted(&mut program, &mut executor, &mut settled),
-        Exit::Waits
-    );
-    assert_eq!(*quits.lock().unwrap(), 1, "the notice goes once");
-    *stopping.lock().unwrap() = 0;
-    assert_eq!(
-        exit_counted(&mut program, &mut executor, &mut settled),
-        Exit::Ends(None)
-    );
-}
-
-// WRITE-46, WRITE-49: the notice of the quit waits until no write waits or failed, so that back in
-// the window of the quit returns to a zendo whose services still run; the services tell no
-// programs that stop before it.
-#[test]
-fn the_notice_waits_for_the_writes() {
-    let services = Services::default();
-    let (quits, stopping) = (Arc::clone(&services.quits), Arc::clone(&services.stopping));
-    *stopping.lock().unwrap() = 2;
+    let stopping = Arc::clone(&services.stopping);
     let (results, _answers) = unbounded_channel();
     let mut executor = Executor::start_served((did, not_stopped), (), results, services);
     let (mut program, mut settled) = (quitting(1), 0);
@@ -223,20 +191,18 @@ fn the_notice_waits_for_the_writes() {
         exit_counted(&mut program, &mut executor, &mut settled),
         Exit::Waits
     );
-    assert_eq!(
-        (*quits.lock().unwrap(), program.stopping),
-        (0, None),
-        "no notice while a write waits"
-    );
+    assert_eq!(program.stopping, None, "no count before the notice");
     program.waiting = 0;
+    *stopping.lock().unwrap() = Some(2);
     assert_eq!(
         exit_counted(&mut program, &mut executor, &mut settled),
         Exit::Waits
     );
+    assert_eq!(program.stopping, Some(2), "the count after the notice");
+    *stopping.lock().unwrap() = Some(0);
     assert_eq!(
-        (*quits.lock().unwrap(), program.stopping),
-        (1, Some(2)),
-        "the notice once the writes ended, and the fact"
+        exit_counted(&mut program, &mut executor, &mut settled),
+        Exit::Ends(None)
     );
 }
 

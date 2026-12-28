@@ -183,12 +183,8 @@ impl Serve<Router> for Services {
         Services::finish(self, until)
     }
 
-    fn quit(&mut self) {
-        Services::quit(self);
-    }
-
-    fn stopping(&mut self, now: Instant) -> usize {
-        Services::stopping(self, now)
+    fn stopping(&mut self) -> Option<usize> {
+        Services::stopping(self)
     }
 }
 

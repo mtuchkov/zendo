@@ -1,14 +1,24 @@
-//! The notice of the quit for the services (WRITE-46, WRITE-47): the programs of the terminals get
-//! their hang-up and are killed after `STOP_LIMIT`, the language servers get their stop, and the
-//! journal of the board ends after its asks; the loop asks how many still stop.
+//! The commands of the quit for the services (WRITE-46, WRITE-47, WRITE-50): at the notice the
+//! programs of the terminals get their hang-up and the journal of the board takes no new ask; at the
+//! kill, which the core asks after its limit, what is left of the programs is killed and the ask of
+//! the board is waited for no longer. The loop asks how many still stop.
 use super::Services;
+use crate::core::app::leaving_group::QuitCmd;
 use crate::runtime::agent::board_worker::JournalWorker;
 use crate::runtime::sink::Sink;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use zendo_core::core::shared::board::Cmd as BoardCmd;
 
-/// The time that a program of a terminal has to end after the hang-up of the quit (WRITE-47).
-pub const STOP_LIMIT: Duration = Duration::from_secs(2);
+/// Where the quit is for the services.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Stop {
+    /// No notice yet.
+    Runs,
+    /// The notice came: the services stop.
+    Noticed,
+    /// The kill came: what still stops is no more waited for.
+    Killed,
+}
 
 impl Services {
     /// At the exit: the programs of the terminals end by `until`, the end of the limit of the
@@ -28,34 +38,39 @@ impl Services {
         board.then_some("a command")
     }
 
-    /// The notice of the quit: the programs of the terminals get their hang-up, the language
-    /// servers their stop, and the journal of the board takes no new ask (WRITE-46).
-    pub fn quit(&mut self) {
-        self.terms.stop_all();
-        self.servers.finish();
-        if let Some(journal) = self.journal.as_mut() {
-            journal.close();
+    /// A command of the quit, as the core decided it. The notice: the programs of the terminals
+    /// get their hang-up, and the journal of the board takes no new ask; the language servers and
+    /// the sources stop with the subscriptions that the core ends with it (WRITE-46, SUB-2). The
+    /// kill: what is left of the programs is killed, and the ask of the board holds the quit no
+    /// more, which the end of the exit gives up (WRITE-47, WRITE-50).
+    pub fn quit(&mut self, cmd: QuitCmd) {
+        match cmd {
+            QuitCmd::Notice => {
+                self.terms.stop_all();
+                if let Some(journal) = self.journal.as_mut() {
+                    journal.close();
+                }
+                self.stop = Stop::Noticed;
+            }
+            QuitCmd::Kill => {
+                self.terms.kill_left();
+                self.stop = Stop::Killed;
+            }
         }
-        self.kill_at = Some(Instant::now() + STOP_LIMIT);
     }
 
-    /// The programs and works that still stop at `now` after the notice of the quit: a program of
-    /// a terminal that did not end within `STOP_LIMIT` is killed, and an ask of the board that
-    /// still runs then holds the quit no more: the end of the exit gives it up (WRITE-46,
-    /// WRITE-47, WRITE-50).
-    pub fn stopping(&mut self, now: Instant) -> usize {
-        let over = self.kill_at.is_some_and(|at| now >= at);
-        if over {
-            self.terms.kill_left();
-        }
-        let journal = !over && self.journal.as_mut().is_some_and(JournalWorker::running);
-        self.terms.stopping() + usize::from(journal)
+    /// The programs and works that still stop after the notice of the quit, a fact for the core;
+    /// none before the notice (WRITE-46).
+    pub fn stopping(&mut self) -> Option<usize> {
+        let journal =
+            self.stop == Stop::Noticed && self.journal.as_mut().is_some_and(JournalWorker::running);
+        (self.stop != Stop::Runs).then(|| self.terms.stopping() + usize::from(journal))
     }
 
     /// An ask of the board goes to the journal, which starts with its first ask; after the notice
     /// of the quit no journal starts, as nothing would close it (WRITE-46).
     pub(super) fn board(&mut self, ask: BoardCmd) {
-        if self.journal.is_none() && self.kill_at.is_none() {
+        if self.journal.is_none() && self.stop == Stop::Runs {
             self.journal = Some(JournalWorker::start(Sink::new(&self.queue)));
         }
         if let Some(journal) = &self.journal {

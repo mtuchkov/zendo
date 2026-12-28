@@ -3,7 +3,6 @@
 use super::super::route::{Route, Serve};
 use super::Executor;
 use std::sync::Arc;
-use std::time::Instant;
 use tokio::sync::Notify;
 
 impl<R: Route> Executor<R> {
@@ -35,20 +34,10 @@ impl<R: Route> Executor<R> {
         self.lane.change_ended()
     }
 
-    /// The notice of the quit, once: each service takes no new work and finishes what it holds
-    /// (WRITE-46).
-    pub fn quit_notice(&self) {
-        if !self.noticed.replace(true) {
-            self.services.borrow_mut().quit();
-        }
-    }
-
-    /// The programs and works of the services that still stop after the notice (WRITE-46); none
-    /// before it.
+    /// The programs and works of the services that still stop after the notice of the quit,
+    /// which the program gave as a command (WRITE-46); none before it.
     pub fn stopping(&self) -> Option<usize> {
-        self.noticed
-            .get()
-            .then(|| self.services.borrow_mut().stopping(Instant::now()))
+        self.services.borrow_mut().stopping()
     }
 
     /// The messages that the services have now: the news of the find panel and of the terminals,

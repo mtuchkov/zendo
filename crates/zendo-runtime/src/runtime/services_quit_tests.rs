@@ -1,6 +1,6 @@
-//! The notice of the quit for the services (WRITE-46, WRITE-47).
+//! The commands of the quit for the services (WRITE-46, WRITE-47, WRITE-50).
 use super::super::{Cmd, Services};
-use super::STOP_LIMIT;
+use crate::core::app::leaving_group::QuitCmd;
 use crate::procs;
 use crate::runtime::agent::board_worker::JournalWorker;
 use crate::runtime::agent::perform_board;
@@ -35,7 +35,7 @@ fn ask(dir: &Path) -> BoardCmd {
 }
 
 // WRITE-46, WRITE-50: an ask of the board that does not end, as on a file system that hangs,
-// counts as a work that stops only until the limit of the stop, as a program of a terminal does;
+// counts as a work that stops only until the kill that the core asks after the limit of the stop;
 // the end of the exit gives it up.
 #[test]
 fn a_journal_that_does_not_end_stops_only_until_the_limit() {
@@ -56,16 +56,19 @@ fn a_journal_that_does_not_end_stops_only_until_the_limit() {
         on_asked.recv_timeout(waits::WITHIN).is_ok(),
         "the journal takes the ask"
     );
-    let before = Instant::now();
-    services.quit();
-    let at_once = services.stopping(before);
-    let late = services.stopping(Instant::now() + STOP_LIMIT);
+    let before = services.stopping();
+    services.quit(QuitCmd::Notice);
+    let at_once = services.stopping();
+    services.quit(QuitCmd::Kill);
+    let late = services.stopping();
     let _sent = go.send(());
     let _given_up = services.finish(Instant::now() + waits::WITHIN);
     let _ = fs::remove_dir_all(&data);
-    assert_eq!(at_once, 1, "the ask of the board still stops");
+    assert_eq!(before, None, "no count before the notice");
+    assert_eq!(at_once, Some(1), "the ask of the board still stops");
     assert_eq!(
-        late, 0,
+        late,
+        Some(0),
         "after the limit the journal does not hold the quit"
     );
 }
@@ -75,7 +78,7 @@ fn a_journal_that_does_not_end_stops_only_until_the_limit() {
 #[test]
 fn an_ask_of_the_board_after_the_notice_starts_no_journal() {
     let (mut services, data) = services("late-ask");
-    services.quit();
+    services.quit(QuitCmd::Notice);
     let board = Cmd::agent(ask(&data));
     assert!(services.take(board).is_none(), "the services take the ask");
     let started = services.journal.is_some();
@@ -84,7 +87,8 @@ fn an_ask_of_the_board_after_the_notice_starts_no_journal() {
 }
 
 // WRITE-47, WRITE-46: a program of a terminal that ignores the hang-up of the quit still stops
-// until the limit of the stop; then it is killed, and it holds the quit no more.
+// until the kill that the core asks after the limit of the stop; then it is killed, and it holds
+// the quit no more.
 #[test]
 fn a_program_that_ignores_the_hang_up_is_killed_after_the_limit() {
     let (mut services, data) = services("stubborn");
@@ -103,15 +107,20 @@ fn a_program_that_ignores_the_hang_up_is_killed_after_the_limit() {
         fs::read_to_string(&mark).is_ok_and(|text| !text.trim().is_empty())
     });
     let pid: u32 = fs::read_to_string(&mark).unwrap().trim().parse().unwrap();
-    let before = Instant::now();
-    services.quit();
-    let at_once = services.stopping(before);
-    let late = services.stopping(Instant::now() + STOP_LIMIT);
+    services.quit(QuitCmd::Notice);
+    let at_once = services.stopping();
+    services.quit(QuitCmd::Kill);
+    let late = services.stopping();
     waits::wait_until("the kill of the program", || !procs::runs(pid));
     let _ = fs::remove_dir_all(&data);
     assert_eq!(
-        at_once, 1,
+        at_once,
+        Some(1),
         "the program that ignores the hang-up still stops"
     );
-    assert_eq!(late, 0, "after the limit the program is killed");
+    assert_eq!(
+        late,
+        Some(0),
+        "after the kill the program holds the quit no more"
+    );
 }
