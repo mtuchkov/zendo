@@ -293,7 +293,7 @@ impl Composer {
     /// The question to send: the text of the input, with each chip at its place (CLAUDE-59,
     /// CLAUDE-60), as the transcript shows it and as it goes to the agent. The files of the chips go
     /// to the attachments. Only chips, or nothing, with a context: the default question goes after
-    /// the chips.
+    /// the chips. A chip alone with no default question and no context goes alone (CLAUDE-68).
     pub(in crate::core::agent::conversation::chat_input::composer) fn take_question(
         &mut self,
         absent: &BTreeSet<PathBuf>,
@@ -315,10 +315,9 @@ impl Composer {
             .fold(q.clone(), |t, (a, b)| {
                 t.chars().take(a).chain(t.chars().skip(b)).collect()
             });
-        if bare.trim().is_empty()
-            && (self.context.is_some() || chips.iter().any(|c| c.context.is_some()))
-        {
-            let default = self.default.take().unwrap_or_else(|| DELTA_QUESTION.into());
+        let brings = self.context.is_some() || chips.iter().any(|c| c.context.is_some());
+        let alone = bare.trim().is_empty() && brings;
+        if let Some(default) = alone.then(|| self.take_default()).flatten() {
             shown = format!("{} {default}", shown.trim()).trim().to_string();
             text = format!("{} {default}", text.trim()).trim().to_string();
         }
@@ -327,6 +326,14 @@ impl Composer {
             text,
             ..Question::default()
         }
+    }
+
+    /// The question that goes after chips alone: the default of the action that set the input,
+    /// which goes once, else the question of the changes while a context waits, else none
+    /// (CLAUDE-68).
+    fn take_default(&mut self) -> Option<String> {
+        let delta = self.context.is_some().then(|| DELTA_QUESTION.to_string());
+        self.default.take().or(delta)
     }
 }
 
