@@ -6,7 +6,7 @@ parent: "files.md"
 prev: "files-actions.md"
 next: "files-code.md"
 level: "the undo of the file actions of the file tree, and the trash that keeps a deleted file for it"
-note: "New for issue #80, from the decisions of the user of 2026-12-27: ctrl-z in the file tree undoes the newest delete, rename, move or new file or folder after a question; the trash `<project>/.zendo/trash` keeps up to 1 GB, the oldest goes first, no item goes for its age; a delete is a rename into it, zendo copies nothing; an item that cannot be kept is named before the answer; the undo list is per workspace (F5 to F10), does not depend on the view, and is a part of the persisted undo history (UNDO-4); a rename, move or new item counts by its identity only, a delete also by size and time (relayed: no objection, 2026-12-27); at most 100 tree actions per workspace (relayed, 2026-12-27); git does not see the trash, by a `.gitignore` in the trash itself. On 2026-12-27 the user accepted (relayed: \"80 ok\") FILES-136 and FILES-138 as written here, the trash in the project, 1 GB with the oldest first and no time limit, 256 MB for one item, and the three warnings of a delete that cannot be undone; the other texts wait for the review of the user word for word."
+note: "New for issue #80 (2026-12-27): ctrl-z in the file tree undoes the newest delete, rename, move or new file or folder after a question; the trash `<project>/.zendo/trash` keeps up to 1 GB, the oldest goes first, no item goes for its age; a delete is a rename into it, zendo copies nothing; an item that cannot be kept is named before the answer; the undo list is per workspace (F5 to F10), does not depend on the view, and is a part of the persisted undo history (UNDO-4); a rename, move or new item counts by its identity only, a delete also by size and time (waits for the user); at most 100 tree actions per workspace (waits for the user); git does not see the trash, by a `.gitignore` in the trash itself. On 2026-12-27 the user accepted (relayed: \"80 ok\") FILES-136 and FILES-138, but for its compare by identity only, which waits for the user, the trash in the project, 1 GB with the oldest first and no time limit, 256 MB for one item, and the three warnings of a delete that cannot be undone; the other texts wait for the review of the user word for word."
 ---
 
 # File tree: undo
@@ -61,7 +61,7 @@ Other tests that verify FILES-136: `a_delete_comes_back_after_a_restart`,
 | FILES-145 | Unwanted   | If the item of an answered delete cannot go into the trash although its question said that the trash keeps it, then the system shall delete nothing and shall say why. | Design |
 | FILES-146 | Unwanted   | If another run of zendo changed `.zendo/db.log.json` after this run last read or wrote it, then the system shall not write the file and shall say that another zendo keeps the undo history of the project. | Design |
 | FILES-149 | Ubiquitous | The trash shall hold a `.gitignore` with `*`, so that git does not see the trash, and the system shall change neither the `.gitignore` of the repository nor `.git/info/exclude` for it. | User, 2026-12-27 |
-| FILES-150 | Ubiquitous | The system shall keep at most 100 actions in the undo list of the file tree of each workspace, and drop the oldest first. | User, 2026-12-27 |
+| FILES-150 | Ubiquitous | The system shall keep at most 100 actions in the undo list of the file tree of each workspace, and drop the oldest first. | Design, 2026-12-27; waits for the user |
 
 The thread, the session and the edit history of a deleted file do not come back with it.
 

@@ -169,7 +169,7 @@ severity = "medium"
 rule = "FILES-133"
 where = "crates/zendo-core/src/core/docs/navigation/library/folder.rs:115"
 summary = "With a system repeat delay longer than 700 ms, the first repeat of the y that answered the first question came after the wait and deleted the folder."
-fix = "The user chose a longer wait: 2 s, above the longest usual repeat delay; the residual is a known limit; test a_long_repeat_delay_does_not_answer."
+fix = "A longer wait: 2 s, above the longest usual repeat delay, as in FILES-133, which the user accepted (\"80 im ok with new reqs\", relayed); the residual is a known limit that waits for the user; test a_long_repeat_delay_does_not_answer."
 outcome = "fixed"
 
 [[finding]]
@@ -349,7 +349,7 @@ severity = "low"
 rule = "FILES-138, accepted text: needs the user"
 where = "crates/zendo-base/src/core/shared/file_op.rs:173-177 (FileId::same)"
 summary = "A rename or a move compares size and mtime too."
-fix = "Ask the user whether a move or rename checks only dev and inode."
+fix = "A rename, a move or a new item compares dev and inode only; this part of FILES-138 waits for the user."
 outcome = "fixed"
 
 [[finding]]
