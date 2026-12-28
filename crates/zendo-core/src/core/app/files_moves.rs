@@ -83,7 +83,8 @@ pub(super) fn unsaved_in(app: &App, path: &Path) -> Vec<String> {
     files.iter().map(|file| info::rel(app, file)).collect()
 }
 
-/// The delete of a folder goes to the runtime: until its answer no text in the folder changes:
+/// The delete of a folder goes to the runtime with the files of unsaved text, so that the runtime
+/// finds one that a link in the folder names; until its answer no text in the folder changes:
 /// write mode on a document in it ends, after a save, and does not start (FILES-129).
 pub(super) fn folder_goes(app: &mut App, cmds: &mut Commands, op: FileOp) -> FileOp {
     let (FileOp::DeleteAll { path, .. } | FileOp::DeleteFolder { path, .. }) = &op else {
@@ -94,7 +95,23 @@ pub(super) fn folder_goes(app: &mut App, cmds: &mut Commands, op: FileOp) -> Fil
         files::leave_write(app, cmds);
     }
     library::deleting(app, cmds, path.clone());
-    op
+    match op {
+        FileOp::DeleteAll {
+            path, count, trash, ..
+        } => {
+            // The files under the folder by their names are checked here, and a save of them can
+            // go before the delete (`leave_write`).
+            let mut unsaved = app.docs.unsaved();
+            unsaved.retain(|file| !file.starts_with(&path));
+            FileOp::DeleteAll {
+                path,
+                count,
+                trash,
+                unsaved,
+            }
+        }
+        op => op,
+    }
 }
 
 /// The thread, the session and the history of a deleted file go with it: its name is free

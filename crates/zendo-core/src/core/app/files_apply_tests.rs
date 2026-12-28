@@ -2300,6 +2300,7 @@ fn write_mode_waits_for_the_delete_of_its_folder() {
         path: "/r/docs/notes".into(),
         count: core_shared::FolderCount::default(),
         trash: None,
+        unsaved: Vec::new(),
     };
     super::file_op(&mut app, &mut cmds, op.clone());
     let commands = step::finish(&mut app, mem::take(&mut cmds));
@@ -2319,4 +2320,27 @@ fn write_mode_waits_for_the_delete_of_its_folder() {
     files::start_write(&mut app, &mut cmds, false);
     drop(step::finish(&mut app, mem::take(&mut cmds)));
     assert!(app.docs.writing(), "write mode starts after the answer");
+}
+
+// FILES-129: the delete of a folder names each file of unsaved text, also one outside the folder
+// by its name, so that the runtime finds a link to a file in the folder.
+#[test]
+fn the_delete_of_a_folder_names_the_unsaved_files() {
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
+    let alias = PathBuf::from("/r/alias.md");
+    files::write_doc(&mut app, &mut cmds, alias.clone(), "# A\n".into());
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
+    let op = FileOp::DeleteAll {
+        path: "/r/docs/x".into(),
+        count: core_shared::FolderCount::default(),
+        trash: None,
+        unsaved: Vec::new(),
+    };
+    super::file_op(&mut app, &mut cmds, op);
+    let commands = step::finish(&mut app, mem::take(&mut cmds));
+    assert!(
+        matches!(&folder_ops(&commands)[..], [FileOp::DeleteAll { unsaved, .. }] if *unsaved == [alias.clone()]),
+        "{commands:?}"
+    );
 }

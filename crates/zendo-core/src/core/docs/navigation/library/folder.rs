@@ -222,7 +222,14 @@ impl Library {
                 // The question opens again when the delete waits for a move (B4B-245).
                 self.prompt_asked = Some(prompt);
                 self.prompt_why = None;
-                return Some(Out::File(FileOp::DeleteAll { path, count, trash }));
+                let unsaved = Vec::new();
+                let op = FileOp::DeleteAll {
+                    path,
+                    count,
+                    trash,
+                    unsaved,
+                };
+                return Some(Out::File(op));
             }
             (Some(_), true) => Some(now + READY_AFTER),
             _ => ready,

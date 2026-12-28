@@ -191,6 +191,7 @@ fn the_second_question_takes_y_only_after_its_time() {
             path,
             count: FULL,
             trash: None,
+            unsaved: Vec::new(),
         })]
     );
     assert_eq!(f.prompt(), None);
@@ -227,6 +228,7 @@ fn a_held_yes_never_answers() {
             path,
             count: FULL,
             trash: None,
+            unsaved: Vec::new(),
         })]
     );
     fake_disk::remove_dir_all(&root);
@@ -299,6 +301,7 @@ fn a_changed_folder_is_counted_again() {
         path: path.clone(),
         count: FULL,
         trash: None,
+        unsaved: Vec::new(),
     };
     let done = Msg::Done {
         op,
@@ -467,6 +470,7 @@ fn a_late_refusal_keeps_a_newer_question() {
             path: root.join("docs"),
             count: FULL,
             trash: None,
+            unsaved: Vec::new(),
         },
         result: Err(Refusal::Changed),
     };

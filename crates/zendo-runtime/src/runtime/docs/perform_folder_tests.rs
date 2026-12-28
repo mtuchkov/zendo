@@ -389,3 +389,35 @@ fn a_folder_replaced_by_a_link_before_the_removals_keeps_the_files_outside() {
         "# Outside\n"
     );
 }
+
+// FILES-129: a file of unsaved text whose name is outside the folder, but that is a link to a file
+// in it, keeps the folder: the refusal names it.
+#[test]
+fn unsaved_text_through_a_link_into_the_folder_deletes_nothing() {
+    use crate::core::app::FileOp;
+    let (root, x) = repo("folder-alias");
+    let alias = root.join("alias.md");
+    symlink(x.join("a.md"), &alias).unwrap();
+    let count = count(&root, &x).unwrap();
+    let op = |unsaved| FileOp::DeleteAll {
+        path: x.clone(),
+        count,
+        trash: None,
+        unsaved,
+    };
+    let file_op = super::super::perform_files::file_op_when;
+    let refused = file_op(Ok(()), &locks(&root), &op(vec![alias]));
+    assert_eq!(
+        refused,
+        Err(Refusal::Failed(
+            "unsaved text in alias.md: save it first".into()
+        ))
+    );
+    assert!(x.join("a.md").is_file(), "the folder stays");
+    let outside = vec![root.join("outside.md")];
+    assert_eq!(file_op(Ok(()), &locks(&root), &op(outside)), Ok(None));
+    assert!(
+        !x.exists(),
+        "a file of unsaved text outside the folder lets it go"
+    );
+}

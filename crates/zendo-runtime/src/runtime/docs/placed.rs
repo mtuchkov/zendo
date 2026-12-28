@@ -59,10 +59,16 @@ impl Placed {
                 path: self.real(path),
                 trash,
             },
-            FileOp::DeleteAll { path, count, trash } => FileOp::DeleteAll {
+            FileOp::DeleteAll {
+                path,
+                count,
+                trash,
+                unsaved,
+            } => FileOp::DeleteAll {
                 path: self.real(path),
                 count,
                 trash,
+                unsaved,
             },
             FileOp::Restore { trashed, path } => FileOp::Restore {
                 trashed,

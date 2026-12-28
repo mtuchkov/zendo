@@ -20,10 +20,13 @@ pub enum FileOp {
     },
     /// Delete the folder `path` with all that it holds, while it holds what the question counted
     /// (`count`): else nothing goes (FILES-127, FILES-130). A link goes as a link (FILES-132).
+    /// `unsaved`: the files of text that no file holds yet, by the names of zendo; nothing goes
+    /// while one of them is a file in the folder through a link (FILES-129).
     DeleteAll {
         path: PathBuf,
         count: FolderCount,
         trash: Option<Trashed>,
+        unsaved: Vec<PathBuf>,
     },
     /// Put the item `trashed` of the trash back at `path`, while `path` is free (FILES-135,
     /// FILES-138).

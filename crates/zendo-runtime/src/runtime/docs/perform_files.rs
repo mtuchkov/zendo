@@ -138,7 +138,15 @@ pub(in crate::runtime) fn file_op_when(
         FileOp::Delete { path, trash: None } => {
             fs::remove_file(path).map(|()| None).map_err(failed)
         }
-        FileOp::DeleteAll { path, count, trash } => {
+        FileOp::DeleteAll {
+            path,
+            count,
+            trash,
+            unsaved,
+        } => {
+            if let Some(refusal) = super::perform_folder::unsaved_in(path, unsaved) {
+                return Err(refusal);
+            }
             let into = |to: &Trashed| into_trash(locks, path, to);
             let trash = trash
                 .as_ref()

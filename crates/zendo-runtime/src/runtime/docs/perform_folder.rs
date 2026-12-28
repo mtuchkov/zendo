@@ -86,6 +86,21 @@ pub(in crate::runtime) fn delete_all(
     delete_on(path, asked, (locks, alive, trash), DEVICE)
 }
 
+/// The refusal of the delete of the folder `path` while a file of `unsaved`, a file of text that no
+/// file holds yet by a name outside the folder, is a file in it through a link (FILES-129).
+pub(in crate::runtime) fn unsaved_in(path: &Path, unsaved: &[PathBuf]) -> Option<Refusal> {
+    let folder = fs::canonicalize(path).ok()?;
+    let inside =
+        |file: &&PathBuf| fs::canonicalize(file).is_ok_and(|real| real.starts_with(&folder));
+    let files: Vec<String> = unsaved
+        .iter()
+        .filter(inside)
+        .map(|file| name(file))
+        .collect();
+    let files = files.join(", ");
+    (!files.is_empty()).then(|| Refusal::Failed(format!("unsaved text in {files}: save it first")))
+}
+
 /// The place in the trash that takes the folder of a delete, and the move into it (FILES-137).
 pub(in crate::runtime) type IntoTrash<'a> = (&'a Trashed, &'a dyn Fn(&Trashed) -> io::Result<()>);
 

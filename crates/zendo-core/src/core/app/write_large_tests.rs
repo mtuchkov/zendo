@@ -1131,6 +1131,7 @@ fn a_folder_with_a_large_document_in_write_mode_stays() {
         path: PathBuf::from("/r"),
         count: FolderCount::default(),
         trash: None,
+        unsaved: Vec::new(),
     };
     let cmds = run(&mut app, |app, cmds| files_apply::file_op(app, cmds, op));
     assert!(
