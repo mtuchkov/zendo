@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-12-28"
 revision: "1"
 date: "2026-12-27"
 parent: "files.md"
 prev: "files-worktree-base.md"
 next: "files-worktree-submodules.md"
 level: "the local branch `main` that the base of a worktree needs: what zendo does when the repository has only `origin/main`, or neither"
-note: "From issue #89 and the decision of the user, relayed, 2026-12-27: the base of a worktree is always the local `main`; zendo makes it from `origin/main` when it is missing, and never takes `master` or another branch. FILES-128, FILES-147 and FILES-148 wait for the review of the user."
+note: "From issue #89 and the decision of the user, relayed, 2026-12-27: the base of a worktree is always the local `main`; zendo makes it from `origin/main` when it is missing, and never takes `master` or another branch. FILES-128, FILES-147 and FILES-148 were accepted by the user (relayed): \"455 ok\" (2026-12-28), with the main checkout that keeps `origin/main` and the recap that never creates `main`."
 ---
 
 # File tree: the base `main` of a worktree

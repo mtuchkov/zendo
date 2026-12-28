@@ -1,13 +1,13 @@
 ---
-status: "draft"
-approved: "2026-11-14"
+status: "implemented"
+approved: "2026-12-28"
 revision: "1"
 date: "2026-11-14"
 parent: "files.md"
 prev: "files-code-comments.md"
 next: "files-worktree-changes.md"
 level: "the two views of the worktree of the agent session: what they list, how they follow the session, what opening a file does"
-note: "Draft from the requests of the user on 2026-11-14. Approved by the user on 2026-11-14. Implemented in zendo 0.62.0. The recap is in files-worktree-recap.md (split by the user, 2026-11-14). Depends on Sessions (../sessions.md, draft). On 2026-12-01 the user approved the new text of FILES-31 and 82: a requirement names the action of the keymap, not its key. Issue #89: the new text of FILES-27 (the local branch `main`; decision of the user, relayed, 2026-12-27) waits for the review of the user."
+note: "Draft from the requests of the user on 2026-11-14. Approved by the user on 2026-11-14. Implemented in zendo 0.62.0. The recap is in files-worktree-recap.md (split by the user, 2026-11-14). Depends on Sessions (../sessions.md, draft). On 2026-12-01 the user approved the new text of FILES-31 and 82: a requirement names the action of the keymap, not its key. Issue #89: the new text of FILES-27 (the local branch `main`; decision of the user, relayed, 2026-12-27) was accepted by the user (relayed): \"455 ok\" (2026-12-28); approved on 2026-11-14 before."
 ---
 
 # File tree: worktree views

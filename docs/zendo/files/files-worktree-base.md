@@ -1,13 +1,13 @@
 ---
-status: "draft"
-approved: "2026-12-10"
+status: "implemented"
+approved: "2026-12-28"
 revision: "1"
 date: "2026-12-10"
 parent: "files.md"
 prev: "files-worktree-changes.md"
 next: "files-worktree-main.md"
 level: "the base branch of the worktree changed view: how the user chooses it, and the fetch of a branch that is not local"
-note: "From the request of the user on 2026-12-10, as a part of issue #104. The user approved the requirements FILES-91 to FILES-100 on 2026-12-10. Implemented in zendo 0.149.3. Issue #89 (decision of the user, relayed, 2026-12-27: the base of a worktree is always the local `main`, made from `origin/main` when it is missing, never `master`): the new text of FILES-97 waits for the review of the user; FILES-128 moved to files-worktree-main.md."
+note: "From the request of the user on 2026-12-10, as a part of issue #104. The user approved the requirements FILES-91 to FILES-100 on 2026-12-10. Implemented in zendo 0.149.3. Issue #89 (decision of the user, relayed, 2026-12-27: the base of a worktree is always the local `main`, made from `origin/main` when it is missing, never `master`): FILES-128 moved to files-worktree-main.md; the new text of FILES-97 was accepted by the user (relayed): \"455 ok\" (2026-12-28); approved on 2026-12-10 before."
 ---
 
 # File tree: the base of the worktree changed view
