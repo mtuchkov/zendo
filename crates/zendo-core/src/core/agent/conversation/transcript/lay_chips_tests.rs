@@ -36,26 +36,44 @@ fn a_chip_is_told_by_its_mark_not_by_its_look() {
     assert_eq!(texts(&places), ["a", "a", "b", "b", "b"]);
 }
 
-// MODEL-7, CLAUDE-63 (review W51X-6): in a message of the user, chips of one look side by side
-// keep their texts, a text that looks like a chip is none, and a chip whose last space wraps to a
-// row of its own does not shift the chips after it.
+// MODEL-7, CLAUDE-63 (review W51X-6), CLAUDE-70: in a message of the user, chips of one look side
+// by side keep their texts, a text that looks like a chip is none, and a chip wider than a row,
+// which the wrap cuts where each row is full, does not shift the chips after it.
 #[test]
 fn the_chips_of_a_message_are_where_they_were_laid() {
     let (_, places) = lay::user_inked("⟦x⟧⟦y⟧ [ x ] ⟦x⟧", 40);
-    assert_eq!(texts(&places), ["x", "x", "y", "y", "x", "x"]);
+    assert_eq!(texts(&places), ["x", "y", "x"]);
     let (_, places) = lay::user_inked("⟦abcdefghijklmnopq⟧ ⟦x⟧", 12);
     let long = "abcdefghijklmnopq".to_string();
     let want = [
-        (0, 3, 1, &long),
+        (0, 3, 8, &long),
         (1, 3, 8, &long),
-        (2, 3, 8, &long),
-        (3, 3, 1, &long),
-        (3, 5, 1, &"x".to_string()),
-        (3, 6, 2, &"x".to_string()),
+        (2, 3, 2, &long),
+        (2, 6, 3, &"x".to_string()),
     ];
     assert_eq!(
         places,
         want.map(|(r, x, w, t)| (r, x, w, t.clone())),
-        "the last space of the long chip is on a row of its own"
+        "the long chip fills its rows, and the next chip comes after its last part"
+    );
+}
+
+// CLAUDE-62, CLAUDE-70: a chip that does not fit the rest of a row of a question moves whole to
+// the next row, with the space before its label: the row before it ends with no cell of the chip.
+#[test]
+fn a_moved_chip_leaves_no_cell_of_its_color_behind() {
+    let (rows, places) = lay::user_inked("ask about it ⟦one two⟧", 20);
+    assert!(
+        rows[0]
+            .pieces()
+            .iter()
+            .all(|(_, tone)| tone.ink.chip.is_none()),
+        "the first row has no part of the chip: {:?}",
+        rows[0].pieces()
+    );
+    assert_eq!(
+        places.iter().map(|p| (p.0, p.1, p.2)).collect::<Vec<_>>(),
+        [(1, 3, 9)],
+        "the whole chip, with its spaces, starts the second row"
     );
 }

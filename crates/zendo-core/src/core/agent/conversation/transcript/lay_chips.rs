@@ -6,7 +6,8 @@ use crate::text::ink::{Hue, Ink, Piece, Row, piece};
 use unicode_width::UnicodeWidthStr;
 
 /// The pieces of a message with its chips, and the text in the marks of each chip. A label keeps
-/// its words together, so that the wrap does not cut a chip between words.
+/// its words together, and its first space to them, so that the wrap moves a chip whole to the
+/// next row and leaves no cell of it behind (CLAUDE-70).
 pub(in crate::core) fn message_pieces(
     text: &str,
     base: Ink,
@@ -26,7 +27,7 @@ pub(in crate::core) fn message_pieces(
             chip[0]
         };
         out.push(piece(
-            format!(" {} ", label.replace(' ', "\u{a0}")),
+            format!("\u{a0}{} ", label.replace(' ', "\u{a0}")),
             ink.chip(contents.len() as u32),
         ));
         contents.push(content);

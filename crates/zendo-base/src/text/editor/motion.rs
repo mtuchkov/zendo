@@ -1,5 +1,5 @@
 //! Cursor moves.
-use super::{Editor, char_width};
+use super::{Editor, Kept, char_width, rows};
 
 impl Editor {
     pub fn left(&mut self) {
@@ -73,7 +73,12 @@ impl Editor {
     /// The cursor is on the first visual row (`delta` < 0) or on the last one: there `up` or
     /// `down` cannot move (HISTORY-5).
     pub fn on_edge(&self, delta: isize, width: usize) -> bool {
-        let segs = self.segments(width);
+        self.on_edge_kept(delta, width, rows::none_kept)
+    }
+
+    /// `on_edge` in the rows of `segments_kept` (CLAUDE-70).
+    pub fn on_edge_kept(&self, delta: isize, width: usize, kept: Kept) -> bool {
+        let segs = self.segments_kept(width, kept);
         let (row, _) = self.cursor_visual(&segs, width);
         if delta < 0 {
             row == 0
@@ -84,7 +89,12 @@ impl Editor {
 
     /// Move by visual rows, keeping the column.
     pub fn vertical(&mut self, delta: isize, width: usize) {
-        let segs = self.segments(width);
+        self.vertical_kept(delta, width, rows::none_kept);
+    }
+
+    /// `vertical` in the rows of `segments_kept` (CLAUDE-70).
+    pub fn vertical_kept(&mut self, delta: isize, width: usize, kept: Kept) {
+        let segs = self.segments_kept(width, kept);
         let (vr, vx) = self.cursor_visual(&segs, width);
         let x = *self.want_x.get_or_insert(vx);
         let target = (vr as isize + delta).clamp(0, segs.len() as isize - 1) as usize;

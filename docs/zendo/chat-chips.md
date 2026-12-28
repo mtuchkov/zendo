@@ -1,13 +1,12 @@
 ---
-status: "approved"
-approved: "2026-12-10"
-revision: "2"
-date: "2026-11-17"
+status: "draft"
+revision: "3"
+date: "2026-12-27"
 parent: "zendo.md"
 prev: "chat-settings.md"
 next: "chat-tools.md"
 level: "what the user sees of a chip before a question goes: the chip window and images"
-note: "Draft of the requests of the user on 2026-11-17, with the answers of the user to the open questions in the chat on 2026-11-17. Approved by the user on 2026-11-17. On 2026-12-01 the text of CLAUDE-50 (the actions of `chip` are new: the chip window has no actions in the keymap yet) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2: on the request of the user on 2026-12-10 the choice of the open document moved to chat-tools.md; CLAUDE-54 to CLAUDE-56 retired; approved by the user on 2026-12-10."
+note: "Draft of the requests of the user on 2026-11-17, with the answers of the user to the open questions in the chat on 2026-11-17. Approved by the user on 2026-11-17. On 2026-12-01 the text of CLAUDE-50 (the actions of `chip` are new: the chip window has no actions in the keymap yet) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2: on the request of the user on 2026-12-10 the choice of the open document moved to chat-tools.md; CLAUDE-54 to CLAUDE-56 retired; approved by the user on 2026-12-10. Revision 3, a draft for issue #145: CLAUDE-70, a chip wraps as one unit in the chat input and in the transcript; it waits for the review of the user."
 ---
 
 # Chips of the chat input
@@ -30,6 +29,10 @@ text, opens the file in the program of the system for its kind: `open` on macOS,
 Linux. When the file of a chip is gone, or the program does not start, the chip window shows the
 error. A chip whose file is gone is red (CLAUDE-46); a question with it goes without the file.
 
+**The wrap.** A chip wraps as one unit, in the chat input as in the transcript: when it does not
+fit at the end of a row, the whole chip goes to the next row, in its color. Only a chip wider than
+a whole row breaks, where the row is full.
+
 **The open document.** The choice of the open document is a chat tool under the chat input: see
 [Chat tools](chat-tools.md). The header of the chat names only the agent, and `ALL NOTES` for a
 question across all notes.
@@ -50,14 +53,19 @@ This document has no architecturally significant requirement of its own.
 | CLAUDE-53 | Unwanted   | If the file of a chip is gone, or the program of the system does not start, then the system shall show the error in the chip window. | User, 2026-11-17 |
 | CLAUDE-57 | Event      | When the user sends a question with a red chip (CLAUDE-46), the system shall send the question and its label without the gone file. | User, 2026-11-17 |
 | CLAUDE-58 | Ubiquitous | The system shall name in the header of the chat the agent, and `ALL NOTES` for a question across all notes, and no open document. | User, 2026-11-17 |
+| CLAUDE-70 | Ubiquitous | The system shall wrap each chip of the chat input and of a question in the transcript as one unit: a chip that does not fit the rest of a row shall start the next row whole, in its color, and leave no cell of it on the row before. | Issue #145 |
 
 Retired in revision 2: CLAUDE-54, CLAUDE-55 and CLAUDE-56, replaced by TOOLS-1 to TOOLS-5 of
 [Chat tools](chat-tools.md) (User, 2026-12-10).
 
 Tests that verify detailed requirements: `a_double_click_on_a_chip_shows_its_text_over_the_input`
 (CLAUDE-48 to CLAUDE-51), `a_file_chip_shows_the_text_of_its_file` (CLAUDE-48),
-`a_double_click_on_an_image_chip_opens_it_outside` and `a_gone_file_shows_its_error_in_the_chip_window` (CLAUDE-52, CLAUDE-53), `a_red_chip_goes_without_its_file` (mock agent; CLAUDE-57), `the_chat_header_does_not_name_the_open_document` (CLAUDE-58) in
-`tests/chat/chip_view.rs`; `two_clicks_on_one_chip_are_a_double_click` (CLAUDE-48) in
+`a_double_click_on_an_image_chip_opens_it_outside` and `a_gone_file_shows_its_error_in_the_chip_window` (CLAUDE-52, CLAUDE-53), `a_red_chip_goes_without_its_file` (mock agent; CLAUDE-57), `the_chat_header_does_not_name_the_open_document` (CLAUDE-58),
+`a_chip_at_the_end_of_a_long_line_wraps_whole_in_its_color` (CLAUDE-70) in
+`tests/chat/chip_view.rs`; `a_chip_at_the_end_of_a_long_line_wraps_whole` (CLAUDE-70) in
+`crates/zendo-core/src/core/agent/conversation/chat_input/facts_tests.rs`;
+`a_moved_chip_leaves_no_cell_of_its_color_behind` (CLAUDE-70) in
+`crates/zendo-core/src/core/agent/conversation/transcript/lay_chips_tests.rs`; `two_clicks_on_one_chip_are_a_double_click` (CLAUDE-48) in
 `src/app/chip_view_tests.rs`.
 
 ## Open points

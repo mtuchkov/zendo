@@ -146,8 +146,8 @@ fn items() -> Vec<(&'static str, Item)> {
     ]
 }
 
-const ITEMS_LOOK: &str = r#"user: blocks [] steps [] chips [(0, 7, 1, "src/a.rs"), (0, 8, 9, "src/a.rs"), (0, 17, 1, "↩ from the chat"), (0, 18, 16, "↩ from the chat")]
-| › see  src/a.rs  ↩ from the chat  now  | fill None on Sel
+const ITEMS_LOOK: &str = r#"user: blocks [] steps [] chips [(0, 7, 10, "src/a.rs"), (0, 17, 17, "↩ from the chat")]
+| › see  src/a.rs  ↩ from the chat  now  | fill None on Sel
     0..3 Acc on Sel bold; 3..7 Fg on Sel; 7..17 Bg on Acc2 chip 0; 17..34 Bg on Add chip 1; 34..38 Fg on Sel; 38..40 None on Sel
 agent: blocks [(1, 3, "ls -la")] steps [] chips []
 |Run  ls :|

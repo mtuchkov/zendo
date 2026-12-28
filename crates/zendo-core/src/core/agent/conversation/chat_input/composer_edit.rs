@@ -3,6 +3,7 @@
 //! on the edges. The parent gives the width of the input and the history of the session (COMP-7).
 use super::Composer;
 use crate::core::shared::At;
+use crate::core::shared::chip_text::chip_ranges;
 use crate::core::shared::history::Sent;
 use crate::keys::ChatAct;
 use crate::text::edit;
@@ -59,7 +60,7 @@ impl Composer {
                 return Vec::new();
             }
             EditMsg::Move { up, width } => {
-                self.input_mut().vertical(if up { -1 } else { 1 }, width);
+                self.rows_move(if up { -1 } else { 1 }, width, false);
                 return Vec::new();
             }
             EditMsg::Act {
@@ -83,21 +84,21 @@ impl Composer {
             ChatAct::Clear => self.input_mut().clear_text(),
             ChatAct::Paste => return vec![EditOut::Paste],
             ChatAct::Templates => return vec![EditOut::Templates],
-            ChatAct::SelectUp => self.input_mut().select_with(|e| e.vertical(-1, w)),
-            ChatAct::SelectDown => self.input_mut().select_with(|e| e.vertical(1, w)),
+            ChatAct::SelectUp => self.rows_move(-1, w, true),
+            ChatAct::SelectDown => self.rows_move(1, w, true),
             // A chip is one unit for the moves and the deletes.
             ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete
                 if self.input().selection().is_none() && self.chip_key(act) => {}
             // On the edge of the input, up and down take the messages before (HISTORY-1, HISTORY-5).
-            ChatAct::Up if self.input().on_edge(-1, w) && self.recall_back(&history) => {}
-            ChatAct::Down if self.input().on_edge(1, w) && self.recall_forward(&history) => {}
-            ChatAct::Down if self.input().on_edge(1, w) => return vec![EditOut::Below],
+            ChatAct::Up if self.on_edge(-1, w) && self.recall_back(&history) => {}
+            ChatAct::Down if self.on_edge(1, w) && self.recall_forward(&history) => {}
+            ChatAct::Down if self.on_edge(1, w) => return vec![EditOut::Below],
             ChatAct::Backspace => self.input_mut().delete_selection_or(Editor::backspace),
             ChatAct::Delete => self.input_mut().delete(),
             ChatAct::Left => self.input_mut().left(),
             ChatAct::Right => self.input_mut().right(),
-            ChatAct::Up => self.input_mut().vertical(-1, w),
-            ChatAct::Down => self.input_mut().vertical(1, w),
+            ChatAct::Up => self.rows_move(-1, w, false),
+            ChatAct::Down => self.rows_move(1, w, false),
             // The edits that the rich editors share (TEXT-4, TEXT-5, UNDO-1).
             _ => {
                 return edit::rich_edit(self.input_mut(), act.name())
@@ -108,6 +109,23 @@ impl Composer {
             }
         }
         Vec::new()
+    }
+
+    /// The cursor is on the first row of the input (`delta` < 0) or on its last row, in rows of
+    /// `width` that keep each chip whole (HISTORY-5, CLAUDE-70).
+    fn on_edge(&self, delta: isize, width: usize) -> bool {
+        self.input().on_edge_kept(delta, width, chip_ranges)
+    }
+
+    /// Move the cursor `delta` rows of `width` that keep each chip whole; with `select`, the
+    /// selection goes with it (CLAUDE-70).
+    fn rows_move(&mut self, delta: isize, width: usize, select: bool) {
+        let step = |e: &mut Editor| e.vertical_kept(delta, width, chip_ranges);
+        if select {
+            self.input_mut().select_with(step);
+        } else {
+            step(self.input_mut());
+        }
     }
 }
 

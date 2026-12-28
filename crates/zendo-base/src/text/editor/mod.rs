@@ -7,12 +7,14 @@ mod history;
 mod list;
 mod marks;
 mod motion;
+mod rows;
 mod select;
 mod touched;
 mod wrap;
 
 pub use date::{DateFormat, DateKey, DatePick};
 pub use history::{History, SPARE_FROM, lines_joined};
+pub use rows::{Kept, wrap_line, wrap_line_kept};
 use std::ops::Range;
 pub use touched::Since;
 use unicode_width::UnicodeWidthChar;
@@ -179,80 +181,6 @@ impl Editor {
         self.changed(row..row + 1);
         true
     }
-
-    /// Soft-wrap every line into visual rows.
-    pub fn segments(&self, width: usize) -> Vec<Seg> {
-        let mut out = Vec::new();
-        for (i, line) in self.lines.iter().enumerate() {
-            for (start, end) in wrap_line(line, width) {
-                out.push(Seg {
-                    line: i,
-                    start,
-                    end,
-                });
-            }
-        }
-        out
-    }
-
-    /// Cursor position as (visual row, x).
-    pub fn cursor_visual(&self, segs: &[Seg], _width: usize) -> (usize, usize) {
-        let chars: Vec<char> = self.lines[self.row].chars().collect();
-        let mut best = 0;
-        for (i, s) in segs.iter().enumerate() {
-            if s.line == self.row
-                && self.col >= s.start
-                && (self.col < s.end || self.col == s.end && (s.end == chars.len()))
-            {
-                best = i;
-                break;
-            }
-            if s.line == self.row {
-                best = i;
-            }
-        }
-        let s = segs[best];
-        let x = chars[s.start..self.col.min(chars.len()).max(s.start)]
-            .iter()
-            .map(|c| char_width(*c))
-            .sum();
-        (best, x)
-    }
-}
-
-/// Greedy word wrap of one line into char ranges.
-pub fn wrap_line(line: &str, width: usize) -> Vec<(usize, usize)> {
-    let width = width.max(4);
-    let chars: Vec<char> = line.chars().collect();
-    if chars.is_empty() {
-        return vec![(0, 0)];
-    }
-    let mut out = Vec::new();
-    let mut start = 0;
-    while start < chars.len() {
-        let mut w = 0;
-        let mut end = start;
-        let mut last_space = None;
-        while end < chars.len() {
-            let cw = char_width(chars[end]);
-            if w + cw > width {
-                break;
-            }
-            if chars[end] == ' ' {
-                last_space = Some(end)
-            }
-            w += cw;
-            end += 1;
-        }
-        if end < chars.len()
-            && let Some(sp) = last_space.filter(|sp| *sp > start)
-        {
-            end = sp + 1;
-        }
-        out.push((start, end));
-        start = end;
-    }
-    out
 }
 
 #[cfg(test)]

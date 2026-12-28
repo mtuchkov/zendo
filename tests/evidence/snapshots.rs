@@ -7,7 +7,7 @@ use crate::common::fork_key;
 use crate::evidence;
 
 use common::waits::WITHIN;
-use common::{config, key, repo, saved};
+use common::{config, key, repo, saved, typ};
 use evidence::snapshot::Frame;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -90,7 +90,7 @@ fn snap(scenario: &str, root: PathBuf, app: &mut App, w: u16, h: u16) {
 }
 
 /// The scenarios of EVID-30, by the name of their snapshot.
-const SCENARIOS: [&str; 20] = [
+const SCENARIOS: [&str; 21] = [
     "note",
     "tree",
     "chat",
@@ -111,6 +111,7 @@ const SCENARIOS: [&str; 20] = [
     "code-occurrences",
     "fork-blink",
     "fork-question-blink",
+    "chat-chip-wrap",
 ];
 
 // EVID-27, EVID-28, EVID-30: the note.
@@ -162,6 +163,37 @@ async fn chat() {
     );
     a.send_at(Msg::Tick, at);
     snap("chat", root, &mut a, 120, 30);
+}
+
+// EVID-27, EVID-28, EVID-30, CLAUDE-70: a chip that does not fit the end of a row goes whole to
+// the next row, in its color: in a question of the transcript and in the chat input.
+#[tokio::test]
+async fn chat_chip_wrap() {
+    let (root, mut a) = scene("chat-chip-wrap", &[(NOTE, TEXT)], 120, 30);
+    a.open_file(root.join(NOTE));
+    a.open_panel();
+    a.focus_on(Focus::Claude);
+    agent_started(&mut a).await;
+    typ(&mut a, "And what does the second one says a lot");
+    a.composer(|n| {
+        core_agent::Msg::input_chip(
+            n,
+            "about the text".into(),
+            Some("one\ntwo".into()),
+            None,
+            false,
+        )
+    });
+    typ(&mut a, " now?");
+    let (thread, at) = (info::key(&a), a.now());
+    let asked = zendo_agent::Event::Replay {
+        key: thread,
+        user: true,
+        text: "What does the first paragraph say ⟦about the text⟧ here?".to_string(),
+    };
+    a.send_at(Msg::agent(asked), at);
+    a.send_at(Msg::Tick, at);
+    snap("chat-chip-wrap", root, &mut a, 120, 30);
 }
 
 /// The mock agent starts in its own process: the scenario waits for the end of its start, so that
