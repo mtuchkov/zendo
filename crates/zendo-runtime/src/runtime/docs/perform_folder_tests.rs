@@ -329,3 +329,18 @@ fn a_file_replaced_with_the_same_size_and_time_deletes_nothing() {
     assert_eq!(fs::read_to_string(&file).unwrap(), "# Z\n");
 }
 
+
+// FILES-132, FILES-129: a link in the folder to a file outside it whose backup waits goes as a
+// link: the backup of its target does not hold the delete, and the target and its backup stay.
+#[test]
+fn a_link_to_a_file_whose_backup_waits_goes_as_a_link() {
+    let (root, x) = repo("folder-link-backup");
+    symlink(root.join("outside.md"), x.join("link.md")).unwrap();
+    fs::write(root.join("outside.md~~"), "# O before\n").unwrap();
+    let counted = count(&root, &x).unwrap();
+    let deleted = delete_all(&x, &counted, (&locks(&root), &live), None);
+    assert_eq!(deleted, Ok(()));
+    assert!(!x.exists(), "the folder is gone");
+    assert!(root.join("outside.md").is_file() && root.join("outside.md~~").is_file());
+}
+

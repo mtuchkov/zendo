@@ -17,6 +17,7 @@ use std::{fs, io, iter};
 struct Entry {
     path: PathBuf,
     dir: bool,
+    link: bool,
     len: u64,
     modified: Option<SystemTime>,
     ino: u64,
@@ -109,7 +110,7 @@ fn delete_on(
         return Err(Refusal::Changed);
     }
     let (dirs, files): (Vec<&Entry>, Vec<&Entry>) = entries.iter().partition(|entry| entry.dir);
-    if let Some(waits) = files.iter().find_map(|file| backup_waits(&file.path)) {
+    if let Some(waits) = files.iter().find_map(|file| backup_waits(file)) {
         return Err(waits);
     }
     if let Some((to, into)) = trash {
@@ -134,16 +135,21 @@ fn delete_on(
         .try_for_each(|dir| remove(|at| fs::remove_dir(at), dir).map_err(|e| stopped(total, e)))
 }
 
-/// The locks of zendo on the files of `entries`, in path order (WRITE-17).
+/// The locks of zendo on the files of `entries` that are no link, in path order (WRITE-17).
 fn lock_files(locks: &Path, entries: &[Entry]) -> io::Result<Vec<atomic::Locked>> {
-    let files = entries.iter().filter(|entry| !entry.dir);
+    let files = entries.iter().filter(|entry| !entry.dir && !entry.link);
     files.map(|file| atomic::lock(locks, &file.path)).collect()
 }
 
-/// The refusal for the file `path` while a backup waits for the choice of the user: its own
+/// The refusal for the file `file` while a backup waits for the choice of the user: its own
 /// `path~~`, or `path` itself as a backup `name~~`, also when `name` is gone (FILES-129, S73-9).
-/// The refusal names the file of the backup, so that the question of the backup can show.
-fn backup_waits(path: &Path) -> Option<Refusal> {
+/// The refusal names the file of the backup, so that the question of the backup can show. A link
+/// goes as a link: the backup of its target does not hold it (FILES-132).
+fn backup_waits(file: &Entry) -> Option<Refusal> {
+    let path = file.path.as_path();
+    if file.link {
+        return None;
+    }
     if let Some(why) = atomic::backup_waits(path) {
         let why = why.to_string();
         return Some(Refusal::Waits {
@@ -197,6 +203,7 @@ fn walk(folder: &Path, dir: &Path, disk: (u64, Device), out: &mut Vec<Entry>) ->
         }
         out.push(Entry {
             dir: meta.is_dir(),
+            link: meta.file_type().is_symlink(),
             len: meta.len(),
             modified: meta.modified().ok(),
             ino: meta.ino(),
