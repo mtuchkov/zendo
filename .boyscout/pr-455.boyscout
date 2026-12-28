@@ -1,12 +1,13 @@
-# What ran: part I (an architect) and part II (a reviewer) on the change of issue #89; six
+# What ran: part I (an architect) and part II (a reviewer) on the change of issue #89; eight
 # critic rounds (round 1 rejected with B-1 to B-5, round 2 rejected with B-6, round 3 agreed on
 # ee0f8d15b; after the decision of the user the change was reworked, round 4 rejected with B-7 to
-# B-9, round 5 agreed on 5385edbd9; round 6, a wrap-up of the fix of a review comment (the full ref
-# of the default base, 3ed2380c2) and of the record of the acceptance of the user, agreed on
-# 62134dcb8 with no finding); each fix was red-run where it added a test, and the full check passed
-# on each tree; part III is the run of .githooks/perf-compare.sh on 62134dcb8.
+# B-9, round 5 agreed on 5385edbd9; round 6 agreed on 62134dcb8 with no finding (the full ref of
+# the default base and the record of the acceptance of the user); round 7 agreed on 7a12492fc, the
+# fixes of four review comments, with B-10 and B-11; round 8 agreed on b2504592f with no finding);
+# each fix was red-run where it added a test, and the full check passed on each tree; part III is
+# the run of .githooks/perf-compare.sh on b2504592f.
 pr = 455
-reviewed = "62134dcb8b1c511faddbee8f7ce5eb0b04ce6acc"
+reviewed = "b2504592f01cca32200068d398980a9d75aeca42"
 date = "2026-12-28"
 
 [tea]
@@ -109,42 +110,62 @@ summary = "The worktree recap needs main too, but never asks for the make."
 fix = "files-worktree-main.md says that the recap waits for the first need of the view or the delta, and the pull request asks the user whether the recap should make main too."
 outcome = "fixed"
 
+[[finding]]
+id = "B-10"
+part = "requirements"
+severity = "low"
+rule = "Conventional Commits (.skills/git-commit)"
+where = "commit 7a12492fc"
+summary = "The type refactor named a change of behavior: a main that is there after a failed git worktree list is now taken (FILES-148), so it is a fix."
+fix = "Reword the local commit to fix(tree): take a main that is there after any failed make (d8c288abd, the same tree)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "tea"
+severity = "low"
+rule = "ADR 0048 rule 2 (a decision lives with its data)"
+where = "crates/zendo-core/src/core/docs/navigation/tree/main_make.rs:28"
+summary = "FileTree worked out whether a scan answer is current from Tree::watched and Tree::want, a second copy of the rule in Tree::scanned."
+fix = "Tree::takes holds the rule once; Tree::scanned and the make of main use it; test the_tree_takes_only_the_answer_of_the_scan_that_it_shows."
+outcome = "fixed"
+
 [performance]
-compared = "origin/main 6f74175d8 -> 62134dcb8b1c511faddbee8f7ce5eb0b04ce6acc 62134dcb8"
+compared = "origin/main 6f74175d8 -> b2504592f01cca32200068d398980a9d75aeca42 b2504592f"
 table = """
-| test | step | reference | gate | origin/main | 62134dcb8b1c511faddbee8f7ce5eb0b04ce6acc | change | verdict |
+| test | step | reference | gate | origin/main | b2504592f01cca32200068d398980a9d75aeca42 | change | verdict |
 |---|---|---|---|---|---|---|---|
-| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.914 ms | 0.904 ms | -1.1 % | within |
-| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.595 ms | 0.839 ms | +41.0 % | within |
-| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.904 ms | 0.773 ms | -14.5 % | within |
-| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.645 ms | 1.007 ms | +56.1 % | within |
-| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.480 ms | 0.589 ms | +22.7 % | within |
-| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.695 ms | 0.775 ms | +11.5 % | within |
-| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.903 ms | 0.943 ms | +4.4 % | within |
-| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.475 ms | 0.541 ms | +13.9 % | within |
-| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.479 ms | 0.550 ms | +14.8 % | within |
-| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.503 ms | 0.581 ms | +15.5 % | within |
-| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.916 ms | 0.874 ms | -4.6 % | within |
-| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.815 ms | 0.788 ms | -3.3 % | within |
-| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.660 ms | 0.836 ms | +26.7 % | within |
-| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.634 ms | 0.920 ms | +45.1 % | within |
-| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.476 ms | 0.535 ms | +12.4 % | within |
-| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.557 ms | 0.567 ms | +1.8 % | within |
-| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 1.052 ms | 1.038 ms | -1.3 % | within |
-| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.489 ms | 0.531 ms | +8.6 % | within |
-| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.548 ms | 0.538 ms | -1.8 % | within |
-| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.831 ms | 0.690 ms | -17.0 % | within |
-| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 9.109 ms | 8.019 ms | -12.0 % | within |
-| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 5.329 ms | 3.968 ms | -25.5 % | within |
-| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 4.949 ms | 3.763 ms | -24.0 % | within |
-| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.881 ms | 4.881 ms | +0.0 % | within |
-| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 4.847 ms | 3.819 ms | -21.2 % | within |
-| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 5.313 ms | 4.632 ms | -12.8 % | within |
-| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 4.064 ms | 3.394 ms | -16.5 % | within |
-| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 8.827 ms | 6.833 ms | -22.6 % | within |
-| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.759 ms | 0.702 ms | -7.5 % | within |
-| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.743 ms | 0.629 ms | -15.3 % | within |
-| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.256 ms | 9.896 ms | -3.5 % | lower the reference |
-| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.643 ms | 0.561 ms | -12.8 % | within |
-| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.689 ms | 0.594 ms | -13.8 % | within |
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.887 ms | 0.877 ms | -1.1 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.584 ms | 0.584 ms | +0.0 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.882 ms | 0.806 ms | -8.6 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.613 ms | 0.693 ms | +13.1 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.472 ms | 0.510 ms | +8.1 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.557 ms | 0.622 ms | +11.7 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.629 ms | 0.700 ms | +11.3 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.478 ms | 0.505 ms | +5.6 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.489 ms | 0.509 ms | +4.1 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.513 ms | 0.530 ms | +3.3 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.907 ms | 0.868 ms | -4.3 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.567 ms | 0.607 ms | +7.1 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.692 ms | 0.764 ms | +10.4 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.915 ms | 0.734 ms | -19.8 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.472 ms | 0.515 ms | +9.1 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.612 ms | 0.606 ms | -1.0 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.771 ms | 0.898 ms | +16.5 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.457 ms | 0.511 ms | +11.8 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.491 ms | 0.514 ms | +4.7 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.739 ms | 0.545 ms | -26.3 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.216 ms | 8.143 ms | -0.9 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.392 ms | 3.749 ms | -14.6 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 4.066 ms | 3.804 ms | -6.4 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.401 ms | 3.703 ms | -15.9 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.748 ms | 3.618 ms | -3.5 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.409 ms | 4.246 ms | -3.7 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.206 ms | 3.850 ms | +20.1 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 8.222 ms | 6.308 ms | -23.3 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.700 ms | 0.598 ms | -14.6 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.670 ms | 0.640 ms | -4.5 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.104 ms | 10.172 ms | +0.7 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.564 ms | 0.628 ms | +11.3 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.808 ms | 0.628 ms | -22.3 % | within |
 """
