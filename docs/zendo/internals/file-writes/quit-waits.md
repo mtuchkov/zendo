@@ -62,5 +62,6 @@ gone then.
 
 Tests that verify detailed requirements: `the_wait_line_names_the_file_and_counts` (WRITE-41);
 `the_quit_key_does_nothing_before_the_offer`, `the_quit_key_after_the_offer_leaves_and_names_the_file`
-(WRITE-42); `a_failed_save_while_waiting_keeps_zendo_open_with_the_edit` (WRITE-43). The snapshot
+(WRITE-42); `a_failed_save_while_waiting_keeps_zendo_open_with_the_edit`,
+`a_failed_write_in_order_at_the_quit_is_named_after_the_exit` (WRITE-43). The snapshot
 `tests/snapshots/quit-waits.frames` shows the line at 0 s, 1 s and 2 s and the offer at 10 s.
