@@ -1,0 +1,253 @@
+pr = 453
+reviewed = "f89d9c04f403c676fff2cbe31a3145a12bc84467"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main ef59f4c5b -> f89d9c04f403c676fff2cbe31a3145a12bc84467 f89d9c04f"
+table = """
+| test | step | reference | gate | origin/main | f89d9c04f403c676fff2cbe31a3145a12bc84467 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.892 ms | 0.904 ms | +1.3 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.591 ms | 0.585 ms | -1.0 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.791 ms | 0.861 ms | +8.8 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.672 ms | 0.729 ms | +8.5 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.515 ms | 0.475 ms | -7.8 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.645 ms | 0.569 ms | -11.8 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.806 ms | 0.651 ms | -19.2 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.513 ms | 0.480 ms | -6.4 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.516 ms | 0.530 ms | +2.7 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.538 ms | 0.680 ms | +26.4 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.924 ms | 0.844 ms | -8.7 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.651 ms | 0.638 ms | -2.0 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.682 ms | 0.717 ms | +5.1 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.692 ms | 0.779 ms | +12.6 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.512 ms | 0.483 ms | -5.7 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.562 ms | 0.605 ms | +7.7 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.661 ms | 0.674 ms | +2.0 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.520 ms | 0.481 ms | -7.5 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.532 ms | 0.499 ms | -6.2 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.608 ms | 0.743 ms | +22.2 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.037 ms | 8.240 ms | +2.5 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 3.742 ms | 4.028 ms | +7.6 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.734 ms | 3.703 ms | -0.8 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.682 ms | 4.376 ms | +18.8 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.286 ms | 3.664 ms | +11.5 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.505 ms | 4.255 ms | -5.5 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.089 ms | 3.120 ms | +1.0 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.969 ms | 6.344 ms | -9.0 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.684 ms | 0.784 ms | +14.6 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.643 ms | 0.661 ms | +2.8 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.405 ms | 9.981 ms | -4.1 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.526 ms | 0.559 ms | +6.3 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.580 ms | 0.827 ms | +42.6 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "WRITE-7, WRITE-18"
+where = "crates/zendo-core/src/core/docs/editing/large/write/save.rs:21-22; owner_save.rs:90-97"
+summary = "The recovery save runs only once. `recover` is consumed by `start_save`. If that save fails (`Told::Failed`, e.g. ENOSPC or EACCES while writing name~~), the edits stay a conflict. `retries()` needs `!conflict`, and `start_save` refuses a conflict. So no quit retry and no explicit save can ever try again. The edits are recoverable once, then only droppable. The spec prose \"the edits stay\" hides this."
+fix = "On `Told::Failed` of the recovery save, set `recover` again, so that the quit retry (WRITE-7, A6W-202) and an explicit save go. Or let an explicit save in a conflict always go, and let the runtime decide between Changed and Kept. Add a test: recovery save fails, then a second save keeps the edits."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "WRITE-34"
+where = "crates/zendo-core/src/core/docs/editing/large/routes.rs:16-35"
+summary = "`kept` is taken from the message type only. `kept()` (save.rs:132-135) leaves edits typed during the save as a conflict, yet `stays` is false for every `Saved::Kept`. A quit whose save answers Kept, with keys typed meanwhile, leaves without warning about those edits."
+fix = "Use `kept && self.shown_owner().and_then(Large::in_no_file).is_none()`. Add a test with an op during the save."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md Tests (ASR changed → tests agree); spec template"
+where = "docs/zendo/internals/document/large-documents.md:56, :82-87"
+summary = "The ASR DOC-31 gained a new branch: grown file → name~~. The doc's acceptance test for DOC-31 (`a_large_document_saves_its_edits_from_the_file`) does not cover it, and no acceptance test names the new tests. The doc is at exactly 1000 words, so no room is left."
+fix = "Add an acceptance test entry for the grown-file branch, e.g. `a_grown_file_keeps_the_edited_text_beside_it`. To fit, split the save into a child document (Keep the Altitude)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "EARS clarity"
+where = "large-documents.md:56"
+summary = "In \"or a scan finds a change … if the length and each block sum … are those of the last scan\", \"the last scan\" is now the scan that found the change, so the condition reads as always false. The code also sends the save only on the first such scan (save.rs:91), while the text says on any."
+fix = "Say \"those of the scan that the edits are over (their base)\". Say \"the scan that first finds a change\"."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "tea"
+severity = "low"
+rule = "CORE-3, architecture note"
+where = "crates/zendo-runtime/src/runtime/docs/large_save.rs:57, :85-96; PR body \"Against TEA\" row 5"
+summary = "On its own, the runtime now chooses to write a different file (name~~) than the one the core asked for. The note path (perform_files.rs:62) instead reports `Outside` and lets the core decide. The note answers \"no\" with \"as the save already did\". That is defensible: the base bytes exist only under the lock (DOC-27). But it is a new runtime decision with a side effect, and the note should say so."
+fix = "Name it under Known limits, with the reason (the bytes live only under the lock, and DOC-31 defines the save this way). Or carry the policy in `Cmd::Save` (e.g. `on_grown: KeepBeside`), so that the core decides and the runtime executes."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "low"
+rule = "PR body accuracy (Not in this PR)"
+where = "PR body; crates/zendo-checks/tests/governance/user_data_writes.rs:30-37, :70-80"
+summary = "The body says a base copy \"needs a new item of `own_writes` and `rename_writes`\". That is wrong. The check matches only `fs::write`/`File::create`/`OpenOptions`/`fs::copy` (own_writes) and `atomic::write`/`replace`/`fs::rename` (rename_writes). A copy written with `atomic::in_place(locks, path, bytes)` (crates/zendo-platform/src/atomic/in_place.rs:98) or `atomic::lock(..)?.write(None, bytes)` (in_place.rs:134) triggers neither, and that is how config/mod.rs:298 and perform_files.rs:188 write today. Only the design decision remains (ADR: place, disk cost, cleanup, 0600)."
+fix = "Fix the sentence: an ADR is needed, no list exception."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "medium"
+rule = "DOC-40, WRITE-7"
+where = "crates/zendo-core/src/core/docs/editing/large/write/save.rs:100-102"
+summary = "`(over, conflict, recover) = (false, true, !self.conflict)` overwrites a pending retry. Sequence: a save of a conflict fails (`recover = true`), then the file changes again, as a log does. The scan sets `recover = false`, `start_save` refuses, and `retries()` is false. The edits are stuck in memory. Probe `probe_recover_survives_a_second_scan` fails at the head."
+fix = "Use `self.recover |= !self.conflict`. Add the probe as a test."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "medium"
+rule = "DOC-37"
+where = "crates/zendo-core/src/core/docs/editing/large/write/copy.rs:61-80"
+summary = "A save that starts while the `Keep` still runs gets `for_save() == None`. The Kept answer then sets `held` to the copy of the bytes before that save. `saved()` returns early (`sent` is None), and `rebase` keeps the copy. Until the next writing save, the held copy is not the base. The runtime rejects it by its sums, so a change from outside falls back to the append rule, and the edits become a conflict. A save sent from a scan before the Kept answer also ignores a valid copy. Trigger: a large file whose copy takes longer than the 1.5 s autosave, or an explicit save right after the first key. Probe `probe_copy_of_a_save_that_ran_before_the_copy_answered` fails at the head."
+fix = "In `for_save`, name `held.or(asking)` as `held`. Keep runs before Save in the ordered lane, and the runtime reads a copy only while it has the base sums, so both races go. Or drop `held` in `saved()` when `sent` is None and the save wrote. Add the probe as a test."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "medium"
+rule = "WRITE-18, DOC-38"
+where = "save.rs:148-153 (`kept`), :100-102"
+summary = "Edits typed while a save runs that answers Merged or Kept stay a conflict for good. Keys are not blocked during `Saving::Sent`. `kept()` sets `conflict`, no later scan sets `recover` (`!conflict` is false), and no copy is asked in a conflict, so these edits can only be dropped. With a big file the save takes seconds, so this is plausible. The PR \"Risks\", the spec and the commit \"Result\" (\"no typed text is lost on esc or quit\") do not mention it."
+fix = "Kept: the held copy still holds the draft's base, so keep it and set `recover`. The save after the question then goes over the copy again. Merged: keep the old copy (do not renew or forget it when ops were made since) and send a new save. Its merge3 has the sent edits on both sides with the same text, so only the new edits merge. At least, list the gap in the PR body and in `large-changes.md`, and correct the commit \"Result\"."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "requirements"
+severity = "low"
+rule = "none"
+where = "owner_save.rs:65 (`changed` includes Merged); save.rs:149"
+summary = "After a Merged answer, no snapshot is taken (unlike Written), and `over = false`. Until the rescan of the large file ends, the view shows the old windows without the user's own edits, and keys answer \"saving\"."
+fix = "Treat Merged like Written for the snapshot, or name it in the PR body."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "requirements"
+severity = "low"
+rule = "DOC-41"
+where = "crates/zendo-runtime/src/runtime/terminal_start.rs:74-78; large_base.rs:91-95"
+summary = "`start` returns at a failed `clean` (one copy that cannot be removed) before `hold`. This zendo then holds no process lock, and the next zendo start deletes its live copies, so merges silently fall back to the append rule. The lock files `<sha>.lock` of each zendo start also stay in `~/.zendo/locks` forever: one file per start, and one per dead pid that `clean` checks."
+fix = "Hold first, then clean, and report the clean error. Remove the lock file of a dead pid after its copies go."
+outcome = "fixed"
+
+[[finding]]
+id = "B-12"
+part = "requirements"
+severity = "low"
+rule = "doc accuracy"
+where = "docs/zendo/internals/document/large-changes.md front matter `note`; commit ee003632d \"Result\"; PR body"
+summary = "The note still says \"keeps a copy of the file as it was at the start\", but DOC-37 now says \"the first edit\". The commit and body over-claim (B-9). The body does not quote the new status-line words (\"no copy of the file: ...\", \"the edits are in name~~; choose the version that stays\") as the Visual evidence words."
+fix = "Fix the note. Reword the \"Result\" when B-9 is settled. Add the status-line words to the body."
+outcome = "fixed"
+
+[[finding]]
+id = "B-13"
+part = "tea"
+severity = "low"
+rule = "architecture note accuracy"
+where = "PR body \"## Architecture\"; crates/zendo-core/src/core/docs/cmd.rs:76-83"
+summary = "1) `Keep` (a whole-file read and write) runs in the one ordered write lane. Each first edit of a large document now holds every note and config write behind a full copy, and Risks does not say so. 2) The note does not list the new pub items: `large_read::Cmd::Keep/Forget`, `News::Kept/Forgot`, `Saved::Kept/Merged`, `large_draft::Copy`, `runtime::docs::large_base` (pub mod), `Writing::recovers`."
+fix = "Add both to the note. A lane per document is optional."
+outcome = "fixed"
+
+[[finding]]
+id = "B-14"
+part = "requirements"
+severity = "medium"
+rule = "DOC-38"
+where = "crates/zendo-core/src/core/docs/editing/large/write/save.rs:158-162; crates/zendo-runtime/src/runtime/docs/large_change.rs:47"
+summary = "(The implementer's open point \"two versions\".) After a Merged save with keys typed during it, the retry merges `merge3(B, B+S+N, M)`, where B is the base, S the sent edits, N the keys typed during the save, and M the merged file. When N touches a line that S changed, both sides changed that line differently, so the merge conflicts. `name~~` and the question come, although no change from outside met N. This breaks DOC-38 (\"merge ... where no change from outside meets them\"). It is the common case in the issue's own scenario: a log keeps growing, the autosave merges, and the user keeps typing on the same line during a save that takes seconds. Probe `probe_keys_on_the_line_of_a_merged_save_merge_again` fails at the head: the second save is not Merged. No data is lost, because the text goes to `name~~`."
+fix = "Merge the retry over the text that the save sent. After Merged with `since` non-empty, keep the sent draft's `Edits` in `Writing` (data only) and pass them in `Cmd::Save`. The runtime then merges `merge3(sent.apply(B), draft.apply(B), M)`, which compares only N with the change from outside. Add the probe as a test. If the implementer keeps the behavior instead, it is `needs the user`: DOC-38 would then have to say it, and the user decides."
+outcome = "fixed"
+
+[[finding]]
+id = "B-15"
+part = "requirements"
+severity = "low"
+rule = "WRITE-18, DOC-38"
+where = "crates/zendo-core/src/core/docs/editing/large/write/copy.rs:90-94"
+summary = "`(false, _) => (None, [held, next])` also drops the base copy when the base does not move (Merged with keys typed during it) and only the renewal failed (`copied = false`, e.g. a full disk). Copy B is still on disk and still the base of the draft. Without it, the retry falls back to the append rule and gets Changed, the edits stay a conflict with no copy, and no copy is asked in a conflict. Probe `probe_merged_with_keys_and_failed_renewal_keeps_the_base_copy` fails at the head."
+fix = "Add `(false, false) => (Some(sent.held), vec![sent.next])`, and add the probe as a test."
+outcome = "fixed"
+
+[[finding]]
+id = "B-16"
+part = "requirements"
+severity = "low"
+rule = "WRITE-26, FAIL-1 (show once)"
+where = "save.rs:63 with :114"
+summary = "A Waits answer sets `recover`, and each later scan then sets `due`. While a backup waits and the file keeps changing (a growing log), every scan starts a save. Each save hashes both large files (`large_save::waiting` → `sized`) in the one ordered write lane, so note and config writes queue behind it. Each answer also re-flashes \"not saved: name~~ waits ...\" and re-sends `Out::Backup`, which resets the explanation and the scroll of the open question when the versions differ. The retry cannot succeed until the user chooses."
+fix = "Do not start a retry that met a waiting backup from a scan. For example, set `due` only when `recover && refused != Some(false)`, and let the next explicit save, key or quit retry. A cleaner way is to retry when the backup of the path is resolved (the docs group is the common parent)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-17"
+part = "requirements"
+severity = "low"
+rule = "FAIL-1; doc accuracy; DOC-41"
+where = "crates/zendo-runtime/src/runtime/terminal_start.rs:77; large_base.rs:89-98; commit 79cab6c2e body; PR body"
+summary = "1) The clean error and a failed hold are not shown anywhere, although the code docs, the commit and the body say they are reported. 2) A narrow race in the new lock-file removal: `start` releases the exclusive lock of its mark, then opens and holds the shared lock. If another zendo's `clean` runs between the two, its `try_lock` succeeds, it removes the mark and unlinks the lock file, and this zendo then holds the shared lock on an unlinked inode. A later start then takes this zendo's live copies for left ones and removes them. That means fallback and a conflict, not silent loss. The pid-reuse case that the implementer named is the same window."
+fix = "Show the failure once: send a Msg with the error through `results`, or Flash from the core. Or correct the three texts. After the hold, check that the lock file still has the held inode (compare `fstat` with `stat`) and retry, or else do not remove the lock files of marks."
+outcome = "fixed"
+
+[[finding]]
+id = "B-18"
+part = "requirements"
+severity = "medium"
+rule = "WRITE-18, WRITE-7, DOC-40; PR body accuracy"
+where = "crates/zendo-core/src/core/docs/editing/large/owner_save.rs:100-107 (`retries` needs `refused == Some(true)`); steps.rs:89-102 (`done`); save.rs:65-66, :118-121"
+summary = "After B-16, a conflict retry that met a waiting backup (`refused == Some(false)`, `recover`) is never tried by quit or esc. Quit warns \"the edits are in no file … quit again to leave without them\", and the second quit leaves. Esc warns with CONFLICT (\"cannot be saved over it; esc twice drops them\"), and the second esc drops. Only a key (autosave), the chat toggle or closing the document retries. Before round 3, the scan that follows the user's answer to the question started the retry. Now, keys typed during a kept save (B-9), or a conflict draft, are dropped after the question is answered, with warnings that say they cannot be saved, although a merge over the copy would now succeed. The body and the comment say the retry goes \"at the next save or quit\". Probes `probe_r4_a_retry_after_a_waiting_backup_goes_at_the_quit` and `…_at_esc` fail at the head."
+fix = "Let `retries()` also take `Some(false)` when `conflict && recovers()`. The quit then gets its one more try, and a backup that still waits answers Waits, so the quit stays once, as for Failed. Let esc send `Step::Save` instead of the warning while `recovers()`. Cleaner: the docs group (the common parent) tells the large owner when the backup of its path is resolved, which clears `refused` and sets `due`. Add the probes as tests."
+outcome = "fixed"
+
+[[finding]]
+id = "B-19"
+part = "requirements"
+severity = "low"
+rule = "DOC-38"
+where = "crates/zendo-core/src/core/docs/editing/large/write/save.rs:101"
+summary = "`Draft::merged` stays set when a scan sees the base bytes again (the `is_over` branch). The file then no longer holds S, so the doc comment of `set_merged` (\"the edits `merged` are in the file now\") is false. The due retry plainly writes SN(B), which is fine. If the file changes again before that save takes the lock, the retry merges over S(B), sees S as removed from outside, and drops S silently where N does not meet it. A save one scan earlier would have restored S. This is narrow (revert to exactly B, then another change). Probe `probe_r4_a_scan_of_the_base_forgets_the_merged_edits` fails at the head."
+fix = "In the `Saving::Idle if self.draft.is_over(scan)` branch, call `self.draft.set_merged(None)`. Add the probe as a test."
+outcome = "fixed"
+
+[[finding]]
+id = "B-20"
+part = "requirements"
+severity = "low"
+rule = "A6W-102, DOC-40, DOC-44"
+where = "crates/zendo-core/src/core/docs/editing/large/steps.rs:93-95 (`done`); editing.rs:57-58 (`held`)"
+summary = "The scan that makes the edits a conflict starts the recovery save. `start_save` takes `recover`, so while that save runs (`Saving::Sent`), `conflict && !recovers()` holds. Esc then flashes CONFLICT (\"cannot be saved over it; esc twice drops them\") although the save that may merge or keep the edits runs. A second esc sends `Step::Drop`, which resets the writing and drops the copy while the save still uses it. If that save writes, the words were wrong. A key gets the same CONFLICT refusal from `held`. For a large file, a merge over the copy can take seconds, so the window is real. Before this PR there was no recovery save, and the words were right. Probe `probe_r5_esc_during_the_recovery_save` (app level: type, append from outside, scan, esc before the save answers) fails at the head: `big.log: the file changed on the disk: … esc twice drops them; cmds []`."
+fix = "Add `!writing.saving()` to `stuck` in `done`, so that esc during the save goes to `Step::Save` (which sets `again`) and `Stop`, and the answer decides. In `held`, give SAVING, not CONFLICT, while a save runs. Add the probe as a test."
+outcome = "fixed"
