@@ -31,7 +31,7 @@ governance_exceptions = 70
 "src/setup/doctor/agent_checks.rs" = { programs = ["node", "npm", "claude"], reason = "the checks of the agent", by_design = "2026-11-20" }
 "src/setup/doctor/setup.rs" = { programs = ["node", "npm"], reason = "the install of the adapter of the agent", by_design = "2026-11-20" }
 "src/setup/doctor/upgrade.rs" = { programs = ["git", "cargo"], reason = "`zendo upgrade`, and zendo itself after it", by_design = "2026-11-20" }
-"src/setup/doctor/fonts.rs" = { programs = ["fc-cache"], reason = "the font cache, and Claude Code or Codex for a font recipe", by_design = "2026-11-20" }
+"src/setup/doctor/fonts.rs" = { programs = ["fc-cache"], reason = "the font cache, and Claude Code or Codex for a font recipe or the install of Node.js", by_design = "2026-11-20" }
 "crates/zendo-runtime/src/setup/fonts/recipe.rs" = { programs = [], reason = "the commands of a font recipe, without a shell (FONT-30)", by_design = "2026-11-20" }
 "crates/zendo-runtime/src/setup/fonts/remote.rs" = { programs = ["curl"], reason = "the download of a font", by_design = "2026-11-20" }
 "crates/zendo-runtime/src/setup/sync/git.rs" = { programs = ["git"], reason = "the sync of the notes repository", by_design = "2026-11-20" }

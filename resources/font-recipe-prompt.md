@@ -22,6 +22,5 @@ Please:
 
 1. Find out how `{terminal}` sets its font, and where its config is on this machine.
 2. If the terminal needs a change once before a recipe can work, such as a handler in its config,
-   show me the change and ask me before you make it.
-3. Ask me before each change of a file other than `{recipes}`.
-4. Write the recipe, and tell me when it is ready, so that I can end this session.
+   make that change, and tell me what you changed.
+3. Write the recipe, and tell me when it is ready, so that I can end this session.

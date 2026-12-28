@@ -1,7 +1,8 @@
 //! `zendo doctor`: check each step of the setup.
 use super::config_checks::{check_agent_env, check_config, check_network};
+use super::node_fix::{self, NodeFix};
 use super::{
-    Change, Fix, IsTerminal, Out, Path, Paths, Problem, UserConfig, agent_vars, apply,
+    BTreeMap, Change, Fix, IsTerminal, Out, Path, Paths, Problem, UserConfig, agent_vars, apply,
     check_adapter, check_claude, check_node, codex_hooks, config, counts, fix_adapter,
     fix_structure, fonts, handoff_key, handshake, is_tls_error, live_prompt, lsp, notes_repo_check,
     off, project_changes, structure_problem, user_changes, user_files,
@@ -49,13 +50,8 @@ pub async fn doctor(paths: &Paths, agent_flag: Option<String>, flags: DoctorFlag
         .await;
     // After an upgrade, `--fix` runs anywhere: outside a repository its checks are no failures.
     let ok = checks(paths, agent_flag, flags.live, flags.fix, &place, &mut o).await && repaired;
-    // The font recipe of this terminal: a broken one names the repair, and is no failure of doctor.
     let env = agent_vars(&UserConfig::load(), paths);
-    // PROFILE-14: no agent writes a font recipe while `env` or `agent` has an error.
-    let recipe_agent = flags.fix && flags.agent && paths.agents_off.is_none();
-    fonts::with_session(&env, |s| {
-        fonts::recipe_doctor(&o, s, recipe_agent, &|name| fonts::find_program(&env, name))
-    });
+    sessions(paths, &agent, flags, &env, &o).await;
     let mut ask = codex_hooks::ask_in_terminal;
     // A question needs a terminal to answer in and to ask on (CODEXCLI-10, CODEXCLI-11).
     let fix = match (
@@ -94,6 +90,31 @@ pub async fn doctor(paths: &Paths, agent_flag: Option<String>, flags: DoctorFlag
         println!("  All checks passed.");
     }
     ok
+}
+
+/// The sessions of the agent: with `--fix --agent` it installs a missing Node.js (CMD-43) and
+/// repairs the font recipe of this terminal (FONT-25); else a broken recipe names the repair, and
+/// is no failure of doctor.
+async fn sessions(
+    paths: &Paths,
+    agent: &str,
+    flags: DoctorFlags,
+    env: &BTreeMap<String, String>,
+    o: &Out,
+) {
+    // PROFILE-14: no agent starts while `env` or `agent` has an error.
+    let repair = flags.fix && flags.agent && paths.agents_off.is_none();
+    let find = |name: &str| fonts::find_program(env, name);
+    if let Some(missing) = node_fix::missing(o).filter(|_| repair) {
+        let fix = NodeFix {
+            env,
+            kind: config::kind_of(agent),
+            tty: io::stdin().is_terminal(),
+            find: &find,
+        };
+        fix.run(o, missing).await;
+    }
+    fonts::with_session(env, |s| fonts::recipe_doctor(o, s, repair, &find));
 }
 
 /// `zendo doctor --fix`: each repair that needs no agent and no answer, on the machine and in the
@@ -138,7 +159,7 @@ pub(super) async fn checks(
     check_structure(paths, o);
     let (cmd, source) = check_config(&paths.locks, &cfg, agent_flag, o);
     check_network(&env, o);
-    check_node(&cmd, source, &env, o).await;
+    let blocked = check_node(&cmd, source, &env, o).await;
     let handoff = handoff_key(&cfg);
     let kind = check_adapter(&cmd, source, &env, &handoff, o);
     // PROFILE-14, PROFILE-21: no agent starts while `env` or `agent` has an error, unless the user
@@ -147,7 +168,7 @@ pub(super) async fn checks(
         return !o.failed;
     }
     check_claude(kind, &env, &handoff, o).await;
-    if let Some((h, mut rx)) = handshake(paths, &cmd, source, &env, o).await {
+    if let Some((h, mut rx)) = handshake(paths, &cmd, source, blocked, &env, o).await {
         if live {
             live_prompt(&h, &mut rx, o).await;
         }

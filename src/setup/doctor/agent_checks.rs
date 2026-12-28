@@ -1,20 +1,22 @@
 //! `zendo doctor`: the agent checks, from Node to a real ACP handshake.
+use super::no_npx::{NETWORK_HINT, NoNpx};
 use super::{
     BTreeMap, CODEX_LOGIN, Cmd, Duration, Event, Instant, Out, Paths, SYSTEM_CA, Source, agent,
-    codex_logged_in, config, explain_log, first_line, has_api_key, is_tls_error, npm_errors, run,
-    short,
+    codex_logged_in, config, explain_log, first_line, has_api_key, run, run_within, short,
 };
 use crate::keys::Pane;
 use std::fs;
+use std::io::{self, Write};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;
 
+/// Node, and for npx npm and the registry. Why the agent cannot start, when it cannot (CMD-40).
 pub(super) async fn check_node(
     cmd: &str,
     source: Source,
     env: &BTreeMap<String, String>,
     o: &mut Out,
-) {
+) -> Option<NoNpx> {
     // Node.
     let uses_node = cmd.starts_with("node") || cmd.starts_with("npx");
     if uses_node {
@@ -43,23 +45,54 @@ pub(super) async fn check_node(
         }
     }
     if source == Source::Npx {
-        match run("npm", &["ping"], env, 60).await {
-            Some((true, _)) => o.ok("registry", "npm can reach the registry"),
-            Some((false, out)) => {
-                if is_tls_error(&out) {
-                    o.fail(
-                        "registry",
-                        "TLS: npm does not trust the certificate of your network",
-                    );
-                    o.more(npm_errors(&out));
-                    o.hint("Run `zendo setup`: it installs the adapter once and fixes this if your system trusts the CA.");
-                } else {
-                    o.fail("registry", "npm cannot reach the registry");
-                    o.more(npm_errors(&out));
-                }
-            }
-            None => o.fail("npm", "not found"),
+        check_registry(env, PING_SECS, o).await
+    } else {
+        None
+    }
+}
+
+/// Node.js and npm answer with the agent environment `env` (CMD-46).
+pub(super) async fn node_and_npm(env: &BTreeMap<String, String>) -> bool {
+    matches!(run("node", &["--version"], env, 20).await, Some((true, _)))
+        && matches!(run("npm", &["--version"], env, 20).await, Some((true, _)))
+}
+
+/// The limit of `npm ping`, in seconds (CMD-40).
+pub(super) const PING_SECS: u64 = 10;
+
+/// `npm ping` with the limit `secs`: why npx cannot fetch the adapter, when it cannot.
+async fn check_registry(env: &BTreeMap<String, String>, secs: u64, o: &mut Out) -> Option<NoNpx> {
+    // The ping can wait up to its limit: the line says what doctor waits for.
+    if o.color {
+        print!(
+            "  … {:<11}asking the npm registry (at most {secs} s)",
+            "registry"
+        );
+        let _ = io::stdout().flush();
+    }
+    // At the limit `run_within` ends, and kills the ping.
+    let ping = run_within("npm", &["ping"], env, secs).await;
+    if o.color {
+        print!("\r\x1b[2K");
+    }
+    match ping {
+        Err(_) => {
+            o.fail(
+                "registry",
+                format!("no answer from the npm registry in {secs} s"),
+            );
+            o.hint(NETWORK_HINT);
+            Some(NoNpx::Registry)
         }
+        Ok(None) => {
+            o.fail("npm", "not found");
+            Some(NoNpx::Npm)
+        }
+        Ok(Some((true, _))) => {
+            o.ok("registry", "npm can reach the registry");
+            None
+        }
+        Ok(Some((false, out))) => NoNpx::of_failed_ping(&out, o),
     }
 }
 
@@ -150,9 +183,15 @@ pub(super) async fn handshake(
     paths: &Paths,
     cmd: &str,
     source: Source,
+    blocked: Option<NoNpx>,
     env: &BTreeMap<String, String>,
     o: &mut Out,
 ) -> Option<(agent::AgentHandle, UnboundedReceiver<Event>)> {
+    // CMD-40: npx without npm or the registry waits for minutes, and starts nothing.
+    if let Some(why) = blocked {
+        why.say(o);
+        return None;
+    }
     let log = config::data_dir().join("doctor.log");
     let _ = fs::create_dir_all(config::data_dir());
     let _ = fs::remove_file(&log);
@@ -260,3 +299,7 @@ pub(super) async fn live_prompt(
         ),
     }
 }
+
+#[cfg(test)]
+#[path = "agent_checks_tests.rs"]
+mod tests;
