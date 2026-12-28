@@ -23,6 +23,7 @@ mod lsp_ask;
 mod lsp_place;
 mod no_npx;
 mod notes;
+mod npm_output;
 mod off;
 pub use off::{agents_off, agents_off_here};
 mod project;
@@ -42,6 +43,8 @@ use fix::{counts, fix_structure, same_file};
 pub use fonts::setup_fonts;
 pub use notes::notes;
 use notes::{move_notes, notes_repo_check};
+pub use npm_output::is_tls_error;
+use npm_output::npm_errors;
 pub use project::{
     AGENTS_SECTION, Change, IGNORE_MARKS, SECTION_MARKS, TEMPLATE, USER_SECTION, init,
     project_changes, structure_from_template, user_changes, with_section,
@@ -189,20 +192,30 @@ async fn run(
     env: &BTreeMap<String, String>,
     secs: u64,
 ) -> Option<(bool, String)> {
+    run_within(cmd, args, env, secs)
+        .await
+        .unwrap_or_else(|_| Some((false, format!("timed out after {secs} s"))))
+}
+
+/// Run a program; `Err` when it gives no answer within `secs` (the program is then killed), and
+/// `None` when it is not installed. The limit is the only timer of the run.
+async fn run_within(
+    cmd: &str,
+    args: &[&str],
+    env: &BTreeMap<String, String>,
+    secs: u64,
+) -> Result<Option<(bool, String)>, time::error::Elapsed> {
     let mut c = Command::new(cmd);
     c.args(args)
         .envs(env)
         .stdin(Stdio::null())
         .kill_on_drop(true);
-    match time::timeout(Duration::from_secs(secs), c.output()).await {
-        Err(_) => Some((false, format!("timed out after {secs} s"))),
-        Ok(Err(_)) => None,
-        Ok(Ok(o)) => {
-            let mut text = String::from_utf8_lossy(&o.stdout).into_owned();
-            text.push_str(&String::from_utf8_lossy(&o.stderr));
-            Some((o.status.success(), text.trim().to_string()))
-        }
-    }
+    let output = time::timeout(Duration::from_secs(secs), c.output()).await?;
+    Ok(output.ok().map(|o| {
+        let mut text = String::from_utf8_lossy(&o.stdout).into_owned();
+        text.push_str(&String::from_utf8_lossy(&o.stderr));
+        (o.status.success(), text.trim().to_string())
+    }))
 }
 
 /// The agent's exit reason, short: the stderr lines follow it anyway.
@@ -247,51 +260,6 @@ pub fn codex_logged_in(env: &BTreeMap<String, String>) -> bool {
 
 pub fn is_claude_agent(cmd: &str) -> bool {
     config::kind_of(cmd) == config::Kind::Claude
-}
-
-pub fn is_tls_error(s: &str) -> bool {
-    [
-        "UNABLE_TO_VERIFY",
-        "SELF_SIGNED_CERT",
-        "DEPTH_ZERO_SELF_SIGNED",
-        "unable to verify the first certificate",
-        "unable to get local issuer",
-        "CERT_HAS_EXPIRED",
-        "ERR_TLS_CERT",
-    ]
-    .iter()
-    .any(|p| s.contains(p))
-}
-
-/// npm's own error lines (code, reason, log file), or the last lines when it printed none.
-fn npm_errors(s: &str) -> String {
-    let errs: Vec<&str> = s
-        .lines()
-        .filter(|l| l.contains("npm error") || l.contains("npm ERR"))
-        .collect();
-    let mut keep: Vec<&str> = errs
-        .iter()
-        .filter(|l| !l.contains("A complete log"))
-        .take(4)
-        .copied()
-        .collect();
-    keep.extend(errs.iter().filter(|l| l.contains("A complete log")).take(1));
-    if keep.is_empty() {
-        keep = s
-            .lines()
-            .filter(|l| !l.trim().is_empty())
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .take(4)
-            .collect();
-        keep.reverse();
-    }
-    if keep.is_empty() {
-        "(npm printed nothing)".into()
-    } else {
-        keep.join("\n")
-    }
 }
 
 /// The variables of the agents for a start now: the agent environment, with the system CA when the

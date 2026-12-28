@@ -1,8 +1,8 @@
 use super::{
     AFTER_UPGRADE, BTreeMap, Build, Duration, INSTALL_LINE, Out, Path, PathBuf, Paths, SYSTEM_CA,
     UPDATE_EVERY, UserConfig, after_upgrade, agent_vars, config, config_checks, handoff_key,
-    has_api_key, is_claude_agent, is_tls_error, is_zendo_repo, npm_errors, settings, setup,
-    upgrade, version_line, with_system_ca,
+    has_api_key, is_claude_agent, is_zendo_repo, settings, setup, upgrade, version_line,
+    with_system_ca,
 };
 use crate::setup::doctor::agent_checks::codex_note;
 use crate::setup::doctor::upgrade::cached_head;
@@ -15,18 +15,6 @@ use std::process::Stdio;
 use std::{env, fs, path, process};
 use tokio::runtime::Builder;
 use zendo_test_support::test_folder;
-
-#[test]
-fn npm_errors_keep_the_reason_and_the_log() {
-    let out = "npm error code ECONNREFUSED\nnpm error syscall connect\nnpm error errno ECONNREFUSED\nnpm error FetchError: request to https://r/x failed\nnpm error more\nnpm error A complete log of this run can be found in: /x.log";
-    let e = npm_errors(out);
-    assert!(
-        e.contains("ECONNREFUSED") && e.contains("FetchError") && e.contains("/x.log"),
-        "{e}"
-    );
-    assert!(!e.contains("npm error more"));
-    assert_eq!(npm_errors("weird\noutput\n"), "weird\noutput");
-}
 
 #[test]
 fn this_checkout_is_the_zendo_repo() {
@@ -95,13 +83,6 @@ fn claude_is_detected_by_package_name() {
     assert!(!is_claude_agent(
         "/home/claude/zendo/target/debug/zendo-mock-agent"
     ));
-}
-
-#[test]
-fn detects_the_npm_tls_error_from_the_field() {
-    let s = "npm error code UNABLE_TO_VERIFY_LEAF_SIGNATURE\nnpm error request to https://registry.npmjs.org/x failed, reason: unable to verify the first certificate";
-    assert!(is_tls_error(s));
-    assert!(!is_tls_error("npm error code E404"));
 }
 
 #[test]

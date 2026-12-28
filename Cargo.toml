@@ -77,6 +77,9 @@ zendo-test-support = { path = "crates/zendo-test-support" }
 # Property tests: generated files against a strict reader (docs/zendo/cli/config-errors.md).
 proptest = { version = "1", default-features = false, features = ["std"] }
 serial_test = "3"
+# The paused clock of tokio (`start_paused`, `time::advance`): a test of a limit runs it with no
+# real wait, and its result does not depend on the speed of the machine (CMD-40).
+tokio = { version = "1.54.1", features = ["test-util"] }
 syn = { version = "2", features = ["full", "visit"] }
 # The test renderer of visual evidence (docs/zendo/visual-evidence-pictures.md, EVID-10): the
 # font DejaVu Sans Mono with its license, a rasterizer and a PNG writer, all in Rust.

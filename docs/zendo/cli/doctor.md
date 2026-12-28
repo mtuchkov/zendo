@@ -76,4 +76,6 @@ Tests that verify detailed requirements: `doctor_fix_repairs_the_repository_and_
 `doctor_starts_no_npx_without_the_registry` (CMD-40), in `tests/cli_ops/doctor_npx.rs`;
 `doctor_waits_for_the_registry_at_most_ten_seconds` and
 `a_registry_that_gives_no_answer_fails_at_the_limit` (CMD-40), in
-`src/setup/doctor/agent_checks_tests.rs`.
+`src/setup/doctor/agent_checks_tests.rs`;
+`a_registry_that_npm_does_not_reach_stops_npx_and_an_answer_does_not` (CMD-40), in
+`src/setup/doctor/no_npx_tests.rs`.

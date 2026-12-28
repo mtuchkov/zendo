@@ -79,7 +79,8 @@ fn handshake(out: &str) -> (&str, &str) {
 // CMD-40: with no installed adapter and an npm that does not trust the certificate of the network,
 // `zendo doctor` starts no agent through npx, says that the handshake did not start and names
 // `zendo setup`. With no npm, it names Node.js. With a registry that npm reaches, doctor starts the
-// agent through npx.
+// agent through npx, also when the registry answers the ping with an error, such as a company
+// registry with no ping (E404): npm reached it.
 #[test]
 fn doctor_starts_no_npx_without_the_registry() {
     let base = test_folder::temp("zendo-doctor-npx");
@@ -117,5 +118,15 @@ fn doctor_starts_no_npx_without_the_registry() {
     assert!(
         base.join("started").exists(),
         "doctor did not start npx with the registry:\n{out}"
+    );
+
+    // The registry answers the ping with an error: npm reached it, and the handshake goes
+    // through npx.
+    fs::remove_file(base.join("started")).unwrap();
+    program(&bin, "npm", "echo 'npm error code E404' >&2\nexit 1");
+    let out = doctor(&root, &home, &bin);
+    assert!(
+        base.join("started").exists(),
+        "doctor did not start npx with a registry that answered the ping:\n{out}"
     );
 }

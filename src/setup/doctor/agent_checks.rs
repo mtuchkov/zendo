@@ -1,9 +1,8 @@
 //! `zendo doctor`: the agent checks, from Node to a real ACP handshake.
-use super::no_npx::NoNpx;
+use super::no_npx::{NETWORK_HINT, NoNpx};
 use super::{
     BTreeMap, CODEX_LOGIN, Cmd, Duration, Event, Instant, Out, Paths, SYSTEM_CA, Source, agent,
-    codex_logged_in, config, explain_log, first_line, has_api_key, is_tls_error, npm_errors, run,
-    short,
+    codex_logged_in, config, explain_log, first_line, has_api_key, run, run_within, short,
 };
 use crate::keys::Pane;
 use std::fs;
@@ -65,44 +64,30 @@ async fn check_registry(env: &BTreeMap<String, String>, secs: u64, o: &mut Out) 
         );
         let _ = io::stdout().flush();
     }
-    // At the limit the future ends, and with it the ping (`kill_on_drop` of `run`).
-    let limit = Duration::from_secs(secs);
-    let ping = time::timeout(limit, run("npm", &["ping"], env, secs + 1)).await;
+    // At the limit `run_within` ends, and kills the ping.
+    let ping = run_within("npm", &["ping"], env, secs).await;
     if o.color {
         print!("\r\x1b[2K");
     }
-    let Ok(ping) = ping else {
-        o.fail(
-            "registry",
-            format!("no answer from the npm registry in {secs} s"),
-        );
-        o.hint("Check the network and the proxy of npm: `npm config get registry`, `npm config get proxy`, HTTPS_PROXY.");
-        return Some(NoNpx::Registry);
-    };
     match ping {
-        Some((true, _)) => {
-            o.ok("registry", "npm can reach the registry");
-            return None;
+        Err(_) => {
+            o.fail(
+                "registry",
+                format!("no answer from the npm registry in {secs} s"),
+            );
+            o.hint(NETWORK_HINT);
+            Some(NoNpx::Registry)
         }
-        Some((false, out)) => {
-            if is_tls_error(&out) {
-                o.fail(
-                    "registry",
-                    "TLS: npm does not trust the certificate of your network",
-                );
-                o.more(npm_errors(&out));
-                o.hint("Run `zendo setup`: it installs the adapter once and fixes this if your system trusts the CA.");
-            } else {
-                o.fail("registry", "npm cannot reach the registry");
-                o.more(npm_errors(&out));
-            }
-        }
-        None => {
+        Ok(None) => {
             o.fail("npm", "not found");
-            return Some(NoNpx::Npm);
+            Some(NoNpx::Npm)
         }
+        Ok(Some((true, _))) => {
+            o.ok("registry", "npm can reach the registry");
+            None
+        }
+        Ok(Some((false, out))) => NoNpx::of_failed_ping(&out, o),
     }
-    Some(NoNpx::Registry)
 }
 
 /// The installed adapter and, for Codex, its login. The kind of agent the command is.
