@@ -33,8 +33,9 @@ impl Large {
             return Vec::new();
         };
         // A copy that failed or met other bytes is asked again first, in the ordered lane, so that
-        // the save can merge over it (DOC-40).
-        let keep = writing.copy().retry(doc).map(|(ticket, key)| {
+        // the save can merge over it; not for the save of a conflict, whose file changed (DOC-40).
+        let retry = (!writing.conflict()).then(|| writing.copy().retry(doc));
+        let keep = retry.flatten().map(|(ticket, key)| {
             let (path, base) = (path.clone(), Box::new(draft.base().clone()));
             Out::Do(Cmd::Keep {
                 doc,

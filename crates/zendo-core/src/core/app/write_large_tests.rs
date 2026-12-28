@@ -1406,3 +1406,30 @@ fn copy_key(asks: &[large_read::Cmd]) -> Option<u64> {
         _ => None,
     })
 }
+
+// DOC-40 (issue #72): the save of a conflict does not ask again for a copy that met other bytes:
+// the file is known to have changed, and a copy would read the whole file in the ordered lane for
+// nothing.
+#[test]
+fn the_save_of_a_conflict_asks_no_copy_again() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    let Some(large_read::Cmd::Keep {
+        doc, ticket, key, ..
+    }) = copy_asks(&typed(&mut app, "mine ")).pop()
+    else {
+        panic!("the copy")
+    };
+    let other = large_read::News::Kept {
+        doc,
+        ticket,
+        key,
+        answer: Ok(false),
+    };
+    step(&mut app, to_docs(other));
+    let grown = text.clone() + "OUTSIDE-APPEND\n";
+    let scan = asks(&run(&mut app, tests::touched));
+    let cmds = answer_all(&mut app, &grown, scan);
+    assert!(saves(&cmds), "the scan starts the save of the conflict");
+    assert!(copy_asks(&cmds).is_empty(), "no copy: {cmds:?}");
+}
