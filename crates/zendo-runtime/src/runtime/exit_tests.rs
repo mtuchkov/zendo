@@ -3307,3 +3307,101 @@ async fn a_refused_title_move_takes_back_each_move_after_it() {
         assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
     }
 }
+
+/// The answers of the executor go to `app` until `done` holds, at most `WITHIN`.
+async fn engine_until(
+    app: &mut Engine,
+    executor: &Executor,
+    answers: &mut UnboundedReceiver<Msg>,
+    what: &str,
+    done: impl Fn(&Engine) -> bool,
+) {
+    while !done(app) {
+        let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
+            panic!("not within {WITHIN:?}: {what}")
+        };
+        run(app, executor, msg);
+    }
+}
+
+#[tokio::test]
+async fn a_forced_close_after_a_failed_write_claims_no_backup() {
+    // WRITE-44, FAIL-6, FAIL-7: the text of the float fails to save at the quit; try again fails
+    // too; back, and a quit again that fails; the force close names the text as not saved, and no
+    // words claim a write that zendo cut off with its backup.
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
+    let (mut app, mut executor, mut answers) = typed("fails");
+    let key = |app: &mut Engine, executor: &Executor, code| {
+        run(
+            app,
+            executor,
+            Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)),
+        );
+    };
+    let failed = |app: &Engine| query::quit_window(app).is_some_and(|w| w.failed > 0);
+    let settled = |app: &Engine| failed(app) && !query::docs(app).writes_failed().is_empty();
+    quit(&mut app, &executor);
+    engine_until(&mut app, &executor, &mut answers, "the window", settled).await;
+    key(&mut app, &executor, KeyCode::Char('r'));
+    engine_until(
+        &mut app,
+        &executor,
+        &mut answers,
+        "the window again",
+        settled,
+    )
+    .await;
+    key(&mut app, &executor, KeyCode::Esc);
+    assert!(!query::quit(&app), "back ends the quit");
+    quit(&mut app, &executor);
+    engine_until(
+        &mut app,
+        &executor,
+        &mut answers,
+        "the window again",
+        settled,
+    )
+    .await;
+    give_up(&mut app);
+    let exit = exit_until(
+        &mut app,
+        &mut executor,
+        &mut answers,
+        told_to,
+        &mut String::new(),
+    )
+    .await;
+    let Exit::Ends(words) = exit else {
+        panic!("the force close ends zendo: {exit:?}")
+    };
+    let words = words.unwrap_or_default();
+    assert!(!words.contains("ended before"), "{words}");
+    let after = query::exit_words(&app).unwrap_or_default();
+    assert!(after.contains("is not saved"), "{after}");
+}
+
+#[tokio::test]
+async fn no_autosave_starts_while_the_quit_waits() {
+    // WRITE-7, WRITE-45: the quit saved the text, and no key edits it while the quit waits: the
+    // autosave starts no write then, also after the pause of the autosave; only try again writes
+    // the text again.
+    let (mut app, executor, mut answers) = typed("fails");
+    quit(&mut app, &executor);
+    let failed = |app: &Engine| {
+        query::quit_window(app).is_some_and(|w| w.failed > 0)
+            && !query::docs(app).writes_failed().is_empty()
+    };
+    engine_until(&mut app, &executor, &mut answers, "the window", failed).await;
+    let at = clock::at(query::now(&app).instant + Duration::from_secs(3));
+    let cmds = app.update(Msg::Tick, at);
+    let writes = cmds
+        .iter()
+        .filter(|cmd| {
+            matches!(
+                cmd,
+                Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
+            )
+        })
+        .count();
+    assert_eq!(writes, 0, "no autosave while the quit waits: {cmds:?}");
+}
