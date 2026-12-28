@@ -123,7 +123,8 @@ struct Owner {
 /// A process that may still delete its folder: there, of a program named zendo or of the name of
 /// this program (a renamed zendo), and started before the folder went aside, within
 /// `OWNER_MARGIN`; also a process of another user (`there` none), whom zendo may not signal, and a
-/// process whose name or start zendo cannot read. A program, also a later zendo, that took the number after the crash does not count.
+/// process whose name or start zendo cannot read. A program, also a later zendo, that took the
+/// number after the crash does not count.
 fn owns(there: Option<bool>, owner: impl FnOnce() -> Owner) -> bool {
     let Some(there) = there else {
         return true;
