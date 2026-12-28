@@ -307,3 +307,25 @@ fn a_file_whose_lock_another_zendo_holds_deletes_nothing() {
     assert!(matches!(refused, Err(Refusal::Failed(_))), "{refused:?}");
     assert!(x.join("a.md").is_file() && x.join("sub/b.md").is_file());
 }
+
+// FILES-130: a file that another program replaced with a file of the same size and the same time
+// of the last change keeps the folder: the replaced file is another file of the disk.
+#[test]
+fn a_file_replaced_with_the_same_size_and_time_deletes_nothing() {
+    let (root, x) = repo("folder-same-time");
+    let counted = count(&root, &x).unwrap();
+    let file = x.join("a.md");
+    let modified = fs::metadata(&file).and_then(|m| m.modified()).unwrap();
+    let new = x.join("a.md.new");
+    fs::write(&new, "# Z\n").unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&new)
+        .and_then(|f| f.set_modified(modified))
+        .unwrap();
+    fs::rename(&new, &file).unwrap();
+    let refused = delete_all(&x, &counted, (&locks(&root), &live), None);
+    assert_eq!(refused, Err(Refusal::Changed));
+    assert_eq!(fs::read_to_string(&file).unwrap(), "# Z\n");
+}
+

@@ -12,12 +12,15 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use std::{fs, io, iter};
 
-/// One thing in a folder: a file, a link or a folder.
+/// One thing in a folder: a file, a link or a folder, with its file of the disk (`ino`) and the
+/// time of the last change of its status (`changed`, seconds and nanoseconds).
 struct Entry {
     path: PathBuf,
     dir: bool,
     len: u64,
     modified: Option<SystemTime>,
+    ino: u64,
+    changed: (i64, i64),
 }
 
 /// What the folder `path` of the repository `root` holds, or why it could not be read: the
@@ -196,19 +199,22 @@ fn walk(folder: &Path, dir: &Path, disk: (u64, Device), out: &mut Vec<Entry>) ->
             dir: meta.is_dir(),
             len: meta.len(),
             modified: meta.modified().ok(),
+            ino: meta.ino(),
+            changed: (meta.ctime(), meta.ctime_nsec()),
             path,
         });
         Ok(())
     })
 }
 
-/// The hash of the paths, the kinds, and the sizes and the times of the last change of the files
-/// of `entries`; those of a folder are left out, since a file system changes them with its
-/// entries (FILES-130).
+/// The hash of the paths, the kinds, and the sizes, the times of the last change, the files of the
+/// disk and the times of the last change of the status of the files of `entries`: a file written
+/// in place or replaced with the same size and time changes it too. Those of a folder are left
+/// out, since a file system changes them with its entries (FILES-130).
 fn print(entries: &[Entry]) -> u64 {
     let mut hasher = DefaultHasher::new();
     entries.iter().for_each(|entry| {
-        let file = (!entry.dir).then_some((entry.len, entry.modified));
+        let file = (!entry.dir).then_some((entry.len, entry.modified, entry.ino, entry.changed));
         (&entry.path, entry.dir, file).hash(&mut hasher);
     });
     hasher.finish()
