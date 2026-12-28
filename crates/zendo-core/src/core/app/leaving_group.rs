@@ -62,6 +62,12 @@ impl Msg {
         Msg::Ending(ending::Msg::InOrder(busy))
     }
 
+    /// The runtime tells how many programs and works still stop after the notice of the quit
+    /// (WRITE-46).
+    pub fn stopping(count: usize) -> Self {
+        Msg::Ending(ending::Msg::Stopping(count))
+    }
+
     /// The write of `file` failed with `error` while the quit waits; `again` says how it goes
     /// again (WRITE-43, WRITE-45).
     pub(in crate::core) fn failed(file: PathBuf, error: String, again: Again) -> Self {
@@ -119,6 +125,11 @@ impl Leaving {
     /// The quit still waits (WRITE-7, WRITE-44).
     pub fn holds(&self, writes_done: bool) -> bool {
         self.ending.holds(writes_done)
+    }
+
+    /// The programs and works that still stop after the notice of the quit (WRITE-46).
+    pub fn stopping(&self) -> usize {
+        self.ending.stopping()
     }
 
     /// The user forced the close in the window of the quit (WRITE-44).

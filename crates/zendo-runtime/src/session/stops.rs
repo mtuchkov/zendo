@@ -84,6 +84,20 @@ impl Sessions {
         self.stopped.extend(stopped);
     }
 
+    /// The programs that a stop asked to end and that have not ended (WRITE-46).
+    pub fn stopping(&self) -> usize {
+        self.stopped
+            .iter()
+            .filter(|program| !program.ended())
+            .count()
+    }
+
+    /// Kill what is left of the programs that a stop asked to end (WRITE-47).
+    pub fn kill_left(&mut self) {
+        self.stopped.retain(Stopped::left);
+        self.stopped.drain(..).for_each(|program| program.kill());
+    }
+
     /// The end of the exit: each session stops, the end waits for the programs until `until`,
     /// the end of the limit of the exit (WRITE-7), and kills what is left.
     pub fn finish(&mut self, until: Instant) {

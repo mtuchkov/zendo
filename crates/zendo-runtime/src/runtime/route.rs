@@ -182,6 +182,14 @@ impl Serve<Router> for Services {
     fn finish(&mut self, until: Instant) -> Option<&'static str> {
         Services::finish(self, until)
     }
+
+    fn quit(&mut self) {
+        Services::quit(self);
+    }
+
+    fn stopping(&mut self, now: Instant) -> usize {
+        Services::stopping(self, now)
+    }
 }
 
 /// The sink of the writes carries the queue of the root, so that the answers of the writes and

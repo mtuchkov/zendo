@@ -183,6 +183,12 @@ pub fn quit_window(app: &App) -> Option<leaving_group::Window> {
     quit_wait::window(app)
 }
 
+/// The programs and works that still stop after the notice of the quit, as the core knows it
+/// (WRITE-46).
+pub fn stopping(app: &App) -> usize {
+    app.leaving.stopping()
+}
+
 /// The fact of the changes in order that the core has: one waits or runs (WRITE-7).
 pub fn in_order(app: &App) -> bool {
     app.leaving.in_order()

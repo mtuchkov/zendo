@@ -67,6 +67,9 @@ pub enum Msg {
     /// An answer of the window of the quit: try again, force the close, or back (WRITE-44,
     /// WRITE-45).
     Chosen(Chosen),
+    /// The runtime tells, after the notice of the quit, how many programs and works still stop
+    /// (WRITE-46, WRITE-48).
+    Stopping(usize),
     /// The runtime tells, while a quit is asked, whether a change in order waits or runs: a write
     /// of the config, a file operation, a write of a file of zendo (WRITE-7). Its end is an answer.
     InOrder(bool),
@@ -120,6 +123,10 @@ impl Ending {
             Msg::Chosen(Chosen(answer, now)) => self.chosen(answer, now),
             Msg::InOrder(busy) => {
                 self.wait.iter_mut().for_each(|wait| wait.in_order(busy));
+                Vec::new()
+            }
+            Msg::Stopping(count) => {
+                self.wait.iter_mut().for_each(|wait| wait.stop(count));
                 Vec::new()
             }
         }
@@ -187,6 +194,12 @@ impl Ending {
             .as_ref()
             .map(Wait::failed_words)
             .unwrap_or_default()
+    }
+
+    /// The programs and works that still stop after the notice of the quit, as the runtime told
+    /// it (WRITE-46).
+    pub fn stopping(&self) -> usize {
+        self.wait.as_ref().map_or(0, Wait::stopping)
     }
 
     /// A change in order waits or runs, as the runtime told it during the quit (WRITE-7).

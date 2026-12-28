@@ -20,6 +20,8 @@ pub(crate) struct TestProgram {
     pub(crate) ends: bool,
     /// A change in order waits, as the exit told it.
     pub(crate) in_order: bool,
+    /// The programs that still stop, as the exit told it.
+    pub(crate) stopping: usize,
     /// The writes whose answers did not come yet.
     pub(crate) waiting: usize,
     /// The answers that came, in their order.
@@ -45,6 +47,14 @@ impl Program for TestProgram {
     fn update(&mut self, msg: Msg, _: At) -> Vec<Cmd> {
         match msg {
             Msg::Did(text) if text.starts_with("said:") => self.said.push(text),
+            Msg::Did(text) if text.starts_with("told:Stopping") => {
+                self.stopping = text
+                    .trim_start_matches("told:Stopping(")
+                    .trim_end_matches(')')
+                    .parse()
+                    .unwrap_or_default();
+                self.told.push(text);
+            }
             Msg::Did(text) if text.starts_with("told:InOrder") => {
                 self.in_order = text == "told:InOrder(true)";
                 self.told.push(text);
@@ -137,11 +147,15 @@ impl Program for TestProgram {
     }
 
     fn exit_waits(&self) -> bool {
-        self.quit && (self.waiting > 0 || self.in_order)
+        self.quit && (self.waiting > 0 || self.in_order || self.stopping > 0)
     }
 
     fn in_order(&self) -> bool {
         self.in_order
+    }
+
+    fn stopping(&self) -> usize {
+        self.stopping
     }
 
     fn moves(&self, _: Option<&'static str>) -> Vec<String> {

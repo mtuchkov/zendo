@@ -5,8 +5,9 @@
 use super::super::clock;
 use super::super::program::{Program, Told};
 use super::super::test_program::TestProgram;
-use super::super::test_route::{Cmd, Msg, SAVE, TestRoute};
+use super::super::test_route::{Cmd, Msg, SAVE, Services, TestRoute};
 use super::{Exit, end, exit, last_words, leaving};
+use std::sync::Arc;
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 use tokio::sync::mpsc::unbounded_channel;
@@ -159,6 +160,47 @@ fn the_steps_of_the_quit_can_keep_the_program() {
     );
     assert_eq!(
         exit(&mut program, &mut executor, again, |_, _| {}),
+        Exit::Ends(None)
+    );
+}
+
+/// A command answers at once.
+fn did(command: Cmd, _: &()) -> Vec<Msg> {
+    vec![Msg::Did(format!("{command:?}"))]
+}
+
+/// Zendo ends by no panic in these tests.
+fn not_stopped() -> bool {
+    false
+}
+
+// WRITE-46, WRITE-47: once the steps of the quit decided it, the exit gives the services the notice
+// of the quit once, tells the program how many programs still stop, and waits while they stop.
+#[test]
+fn the_exit_gives_the_notice_and_waits_for_the_programs_that_stop() {
+    let services = Services::default();
+    let (quits, stopping) = (Arc::clone(&services.quits), Arc::clone(&services.stopping));
+    *stopping.lock().unwrap() = 2;
+    let (results, _answers) = unbounded_channel();
+    let mut executor = Executor::start_served((did, not_stopped), (), results, services);
+    let (mut program, mut settled) = (quitting(0), 0);
+    assert_eq!(
+        exit_counted(&mut program, &mut executor, &mut settled),
+        Exit::Waits
+    );
+    assert_eq!(
+        (*quits.lock().unwrap(), program.stopping),
+        (1, 2),
+        "the notice, and the fact"
+    );
+    assert_eq!(
+        exit_counted(&mut program, &mut executor, &mut settled),
+        Exit::Waits
+    );
+    assert_eq!(*quits.lock().unwrap(), 1, "the notice goes once");
+    *stopping.lock().unwrap() = 0;
+    assert_eq!(
+        exit_counted(&mut program, &mut executor, &mut settled),
         Exit::Ends(None)
     );
 }

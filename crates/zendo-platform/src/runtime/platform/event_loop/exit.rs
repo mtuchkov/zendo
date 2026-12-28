@@ -48,6 +48,8 @@ pub fn exit<P: Program>(
             return Exit::Stays;
         }
     }
+    // The steps of the quit decided it: the services get the notice of the quit, once (WRITE-46).
+    executor.quit_notice();
     if waits(app, executor, &mut tell) {
         return Exit::Waits;
     }
@@ -65,6 +67,10 @@ fn waits<P: Program>(
     let in_order = executor.changes_wait();
     if app.in_order() != in_order {
         tell(app, executor, Told::InOrder(in_order));
+    }
+    let stopping = executor.stopping();
+    if app.stopping() != stopping {
+        tell(app, executor, Told::Stopping(stopping));
     }
     app.exit_waits()
 }

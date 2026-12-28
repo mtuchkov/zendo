@@ -18,6 +18,8 @@ pub(in crate::runtime) struct JournalWorker {
     asks: Option<mpsc::Sender<Ask>>,
     /// The thread did each ask and ended.
     ended: mpsc::Receiver<()>,
+    /// The end of the thread came already (WRITE-46).
+    done: bool,
 }
 
 impl JournalWorker {
@@ -48,6 +50,7 @@ impl JournalWorker {
         Self {
             asks: Some(asks),
             ended,
+            done: false,
         }
     }
 
@@ -61,10 +64,25 @@ impl JournalWorker {
     /// At the exit: the asks that wait are done by `until`, as the quit removes the heartbeat
     /// (BOARD-22, WRITE-7). False when one still runs then.
     pub(in crate::runtime) fn finish(&mut self, until: Instant) -> bool {
+        self.close();
+        self.done = self.done
+            || self
+                .ended
+                .recv_timeout(until.saturating_duration_since(Instant::now()))
+                .is_ok();
+        self.done
+    }
+
+    /// The notice of the quit: the worker takes no new ask and ends after the asks that wait
+    /// (WRITE-46).
+    pub(in crate::runtime) fn close(&mut self) {
         drop(self.asks.take());
-        self.ended
-            .recv_timeout(until.saturating_duration_since(Instant::now()))
-            .is_ok()
+    }
+
+    /// The asks that wait still run, after the notice of the quit (WRITE-46).
+    pub(in crate::runtime) fn running(&mut self) -> bool {
+        self.done = self.done || self.ended.try_recv().is_ok();
+        !self.done
     }
 }
 

@@ -62,7 +62,13 @@ pub struct Services {
     servers: Servers,
     /// The folder of the locks of the reads of the settings (FIND-57).
     locks: PathBuf,
+    /// When the programs of the terminals that the notice of the quit stopped are killed
+    /// (WRITE-47).
+    kill_at: Option<Instant>,
 }
+
+#[path = "services_quit.rs"]
+mod quit;
 
 impl Services {
     /// The services of a run whose reads of the settings take the locks of `locks`.
@@ -89,6 +95,7 @@ impl Services {
             speaker,
             servers,
             locks,
+            kill_at: None,
         }
     }
 
@@ -207,23 +214,6 @@ impl Services {
     /// goes to its writer when it is due (TELEM-8).
     pub fn tick(&mut self, now: Instant) {
         self.telemetry.tick(now);
-    }
-
-    /// At the exit: the programs of the terminals end by `until`, the end of the limit of the
-    /// exit (S81-53), the log of the actions is written (TELEM-9), and then the asks of the
-    /// board are done (BOARD-22): the journal worker goes on beside the telemetry, and a lock of
-    /// the journal that a peer holds does not take the time of its last write. An ask of the
-    /// board that still runs at the limit is what the exit gives up (WRITE-7).
-    pub fn finish(&mut self, until: Instant) -> Option<&'static str> {
-        self.terms.finish(until);
-        // The language servers get their stop and take no time of the exit.
-        self.servers.finish();
-        self.telemetry.finish_until(until);
-        let board = self
-            .journal
-            .as_mut()
-            .is_some_and(|journal| !journal.finish(until));
-        board.then_some("a command")
     }
 
     /// The text on the screen of the terminal in slot `n` as it is now in the service: for a

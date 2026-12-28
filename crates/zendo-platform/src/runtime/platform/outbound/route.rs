@@ -114,4 +114,10 @@ pub trait Serve<R: Route> {
     fn set_version(&mut self, version: &'static str);
     /// The end of the services within `until`: what did not end (WRITE-7).
     fn finish(&mut self, until: Instant) -> Option<&'static str>;
+    /// The notice of the quit, once its steps decided it: each service takes no new work and
+    /// finishes what it holds, and the programs of the terminals get their hang-up (WRITE-46).
+    fn quit(&mut self);
+    /// The programs and works that still stop at `now` after the notice of the quit; a program
+    /// that did not end within its limit is killed (WRITE-47).
+    fn stopping(&mut self, now: Instant) -> usize;
 }

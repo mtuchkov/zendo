@@ -3,7 +3,7 @@
 use super::{App, Cmd, agent, session_key, settle_quit};
 use crate::core::app::leaving_group;
 use crate::core::app::new::tests;
-use crate::core::app::{Commands, Msg, events, float, query, step};
+use crate::core::app::{Commands, Msg, events, float, query, quit_wait, step, sub};
 use crate::core::shared::Item;
 use crate::core::shared::session;
 use crate::core::shared::session::Message;
@@ -379,4 +379,51 @@ fn a_hung_write_and_a_busy_shell_do_not_trap_the_user() {
     );
     at_secs(&mut app, t0, 11, window_key('f'));
     assert!(!query::exit_waits(&app), "the forced close ends the wait");
+}
+
+/// The steps of the quit at `secs` after `t0`, with the answer of the terminals, an idle shell:
+/// whether zendo ends.
+fn settle_with_an_idle_shell(app: &mut App, t0: Instant, secs: u64) -> bool {
+    let cmds = at_secs(app, t0, secs, Msg::leaving(leaving_group::Msg::settle()));
+    if let Some(ticket) = told_ticket(&cmds) {
+        let answer = TermNews::Told {
+            ticket,
+            news: shell_facts(false),
+        };
+        at_secs(app, t0, secs, Msg::agent(answer));
+        at_secs(app, t0, secs, Msg::leaving(leaving_group::Msg::settle()));
+    }
+    query::quits(app)
+}
+
+// WRITE-46, WRITE-48: once the steps of the quit decided it, the watches of the core end, the quit
+// waits while programs stop, as the runtime tells, and the line counts them.
+#[test]
+fn the_quit_waits_for_the_programs_that_stop() {
+    let mut app = tests::app();
+    let open = core_agent::Msg::term_open_shell(0, "/repo".into());
+    step::run(&mut app, |app, cmds| events::agent_msg(app, cmds, open));
+    let t0 = app.now.instant;
+    at_secs(&mut app, t0, 0, quit_key());
+    assert!(
+        settle_with_an_idle_shell(&mut app, t0, 0),
+        "the steps end zendo"
+    );
+    assert!(sub::subscriptions(&app).is_empty(), "the watches end");
+    at_secs(
+        &mut app,
+        t0,
+        0,
+        Msg::leaving(leaving_group::Msg::stopping(2)),
+    );
+    assert!(query::exit_waits(&app), "the quit waits for the programs");
+    let line = quit_wait::line(&app).unwrap_or_default();
+    assert!(line.starts_with("stopping 2 programs…"), "{line}");
+    at_secs(
+        &mut app,
+        t0,
+        1,
+        Msg::leaving(leaving_group::Msg::stopping(0)),
+    );
+    assert!(!query::exit_waits(&app), "zendo closes");
 }

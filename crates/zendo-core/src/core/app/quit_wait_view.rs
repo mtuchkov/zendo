@@ -13,6 +13,14 @@ pub(in crate::core) fn line(app: &App) -> Option<String> {
         .leaving
         .waiting()
         .filter(|_| exit_waits(app) && window(app).is_none())?;
+    let stopping = app.leaving.stopping();
+    if wait.files.is_empty() && !app.leaving.in_order() && stopping > 0 {
+        let programs = if stopping == 1 { "program" } else { "programs" };
+        return Some(format!(
+            "stopping {stopping} {programs}… zendo closes when they end · {} s",
+            wait.seconds
+        ));
+    }
     let saving = match names(&wait.files) {
         Some(names) => format!("saving {names}…"),
         None => "saving…".to_string(),

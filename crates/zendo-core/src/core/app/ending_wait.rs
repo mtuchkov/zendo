@@ -81,6 +81,8 @@ pub(super) struct Wait {
     failures: Vec<Failed>,
     /// The user forced the close in the window (WRITE-44).
     forced: bool,
+    /// The programs and works that still stop after the notice of the quit (WRITE-46).
+    stopping: usize,
 }
 
 impl Wait {
@@ -94,6 +96,7 @@ impl Wait {
             in_order: false,
             failures: Vec::new(),
             forced: false,
+            stopping: 0,
         }
     }
 
@@ -118,6 +121,19 @@ impl Wait {
             self.answered = self.answered.max(self.at);
         }
         self.in_order = busy;
+    }
+
+    /// The runtime told how many programs and works still stop; a change is an answer.
+    pub(super) fn stop(&mut self, count: usize) {
+        if self.stopping != count {
+            self.answered = self.answered.max(self.at);
+        }
+        self.stopping = count;
+    }
+
+    /// The programs and works that still stop.
+    pub(super) fn stopping(&self) -> usize {
+        self.stopping
     }
 
     /// A write failed: the window shows it, once for its file.
@@ -146,7 +162,8 @@ impl Wait {
     /// The quit still waits: for a failed write, a change in order, or a write of user data while
     /// `writes_done` is false; not once the user forced the close.
     pub(super) fn holds(&self, writes_done: bool) -> bool {
-        !self.forced && (!self.failures.is_empty() || self.in_order || !writes_done)
+        let writes = !self.failures.is_empty() || self.in_order || !writes_done;
+        !self.forced && (writes || self.stopping > 0)
     }
 
     /// The user forced the close (WRITE-44).
