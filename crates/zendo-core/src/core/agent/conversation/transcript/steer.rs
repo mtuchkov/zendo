@@ -88,6 +88,9 @@ pub(super) fn steer_now(
     new: Option<Outgoing>,
     (kind, now): (Steering, Instant),
 ) -> Vec<Out> {
+    if !kind.steers() {
+        return cannot_steer(t, new, kind, now);
+    }
     let before_new = t
         .queue
         .iter()
@@ -99,16 +102,26 @@ pub(super) fn steer_now(
     });
     t.steers.extend(waiting);
     t.steers.sort_by_key(|s| s.out.n);
+    match kind {
+        Steering::NextStep => next_step_now(t, key, now),
+        _ => hold_now(t, key, now),
+    }
+}
+
+/// `chat.steer_now` for an agent that cannot steer: what waits stays where it is, and the thread
+/// says why (CLAUDE-78, CLAUDE-14); a message that came with it waits as INTER-8 says.
+fn cannot_steer(t: &mut Thread, new: Option<Outgoing>, kind: Steering, now: Instant) -> Vec<Out> {
     let why = match kind {
-        Steering::Hold => return hold_now(t, key, now),
-        Steering::NextStep => return next_step_now(t, key, now),
         Steering::NoAdapter => {
-            "the urgent send needs the adapter of zendo: it waits for the end of the turn"
+            "the urgent send needs the adapter of zendo: messages wait for the end of the turn"
         }
-        Steering::Cannot => {
-            "this agent takes no message during a turn: it waits for the end of the turn"
-        }
+        _ => "this agent takes no message during a turn: messages wait for the end of the turn",
     };
+    let held = new.map(|out| Steer {
+        out,
+        at: Held::Zendo,
+    });
+    t.steers.extend(held);
     t.push(Item::Info(why.into()), now);
     Vec::new()
 }

@@ -5,6 +5,7 @@ use crate::core::app::new::tests;
 use crate::core::app::{
     App, Cmd, Commands, Outgoing, Task, chat_keys, events, session_key, side_info,
 };
+use crate::core::shared::Item;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::ChatAsk as ChatCmd;
 use std::path::PathBuf;
@@ -111,5 +112,39 @@ fn the_cancel_of_an_older_open_of_a_chip_goes_first() {
     assert!(
         matches!(&second[..], [Cmd::Safe(SafeCmd::Cancel(Task::Chip(0), old)), Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::OpenChip { session: 0, .. }))] if *old == ticket),
         "{second:?}"
+    );
+}
+
+// CLAUDE-78, CLAUDE-72 (C-11 of #132): `chat.steer_now` while an agent that cannot steer answers
+// sends nothing: the text stays in the input, and the thread says why.
+#[test]
+fn steer_now_for_an_agent_that_cannot_steer_keeps_the_input() {
+    use crate::core::app::step;
+    use crate::keys::{ChatAct, KeyCode, KeyEvent, KeyModifiers};
+    let mut a = tests::app();
+    let now = a.now;
+    let out = Outgoing {
+        question: "first".into(),
+        text: "first".into(),
+        attach: Vec::new(),
+        reads: Vec::new(),
+        sent: None,
+        command: false,
+        n: 1,
+        fresh: false,
+    };
+    drop(tests::agent_in(&mut a).update(agent::Msg::thread_send(session_key(0), out, None), now));
+    step::run(&mut a, |app, cmds| {
+        input(app, cmds, |n| agent::Msg::input_type(n, "b".into()));
+        let k = KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL);
+        chat_keys::key_panel(app, cmds, k, Some(ChatAct::SteerNow));
+    });
+    assert_eq!(a.agent.input_text(side_info::input_slot(&a)), "b");
+    let t = &a.agent.threads()[session_key(0).as_str()];
+    assert!(t.waiting_messages().is_empty());
+    let info = t.items().last().cloned();
+    assert!(
+        matches!(&info, Some(Item::Info(s)) if s.contains("takes no message")),
+        "{info:?}"
     );
 }

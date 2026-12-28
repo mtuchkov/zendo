@@ -166,6 +166,11 @@ impl Threads {
         self.map.get(key).is_some_and(|t| t.busy.is_some())
     }
 
+    /// What the agent can do with a message during a turn (INTER-1, CLAUDE-78).
+    pub fn steering(&self) -> Steering {
+        self.steering
+    }
+
     /// The agent answers in a thread (WORK-2).
     pub fn any_busy(&self) -> bool {
         self.map.values().any(|t| t.busy.is_some())
