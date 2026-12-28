@@ -67,4 +67,10 @@ NOTE-23), `the_same_char_in_both_views`, `hidden_lines_do_not_shift_the_cursor`,
 `a_document_with_no_edit_gives_no_text_to_save`, `write_mode_with_no_edit_leaves_the_file_as_it_was`,
 `write_mode_on_a_failed_write_marks_the_text_as_not_saved`,
 `a_failure_that_settles_after_write_mode_starts_marks_the_text`,
-`a_failed_write_is_written_at_the_next_leave_with_no_edit` (NOTE-53).
+`a_failed_write_is_written_at_the_next_leave_with_no_edit`,
+`write_mode_with_nothing_written_keeps_the_spaces_at_the_end` (NOTE-53), and with WRITE-3:
+`a_failed_write_counts_for_the_new_name_of_a_waiting_move`,
+`a_failed_keep_after_the_leave_is_kept_at_the_next_leave_with_no_edit`,
+`a_failure_of_an_older_write_while_a_newer_one_runs_marks_nothing`,
+`a_failed_write_that_stood_for_several_requests_marks_the_text` and
+`a_write_that_stands_for_several_requests_tells_the_last_of_them`.

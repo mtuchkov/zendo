@@ -79,12 +79,18 @@ change of the user before it; `esc` does nothing.
 
 Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/loglet_tests.rs`,
 `crates/zendo-base/src/text/editor/history_tests.rs`, `crates/zendo-base/src/text/loglets_tests.rs`, `crates/zendo-core/src/core/docs/storage/logs_tests.rs` (with
-`the_same_history_kept_again_is_no_change`) and
+`the_same_history_kept_again_is_no_change` and
+`the_same_history_is_written_again_while_its_last_write_failed`) and
 `crates/zendo-runtime/src/setup/logs_tests.rs` (UNDO-4, UNDO-6, UNDO-11, UNDO-13, UNDO-14, UNDO-16), and in
 `tests/editor/undo.rs`: `undo_and_redo_in_write_mode` (UNDO-17),
 `an_external_change_merges_with_unsaved_text` (UNDO-13), `the_undo_key_again_keeps_the_question` (UNDO-18), `a_change_while_the_note_was_closed` and
 `the_focus_brings_the_external_change` (UNDO-15), and
-`an_external_change_with_no_edit_stays_undoable_after_the_leave` (UNDO-4, UNDO-6).
+`an_external_change_with_no_edit_stays_undoable_after_the_leave` (UNDO-4, UNDO-6),
+`an_undo_with_nothing_to_write_looks_at_the_file_first` (UNDO-12, UNDO-15); in
+`crates/zendo-core/src/core/docs/mod_tests.rs`: `a_step_with_no_write_waits_for_a_look_at_the_file`
+and `a_step_that_waits_for_a_look_goes_only_to_its_document` (UNDO-12, UNDO-15); and in
+`crates/zendo-core/src/core/app/work_said_tests.rs`:
+`a_history_whose_write_failed_is_written_at_the_next_keep` (UNDO-4, FAIL-1).
 
 ## Open points
 
