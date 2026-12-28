@@ -318,6 +318,8 @@ async fn a_new_thread_and_new_start_with_the_file_as_it_is_then() {
     let (root, mut a) = app_with("start-edit", &[(FILE, "end with KIWI\n")], &[]);
     a.open_panel();
     ask(&mut a, "first?").await;
+    // CLAUDE-84: an agent that takes start instructions got them: no line says otherwise.
+    assert_eq!(lines(&a, NONE_TAKEN), 0, "the agent got the file");
     fs::write(root.join(FILE), "end with LEMON\n").unwrap();
     a.look();
     ask(&mut a, "second?").await;
@@ -442,6 +444,19 @@ async fn a_file_that_zendo_cannot_read_is_there_and_shows_as_a_warning() {
         !warning.contains(FILE),
         "a readable file ends the warning: {warning:?}"
     );
+    a.stop_all();
+    let _ = fs::remove_dir_all(&root);
+}
+
+// CLAUDE-84: with no file there is nothing that the agent did not get: an agent that takes no
+// start instructions shows no line.
+#[tokio::test]
+async fn an_agent_without_start_instructions_and_no_file_shows_no_line() {
+    let env = [("ZENDO_MOCK_NO_SYSTEM_PROMPT", "1")];
+    let (root, mut a) = app_with("start-none-no-file", &[], &env);
+    a.open_panel();
+    ask(&mut a, "first?").await;
+    assert_eq!(lines(&a, NONE_TAKEN), 0, "no file: no line");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
