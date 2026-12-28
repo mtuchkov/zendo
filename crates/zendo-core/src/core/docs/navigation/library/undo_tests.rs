@@ -55,13 +55,11 @@ fn asked_delete(f: &mut Library, root: &Path, keep: Keep) -> Vec<Out> {
         path: root.join("docs/a.md"),
     };
     assert_eq!(f.update(act, now()), [Out::Do(check)]);
-    // FILES-139: `y` waits while the runtime looks whether the trash keeps the file.
-    assert!(key(f, root, 'y').is_empty());
     let asks = |keep| FilePrompt::Delete {
         rel: "docs/a.md".into(),
         keep,
     };
-    assert_eq!(f.prompt(), Some(&asks(None)), "the question stays");
+    assert_eq!(f.prompt(), Some(&asks(None)));
     let path = root.join("docs/a.md");
     assert!(f.update(Msg::KeepChecked { path, keep }, now()).is_empty());
     assert_eq!(f.prompt(), Some(&asks(Some(keep))));
@@ -92,6 +90,45 @@ fn a_delete_goes_into_the_trash_after_the_keep_check() {
     let out = asked_delete(&mut f, &root, Keep::Outside);
     let path = root.join("docs/a.md");
     assert_eq!(out, [Out::File(FileOp::Delete { path, trash: None })]);
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, FILES-139: a `y` before the runtime found whether the trash keeps the file goes on when
+// the trash keeps it; else the question shows why and waits for a new `y`.
+#[test]
+fn an_early_yes_counts_only_for_an_item_that_the_trash_keeps() {
+    let (root, mut f) = library("early");
+    let path = root.join("docs/a.md");
+    let ask = |f: &mut Library| {
+        let act = Msg::FileAct {
+            rel: Some("docs/a.md".into()),
+            what: 'd',
+            works: false,
+            at: String::new(),
+        };
+        f.update(act, now());
+        assert!(key(f, &root, 'y').is_empty(), "the yes waits");
+    };
+    let found = |keep| Msg::KeepChecked {
+        path: path.clone(),
+        keep,
+    };
+    ask(&mut f);
+    let out = f.update(found(Keep::Trash), now());
+    assert!(
+        matches!(
+            out.as_slice(),
+            [Out::File(FileOp::Delete { trash: Some(_), .. })]
+        ),
+        "{out:?}"
+    );
+    ask(&mut f);
+    assert!(f.update(found(Keep::Outside), now()).is_empty());
+    let asks = FilePrompt::Delete {
+        rel: "docs/a.md".into(),
+        keep: Some(Keep::Outside),
+    };
+    assert_eq!(f.prompt(), Some(&asks), "the question shows why");
     fake_disk::remove_dir_all(&root);
 }
 

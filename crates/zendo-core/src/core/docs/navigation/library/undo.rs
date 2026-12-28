@@ -20,6 +20,9 @@ pub(super) struct History {
     /// operation: its answer takes it out of the list.
     asked: Option<TreeEntry>,
     undoing: Option<(FileOp, TreeEntry)>,
+    /// A `y` came on the question of a delete before the runtime found whether the trash keeps
+    /// the item: it counts when the trash keeps it, as nothing is lost then (FILES-139).
+    pub(super) yes_waits: bool,
 }
 
 impl Library {
@@ -174,14 +177,27 @@ impl Library {
     }
 
     /// The runtime found whether the trash keeps `path`: the question of its delete takes it, when
-    /// it still asks about `path` (TICKET-1).
-    pub(super) fn keep_checked(&mut self, path: &Path, found: Keep) {
-        let root = &self.store.root;
-        if let Some(FilePrompt::Delete { rel, keep } | FilePrompt::DeleteFolder { rel, keep }) =
+    /// it still asks about `path` (TICKET-1). A `y` that came before goes on when the trash keeps
+    /// the item; else the question shows why and waits for a new `y` (FILES-139).
+    pub(super) fn keep_checked(&mut self, path: &Path, found: Keep, at: At) -> Option<Out> {
+        let yes = std::mem::take(&mut self.history.yes_waits) && found == Keep::Trash;
+        let root = self.store.root.clone();
+        let Some(FilePrompt::Delete { rel, keep } | FilePrompt::DeleteFolder { rel, keep }) =
             &mut self.prompt
-            && root.join(rel) == path
-        {
-            *keep = Some(found);
+        else {
+            return None;
+        };
+        if root.join(&*rel) != path {
+            return None;
+        }
+        *keep = Some(found);
+        if !yes {
+            return None;
+        }
+        let rel = rel.clone();
+        match self.prompt.take() {
+            Some(FilePrompt::DeleteFolder { .. }) => self.count_folder(&root, &rel, found),
+            _ => self.delete(&root, &rel, found, at),
         }
     }
 

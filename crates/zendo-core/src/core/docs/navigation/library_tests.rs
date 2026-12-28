@@ -506,7 +506,11 @@ fn tab_completes_a_folder_from_the_answer_of_the_runtime() {
 fn a_file_action_waits_for_the_popup_while_the_agent_works() {
     let (root, mut f) = repo("confirm");
     let act = || TreeAct::File(Some("docs/a.md".into()), 'd');
-    assert_eq!(f.tree_act(act(), false, String::new()), None);
+    let check = Out::Do(library::Cmd::CheckKeep {
+        root: root.clone(),
+        path: root.join("docs/a.md"),
+    });
+    assert_eq!(f.tree_act(act(), false, String::new()), Some(check));
     assert!(
         f.prompt().is_some() && f.confirm_text(0, "y").is_none(),
         "no worktree view, or its agent is idle: no popup"
@@ -754,7 +758,11 @@ fn a_component_runs_alone() {
         works: false,
         at: String::new(),
     };
-    assert!(f.update(act, times::now()).is_empty(), "the question opens");
+    let check = Out::Do(library::Cmd::CheckKeep {
+        root: root.clone(),
+        path: path.clone(),
+    });
+    assert_eq!(f.update(act, times::now()), [check], "the question opens");
     assert_eq!(
         f.prompt(),
         Some(&FilePrompt::Delete {

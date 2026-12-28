@@ -133,6 +133,7 @@ impl Library {
             }
             Msg::TrashCleaned(Ok(slots)) => Some(Out::Tree(TreeChange::Dropped(slots))),
             Msg::Identified { undo, id } => Some(Self::identified(undo, id)),
+            Msg::KeepChecked { path, keep } => self.keep_checked(&path, keep, now),
             Msg::FieldKey { act, key } => self.field_key(act, &key),
             Msg::FieldPaste(text) => self.field_paste(&text),
             Msg::Structure(now) => self.structure_loaded(*now),
@@ -251,7 +252,6 @@ impl Library {
             Msg::Folders { parent, names } => self.folders_listed(parent, names),
             Msg::HasText { path, body } => self.has_text(path, &body, now.local),
             Msg::Hashed { body, hash } => self.hashed(&body, &hash),
-            Msg::KeepChecked { path, keep } => self.keep_checked(&path, keep),
             Msg::Today => self.today = now.today(),
             Msg::WhenOpen(place) => self.place = Some(place),
             Msg::RecapAgain => self.worktree.recap_check = None,
@@ -279,6 +279,7 @@ impl Library {
             | Msg::Undo { .. }
             | Msg::UndoChecked { .. }
             | Msg::Identified { .. }
+            | Msg::KeepChecked { .. }
             | Msg::TrashCleaned(_)
             | Msg::CleanTrash
             | Msg::FieldKey { .. }

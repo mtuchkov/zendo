@@ -11,6 +11,7 @@ use super::{Begin, Executor, Input, Msg, Start, mpsc, run_on};
 use crate::core::app::query;
 use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, info};
 use crate::core::docs::PlainMsg;
+use crate::core::shared::Keep;
 use crate::core::shared::agent;
 use crate::core::shared::disk::{Look, Seen};
 use crate::core::shared::library_io;
@@ -997,6 +998,11 @@ async fn the_runtime_does_only_what_the_core_asks() {
 /// A disk whose delete of a file ends when the test lets it (`DELETE`); each other command gives
 /// nothing.
 fn slow_delete(command: Cmd, _: &Context) -> Vec<Msg> {
+    // The question of the delete hears that the trash keeps the file (FILES-139).
+    if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::CheckKeep { path, .. })) = command {
+        let keep = Keep::Trash;
+        return vec![Msg::docs(library_io::News::KeepChecked { path, keep })];
+    }
     let Cmd::File(op @ FileOp::Delete { .. }) = command else {
         return Vec::new();
     };

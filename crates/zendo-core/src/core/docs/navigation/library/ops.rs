@@ -13,6 +13,7 @@ impl Library {
     /// Ask about a file: `d` delete, `r` rename, `m` move; or `D` delete a folder (FILES-126). The
     /// runtime looks whether the trash keeps the item of a delete (FILES-139).
     pub(super) fn ask_file(&mut self, rel: Option<PathBuf>, what: char) -> Option<Out> {
+        self.history.yes_waits = false;
         let Some(rel) = rel else {
             return super::out::flash("select a file first");
         };
@@ -47,6 +48,7 @@ impl Library {
     ) -> Option<Out> {
         let mut prompt = self.prompt.take()?;
         self.prompt_asked = Some(prompt.clone());
+        self.history.yes_waits = false;
         self.prompt_why = None;
         let Some(text) = prompt.field_mut() else {
             return match (prompt, act) {
@@ -70,6 +72,7 @@ impl Library {
                     Some(QuestionAct::Yes),
                 ) => {
                     self.prompt = Some(prompt);
+                    self.history.yes_waits = true;
                     None
                 }
                 _ => None,
@@ -105,7 +108,7 @@ impl Library {
 
     /// The delete of the file `rel`: into a new folder of the trash when the trash keeps it, else
     /// for good (FILES-137, FILES-139).
-    fn delete(&mut self, root: &Path, rel: &Path, keep: Keep, at: At) -> Option<Out> {
+    pub(super) fn delete(&mut self, root: &Path, rel: &Path, keep: Keep, at: At) -> Option<Out> {
         let path = root.join(rel);
         let trash = self.trash_slot(keep, at, &path);
         Some(Out::File(FileOp::Delete { path, trash }))
