@@ -16,9 +16,9 @@ use crate::keys::GlobalAct;
 /// the font recipe (CMD-31), and the find panel and the questions of a
 /// file action after a few global keys.
 pub(super) fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
-    // A key that another overlay takes while a question about a file is open: the library starts
-    // the wait of the second question of the delete of a folder again, so that a held `y` that
-    // closes the help does not answer it (FILES-133).
+    // Each key that another overlay takes goes to the library too; it acts only while the second
+    // question of the delete of a folder is open, and starts its wait again, so that a held `y`
+    // that closes the help does not answer it (FILES-133).
     if top != Overlay::FilePrompt {
         library::covered(app, cmds);
     }
