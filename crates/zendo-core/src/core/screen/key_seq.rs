@@ -91,6 +91,12 @@ impl KeySeq {
         Seq::None
     }
 
+    /// The key that the root handles now came while a sequence waited in `pane`: it can end that
+    /// sequence (NAV-19).
+    pub fn waited_in(&self, pane: Pane) -> bool {
+        self.came.is_some_and(|w| w.pane == pane)
+    }
+
     /// What the status bar draws of the sequences in `pane` (NAV-19, VIEW-1): the first key of the
     /// sequence that waits there, and the keys that can follow it with their actions, the keys of
     /// `code` first where `served`: the layer `code` stands over the pane.

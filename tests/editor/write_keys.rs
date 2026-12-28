@@ -302,9 +302,14 @@ async fn the_cursor_keeps_its_column_through_a_short_row() {
 /// A note with one paragraph that wraps into many rows at the width 50, the rows where `Bravo`
 /// and `Charlie` start, and the rows of the read view.
 fn wrapped(name: &str) -> (PathBuf, Driver, usize) {
+    wrapped_keys(name, None)
+}
+
+/// `wrapped` with the keymap file `keys`, as a start reads it.
+fn wrapped_keys(name: &str, keys: Option<&str>) -> (PathBuf, Driver, usize) {
     let rel = "docs/notes/2026-11-12-rows.md";
     let root = repo(name, &[(rel, &format!("# Rows\n\n{}\n", drags::WORDS))]);
-    let mut a = app(&root);
+    let mut a = keys.map_or_else(|| app(&root), |k| common::app_with_keys(&root, k));
     draw(&mut a, 50, 30);
     let rows = common::shown(&a, read_place::Pass::Front).text.clone();
     let at = rows.iter().position(|r| r.starts_with("Bravo")).unwrap();
@@ -454,4 +459,21 @@ async fn say_rewrites_the_exact_text_of_a_drag() {
         assert_eq!(said, d.text, "{}: {chip}", d.name);
         let _ = fs::remove_dir_all(&root);
     }
+}
+
+// NOTE-18, NAV-19: `add_to_chat` with a sequence of two keys right after a drag of the mouse adds
+// exactly the text of the drag: the first key of the sequence does not drop the drag.
+#[tokio::test]
+async fn a_sequence_of_add_to_chat_adds_the_exact_text_of_a_drag() {
+    let (root, mut a, _) = wrapped_keys(
+        "flow-add-sequence",
+        Some("[read]\nadd_to_chat = [\"g a\"]\n"),
+    );
+    let d = &DRAGS[0];
+    drags::drag(&mut a, d);
+    key(&mut a, KeyCode::Char('g'));
+    key(&mut a, KeyCode::Char('a'));
+    let chip = last_chip(&a);
+    assert_eq!(drags::quoted(&chip, "Selected text from"), d.text, "{chip}");
+    let _ = fs::remove_dir_all(&root);
 }

@@ -107,8 +107,11 @@ fn key_comes(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
             agent::Msg::input_drop_pick(side_info::input_slot(app)),
         );
     }
-    // Any key ends a mouse selection; the text is already copied.
-    pointer::pointer_msg(app, cmds, PointerMsg::Clear);
+    // Any key ends a mouse selection; the text is already copied. The second key of a sequence
+    // does not: the first key ended it, and the action of the sequence takes it (NAV-19, NOTE-18).
+    if !app.key_seq.waited_in(key_pane(app)) {
+        pointer::pointer_msg(app, cmds, PointerMsg::Clear);
+    }
     false
 }
 
