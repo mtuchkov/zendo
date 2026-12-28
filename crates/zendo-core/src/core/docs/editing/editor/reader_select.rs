@@ -164,13 +164,13 @@ pub fn drag_places<T: Texts + ?Sized, F: Flags + ?Sized>(
     head: Pos,
     lines: bool,
 ) -> (Pos, Pos) {
+    let len = |r: usize| text.text(r).map_or(0, |row| row.trim_end().chars().count());
     let (lo, rows) = near(text, anchor.0);
     if let Some(t) = boxtable::in_table(&rows, rel(lo, anchor), rel(lo, head)).filter(|_| !lines) {
         let (r, c) = if anchor <= head { t.end } else { t.start };
         let at = text.text(lo + r).and_then(|row| select::char_at(row, c));
-        return (anchor, (lo + r, at.unwrap_or(c)));
+        return (anchor, (lo + r, at.unwrap_or_else(|| len(lo + r))));
     }
-    let len = |r: usize| text.text(r).map_or(0, |row| row.trim_end().chars().count());
     let flagged = |r: usize| note.flag(r) == Some(true);
     let (start, end) = (anchor.min(head), anchor.max(head));
     let past = text
