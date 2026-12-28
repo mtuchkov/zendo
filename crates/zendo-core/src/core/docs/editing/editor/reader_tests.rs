@@ -294,3 +294,25 @@ fn the_places_of_a_drag_keep_out_of_annotations() {
     );
     assert_eq!(places((0, 1), (4, 2)), ((0, 1), (4, 2)), "ends on text");
 }
+
+// PANES-41, NOTE-18: a drag from a cell of a table to below or above the table keeps its start,
+// and its end stops at the table, so a key right after the drag acts on the rows of the table.
+#[test]
+fn the_end_of_a_drag_out_of_a_table_stops_at_the_table() {
+    let rows = [
+        "Before.",
+        "┌──────┬─────────┐",
+        "│ Name │ keep it │",
+        "│ Path │ folder  │",
+        "└──────┴─────────┘",
+        "After.",
+    ]
+    .map(String::from);
+    let notes = [false; 6];
+    let places = |a, h| drag_places((&rows, &notes), a, h, false);
+    let (anchor, below) = places((2, 9), (5, 1));
+    assert_eq!(anchor, (2, 9), "the start stays");
+    assert!((2..=4).contains(&below.0), "below: {below:?}");
+    let (_, above) = places((2, 9), (0, 1));
+    assert!((1..=2).contains(&above.0), "above: {above:?}");
+}
