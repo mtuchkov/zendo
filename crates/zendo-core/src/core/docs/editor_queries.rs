@@ -4,11 +4,12 @@
 //! form for one pass is that form for the pass in front (`editor_pass_queries.rs`).
 use super::Docs;
 use crate::core::shared::state::LastDoc;
+use crate::text::select;
 use chrono::{DateTime, Local};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// Two places of the read view, a row and a char each.
+/// Two cells of the read view, a column and a row each.
 type Ends = ((usize, usize), (usize, usize));
 
 impl Docs {
@@ -109,10 +110,22 @@ impl Docs {
         self.editing.read_selection_text(key)
     }
 
-    /// The text of a drag of the mouse in read mode between two places, rows and chars; `lines`:
-    /// whole lines, also in a table (PANES-43, PANES-70).
-    pub fn read_drag_text(&self, key: Option<u64>, ends: Ends, lines: bool) -> String {
-        self.editing.read_drag_text(key, ends, lines)
+    /// The text of a drag of the mouse in read mode between two cells `(x, y)` of the read view:
+    /// each end is the char under its cell, or the end of its row right of its text; `lines`:
+    /// whole lines, also in a table (PANES-43, PANES-70). None where the read view keeps no rows,
+    /// as for a large document (DOC-27).
+    pub fn read_drag_text(&self, key: Option<u64>, cells: Ends, lines: bool) -> Option<String> {
+        if self.large_shows() || self.read_row_text(key, 0).is_none() {
+            return None;
+        }
+        let place = |(x, y): (usize, usize)| {
+            let row = self.read_scroll() + y;
+            let text = self.read_row_text(key, row).unwrap_or_default();
+            let end = text.trim_end().chars().count();
+            (row, select::char_at(text, x).unwrap_or(end))
+        };
+        let ends = (place(cells.0), place(cells.1));
+        Some(self.editing.read_drag_text(key, ends, lines))
     }
 
     /// The selection of read mode is in a table (PANES-34).

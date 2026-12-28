@@ -24,19 +24,16 @@ text. A rule that looks at the rows afterwards has to guess, and the user asked 
 
 ## Options
 
-1. **A guess from the rows.** Join a row with the next one when the row is full or the next one
-   starts with the indent of a hang. Simple, but wrong for a short line before a long word, for a
-   code line that fills a row, and for a path that ends exactly at the end of a row.
-2. **The source of each row.** Map each row back to its source line and copy the source. Exact for
-   read mode, but the transcript has no source line for most rows, and the source holds markdown
-   marks that the screen does not show.
-3. **A mark of the wrap on each row.** The wrap gives each row that it continued a mark: the chars
-   of the row above that hold text, the chars of its own indent, and whether the break was at a
-   space. The copy and the search of a link join the rows by the marks.
+| Option | Benefit | Cost or constraint |
+| ------ | ------- | ------------------ |
+| A guess from the rows: join a row with the next one when the row is full or the next one starts with the indent of a hang. | Simple; no change of the render. | Wrong for a short line before a long word, a code line that fills a row, and a path that ends at the end of a row; a second rule beside the wrap, which the user asked not to have. |
+| The source of each row: map each row back to its source line and copy the source. | Exact for read mode. | Most rows of the transcript have no source line, and the source holds the marks of markdown that the screen does not show. |
+| A mark of the wrap on each row: the chars of the row above that hold text, the chars of its own indent, and whether the break was at a space. | The wrap is the one rule; the copy and the search of a link read it; exact for a space, a cut word and code. | A field on each row and a column of the geometry of read mode, which an update of the blocks keeps. |
 
 ## Decision
 
-zendo takes option 3.
+The proposal, which waits for the review of the user, is the third option: a mark of the wrap on each
+row.
 
 - `Row` holds an optional `Cont` (`crates/zendo-base/src/text/rejoin.rs`). The word wrap of
   markdown (`wrap_rows`, `wrap_marked`), the cut of a long line of code in a code block, and the
@@ -46,7 +43,11 @@ zendo takes option 3.
 - `rejoin::joined` makes the text of a selection, and `rejoin::joined_at` the line of a row for
   the search of a link, with the place of the cursor in it.
 - A drag of the mouse in read mode takes its text from the rows of the model, as the transcript
-  does (PANES-50), and no longer from the cells of the last frame.
+  does (PANES-50), and no longer from the cells of the last frame, where the read view keeps rows
+  (not for a large document).
+
+The word wrap shall mark each row that it continued, and the copy and the search of a link shall
+join rows only by these marks.
 
 ## Consequences
 

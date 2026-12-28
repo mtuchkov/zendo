@@ -26,7 +26,8 @@ that starts outside the table goes line by line. A drag with Ctrl (or Shift, whe
 gives it to zendo) goes line by line also in a table.
 
 **Copy and cut.** While text is selected in the note in write mode or in the chat input, `c` copies
-and `x` cuts; the keys are in `[selection]` of the [keymap](keymap.md).
+and `x` cuts; the keys are in `[selection]` of the [keymap](keymap.md). A copy of rows that the
+word wrap broke: [Text that the word wrap broke](wrapped-text.md).
 
 ## Architecturally significant requirements
 

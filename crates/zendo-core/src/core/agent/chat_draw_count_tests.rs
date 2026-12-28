@@ -20,6 +20,7 @@ use crate::core::ui::transcript_holds;
 use crate::core::{agent as core_agent, ui};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::text::decor::Decor;
+use crate::text::rejoin::{self, Cont, Part};
 use std::time::Duration;
 use zendo_test_support::testing::screen::{TestTerminal, test_terminal};
 
@@ -541,22 +542,35 @@ fn a_jump_to_the_first_row_shows_the_rows_of_the_whole_render() {
         .iter()
         .rposition(|row| !row.trim().is_empty())
         .expect("a row with text");
-    let rows = want[120..=last]
-        .iter()
-        .map(|row| row.trim_end().trim_start_matches(" › "));
-    let text: Vec<&str> = rows.collect();
     let selected = selection::transcript_text(&mut app);
-    // PANES-70: the rows that the wrap broke join, so the selection has the chars of the rows of
-    // the whole render with fewer line breaks.
-    let squeezed = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
-    assert!(
-        squeezed(&selected).starts_with(&squeezed(&text[..text.len() - 1].concat())),
+    // PANES-70: the rows of the whole render, with the rows that the wrap broke joined as the
+    // marks of the rows tell, but the last line, which the selection ends inside.
+    let agent = query::agent(&app);
+    let rows: Vec<(String, Option<Cont>)> = (120..=last)
+        .map(|r| (agent.transcript_row(r), agent.transcript_cont(r)))
+        .collect();
+    assert_eq!(
+        rows.iter().map(|(t, _)| t.trim_end()).collect::<Vec<_>>(),
+        want[120..=last]
+            .iter()
+            .map(|t| t.trim_end())
+            .collect::<Vec<_>>(),
+        "the rows of the whole render"
+    );
+    let parts: Vec<Part> = rows.iter().map(|(t, c)| Part::whole(t, *c)).collect();
+    let joined = rejoin::joined(&parts);
+    let text: Vec<&str> = joined
+        .lines()
+        .map(|line| line.trim_start_matches(" › "))
+        .collect();
+    let lines: Vec<&str> = selected.lines().collect();
+    assert_eq!(lines.len(), text.len(), "the lines of the selection");
+    assert_eq!(
+        lines[..text.len() - 1],
+        text[..text.len() - 1],
         "the text of the selection"
     );
-    assert!(
-        (2..text.len()).contains(&selected.lines().count()),
-        "the rows of the selection"
-    );
+    assert!(rows.iter().any(|(_, c)| c.is_some()), "the wrap broke rows");
 }
 
 // VIEW-4, MODEL-7 (review W52X-9), PANES-66: after events of the agent that skipped the fit, the

@@ -5,6 +5,7 @@ use super::Out;
 use super::{ChatView, Threads};
 use crate::core::agent::conversation::transcript::shown::SourceMap;
 use crate::core::shared::{StepOutput, ToolUse};
+use crate::text::rejoin::Cont;
 use std::time::Instant;
 
 /// The file of a step, its line and the output that it kept (INTER-9, INTER-15).
@@ -92,6 +93,12 @@ impl ChatView {
     /// The text of the row `row` in the rows of the last fit (PANES-50).
     pub fn row_text(&self, threads: &Threads, row: usize) -> String {
         self.transcript.row_text(row, &self.rows(threads))
+    }
+
+    /// How the row `row` of the last fit continues the row above it where the wrap broke a line
+    /// (PANES-70).
+    pub fn row_cont(&self, threads: &Threads, row: usize) -> Option<Cont> {
+        self.rows(threads).text_cont(row).and_then(|(_, cont)| cont)
     }
 
     /// The ends of the selection of the transcript, each a row and a char (PANES-50).

@@ -11,7 +11,6 @@ use crate::core::app::{
 };
 use crate::core::{agent, docs, ui};
 use crate::text::find_member::NEW_LINE;
-use crate::text::select;
 use std::path::PathBuf;
 
 /// The selection in read mode, start before end, both ends in it: ((row, col), (row, col)).
@@ -114,12 +113,12 @@ pub(in crate::core) fn released(app: &mut App, cmds: &mut Commands, sel: Selecti
             anchor: sel.anchor,
             head: sel.head,
         };
-        match comments::screen_source(app, cells).filter(|_| !to_chat) {
-            Some(text) => selected(app, cmds, text, None, false),
-            None if region == Region::Note && reads_rows(app) => {
-                let text = read_drag_text(app, &sel);
-                selected(app, cmds, text, chat, false);
-            }
+        let source = comments::screen_source(app, cells).filter(|_| !to_chat);
+        match source
+            .map(|text| (text, None))
+            .or_else(|| read_drag(app, &sel, chat))
+        {
+            Some((text, chat)) => selected(app, cmds, text, chat, false),
             None => {
                 pointer::pointer_msg(app, cmds, PointerMsg::ReadScreen);
             }
@@ -130,29 +129,27 @@ pub(in crate::core) fn released(app: &mut App, cmds: &mut Commands, sel: Selecti
     }
 }
 
-/// The note shows read mode from rows of the model: a large document, whose view keeps no rows,
-/// copies the cells of the screen (DOC-27).
-fn reads_rows(app: &App) -> bool {
-    let key = fit::shown_key(app, Pass::Front);
-    info::reads(app, Pass::Front)
-        && !app.docs.large_shows()
-        && app.docs.read_row_text(key, 0).is_some()
-}
-
-/// The text of a drag of the mouse in the note in read mode, from the rows of the model: each
-/// end is the char under its cell, or the end of its row right of its text (PANES-70); a drag with
-/// Ctrl or Shift goes line by line, also in a table (PANES-43).
-fn read_drag_text(app: &App, sel: &Selection) -> String {
-    let key = fit::shown_key(app, Pass::Front);
-    let place = |(x, y): (u16, u16)| {
-        let row = app.docs.read_scroll() + usize::from(y.saturating_sub(sel.rect.y));
-        let text = app.docs.read_row_text(key, row).unwrap_or_default();
-        let x = usize::from(x.saturating_sub(sel.rect.x));
-        let end = text.trim_end().chars().count();
-        (row, select::char_at(text, x).unwrap_or(end))
+/// The text of a drag of the mouse in the note in read mode, which the docs group gives from the
+/// rows of its model, with where it goes (`chat`, PANES-44, PANES-70); none in another region or
+/// mode, and where the read view keeps no rows: the cells of the screen are the text then.
+fn read_drag(
+    app: &App,
+    sel: &Selection,
+    chat: Option<Selection>,
+) -> Option<(String, Option<Selection>)> {
+    if sel.region != Region::Note || !info::reads(app, Pass::Front) {
+        return None;
+    }
+    let cell = |(x, y): (u16, u16)| {
+        (
+            usize::from(x.saturating_sub(sel.rect.x)),
+            usize::from(y.saturating_sub(sel.rect.y)),
+        )
     };
-    app.docs
-        .read_drag_text(key, (place(sel.anchor), place(sel.head)), sel.free)
+    let key = fit::shown_key(app, Pass::Front);
+    let ends = (cell(sel.anchor), cell(sel.head));
+    let text = app.docs.read_drag_text(key, ends, sel.free)?;
+    Some((text, chat))
 }
 
 /// The text of a mouse selection came: with alt it goes to the chat input as a chip, with the

@@ -262,3 +262,14 @@ fn a_drag_joins_the_rows_that_the_wrap_broke() {
         "• one two three /a/very/long.md end\n\nlast row"
     );
 }
+
+// PANES-70, DOC-19: a drag over the row of an annotation copies no text of it, as the keys do.
+#[test]
+fn a_drag_copies_no_annotation() {
+    let rows = ["first row", "by Ann, 2 days ago", "second row"].map(String::from);
+    let (notes, conts) = ([false, true, false], [None; 3]);
+    assert_eq!(
+        drag_text((&rows, &notes, &conts), (0, 0), (2, 9), false),
+        "first row\nsecond row"
+    );
+}

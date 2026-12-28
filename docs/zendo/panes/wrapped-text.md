@@ -11,6 +11,9 @@ note: "Draft from the request of the user on 2026-12-27 (pull request #126): a c
 
 # Text that the word wrap broke
 
+Parent: [Panes and layouts](panes.md). The decision is
+[ADR 0052](../../architecture/decisions/0052-the-word-wrap-tells-how-a-row-goes-on.md).
+
 ## Copy and links
 
 The note pane in read mode and the chat transcript wrap long lines at the width of the pane. The
@@ -42,7 +45,7 @@ The copy and the search of a link read that, and use no second guess of where a 
 
 | ID       | Pattern | Requirement | Source |
 | -------- | ------- | ----------- | ------ |
-| PANES-70 | Event   | When the user copies text of the transcript, or of the note pane in read mode below the head of the note and outside a large document, or adds it to the chat, the system shall join each row that the word wrap broke to the row before it with the space of the break, or with no char where the wrap cut a word, and shall keep each line break of the text. | User, 2026-12-27 |
+| PANES-70 | Event   | When the user copies text of the transcript, or of the note pane in read mode below the head of the note and outside a large document, or adds it to the chat, the system shall join each row that the word wrap broke to the row before it with the space of the break, or with no char where the wrap cut a word, and shall keep each line break of the text. | User, 2026-12-27; Design (the head of the note, a large document) |
 | PANES-71 | Event   | When the user opens a link in the note pane in read mode or in the transcript whose text the word wrap broke over rows, the system shall open the whole target from each of its rows. | User, 2026-12-27 |
 
 ### Acceptance tests
@@ -69,13 +72,9 @@ The copy and the search of a link read that, and use no second guess of where a 
 - When the user presses `enter` on each row of the path.
 - Then the file of the path opens in a tab.
 
-## Detailed requirements
-
-None: the rules of the topic section follow from PANES-70 and PANES-71, or are the open points
-below.
-
-Tests that verify the requirements also: `a_drag_in_read_mode_joins_the_rows_that_the_wrap_broke`
-(PANES-70) and `a_path_over_three_rows_opens_from_each_row_in_read_mode` (PANES-71).
+Tests that verify the requirements also, in the same file: `a_drag_in_read_mode_joins_the_rows_that_the_wrap_broke`
+(PANES-70), `a_path_over_three_rows_opens_from_each_row_in_read_mode` (PANES-71), and
+`a_drag_copies_no_annotation` in `reader_tests.rs` (PANES-70, DOC-19).
 
 ## Open points
 
