@@ -572,7 +572,7 @@ async fn a_write_that_fails_at_the_exit_keeps_zendo_open() {
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Stays);
     let rows = query::quit_window(&app).map(|w| w.rows).unwrap_or_default();
-    assert_eq!(rows, [("a.md".to_string(), "a.md: no room".to_string())]);
+    assert_eq!(rows, [("a.md".to_string(), "no room".to_string())]);
     assert!(query::quit(&app), "zendo stays open");
     // The runtime ends the requests of the path: its text is failed (S76-21).
     while query::docs(&app).writes_failed().is_empty() {

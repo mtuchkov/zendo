@@ -183,7 +183,13 @@ impl Wait {
         let mut rows: Vec<(String, String)> = self
             .failures
             .iter()
-            .map(|failed| (name(&failed.file), failed.error.clone()))
+            .map(|failed| {
+                // An error that starts with the name of its file says it once, in its row.
+                let name = name(&failed.file);
+                let prefix = format!("{name}: ");
+                let error = failed.error.strip_prefix(&prefix).unwrap_or(&failed.error);
+                (name, error.to_string())
+            })
             .collect();
         let silent = now.max(self.at).saturating_duration_since(self.answered);
         if silent >= NO_ANSWER {
