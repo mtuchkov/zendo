@@ -1,6 +1,6 @@
 pr = 469
-reviewed = "c5d43780ed00e3c0beb0ba572e89cedbef89828a"
-date = "2026-12-27"
+reviewed = "dc02439e8829e7152413776779d9bab8ce50aa75"
+date = "2026-12-28"
 
 [tea]
 rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
@@ -13,43 +13,43 @@ reviewer = "done"
 critic = "agreed"
 
 [performance]
-compared = "origin/main ef59f4c5b -> c5d43780ed00e3c0beb0ba572e89cedbef89828a c5d43780e"
+compared = "origin/main 6f74175d8 -> dc02439e8829e7152413776779d9bab8ce50aa75 dc02439e8"
 table = """
-| test | step | reference | gate | origin/main | c5d43780ed00e3c0beb0ba572e89cedbef89828a | change | verdict |
+| test | step | reference | gate | origin/main | dc02439e8829e7152413776779d9bab8ce50aa75 | change | verdict |
 |---|---|---|---|---|---|---|---|
-| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.836 ms | 0.872 ms | +4.3 % | within |
-| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.661 ms | 0.772 ms | +16.8 % | within |
-| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.677 ms | 0.787 ms | +16.2 % | within |
-| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.733 ms | 0.718 ms | -2.0 % | within |
-| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.509 ms | 0.529 ms | +3.9 % | within |
-| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.617 ms | 0.657 ms | +6.5 % | within |
-| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.703 ms | 0.890 ms | +26.6 % | within |
-| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.518 ms | 0.504 ms | -2.7 % | within |
-| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.522 ms | 0.513 ms | -1.7 % | within |
-| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.547 ms | 0.538 ms | -1.6 % | within |
-| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.863 ms | 0.863 ms | +0.0 % | within |
-| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.601 ms | 0.576 ms | -4.2 % | within |
-| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.671 ms | 0.788 ms | +17.4 % | within |
-| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.836 ms | 0.686 ms | -17.9 % | within |
-| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.515 ms | 0.515 ms | +0.0 % | within |
-| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.739 ms | 0.747 ms | +1.1 % | within |
-| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.721 ms | 0.757 ms | +5.0 % | within |
-| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.517 ms | 0.503 ms | -2.7 % | within |
-| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.528 ms | 0.514 ms | -2.7 % | within |
-| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.537 ms | 0.730 ms | +35.9 % | within |
-| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.026 ms | 8.162 ms | +1.7 % | within |
-| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.205 ms | 3.954 ms | -6.0 % | within |
-| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.657 ms | 3.912 ms | +7.0 % | within |
-| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.023 ms | 4.014 ms | -0.2 % | within |
-| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.483 ms | 4.008 ms | +15.1 % | within |
-| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.687 ms | 4.779 ms | +2.0 % | within |
-| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.221 ms | 3.355 ms | +4.2 % | within |
-| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.417 ms | 6.271 ms | -2.3 % | within |
-| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.606 ms | 0.694 ms | +14.5 % | within |
-| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.715 ms | 0.728 ms | +1.8 % | within |
-| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.393 ms | 10.361 ms | -0.3 % | lower the reference |
-| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.613 ms | 0.562 ms | -8.3 % | within |
-| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.602 ms | 0.730 ms | +21.3 % | within |
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.914 ms | 0.920 ms | +0.7 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.594 ms | 0.707 ms | +19.0 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.871 ms | 0.832 ms | -4.5 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.844 ms | 0.653 ms | -22.6 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.499 ms | 0.481 ms | -3.6 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.738 ms | 0.598 ms | -19.0 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.749 ms | 0.882 ms | +17.8 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.471 ms | 0.485 ms | +3.0 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.476 ms | 0.495 ms | +4.0 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.501 ms | 0.504 ms | +0.6 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.889 ms | 0.902 ms | +1.5 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.617 ms | 0.572 ms | -7.3 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.803 ms | 0.930 ms | +15.8 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.706 ms | 0.658 ms | -6.8 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.475 ms | 0.479 ms | +0.8 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.606 ms | 0.551 ms | -9.1 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.713 ms | 0.813 ms | +14.0 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.470 ms | 0.488 ms | +3.8 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.486 ms | 0.496 ms | +2.1 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.723 ms | 0.580 ms | -19.8 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.169 ms | 8.446 ms | +3.4 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.479 ms | 4.540 ms | +1.4 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.932 ms | 3.913 ms | -0.5 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.409 ms | 5.057 ms | +14.7 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.869 ms | 4.011 ms | +3.7 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.343 ms | 5.636 ms | +29.8 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.297 ms | 3.463 ms | +5.0 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.840 ms | 6.330 ms | -7.5 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.735 ms | 0.716 ms | -2.6 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.763 ms | 0.716 ms | -6.2 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.128 ms | 10.019 ms | -1.1 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.618 ms | 0.568 ms | -8.1 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.720 ms | 0.589 ms | -18.2 % | within |
 """
 
 [[finding]]
@@ -67,9 +67,9 @@ id = "B-2"
 part = "requirements"
 severity = "low"
 rule = "AGENTS.md: Tests (a test for the fixed behavior); FRAME-4"
-where = "tests/sessions_term/program_terminal.rs:1208"
+where = "crates/zendo-runtime/src/runtime/terminal_scenario_tests.rs:769"
 summary = "Only the writer was tested; nothing guarded the whole loop, where a mouse move builds an equal frame and writes no byte."
-fix = "Add a pseudo-terminal test that sends mouse moves, then a key, and counts the frames with no change that reach the terminal."
+fix = "Add a test of the loop that sends mouse moves, each when the loop settled, then a key, and counts the frames and the bytes that reach the terminal."
 outcome = "fixed"
 
 [[finding]]
@@ -90,4 +90,34 @@ rule = "Boyscout part I: architecture note template, Known limits"
 where = "pull request 469 description: Architecture, Known limits"
 summary = "The note named no known limit, but the writer now repairs the terminal only with a frame that differs."
 fix = "List the limit: a change of the terminal from outside zendo waits for the next frame that differs, and the cursor is no longer sent again with each frame."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Boyscout review (run again after a Rust change); architecture note template"
+where = "pull request 469 description: Tests, Architecture (Crates)"
+summary = "After the test in the pseudo-terminal was replaced, the description and this file named the removed test and left out zendo-runtime."
+fix = "Name a_move_of_the_mouse_that_changes_nothing_sends_nothing in the Tests, set the Crates row to zendo-platform, zendo-runtime (tests) and tests/code_nav, and record the review of the new head."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Tests (a test fails without the change; no test depends on time); FRAME-4"
+where = "tests/sessions_term/program_terminal.rs:1234"
+summary = "The loop takes the inputs of 12 ms in one cycle, so the moves and the key after them could build one frame that changes the screen: the test in the pseudo-terminal could pass with the writer before the fix (review comment of the pull request)."
+fix = "Replace it with a test of the loop that sends each move in a cycle of its own, when the loop settled after the input before it, and counts the frames of the terminal."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Tests (a test fails without the change); FRAME-4"
+where = "tests/sessions_term/program_terminal.rs:1235"
+summary = "The reader of the pseudo-terminal updates the screen before it keeps the bytes, so the bytes that the test checked could miss the last read (review comment of the pull request)."
+fix = "Count the frames and the bytes that the terminal of the test got after the writer reported the frame of each move; the test in the pseudo-terminal is removed."
 outcome = "fixed"
