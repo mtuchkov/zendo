@@ -2,6 +2,7 @@
 use super::{Reader, drag_text};
 use crate::text::boxtable;
 use crate::text::rejoin::Cont;
+use std::cmp::Ordering;
 use zendo_test_support::testing;
 
 fn text() -> Vec<String> {
@@ -287,7 +288,7 @@ fn a_far_cursor_selects_the_table_as_the_whole_rows_do() {
         r.place(203, 2);
         r.select();
         r.place(cursor.0, cursor.1);
-        let whole = boxtable::in_table(&t, (203, 2), cursor);
+        let whole = boxtable::in_table(&t, (203, 2), cursor, None);
         assert_eq!(r.table(&t), whole, "the cursor at {cursor:?}");
     }
 }
@@ -343,7 +344,7 @@ fn wrapped() -> (Vec<String>, Vec<Option<Cont>>) {
 /// The text of a drag from `anchor` to `head` in the rows of `wrapped`.
 fn dragged(anchor: (usize, usize), head: (usize, usize)) -> String {
     let (rows, conts) = wrapped();
-    drag_text((&rows, &[] as &[bool], &conts), anchor, head, false)
+    drag_text((&rows, &[] as &[bool], &conts), (anchor, head), false, None)
 }
 
 // PANES-70: a drag joins the rows that the wrap broke, also upward; a drag of one row, a drag that
@@ -376,7 +377,36 @@ fn a_drag_copies_no_annotation() {
     let rows = ["first row", "by Ann, 2 days ago", "second row"].map(String::from);
     let (notes, conts) = ([false, true, false], [None; 3]);
     assert_eq!(
-        drag_text((&rows, &notes, &conts), (0, 0), (2, 9), false),
+        drag_text((&rows, &notes, &conts), ((0, 0), (2, 9)), false, None),
         "first row\nsecond row"
     );
+}
+
+// PANES-41 (issue #91): past the last or the first row of the view, a drag from a cell of a table
+// takes its column to that row of the view, and not the rows of the table that the view does not
+// show.
+#[test]
+fn a_drag_past_the_view_takes_the_column_to_its_edge() {
+    let rows = [
+        "intro",
+        "┌────┬────┐",
+        "│ a  │ b  │",
+        "├────┼────┤",
+        "│ a1 │ b1 │",
+        "│ a2 │ b2 │",
+        "│ a3 │ b3 │",
+        "└────┴────┘",
+    ]
+    .map(String::from);
+    let conts = [None; 8];
+    let drag = |ends, past| drag_text((&rows, &[] as &[bool], &conts), ends, false, past);
+    let (below, above) = (Some((Ordering::Greater, 5)), Some((Ordering::Less, 4)));
+    assert_eq!(drag(((4, 7), (5, 7)), below), "b1\nb2", "below");
+    assert_eq!(drag(((4, 7), (5, 7)), None), "b1\nb", "in the view");
+    assert_eq!(
+        drag(((4, 7), (4, 10)), below),
+        "b1\nb2",
+        "below, left of the view: the head on the row above"
+    );
+    assert_eq!(drag(((5, 8), (4, 8)), above), "b1\nb2", "above");
 }

@@ -244,15 +244,17 @@ pub fn resolve<S: AsRef<str>>(
     }
 }
 
-/// The selection from `anchor` to `head` in chars (row, char index), when the anchor is in a table.
+/// The selection from `anchor` to `head` in chars (row, char index), when the anchor is in a table;
+/// `past` as in `resolve`.
 pub fn in_table<S: AsRef<str>>(
     rows: &[S],
     anchor: (usize, usize),
     head: (usize, usize),
+    past: Option<Ordering>,
 ) -> Option<Range> {
     let col = |(r, i): (usize, usize)| (r, rows.get(r).map_or(i, |row| col_of(row.as_ref(), i)));
     let (anchor, head) = (col(anchor), col(head));
-    table_at(rows, anchor.0, anchor.1).map(|t| within(rows, &t, anchor, (head, None)))
+    table_at(rows, anchor.0, anchor.1).map(|t| within(rows, &t, anchor, (head, past)))
 }
 
 fn within<S: AsRef<str>>(

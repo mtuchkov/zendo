@@ -233,6 +233,7 @@ impl Transcript {
             &local.rows,
             local.inside(anchor),
             local.inside((self.row, self.col)),
+            None,
         )?;
         Some(Table { local, range })
     }

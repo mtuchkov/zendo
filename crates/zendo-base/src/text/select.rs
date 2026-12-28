@@ -109,6 +109,16 @@ impl Selection {
         self
     }
 
+    /// The pointer of the last drag is above (`Less`) or below (`Greater`) the region, and the row
+    /// of the region on that edge, from its first row (PANES-41).
+    pub fn past(&self) -> Option<(Ordering, u16)> {
+        let edge = |side| match side {
+            Ordering::Greater => self.rect.height.saturating_sub(1),
+            _ => 0,
+        };
+        self.past.map(|side| (side, edge(side)))
+    }
+
     pub fn is_empty(&self) -> bool {
         self.anchor == self.head
     }

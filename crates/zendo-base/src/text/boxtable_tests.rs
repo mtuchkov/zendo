@@ -162,10 +162,10 @@ fn wide_chars_take_two_columns() {
     assert_eq!(char_at(rows[1], 3), Some('日'));
     assert_eq!(col_of(rows[1], 7), 9);
     assert_eq!(index_at(rows[1], 9), 7);
-    let r = in_table(&rows, (1, 2), (2, 4)).expect("in the table");
+    let r = in_table(&rows, (1, 2), (2, 4), None).expect("in the table");
     assert_eq!(r.text(&rows), "日本\nabc");
     assert_eq!(r.chars(&rows, 1), Some((2, 5)));
-    assert!(in_table(&rows, (0, 1), (2, 4)).is_none());
+    assert!(in_table(&rows, (0, 1), (2, 4), None).is_none());
 }
 
 #[test]

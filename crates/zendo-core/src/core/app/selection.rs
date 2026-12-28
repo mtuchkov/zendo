@@ -148,7 +148,8 @@ fn read_drag(
     };
     let key = fit::shown_key(app, Pass::Front);
     let ends = (cell(sel.anchor), cell(sel.head));
-    let text = app.docs.read_drag_text(key, ends, sel.free)?;
+    let past = sel.past().map(|(side, y)| (side, usize::from(y)));
+    let text = app.docs.read_drag_text(key, ends, (sel.free, past))?;
     Some((text, chat))
 }
 
