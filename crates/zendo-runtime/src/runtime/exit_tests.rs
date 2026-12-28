@@ -1806,48 +1806,42 @@ fn texts(root: &Path, names: &[&str]) -> Vec<Option<String>> {
 async fn a_held_save_goes_to_the_note_when_its_move_is_refused() {
     // FAIL-2, FAIL-6, WRITE-7 (B4B-90): `b.md` is there: the first move is refused, and the held
     // move goes back with it; the save that waited for it goes to the file of the note, the exit
-    // ends at once, and the words of the exit name the refusal. "At once" is a bound of a run: a
-    // run over it runs again, in a folder of its own.
-    let mut run = 0;
-    within_three_runs(|| {
-        run += 1;
-        let root = test_folder::temp(&format!("zendo-exit-refused-held-save-{run}"));
-        async move {
-            let (app, mut executor, mut answers) = on_disk(
-                &root,
-                &[("b.md", "other\n")],
-                (
-                    "a.md",
-                    &[("a.md", "b.md"), ("b.md", "c.md")],
-                    Some(("c.md", "# A\nmore\n")),
-                ),
-                true,
-            );
-            let mut app = Engine::new(app);
-            let start = Instant::now();
-            let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
-            let took = start.elapsed();
-            drop(executor);
-            let found = texts(&root, &["a.md", "b.md", "c.md"]);
-            let _ = fs::remove_dir_all(&root);
-            assert!(matches!(exit, Exit::Ends(None)), "{exit:?}");
-            assert_eq!(
-                found,
-                [
-                    Some("# A\nmore\n".to_string()),
-                    Some("other\n".to_string()),
-                    None
-                ]
-            );
-            let words = query::exit_words(&app).unwrap_or_default();
-            assert!(
-                words.contains("a.md") && words.contains("exists"),
-                "{words}"
-            );
-            over("the exit ends at once", took, Duration::from_secs(2))
-        }
-    })
-    .await;
+    // ends at once, and the words of the exit name the refusal. "At once" is: before the limit of
+    // the exit, with nothing given up; the time of the writes of a slow disk is not its subject
+    // (AGENTS.md, Tests).
+    let root = test_folder::temp("zendo-exit-refused-held-save");
+    let (app, mut executor, mut answers) = on_disk(
+        &root,
+        &[("b.md", "other\n")],
+        (
+            "a.md",
+            &[("a.md", "b.md"), ("b.md", "c.md")],
+            Some(("c.md", "# A\nmore\n")),
+        ),
+        true,
+    );
+    let mut app = Engine::new(app);
+    let start = Instant::now();
+    let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+    let took = start.elapsed();
+    drop(executor);
+    let found = texts(&root, &["a.md", "b.md", "c.md"]);
+    let _ = fs::remove_dir_all(&root);
+    assert!(matches!(exit, Exit::Ends(None)), "{exit:?}");
+    assert!(took < WITHIN, "the exit ended before its limit: {took:?}");
+    assert_eq!(
+        found,
+        [
+            Some("# A\nmore\n".to_string()),
+            Some("other\n".to_string()),
+            None
+        ]
+    );
+    let words = query::exit_words(&app).unwrap_or_default();
+    assert!(
+        words.contains("a.md") && words.contains("exists"),
+        "{words}"
+    );
 }
 
 #[test]
