@@ -12,6 +12,7 @@ fn type_and_split() {
     assert_eq!(e.text(), "helloworl");
 }
 
+// TEXT-8: a bullet goes on, and Enter on the empty item ends the list with an empty line (#86).
 #[test]
 fn bullets_continue_and_end() {
     let mut e = Editor::new("- first");
@@ -19,7 +20,7 @@ fn bullets_continue_and_end() {
     e.split_line(true);
     assert_eq!(e.text(), "- first\n- ");
     e.split_line(true);
-    assert_eq!(e.text(), "- first\n");
+    assert_eq!(e.text(), "- first\n\n");
 }
 
 #[test]
