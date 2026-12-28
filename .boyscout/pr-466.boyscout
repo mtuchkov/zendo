@@ -1,0 +1,83 @@
+pr = 466
+reviewed = "aa1c67cdf4c638c82d857e37e4837c9ac9ccc4cb"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main ef59f4c5b -> aa1c67cdf4c638c82d857e37e4837c9ac9ccc4cb aa1c67cdf"
+table = """
+| test | step | reference | gate | origin/main | aa1c67cdf4c638c82d857e37e4837c9ac9ccc4cb | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.898 ms | 0.835 ms | -7.0 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.632 ms | 0.616 ms | -2.5 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.857 ms | 0.679 ms | -20.8 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.704 ms | 0.858 ms | +21.9 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.522 ms | 0.496 ms | -5.0 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.623 ms | 0.637 ms | +2.2 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.687 ms | 0.855 ms | +24.5 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.507 ms | 0.473 ms | -6.7 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.522 ms | 0.481 ms | -7.9 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.540 ms | 0.503 ms | -6.9 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.859 ms | 0.946 ms | +10.1 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.589 ms | 0.650 ms | +10.4 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.793 ms | 0.739 ms | -6.8 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.778 ms | 0.705 ms | -9.4 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.516 ms | 0.483 ms | -6.4 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.667 ms | 0.640 ms | -4.0 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.941 ms | 0.780 ms | -17.1 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.526 ms | 0.474 ms | -9.9 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.539 ms | 0.481 ms | -10.8 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.669 ms | 0.647 ms | -3.3 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.168 ms | 8.171 ms | +0.0 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.111 ms | 4.186 ms | +1.8 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.887 ms | 3.754 ms | -3.4 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.934 ms | 3.870 ms | -21.6 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 4.056 ms | 4.137 ms | +2.0 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 5.128 ms | 4.776 ms | -6.9 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.748 ms | 3.315 ms | -11.6 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.637 ms | 6.449 ms | -2.8 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.673 ms | 0.684 ms | +1.6 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.632 ms | 0.704 ms | +11.4 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.550 ms | 10.033 ms | -4.9 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.617 ms | 0.569 ms | -7.8 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.685 ms | 0.747 ms | +9.1 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "NOTE-5; AGENTS.md: Defects that the agent finds"
+where = "crates/zendo-core/src/core/app/read.rs:50"
+summary = "Only add_to_chat took the mouse drag; ask, say and copy right after a drag still acted on the paragraph under the cursor."
+fix = "Take the drag as the reader selection for each read action that acts on the selection (add to chat, ask, say, copy), with a test for each."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "tea"
+severity = "low"
+rule = "MODEL-2"
+where = "crates/zendo-core/src/core/screen/pointer.rs:52"
+summary = "The doc of the ended field said the selection lasts until the next press; the next clear also drops it."
+fix = "Write that the field holds the selection that the last clear ended, until the next clear or press."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "NOTE-18"
+where = "tests/editor/write_keys.rs:353"
+summary = "The mouse test started the drag at the first character of a row, so it did not test the column mapping inside a row."
+fix = "Start the drag in the middle of a row and assert that the chip starts there."
+outcome = "fixed"
