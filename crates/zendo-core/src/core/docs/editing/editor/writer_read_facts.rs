@@ -3,7 +3,9 @@
 //! the ones of the key `key` that the parent makes from the theme, the head of the note and the
 //! width; while the model has no rows of that key, the answers are of no rows.
 use super::Writer;
-use crate::core::docs::editing::editor::Geometry;
+use crate::core::docs::editing::editor::reader::{drag_text, rows_text};
+use crate::core::docs::editing::editor::{Geometry, Pos};
+use crate::text::rejoin::Cont;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -51,7 +53,21 @@ impl Writer {
     /// annotation (DOC-19).
     pub fn read_selection_text(&self, key: Option<u64>) -> String {
         let rows = self.read_rows(key);
-        self.reader().selection_text(&rows.text, &rows.note)
+        self.reader()
+            .selection_text(&rows.text, &rows.note, &rows.cont)
+    }
+
+    /// The text of a drag of the mouse in the read view of the key `key` from `anchor` to `head`,
+    /// rows and chars, as `selection_text` gives it; `lines`: the drag selects whole lines, also in
+    /// a table (PANES-43, PANES-70).
+    pub fn read_drag_text(
+        &self,
+        key: Option<u64>,
+        (anchor, head): (Pos, Pos),
+        lines: bool,
+    ) -> String {
+        let rows = self.read_rows(key);
+        drag_text((&rows.text, &rows.note, &rows.cont), anchor, head, lines)
     }
 
     /// The selection is in a table (PANES-34).
@@ -60,18 +76,21 @@ impl Writer {
     }
 
     /// The selected rows as a query of the find panel: a new line before a row that starts a source
-    /// line, else a space (FIND-19).
+    /// line, else a space, as FIND-19 states it; the marks of the wrap do not change it.
     pub fn read_seed(&self, key: Option<u64>) -> String {
         let rows = self.read_rows(key);
-        let Some(parts) = self.reader().selected_text(&rows.text, &rows.note) else {
+        let Some(ends) = self.reader().selection() else {
             return String::new();
         };
         let starts: HashSet<usize> = rows.rows.iter().copied().collect();
-        let sep = |r: usize| if starts.contains(&r) { "\n" } else { " " };
-        parts.into_iter().enumerate().fold(
-            String::new(),
-            |s, (i, (r, p))| if i == 0 { p } else { s + sep(r) + &p },
-        )
+        // Each row joins the row above it with a space, whole and with its indent.
+        let space = Cont {
+            above: usize::MAX,
+            lead: 0,
+            space: true,
+        };
+        let cont = |r: usize| (!starts.contains(&r)).then_some(space);
+        rows_text(&rows.text, &rows.note, cont, ends)
     }
 
     /// The first and the last source line, from 0, of the rows `a` to `b` of the read view, in the

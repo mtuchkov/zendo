@@ -11,8 +11,9 @@ fn shown(f: &Frozen) -> Shown<'_> {
     Shown::new(f.laid(), f.items(), &[], None).laying()
 }
 
-// CLAUDE-29, PANES-51: the cursor and a selection cross the items: the text of a selection joins
-// the rows of three items (75, 76, 77 at rows 300 to 310).
+// CLAUDE-29, PANES-51, PANES-70: the cursor and a selection cross the items: the text of a
+// selection joins the rows of three items (75, 76, 77 at rows 300 to 310), and the rows that the
+// wrap broke at a space join with that space.
 #[test]
 fn a_selection_crosses_the_items() {
     let f = numbered(200, 3);
@@ -23,7 +24,7 @@ fn a_selection_crosses_the_items() {
     x.drag_to(309, 3);
     assert_eq!(
         x.text(&r),
-        "00001\n..i7500002\n\n..i7600000\n..i7600001\n..i7600002\n\n..i7700000\n..i7",
+        "00001 ..i7500002\n\n..i7600000 ..i7600001 ..i7600002\n\n..i7700000 ..i7",
         "{:?}",
         x.selection()
     );
@@ -37,6 +38,17 @@ fn a_selection_crosses_the_items() {
     assert_eq!(x.marked(None, 309, &r), Some((0, 4)));
     x.move_rows(10, &r);
     assert_eq!(x.cursor().0, 319, "the cursor moves on into the next items");
+}
+
+// INTER-6, PANES-70: a wrapped steering message copies without its mark or wrap breaks.
+#[test]
+fn a_wrapped_steering_message_copies_as_the_user_wrote_it() {
+    let f = laid(vec![Item::Steered("use the tests now".into())]);
+    let r = shown(&f);
+    let mut x = Transcript::default();
+    x.show_rows(&r);
+    x.place(0, 0);
+    assert_eq!(x.text(&r), "use the tests now");
 }
 
 /// A message of the agent with a table of two columns whose second cell wraps, between two items.
@@ -99,7 +111,7 @@ fn the_selection_keys_cross_the_items() {
         "eight rows down, through item 1 into item 2"
     );
     assert!(
-        x.text(&r).ends_with("..i100002\n\n...i200000\n."),
+        x.text(&r).ends_with("..i100002\n\n...i200000 ."),
         "{}",
         x.text(&r)
     );
@@ -154,7 +166,11 @@ fn the_press_keeps_its_row_through_a_count() {
         Some(((11, 2), (12, 1))),
         "the selection starts at the press"
     );
-    assert_eq!(x.text(&r), "..c00001\n..");
+    assert_eq!(
+        x.text(&r),
+        "..c00001 ..",
+        "the wrap broke the row at a space (PANES-70)"
+    );
 }
 
 #[test]

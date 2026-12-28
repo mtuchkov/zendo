@@ -1,7 +1,7 @@
 ---
 status: "draft"
 date: "2026-12-03"
-note: "From the request of the user on 2026-12-03 in chat: document tabs in the note pane and links that open in them. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3. A change of 2026-12-03 (a tab is a container, at most 12 tabs) waits for the review of the user."
+note: "From the request of the user on 2026-12-03 in chat: document tabs in the note pane and links that open in them. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3. A change of 2026-12-03 (a tab is a container, at most 12 tabs) waits for the review of the user. ADR 0052 (draft, waits for the review of the user, 2026-12-27) proposes to replace the join of a row of the transcript with its neighbour rows by the line of the row from the marks of the word wrap."
 sources:
   - "The user, 2026-12-03: tabs belong to one agent session; a ctrl-click opens a link, a plain click places the cursor; enter opens the link under the cursor, ctrl-enter in write mode; external URLs open through a program of the system; the most common line references count, a path only when its file is found."
   - "The user, 2026-12-03: the change goes on top of main and stays easy to merge into the branch of the TEA architecture."
