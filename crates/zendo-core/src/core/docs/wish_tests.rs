@@ -485,3 +485,36 @@ fn a_failure_that_settles_after_write_mode_starts_marks_the_text() {
         "the last write failed: the text is not saved"
     );
 }
+
+// WRITE-3, NOTE-53: the failure of an older write while a newer write of the document still runs
+// does not mark the text: the newer write tells how it ends, so a leave with no edit writes
+// nothing.
+#[test]
+fn a_failure_of_an_older_write_while_a_newer_one_runs_marks_nothing() {
+    let mut d = editing("/r/docs/a.md", "one", true);
+    let at = times::now();
+    for body in ["one\n", "two\n"] {
+        let write = Msg::Write {
+            path: "/r/docs/a.md".into(),
+            body: body.into(),
+            new: false,
+        };
+        d.update(write, at);
+    }
+    d.update(Msg::editor_saved("/r/docs/a.md".into()), at);
+    d.update(Msg::editor_mode(Mode::Read), at);
+    let failed = writes_io::News::Written {
+        path: "/r/docs/a.md".into(),
+        result: Err("no room".into()),
+    };
+    d.update(Msg::News(News::Writes(failed)), at);
+    let ended = writes_io::News::Ended {
+        path: "/r/docs/a.md".into(),
+        done: 1,
+    };
+    d.update(Msg::News(News::Writes(ended)), at);
+    d.update(Msg::editor_start_held(), at);
+    d.update(Msg::editor_mode(Mode::Write), at);
+    wish(&mut d, Wish::WriteStarted);
+    assert!(!d.edit_dirty(), "the newer write still runs");
+}

@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 pub(super) struct Ends {
     sent: HashMap<PathBuf, u64>,
     ended: HashMap<PathBuf, u64>,
+    /// The request of each path whose answer failed last: the oldest one that was out.
+    failed: HashMap<PathBuf, u64>,
 }
 
 impl Ends {
@@ -33,6 +35,19 @@ impl Ends {
         self.sent.get(path).copied().unwrap_or(0)
     }
 
+    /// The answer of the oldest request of `path` that is out failed.
+    fn fail(&mut self, path: &Path) {
+        let oldest = self.ended.get(path).copied().unwrap_or(0) + 1;
+        self.failed.insert(path.to_path_buf(), oldest);
+    }
+
+    /// The request of `path` that failed last is the last one that went to the runtime: no newer
+    /// request can still tell how the writes of the path end.
+    fn failed_last(&self, path: &Path) -> bool {
+        let sent = self.sent.get(path).copied().unwrap_or(0);
+        self.failed.get(path).is_some_and(|failed| *failed >= sent)
+    }
+
     /// No request of `path` is out.
     pub(super) fn none_out(&self, path: &Path) -> bool {
         self.sent.get(path).copied().unwrap_or(0) <= self.ended.get(path).copied().unwrap_or(0)
@@ -50,6 +65,7 @@ impl Writes {
         if let Some(waiting) = self.waiting.get_mut(path) {
             waiting.last_failed = true;
         }
+        self.ends.fail(path);
         // A last answer that failed starts no write.
         let _ = self.settle(path);
     }
@@ -73,11 +89,12 @@ impl Writes {
     }
 
     /// The last write of `path` failed, also while the runtime has not ended each of its requests
-    /// yet: its text is not saved (WRITE-3, S76-21).
+    /// yet, but not while a newer request can still write the text: its text is not saved
+    /// (WRITE-3, S76-21).
     pub(in crate::core::docs::storage) fn failed_of(&self, path: &Path) -> bool {
-        self.waiting
-            .get(path)
-            .is_some_and(|waiting| waiting.failed || waiting.last_failed)
+        self.waiting.get(path).is_some_and(|waiting| {
+            waiting.failed || (waiting.last_failed && self.ends.failed_last(path))
+        })
     }
 
     /// The runtime ended the requests of the path `path` up to its request `done` (S76-21): each
