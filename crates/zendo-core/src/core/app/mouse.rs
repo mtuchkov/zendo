@@ -187,7 +187,8 @@ fn press(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     }
 }
 
-/// A click in the note in read mode: the cursor goes to the char under the pointer.
+/// A click in the note in read mode: the cursor goes to the char under the pointer, and the view
+/// stays, so that the text under the pointer does not move (PANES-73).
 fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
     work::interact(app, cmds, 1);
     let at = app.docs.read_scroll() + dy;
@@ -202,7 +203,7 @@ fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
     files_apply::docs_msg(
         app,
         cmds,
-        docs::Msg::read_place(at, select::col_at(&row, dx)),
+        docs::Msg::read_press(at, select::col_at(&row, dx)),
     );
     files_apply::docs_msg(app, cmds, docs::Msg::read_unselect());
 }

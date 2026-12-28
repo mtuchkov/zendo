@@ -115,6 +115,47 @@ fn the_view_follows_the_cursor() {
     assert_eq!((r.row(), r.scroll()), (60, 57));
 }
 
+// PANES-73 (issue #91): a press of the mouse on the first or the last rows of the view puts the
+// cursor there and keeps the view, also at the next draws; the next move of the cursor follows with
+// the margin again.
+#[test]
+fn a_press_keeps_the_view() {
+    let t: Vec<String> = (0..100).map(|i| format!("row {i}")).collect();
+    let mut r = Reader::default();
+    r.set_place(40, 45, 0);
+    r.fit(&t, 20);
+    for row in [59, 40] {
+        r.press(row, 2);
+        r.fit(&t, 20);
+        r.fit(&t, 20);
+        assert_eq!(
+            (r.cursor(), r.scroll()),
+            ((row, 2), 40),
+            "a press on row {row}"
+        );
+    }
+    r.move_rows(&t, 1);
+    r.fit(&t, 20);
+    assert_eq!(
+        (r.row(), r.scroll()),
+        (41, 38),
+        "a move follows with the margin"
+    );
+}
+
+// TABS-8 (issue #91): a place that comes back with the cursor on the last rows of the view keeps
+// the view, also at the next draws, as a press does (PANES-73).
+#[test]
+fn a_place_that_comes_back_keeps_the_view() {
+    let t: Vec<String> = (0..100).map(|i| format!("row {i}")).collect();
+    let mut r = Reader::default();
+    r.press(30, 1);
+    r.set_place(18, 37, 4);
+    r.fit(&t, 20);
+    r.fit(&t, 20);
+    assert_eq!((r.cursor(), r.scroll()), ((37, 4), 18));
+}
+
 // ADR 0008: after a mode change the cursor keeps its row on the screen, once.
 #[test]
 fn a_mode_change_keeps_the_screen_row_of_the_cursor() {

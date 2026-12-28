@@ -20,6 +20,11 @@ impl Msg {
         Msg::Editing(editing::Msg::read_place(row, col))
     }
 
+    /// A press of the mouse: the cursor to row `row`, char `col`, and the view stays (PANES-73).
+    pub fn read_press(row: usize, col: usize) -> Msg {
+        Msg::Editing(editing::Msg::read_press(row, col))
+    }
+
     /// The message `Jump` of the read.
     pub fn read_jump(n: usize) -> Msg {
         Msg::Editing(editing::Msg::read_jump(n))

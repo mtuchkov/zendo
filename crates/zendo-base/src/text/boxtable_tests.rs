@@ -2,6 +2,7 @@ use super::{
     BOTTOM, HORIZONTAL, MIDDLE, REACH, TOP, Table, VERTICAL, char_at, col_of, in_table, index_at,
     resolve, table_at,
 };
+use std::cmp::Ordering;
 
 const TABLE: [&str; 9] = [
     "intro text",
@@ -85,7 +86,7 @@ fn a_table_cut_by_the_edge_of_the_rows_is_still_a_table() {
 #[test]
 fn a_selection_in_a_cell_keeps_to_its_column() {
     // PANES-34
-    let r = resolve(&TABLE, (4, 9), (6, 12));
+    let r = resolve(&TABLE, (4, 9), (6, 12), None);
     assert_eq!(r.cols, Some((8, 18)));
     assert_eq!(r.text(&TABLE), "first\nwrapped\nseco");
 }
@@ -93,7 +94,7 @@ fn a_selection_in_a_cell_keeps_to_its_column() {
 #[test]
 fn a_drag_into_the_next_column_takes_both_columns() {
     // PANES-34, PANES-40: a tab between the cells, no lines
-    let r = resolve(&TABLE, (4, 2), (6, 12));
+    let r = resolve(&TABLE, (4, 2), (6, 12), None);
     assert_eq!(r.cols, Some((1, 18)));
     assert_eq!(r.text(&TABLE), "a\tfirst\n\twrapped\nb\tseco");
 }
@@ -102,20 +103,39 @@ fn a_drag_into_the_next_column_takes_both_columns() {
 fn a_drag_out_of_the_table_stays_in_it() {
     // PANES-41
     // Below or above the table: the column of the anchor, to its end.
-    let r = resolve(&TABLE, (4, 9), (8, 0));
+    let r = resolve(&TABLE, (4, 9), (8, 0), None);
     assert_eq!((r.start, r.end, r.cols), ((4, 9), (6, 17), Some((8, 18))));
     assert_eq!(r.text(&TABLE), "first\nwrapped\nsecond");
-    let up = resolve(&TABLE, (4, 9), (0, 30));
+    let up = resolve(&TABLE, (4, 9), (0, 30), None);
     assert_eq!((up.start, up.end, up.cols), ((2, 8), (4, 9), Some((8, 18))));
     // Left or right of the table in its rows: to its first or last column.
-    let left = resolve(&TABLE, (4, 9), (5, 0));
+    let left = resolve(&TABLE, (4, 9), (5, 0), None);
     assert_eq!((left.end, left.cols), ((5, 1), Some((1, 18))));
+}
+
+// PANES-41 (issue #91): the view cuts the table; a head past the view is past the table, also on
+// the row of the edge of the view.
+#[test]
+fn a_head_past_the_view_takes_the_column_of_a_cut_table() {
+    let cut = &TABLE[..7];
+    let down = resolve(cut, (4, 9), (6, 12), Some(Ordering::Greater));
+    assert_eq!((down.end, down.cols), ((6, 17), Some((8, 18))));
+    assert_eq!(down.text(cut), "first\nwrapped\nsecond");
+    let inside = resolve(cut, (4, 9), (6, 12), None);
+    assert_eq!(
+        inside.end,
+        (6, 12),
+        "a head on the last row stays where it is"
+    );
+    let cut = &TABLE[2..];
+    let up = resolve(cut, (4, 9), (0, 12), Some(Ordering::Less));
+    assert_eq!((up.start, up.cols), ((0, 8), Some((8, 18))));
 }
 
 #[test]
 fn rules_inside_the_table_are_not_selected() {
     // PANES-40
-    let r = resolve(&TABLE, (2, 2), (4, 4));
+    let r = resolve(&TABLE, (2, 2), (4, 4), None);
     assert_eq!(r.span(3, 19), None);
     assert_eq!(r.span(2, 19), Some((2, 7)));
     assert_eq!(r.text(&TABLE), "Name\na");
@@ -124,7 +144,7 @@ fn rules_inside_the_table_are_not_selected() {
 #[test]
 fn a_selection_outside_a_table_is_plain() {
     // PANES-34: it goes line by line, also through a table.
-    let r = resolve(&TABLE, (0, 2), (4, 4));
+    let r = resolve(&TABLE, (0, 2), (4, 4), None);
     assert_eq!(r.cols, None);
     assert_eq!(r.span(2, 19), Some((0, 19)));
     assert_eq!(r.span(4, 19), Some((0, 5)));
@@ -196,7 +216,7 @@ fn heavy_double_rounded_and_mixed_tables_are_tables() {
             "{rows:?}"
         );
         assert_eq!(
-            resolve(&rows, (1, 2), (4, 2)).text(&rows),
+            resolve(&rows, (1, 2), (4, 2), None).text(&rows),
             "a\nc\ne",
             "{rows:?}"
         );

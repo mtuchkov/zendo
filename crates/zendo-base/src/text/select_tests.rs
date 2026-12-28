@@ -63,6 +63,19 @@ fn a_mouse_selection_in_a_table_keeps_to_the_column() {
     );
 }
 
+// PANES-41 (issue #91): the panel cuts the table; past the edge of the panel the pointer is past
+// the table, so the selection takes the column of the start to the end that the panel shows.
+#[test]
+fn a_drag_past_the_panel_takes_the_column_of_a_cut_table() {
+    let (_, buf) = table_buffer();
+    let mut down = Selection::start(Region::Note, Rect::new(0, 0, 30, 6), 9, 4);
+    down.drag(12, 9);
+    assert_eq!(down.text(&buf), "first\nwrapped", "below the panel");
+    let mut up = Selection::start(Region::Note, Rect::new(0, 2, 30, 5), 9, 5);
+    up.drag(12, 0);
+    assert_eq!(up.text(&buf), "Value\nfirst\nw", "above the panel");
+}
+
 #[test]
 fn a_mouse_selection_that_starts_before_a_table_goes_line_by_line() {
     // PANES-34
