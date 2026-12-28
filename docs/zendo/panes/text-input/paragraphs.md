@@ -38,7 +38,9 @@ heading), and at the start of the text of a line, it writes what `enter` writes.
 terminal `shift-enter` arrives as `enter` and makes a paragraph, and `ctrl-shift-j` arrives as
 `ctrl-j` (`shift-down` still selects); `ctrl-j` arrives in every terminal, so the status bar names
 it. Old notes keep their single line ends and show as GitHub
-shows them.
+shows them. A document past the budget of DOC-35 shows as plain rows
+([Large documents](../../internals/document/large-documents.md)): there both keys write one line
+end.
 
 ## Architecturally significant requirements
 
@@ -79,7 +81,7 @@ after a save, an undo and a redo, and in the file opened again.
 | TEXT-24 | Event      | When the user runs the action `write.newline` at the end of the last row of a table, the system shall put the cursor on a new line under the table after one empty line. | User, 2026-12-27 (relayed) |
 | TEXT-25 | Event      | When the user runs the action `write.newline` in a paragraph of an item after its first, the system shall start the next item after one empty line at the end of the paragraph, and split the paragraph inside the item at any other place. | User, 2026-12-27 (relayed) |
 | TEXT-26 | State      | While the cursor is in a code block, in the front matter, in HTML or in a table row but the end of the last, the system shall start one new line for `write.newline` and `write.line_end`. | User, 2026-12-27 (relayed) |
-| TEXT-27 | Event      | When the cursor leaves an empty line that `write.newline` made and the user left untouched, and an empty line is above or below it, the system shall take the empty line away, and leave at most one empty line between the lines around it. | User, 2026-12-27 (relayed) |
+| TEXT-27 | Event      | When the cursor leaves an empty line that `write.newline` made and the user left untouched, the system shall take away the empty lines that `write.newline` added, but the line of the cursor. | User, 2026-12-27 (relayed) |
 
 Tests that verify detailed requirements: the tests of
 `crates/zendo-base/src/text/editor/paragraph_tests.rs` (TEXT-20, TEXT-23 to TEXT-27).

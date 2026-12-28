@@ -6,6 +6,7 @@ mod edit;
 mod fence;
 mod history;
 mod list;
+mod made;
 mod marks;
 mod motion;
 mod paragraph;
@@ -50,9 +51,8 @@ pub struct Editor {
     version: u64,
     /// The lines that the changes of the last versions touched (DOC-7).
     touched: touched::Touched,
-    /// The empty line that the last line end of write mode made, and the version after it
-    /// (TEXT-27).
-    made: Option<(usize, u64)>,
+    /// The empty line that the last line end of write mode made (TEXT-27).
+    made: Option<made::Made>,
 }
 
 /// One visual row: logical line index and its char range.

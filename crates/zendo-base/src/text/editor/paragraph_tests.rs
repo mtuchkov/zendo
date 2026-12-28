@@ -262,8 +262,8 @@ fn quotes_part_their_paragraphs() {
     );
 }
 
-// TEXT-27: when the cursor leaves an empty line that `write.newline` made, and an empty line is
-// above or below it, the line goes, and at most one empty line stays between the lines around it.
+// TEXT-27: when the cursor leaves an empty line that `write.newline` made, the empty lines that
+// it added go, but the line of the cursor.
 #[test]
 fn an_untouched_empty_line_goes_when_the_cursor_leaves() {
     let mut e = editor("one‸");
@@ -292,6 +292,20 @@ fn an_untouched_empty_line_goes_when_the_cursor_leaves() {
     e.row = 3;
     assert!(e.leave_made_line());
     assert_eq!(shown(&e), "one\n‸\ntwo");
+
+    // The empty lines of the user stay: only the lines that the line end added go.
+    let mut e = editor("a\n‸\n\nb");
+    e.newline();
+    assert_eq!(shown(&e), "a\n\n‸\n\nb");
+    e.row = 4;
+    assert!(e.leave_made_line());
+    assert_eq!(shown(&e), "a\n\n\n‸b");
+
+    let mut e = editor("a‸\n\n\nb");
+    e.newline();
+    e.row = 5;
+    assert!(e.leave_made_line());
+    assert_eq!(shown(&e), "a\n\n\n‸b");
 }
 
 // TEXT-27: a line with a typed char, a line after another edit, and a line with no empty line

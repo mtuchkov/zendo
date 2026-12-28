@@ -67,8 +67,9 @@ fn block(kind: u8, words: &[String], per: usize) -> (Vec<String>, Vec<(usize, us
     (lines, places)
 }
 
-/// The text: a block before (none, a paragraph or a list), the block under test, a block after.
-fn doc(kind: u8, n: usize, per: usize, around: (u8, u8)) -> Doc {
+/// The text: a block before (none, a paragraph or a list), the block under test, a block after,
+/// with `gap` empty lines between the blocks.
+fn doc(kind: u8, n: usize, per: usize, around: (u8, u8), gap: usize) -> Doc {
     let words = |p: &str, n: usize| (0..n).map(|i| format!("{p}{i}x")).collect::<Vec<_>>();
     let other = |k: u8, p: &str| match k {
         1 => vec![format!("{p}0x {p}1x")],
@@ -84,7 +85,7 @@ fn doc(kind: u8, n: usize, per: usize, around: (u8, u8)) -> Doc {
     let mut lines = before.clone();
     let mut gaps = Vec::new();
     if !before.is_empty() {
-        lines.push(String::new());
+        lines.extend(vec![String::new(); gap]);
     }
     let start = lines.len();
     let target = words("w", n);
@@ -93,11 +94,11 @@ fn doc(kind: u8, n: usize, per: usize, around: (u8, u8)) -> Doc {
     let first = Some(target[0].clone());
     let last = target.last().cloned();
     if !before.is_empty() {
-        gaps.push((start - 1, Some("b1x".to_string()), first));
+        gaps.push((start - gap, Some("b1x".to_string()), first));
     }
     if !after.is_empty() {
-        lines.push(String::new());
-        gaps.push((lines.len() - 1, last, Some("a0x".to_string())));
+        gaps.push((lines.len(), last, Some("a0x".to_string())));
+        lines.extend(vec![String::new(); gap]);
         lines.extend(after);
     }
     let words = places
@@ -156,6 +157,22 @@ fn apart(text: &str, a: &[String], b: &[String]) -> bool {
     })
 }
 
+fn empty_lines(lines: &[String]) -> usize {
+    lines.iter().filter(|l| l.trim().is_empty()).count()
+}
+
+/// The most empty lines in a row.
+fn longest_run(lines: &[String]) -> usize {
+    lines
+        .iter()
+        .scan(0, |run, l| {
+            *run = if l.trim().is_empty() { *run + 1 } else { 0 };
+            Some(*run)
+        })
+        .max()
+        .unwrap_or(0)
+}
+
 /// Type `s` as the user types it in write mode: each char, and the wrap of the line (NOTE-29).
 fn type_text(e: &mut Editor, s: &str) {
     for c in s.chars() {
@@ -185,7 +202,7 @@ proptest! {
         pick in 0usize..16,
         at_end in prop::bool::ANY,
     ) {
-        let d = doc(kind, n, per, around);
+        let d = doc(kind, n, per, around, 1);
         let ((row, col), before, after) = place(&d, pick, at_end);
         let mut e = Editor::new(&d.lines.join("\n"));
         (e.row, e.col) = (row, col);
@@ -215,10 +232,12 @@ proptest! {
         prop_assert!(e.text() == text, "redo {:?}", e.text());
     }
 
-    // TEXT-27: the empty line that `write.newline` made goes when the cursor leaves it, the text
-    // before and after stays apart, and no two empty lines stay in a row.
+    // TEXT-27: when the cursor leaves the empty line that `write.newline` made, the empty lines
+    // that it added go, and the empty lines of the user stay; the text before and after stays
+    // apart. Between the blocks are one or two empty lines.
     #[test]
     fn a_left_empty_line_keeps_the_text_apart(
+        gap in 1usize..3,
         kind in 0..KINDS,
         n in 1usize..6,
         per in 1usize..4,
@@ -226,7 +245,7 @@ proptest! {
         pick in 0usize..16,
         at_end in prop::bool::ANY,
     ) {
-        let d = doc(kind, n, per, around);
+        let d = doc(kind, n, per, around, gap);
         let ((row, col), before, after) = place(&d, pick, at_end);
         let mut e = Editor::new(&d.lines.join("\n"));
         (e.row, e.col) = (row, col);
@@ -242,12 +261,10 @@ proptest! {
         let before: Vec<String> = before.into_iter().collect();
         let after: Vec<String> = after.into_iter().collect();
         prop_assert!(apart(&e.text(), &before, &after), "left {:?}", e.text());
-        // No two empty lines in a row stay: the text had none.
-        let blank = |l: &String| l.trim().is_empty();
-        prop_assert!(
-            !e.lines.windows(2).any(|w| blank(&w[0]) && blank(&w[1])),
-            "two empty lines {:?}",
-            e.text()
-        );
+        // The empty lines of the user stay, and no run of empty lines is longer than in the text
+        // before, or than the one empty line of the cursor.
+        let (count, run) = (empty_lines(&d.lines), longest_run(&d.lines));
+        prop_assert!(empty_lines(&e.lines) >= count, "lost an empty line {:?}", e.text());
+        prop_assert!(longest_run(&e.lines) <= run.max(1), "empty lines {:?}", e.text());
     }
 }

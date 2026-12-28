@@ -55,55 +55,6 @@ impl Editor {
         (self.row, self.col) = (row + 1, col);
     }
 
-    /// The cursor left the empty line that `newline` made, with no change of the text since:
-    /// the line goes when an empty line is above or below it, and at most one empty line stays
-    /// between the lines around it (TEXT-27). True when it went.
-    pub fn leave_made_line(&mut self) -> bool {
-        let Some((row, version)) = self.made else {
-            return false;
-        };
-        if version == self.version && self.row == row {
-            return false;
-        }
-        self.made = None;
-        let beside = self.blank_at(row.checked_sub(1)) || self.blank_at(Some(row + 1));
-        if version != self.version || self.anchor.is_some() || !beside {
-            return false;
-        }
-        self.drop_line(row);
-        let mut first = row;
-        // The other empty line that the line end made goes too, not the line of the cursor.
-        if row > 0 && self.blank_at(Some(row - 1)) && self.blank_at(Some(row)) {
-            first = if self.row == row { row - 1 } else { row };
-            self.drop_line(first);
-        }
-        self.col = self.col.min(self.len(self.row));
-        self.changed(first..first);
-        true
-    }
-
-    /// The line `r` is an empty line.
-    fn blank_at(&self, r: Option<usize>) -> bool {
-        r.and_then(|r| self.lines.get(r)).is_some_and(|l| blank(l))
-    }
-
-    /// The line `row` goes; the cursor stays on its line.
-    fn drop_line(&mut self, row: usize) {
-        self.lines.remove(row);
-        if self.row > row {
-            self.row -= 1;
-        }
-    }
-
-    /// The line end `f` of prose; when it changed the text and left the cursor on an empty line,
-    /// that line is the line of TEXT-27.
-    fn marking(&mut self, version: u64, f: impl FnOnce(&mut Self)) {
-        f(self);
-        if self.version != version && blank(&self.lines[self.row]) {
-            self.made = Some((self.row, self.version));
-        }
-    }
-
     /// The chars before the text of the line `row` of the block `flow`.
     pub(super) fn lead(&self, flow: &Flow, row: usize) -> usize {
         let line = &self.lines[row];
