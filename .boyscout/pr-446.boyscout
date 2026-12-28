@@ -1,0 +1,69 @@
+# What ran: part I and part II reviewed c85bf2ec7, and their critic agreed with both. Part III is
+# the perf run of that reviewed head against origin/main dd677c54e (exit 0, every step within its
+# gate). After the merge of origin/main dd677c54e (merge commit 6e1942e81), the full check passed
+# on that merge with this file without these comment lines and with pr-199.boyscout deleted:
+# clippy -D warnings, nextest (5555 passed), doc tests, fmt, baseline check, and clippy of the CI
+# toolchain.
+pr = 446
+reviewed = "c85bf2ec7e1ba77bba2523f087de901b25ee8e25"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "low"
+rule = "CMD-2, FAIL-6; CMD-40"
+where = "src/setup/doctor/agent_checks.rs:69, src/setup/doctor/agent_checks.rs:166, docs/zendo/cli/doctor.md:72"
+summary = "With no npm, the handshake said that npx needs the registry and named `zendo setup`, which stops at once without Node and npm; CMD-40 did not cover a missing npm."
+fix = "Name the cause and its fix: Node.js for a missing npm, `zendo setup` for the registry; widen CMD-40; test a run with no npm."
+outcome = "fixed"
+
+[performance]
+compared = "origin/main dd677c54e -> c85bf2ec7e1ba77bba2523f087de901b25ee8e25 c85bf2ec7"
+table = """
+| test | step | reference | gate | origin/main | c85bf2ec7e1ba77bba2523f087de901b25ee8e25 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 1.009 ms | 0.931 ms | -7.7 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.789 ms | 0.852 ms | +8.0 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.882 ms | 1.030 ms | +16.8 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.748 ms | 0.914 ms | +22.2 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.531 ms | 0.634 ms | +19.4 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.835 ms | 0.712 ms | -14.7 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.862 ms | 0.889 ms | +3.1 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.531 ms | 0.506 ms | -4.7 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.524 ms | 0.523 ms | -0.2 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.533 ms | 0.841 ms | +57.8 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.866 ms | 0.913 ms | +5.4 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.818 ms | 0.771 ms | -5.7 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.872 ms | 0.852 ms | -2.3 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.881 ms | 0.734 ms | -16.7 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.513 ms | 0.531 ms | +3.5 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.725 ms | 0.691 ms | -4.7 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.872 ms | 1.079 ms | +23.7 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.511 ms | 0.534 ms | +4.5 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.516 ms | 0.537 ms | +4.1 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.644 ms | 0.702 ms | +9.0 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.147 ms | 8.149 ms | +0.0 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.703 ms | 4.004 ms | -14.9 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.765 ms | 4.009 ms | +6.5 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.194 ms | 3.883 ms | -7.4 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.988 ms | 4.248 ms | +6.5 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.692 ms | 4.410 ms | -6.0 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.217 ms | 3.100 ms | -3.6 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.364 ms | 6.385 ms | +0.3 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.686 ms | 0.716 ms | +4.4 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.738 ms | 0.681 ms | -7.7 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.155 ms | 10.012 ms | -1.4 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.538 ms | 0.568 ms | +5.6 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.662 ms | 0.763 ms | +15.3 % | within |
+"""
