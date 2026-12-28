@@ -334,7 +334,7 @@ fn send(
     let t = threads.entry(&key);
     t.push(Item::User(out.question), now);
     (t.busy, t.turn, t.news, t.dropped) = (Some(now), Some(out.n), Some(now), false);
-    (t.outside, t.stopping) = (None, None);
+    (t.outside, t.outside_at, t.stopping) = (None, None, None);
     t.asked = Some(t.items.last_change());
     t.primed |= !out.command;
     t.files.push(out.sent);

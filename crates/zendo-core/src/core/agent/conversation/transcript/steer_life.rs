@@ -1,6 +1,7 @@
 //! The messages of the transcript about the messages during a turn (INTER-1, INTER-7, CLAUDE-66):
 //! a question that comes, the answers of the agent, a tick, the way back with `up`, an answer
 //! that comes with no turn, and the end of the agent.
+use super::steer::ANSWER_WITHIN;
 use super::{Item, Msg, Out, Outgoing, Threads, put_back, steer};
 use crate::core::shared::agent::Way;
 use std::time::Instant;
@@ -144,6 +145,12 @@ pub(in crate::core::agent::conversation::transcript) fn text(
     let t = threads.entry(key);
     t.thinking = false;
     let outside = t.busy.is_none() && !t.dropped;
+    // An answer with no turn that had no event for its time has ended: a new one starts.
+    if t.outside_at
+        .is_some_and(|at| now.saturating_duration_since(at) >= ANSWER_WITHIN)
+    {
+        (t.outside, t.outside_at) = (None, None);
+    }
     let last = t.items.len().saturating_sub(1);
     let last_agent = matches!(t.items.last(), Some(Item::Agent(_)));
     if last_agent && !(outside && t.outside.is_none()) {
@@ -157,6 +164,9 @@ pub(in crate::core::agent::conversation::transcript) fn text(
     if outside && t.outside.is_none() {
         t.outside = Some(t.items.len() - 1);
     }
+    if outside {
+        t.outside_at = Some(now);
+    }
 }
 
 /// The agent process ended: no turn runs, and each message that the agent did not read goes back
@@ -167,7 +177,7 @@ pub(in crate::core::agent::conversation::transcript) fn exited(threads: &mut Thr
     for key in keys {
         let t = threads.entry(&key);
         (t.busy, t.dropped, t.primed, t.opened) = (None, false, false, false);
-        t.outside = None;
+        (t.outside, t.outside_at) = (None, None);
         let report = t.report.take();
         outs.extend(put_back(&key, steer::not_read(t, report)));
     }

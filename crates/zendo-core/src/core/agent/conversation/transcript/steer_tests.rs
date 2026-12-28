@@ -768,3 +768,27 @@ fn an_overdue_steer_now_leaves_a_held_message_with_the_agent() {
     update(&mut th, Msg::SteerTick(due), times::now());
     assert_eq!(waiting(&th), [("a".into(), true), ("c".into(), false)]);
 }
+
+// FORK-1, FORK-24, CLAUDE-77 (C-9 of #132): an answer that came with no turn and has ended, with no
+// event for its time, is history like any other: a later fork shares it, as the fork of the agent
+// session holds it.
+#[test]
+fn a_fork_after_an_answer_outside_a_turn_ended_shares_it() {
+    let mut th = running(Steering::Hold);
+    let at = times::now();
+    let text = |t: &str| Msg::Text {
+        key: K.into(),
+        text: t.into(),
+    };
+    update(&mut th, text("one"), at);
+    end(&mut th, "end_turn", false);
+    update(&mut th, text("late"), at);
+    let share = Msg::Share {
+        from: K.into(),
+        to: "f".into(),
+    };
+    let later = times::at(at.instant + ANSWER_WITHIN);
+    update(&mut th, share, later);
+    let items = format!("{:?}", th["f"].items().to_vec());
+    assert_eq!(items, r#"[User("first"), Agent("one"), Agent("late")]"#);
+}

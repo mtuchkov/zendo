@@ -37,6 +37,9 @@ pub struct Thread {
     pub(in crate::core::agent) stopping: Option<Instant>,
     /// The place of the first item of an answer that came with no turn, while it runs (CLAUDE-77).
     pub(in crate::core::agent) outside: Option<usize>,
+    /// The time of the last event of that answer: with no event for its time, it has ended (C-9 of
+    /// #132).
+    pub(in crate::core::agent) outside_at: Option<Instant>,
     /// The number of the question of the turn (`Outgoing::n`).
     pub(in crate::core::agent) turn: Option<usize>,
     /// The stamp of the item of the question of the turn: the history that a fork shows ends at
