@@ -3,7 +3,7 @@
 use crate::common;
 use crate::common::docs_mode;
 use crate::common::session_key;
-use common::{app, draw, key, repo, typ};
+use common::{app, draw, key, repo};
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::agent::Msg as AgentMsg;
@@ -84,11 +84,9 @@ fn button(a: &mut App) -> Option<((u16, u16), String)> {
 }
 
 /// Type each line and `enter` after it.
+/// The lines `lines`, each with one line end, at the cursor of write mode, as a paste puts them.
 fn write_lines(a: &mut App, lines: &[&str]) {
-    for l in lines {
-        typ(a, l);
-        key(a, KeyCode::Enter);
-    }
+    a.on_paste(lines.iter().map(|l| format!("{l}\n")).collect());
 }
 
 fn alt_left(a: &mut App) {

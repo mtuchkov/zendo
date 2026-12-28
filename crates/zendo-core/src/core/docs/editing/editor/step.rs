@@ -26,10 +26,19 @@ pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
         Msg::Finish => return front_writes(writer, Out::Finish),
         msg => msg,
     };
-    let msg = match shared(writer.editor_mut(), msg) {
-        Ok(out) => return out,
-        Err(msg) => msg,
+    let mut outs = match shared(writer.editor_mut(), msg) {
+        Ok(out) => out,
+        Err(msg) => edits(writer, msg, at),
     };
+    // The cursor left the empty line that a line end made: the line goes (TEXT-27).
+    if writer.editor_mut().leave_made_line() && !outs.iter().any(|o| matches!(o, Out::Edited)) {
+        outs.push(Out::Edited);
+    }
+    outs
+}
+
+/// The edits of the text, the moves of the cursor and the life of the editors.
+fn edits(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
     // A new note and a file of prose are prose; a file of code is code (TEXT-15).
     let prose = writer.path_in(Pass::Front).is_none_or(|p| wrap::prose(p));
     let edited = match edit(writer.editor_mut(), msg, prose, at) {
@@ -90,8 +99,17 @@ fn edit(e: &mut Editor, msg: Msg, prose: bool, at: At) -> Result<bool, Msg> {
             }
             true
         }
-        Msg::Newline => {
-            e.enter(prose);
+        // Prose parts its blocks or goes on with them (TEXT-19 to TEXT-26); code keeps the indent.
+        Msg::Newline if prose => {
+            e.newline();
+            true
+        }
+        Msg::LineEnd if prose => {
+            e.line_end();
+            true
+        }
+        Msg::Newline | Msg::LineEnd => {
+            e.enter(false);
             true
         }
         Msg::Backspace => {

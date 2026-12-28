@@ -180,6 +180,19 @@ fn numbered_items_show_their_number() {
     assert_eq!(lines, ["• banana", "", "7. seven", "12. twelve"]);
 }
 
+// TEXT-12, NOTE-1: a quote line with no text parts the paragraphs of a quote.
+#[test]
+fn quote_paragraphs_stay_apart() {
+    let lines = read_rows("> one\n> two\n>\n> three");
+    assert!(lines.iter().any(|l| l.ends_with("one two")), "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.ends_with("three") && !l.contains("two")),
+        "{lines:?}"
+    );
+}
+
 #[test]
 fn front_matter_and_code_stay_as_they_are() {
     let src = plain("---\ntitle: x\ndate: 2026\n---\n\n```\nlet a = 1;\nlet b = 2;\n```");

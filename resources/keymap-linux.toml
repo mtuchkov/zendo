@@ -136,7 +136,8 @@ copy = ["ctrl-c"]  # copy
 
 # editing
 done = ["esc"]  # save and read; write mode saves by itself after a pause
-newline = ["enter"]  # new line; in a list the next item
+newline = ["enter"]  # new paragraph; in a list the next item
+line_end = ["ctrl-j", "shift-enter"]  # one line end: the paragraph goes on
 backspace = ["backspace"]  # delete the char before
 delete = ["delete"]  # delete the char after
 cut = ["ctrl-x"]  # cut

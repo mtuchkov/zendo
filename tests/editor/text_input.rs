@@ -183,12 +183,43 @@ fn ending_a_list_in_write_mode_leaves_an_empty_line() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// TEXT-19, TEXT-22, TEXT-27: in write mode, enter starts a new paragraph and ctrl-j goes on with
+// the paragraph; the empty line that enter made goes when the cursor leaves it untouched.
+#[test]
+fn write_mode_parts_paragraphs_and_the_line_end_goes_on() {
+    let root = repo("text-write-paragraphs", &files());
+    let mut a = app(&root);
+    draw(&mut a, 120, 30);
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 120, 30);
+    a.editor(docs::Msg::editor_cursor(2, usize::MAX));
+    key(&mut a, KeyCode::Enter);
+    typ(&mut a, "one");
+    ctrl(&mut a, 'j');
+    typ(&mut a, "two");
+    press(&mut a, KeyCode::Enter, KeyModifiers::SHIFT);
+    typ(&mut a, "three");
+    key(&mut a, KeyCode::Enter);
+    let lines = query::docs(&a).edit_lines();
+    assert_eq!(lines[lines.len() - 3..], ["three", "", ""]);
+    key(&mut a, KeyCode::Up);
+    let lines = query::docs(&a).edit_lines();
+    assert_eq!(lines[lines.len() - 3..], ["two", "three", ""]);
+    key(&mut a, KeyCode::Esc);
+    assert_eq!(
+        fs::read_to_string(root.join(NOTE)).unwrap(),
+        "# Text\n\nThe first paragraph.\n\none\ntwo\nthree\n"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
 // TEXT-6, TEXT-13: a backtick typed on lines in write mode puts a code block around them.
 #[test]
 fn a_backtick_on_lines_makes_a_code_block() {
     let (root, mut a) = writing("text-write-code");
     typ(&mut a, "a = 1");
-    key(&mut a, KeyCode::Enter);
+    // One line end of the paragraph (TEXT-22).
+    ctrl(&mut a, 'j');
     typ(&mut a, "b = 2");
     // Write mode joins the lines of a paragraph: shift and left select back to the first line.
     (0..11).for_each(|_| press(&mut a, KeyCode::Left, KeyModifiers::SHIFT));

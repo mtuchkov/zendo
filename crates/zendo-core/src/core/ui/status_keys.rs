@@ -226,6 +226,8 @@ fn note_keys(app: &App, fr: &Cache, t: &Theme, note: &NoteKeys) -> Bar {
                     ("italic", "italic"),
                     ("underline", "underline"),
                     ("toggle_tree", "files"),
+                    // TEXT-22: the key of the line end that arrives in every terminal.
+                    ("line_end", "line end"),
                     ("delta", "delta"),
                 ],
             ));

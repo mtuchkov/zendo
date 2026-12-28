@@ -1,5 +1,6 @@
 //! A plain-text editor with soft wrap, made for prose.
 
+mod block;
 mod date;
 mod edit;
 mod fence;
@@ -7,6 +8,7 @@ mod history;
 mod list;
 mod marks;
 mod motion;
+mod paragraph;
 mod select;
 mod touched;
 mod wrap;
@@ -48,6 +50,9 @@ pub struct Editor {
     version: u64,
     /// The lines that the changes of the last versions touched (DOC-7).
     touched: touched::Touched,
+    /// The empty line that the last line end of write mode made, and the version after it
+    /// (TEXT-27).
+    made: Option<(usize, u64)>,
 }
 
 /// One visual row: logical line index and its char range.
@@ -266,6 +271,14 @@ mod select_tests;
 #[cfg(test)]
 #[path = "list_tests.rs"]
 mod list_tests;
+
+#[cfg(test)]
+#[path = "paragraph_tests.rs"]
+mod paragraph_tests;
+
+#[cfg(test)]
+#[path = "paragraph_props_tests.rs"]
+mod paragraph_props_tests;
 
 #[cfg(test)]
 #[path = "fence_tests.rs"]

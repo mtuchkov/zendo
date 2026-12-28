@@ -35,6 +35,13 @@ fn keys_parse_and_match_events() {
         (Pane::Write, KeyCode::Left, cs, Some("select_left"), ""),
         (Pane::Chat, KeyCode::Enter, alt, Some("send_now"), ""),
         (Pane::Chat, KeyCode::Enter, sh, Some("newline"), ""),
+        // TEXT-19, TEXT-22: enter parts the paragraph; ctrl-j and shift-enter go on with it;
+        // ctrl-enter opens the link; ctrl-shift-j still selects.
+        (Pane::Write, KeyCode::Enter, no, Some("newline"), ""),
+        (Pane::Write, KeyCode::Enter, sh, Some("line_end"), ""),
+        (Pane::Write, KeyCode::Char('j'), ctrl, Some("line_end"), ""),
+        (Pane::Write, KeyCode::Enter, ctrl, Some("open_link"), ""),
+        (Pane::Write, KeyCode::Char('J'), cs, Some("select_down"), ""),
         (
             Pane::Write,
             KeyCode::Char('x'),
@@ -307,7 +314,10 @@ fn without_the_kitty_protocol_ctrl_hjkl_select() {
             ('j', "select_down"),
             ('k', "select_up"),
             ('l', "select_right"),
-        ] {
+        ]
+        .into_iter()
+        .filter(|(c, _)| pane == Pane::Read || *c != 'j')
+        {
             assert_eq!(
                 k.action(pane, &ev(KeyCode::Char(c), KeyModifiers::CONTROL)),
                 Some(act),
@@ -319,6 +329,16 @@ fn without_the_kitty_protocol_ctrl_hjkl_select() {
         k.action(Pane::Write, &ev(KeyCode::Char('b'), KeyModifiers::CONTROL)),
         Some("bold"),
         "a key of its own wins"
+    );
+    // TEXT-22: in write mode ctrl-j is `line_end`, its own key; shift-down still selects.
+    assert_eq!(
+        k.action(Pane::Write, &ev(KeyCode::Char('j'), KeyModifiers::CONTROL)),
+        Some("line_end"),
+        "a key of its own wins"
+    );
+    assert_eq!(
+        k.action(Pane::Write, &ev(KeyCode::Down, KeyModifiers::SHIFT)),
+        Some("select_down")
     );
     assert_eq!(
         k.action(Pane::Write, &ev(KeyCode::Char('s'), KeyModifiers::CONTROL)),

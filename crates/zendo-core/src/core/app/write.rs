@@ -88,6 +88,7 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
         // Prose goes on with the list and closes a fence; code keeps the indent of the line: the
         // editor knows which its text is.
         WriteAct::Newline => docs::Msg::editor_newline(),
+        WriteAct::LineEnd => docs::Msg::editor_line_end(),
         WriteAct::Backspace => docs::Msg::editor_backspace(),
         WriteAct::Delete => docs::Msg::editor_delete(),
         WriteAct::Left => docs::Msg::editor_left(),

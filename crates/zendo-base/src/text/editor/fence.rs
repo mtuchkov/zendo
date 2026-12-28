@@ -3,7 +3,7 @@
 use super::Editor;
 
 /// The fence at the start of a line, ``` or ~~~ or longer, with its indent: `("  ", "```")`.
-fn fence(line: &str) -> Option<(&str, &str)> {
+pub(super) fn fence(line: &str) -> Option<(&str, &str)> {
     let body = line.trim_start_matches(' ');
     let indent = &line[..line.len() - body.len()];
     let c = body.chars().next().filter(|c| matches!(c, '`' | '~'))?;

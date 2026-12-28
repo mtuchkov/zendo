@@ -99,7 +99,7 @@ fn edit_of(act: WriteAct) -> Option<Edit> {
         WriteAct::Right => Edit::Right,
         WriteAct::Home => Edit::Home,
         WriteAct::End => Edit::End,
-        WriteAct::Newline => Edit::Newline,
+        WriteAct::Newline | WriteAct::LineEnd => Edit::Newline,
         WriteAct::Backspace => Edit::Backspace,
         WriteAct::Delete => Edit::Delete,
         WriteAct::Undo => Edit::Undo,
