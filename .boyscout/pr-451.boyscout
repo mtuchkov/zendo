@@ -1,0 +1,73 @@
+pr = 451
+reviewed = "5b4e2f6e03e48704b10b5fdaba2c094766759bb1"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Failure requirements (a fix of behavior that no requirement covers adds a requirement)"
+where = "docs/zendo/panes/text-input/text-formatting.md: TEXT-8, TEXT-9, TEXT-12"
+summary = "The empty line under an ended list was only in the prose; the old text of TEXT-8 and TEXT-12 was met by the old code too, and TEXT-9 had no empty-item case."
+fix = "TEXT-8, TEXT-9 and TEXT-12 state the empty line under the list or the quote, TEXT-9 gets the empty item; same IDs, the specification stays a draft for the review of the user."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "TEXT-8"
+where = "crates/zendo-base/src/text/editor/edit.rs: Editor::split_line"
+summary = "Enter on an empty item added an empty line also with no text above: a lone item gave an empty first line, a blank line above gave two."
+fix = "Split only when a line with text is above; otherwise clear the item and keep the cursor on it. Test an_empty_item_with_no_text_above_stays_one_empty_line."
+outcome = "fixed"
+
+[performance]
+compared = "origin/main dd677c54e -> 5b4e2f6e03e48704b10b5fdaba2c094766759bb1 5b4e2f6e0"
+table = """
+| test | step | reference | gate | origin/main | 5b4e2f6e03e48704b10b5fdaba2c094766759bb1 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.846 ms | 0.934 ms | +10.4 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.620 ms | 0.661 ms | +6.6 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.795 ms | 0.836 ms | +5.2 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.687 ms | 0.808 ms | +17.6 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.522 ms | 0.502 ms | -3.8 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.738 ms | 0.720 ms | -2.4 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.878 ms | 0.761 ms | -13.3 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.510 ms | 0.501 ms | -1.8 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.515 ms | 0.529 ms | +2.7 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.532 ms | 0.524 ms | -1.5 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.916 ms | 0.854 ms | -6.8 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.590 ms | 0.670 ms | +13.6 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.825 ms | 0.807 ms | -2.2 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.653 ms | 0.712 ms | +9.0 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.515 ms | 0.520 ms | +1.0 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.684 ms | 0.635 ms | -7.2 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.728 ms | 0.886 ms | +21.7 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.508 ms | 0.500 ms | -1.6 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.520 ms | 0.511 ms | -1.7 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.677 ms | 0.556 ms | -17.9 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.241 ms | 8.072 ms | -2.1 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.068 ms | 4.040 ms | -0.7 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.862 ms | 3.874 ms | +0.3 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.328 ms | 4.433 ms | +2.4 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.754 ms | 3.634 ms | -3.2 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.405 ms | 4.644 ms | +5.4 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.097 ms | 3.349 ms | +8.1 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.937 ms | 6.476 ms | -6.6 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.679 ms | 0.750 ms | +10.5 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.659 ms | 0.740 ms | +12.3 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.374 ms | 9.885 ms | -4.7 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.530 ms | 0.581 ms | +9.6 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.611 ms | 0.883 ms | +44.5 % | within |
+"""
