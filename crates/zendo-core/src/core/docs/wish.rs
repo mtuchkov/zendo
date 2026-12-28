@@ -124,7 +124,7 @@ impl Docs {
                 .edit_rel()
                 .map_or_else(Vec::new, |rel| self.route(Msg::editor_resume_log(rel), at)),
             Wish::WriteStarted => match self.edit_path().cloned() {
-                Some(path) if self.storage.writes_failed().contains(&path) => {
+                Some(path) if self.storage.write_failed(&path) => {
                     self.route(Msg::editor_not_written(path), at)
                 }
                 _ => Vec::new(),

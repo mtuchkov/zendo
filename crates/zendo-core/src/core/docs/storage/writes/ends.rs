@@ -72,6 +72,14 @@ impl Writes {
         self.ends.sent_of(path)
     }
 
+    /// The last write of `path` failed, also while the runtime has not ended each of its requests
+    /// yet: its text is not saved (WRITE-3, S76-21).
+    pub(in crate::core::docs::storage) fn failed_of(&self, path: &Path) -> bool {
+        self.waiting
+            .get(path)
+            .is_some_and(|waiting| waiting.failed || waiting.last_failed)
+    }
+
     /// The runtime ended the requests of the path `path` up to its request `done` (S76-21): each
     /// text whose requests went under that path settles.
     pub(super) fn ended(&mut self, path: &Path, done: u64) -> Vec<super::Out> {

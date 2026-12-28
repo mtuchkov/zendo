@@ -15,6 +15,12 @@ impl Storage {
         self.writes.view().running
     }
 
+    /// The last write of `path` failed, also before the runtime ended its requests: its text is
+    /// not saved (WRITE-3).
+    pub(in crate::core::docs) fn write_failed(&self, path: &Path) -> bool {
+        self.writes.failed_of(path)
+    }
+
     /// The files whose last write failed: their text is not saved (WRITE-7).
     pub(in crate::core::docs) fn writes_failed(&self) -> Vec<PathBuf> {
         self.writes.view().failed

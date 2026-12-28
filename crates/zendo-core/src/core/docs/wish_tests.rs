@@ -451,3 +451,37 @@ fn write_mode_on_a_failed_write_marks_the_text_as_not_saved() {
     wish(&mut clean, Wish::WriteStarted);
     assert!(!clean.edit_dirty(), "no failed write");
 }
+
+// WRITE-3, NOTE-53: a write that failed in read mode, whose requests the runtime ends only after
+// write mode started again, is no save either: the text is marked as not saved when write mode
+// starts, so the next save writes it.
+#[test]
+fn a_failure_that_settles_after_write_mode_starts_marks_the_text() {
+    let mut d = editing("/r/docs/a.md", "one", true);
+    let at = times::now();
+    let write = Msg::Write {
+        path: "/r/docs/a.md".into(),
+        body: "one\n".into(),
+        new: false,
+    };
+    d.update(write, at);
+    d.update(Msg::editor_saved("/r/docs/a.md".into()), at);
+    d.update(Msg::editor_mode(Mode::Read), at);
+    let failed = writes_io::News::Written {
+        path: "/r/docs/a.md".into(),
+        result: Err("no room".into()),
+    };
+    d.update(Msg::News(News::Writes(failed)), at);
+    d.update(Msg::editor_start_held(), at);
+    d.update(Msg::editor_mode(Mode::Write), at);
+    wish(&mut d, Wish::WriteStarted);
+    let ended = writes_io::News::Ended {
+        path: "/r/docs/a.md".into(),
+        done: 1,
+    };
+    d.update(Msg::News(News::Writes(ended)), at);
+    assert!(
+        d.edit_dirty(),
+        "the last write failed: the text is not saved"
+    );
+}
