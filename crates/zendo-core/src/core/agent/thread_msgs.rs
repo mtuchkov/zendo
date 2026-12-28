@@ -2,8 +2,10 @@
 //! transcript, a child of the group (COMP-2, COMP-5).
 use super::Msg;
 use super::conversation;
+use crate::core::shared::agent::Way;
 use crate::core::shared::session::Message;
 use crate::core::shared::{Item, Outgoing};
+use std::time::Instant;
 
 impl Msg {
     /// The item `item` goes into the thread `key`.
@@ -19,6 +21,31 @@ impl Msg {
     /// The question `out` goes into the thread `key`: now, or into its queue while a turn runs.
     pub fn thread_ask(key: String, out: Outgoing) -> Msg {
         Msg::Conversation(conversation::Msg::thread_ask(key, out))
+    }
+
+    /// The question `out` goes into the thread `key`, sent the way `way` (INTER-1, CLAUDE-66).
+    pub fn thread_ask_by(key: String, out: Outgoing, way: Way) -> Msg {
+        Msg::Conversation(conversation::Msg::thread_ask_by(key, out, way))
+    }
+
+    /// `chat.steer_now` on an empty input in the thread `key` (INTER-7).
+    pub fn thread_steer_now(key: String) -> Msg {
+        Msg::Conversation(conversation::Msg::thread_steer_now(key))
+    }
+
+    /// The time is `at`: a steering request with no answer within its time is overdue (FAIL-1).
+    pub fn steer_tick(at: Instant) -> Msg {
+        Msg::Conversation(conversation::Msg::steer_tick(at))
+    }
+
+    /// The user stopped the turn of the thread `key` (CLAUDE-34).
+    pub fn thread_stopping(key: String) -> Msg {
+        Msg::Conversation(conversation::Msg::thread_stopping(key))
+    }
+
+    /// The user brought the message `text` of the thread `key` back with `up` (INTER-14).
+    pub fn thread_take_back(key: String, text: String) -> Msg {
+        Msg::Conversation(conversation::Msg::thread_take_back(key, text))
     }
 
     /// The question `out` goes to the agent in the thread `key`, whose Claude session is `known`.
@@ -109,9 +136,9 @@ impl Msg {
         Msg::Conversation(conversation::Msg::question_cancel(key))
     }
 
-    /// The thread `to` shows the copy of the thread `from` (FORK-1).
-    pub fn thread_copy(from: String, to: String) -> Msg {
-        Msg::Conversation(conversation::Msg::thread_copy(from, to))
+    /// The thread `to` shows the history of the thread `from` as it is now (FORK-1, FORK-24).
+    pub fn thread_share(from: String, to: String) -> Msg {
+        Msg::Conversation(conversation::Msg::thread_share(from, to))
     }
 
     /// The first question `question` of the tab `key` leaves its thread: the fork was not made.

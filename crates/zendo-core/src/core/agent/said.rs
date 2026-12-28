@@ -25,6 +25,11 @@ pub(super) fn connection_said(group: &mut Agent, o: connection::Out, at: At, out
             out.push(Out::Light { api, checking })
         }
         C::Forks(forks) => group.cannot_fork = !forks,
+        // The transcript decides each message during a turn with what the agent can do (INTER-1).
+        C::Steering(kind) => {
+            let steering = conversation::Msg::thread_steering(kind);
+            group.route(Msg::Conversation(steering), at, out);
+        }
         C::Unasked { question, prompt } => asks::unasked(group, question, prompt, at, out),
         C::Named { n, id, answer } => out.push(Out::Named { n, id, answer }),
         C::Titled {
@@ -63,6 +68,8 @@ pub(super) fn conversation_said(g: &mut Agent, o: conversation::Out, at: At, out
         }
         C::HoldCancel(n) => {
             let key = g.key_of_slot(n);
+            let stopping = conversation::Msg::thread_stopping(key.clone());
+            g.route(Msg::Conversation(stopping), at, out);
             g.route(Msg::send(agent::Cmd::Cancel { key }), at, out);
         }
         C::HoldLate(n) => {

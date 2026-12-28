@@ -1,5 +1,6 @@
 //! A chat thread and its items.
 use super::laid::Laid;
+use super::steer::{Held, Steer};
 use crate::core::shared::{Ask, Item, Items, Outgoing};
 use std::ops::Range;
 use std::time::Instant;
@@ -23,29 +24,41 @@ pub struct Thread {
     pub(in crate::core::agent) opened: bool,
     /// Questions that wait for the end of the turn (CLAUDE-66).
     pub(in crate::core::agent) queue: Vec<Outgoing>,
+    /// The messages of `chat.send` and `chat.steer_now` of the turn, and where each is (INTER-1).
+    pub(in crate::core::agent) steers: Vec<Steer>,
+    /// The messages that the adapter of zendo dropped, for the end of the turn (CLAUDE-75).
+    pub(in crate::core::agent) report: Option<Vec<String>>,
+    /// The user stopped the turn: its end is a stop, whatever the agent tells (CLAUDE-34).
+    pub(in crate::core::agent) stopping: bool,
+    /// The place of the first item of an answer that came with no turn, while it runs (CLAUDE-77).
+    pub(in crate::core::agent) outside: Option<usize>,
     /// The number of the question of the turn (`Outgoing::n`).
     pub(in crate::core::agent) turn: Option<usize>,
+    /// The stamp of the item of the question of the turn: the history that a fork shows ends at
+    /// it, also when a message that the agent tells goes after it (FORK-13, FORK-24).
+    pub(in crate::core::agent) asked: Option<u64>,
     /// Questions that the chat sent to Claude Code: the hook does not show them again (CLIMSG-4).
     pub(in crate::core::agent) sent_to_cli: Vec<String>,
     /// The chat ended a stopped turn that the agent did not end: the late messages of that turn do
     /// not show (HANDOFF-6).
     pub(in crate::core::agent) dropped: bool,
-    /// The first items that are the copy of the thread of the parent of a fork (FORK-1): a new
-    /// copy takes their place.
-    copied: usize,
+    /// The first items that are the shared history of the thread of the parent of a fork
+    /// (FORK-24).
+    shared: usize,
     /// The rows of the items at the width of the chat pane (MODEL-7): `update` keeps them.
     pub(super) laid: Laid,
 }
 
 impl Thread {
-    /// The number of the first items that are the copy of the thread of the parent (FORK-1).
-    pub(super) fn copied(&self) -> usize {
-        self.copied
+    /// The number of the first items that are the shared history of the thread of the parent
+    /// (FORK-24).
+    pub(super) fn shared(&self) -> usize {
+        self.shared
     }
 
-    /// The first `n` items are the copy of the thread of the parent (FORK-1).
-    pub(super) fn set_copied(&mut self, n: usize) {
-        self.copied = n;
+    /// The first `n` items are the shared history of the thread of the parent (FORK-24).
+    pub(super) fn set_shared(&mut self, n: usize) {
+        self.shared = n;
     }
 
     /// The numbers of the questions that wait for an answer: the one of the turn, then the queue.
@@ -54,6 +67,7 @@ impl Thread {
         self.busy
             .and(self.turn)
             .into_iter()
+            .chain(self.steers.iter().map(|s| s.out.n))
             .chain(self.queue.iter().map(|o| o.n))
     }
 
@@ -95,6 +109,7 @@ impl Thread {
     /// (HISTORY-9).
     pub fn question_waits(&self) -> bool {
         self.queue.iter().any(|o| !o.text.is_empty())
+            || self.steers.iter().any(|s| s.at == Held::Zendo)
     }
 }
 
@@ -171,6 +186,24 @@ impl Thread {
     /// The questions that wait for the end of the turn (CLAUDE-66).
     pub fn queue(&self) -> &[Outgoing] {
         &self.queue
+    }
+
+    /// The messages of `chat.send` and `chat.steer_now` that the agent did not get yet, in the
+    /// order sent, and whether the agent holds each (INTER-6).
+    pub fn steering(&self) -> impl Iterator<Item = (&Outgoing, bool)> {
+        self.steers
+            .iter()
+            .filter(|s| s.at != Held::Read)
+            .map(|s| (&s.out, s.at != Held::Zendo))
+    }
+
+    /// Each message that waits for the agent, in the order sent: the queue of `chat.send_now` and
+    /// the messages of `chat.send` that the agent did not get yet (CLAUDE-66, INTER-8).
+    pub fn waiting_messages(&self) -> Vec<&Outgoing> {
+        let mut all: Vec<&Outgoing> = self.steering().map(|(o, _)| o).collect();
+        all.extend(self.queue.iter());
+        all.sort_by_key(|o| o.n);
+        all
     }
 
     /// For each question of this run, the file that went with it.

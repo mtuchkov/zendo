@@ -185,7 +185,8 @@ copy = ["ctrl-c"]  # copy
 
 # editing
 send = ["enter"]  # send; in a code block a new line
-send_now = ["alt-enter", "ctrl-enter"]  # send, also from a code block
+send_now = ["alt-enter", "ctrl-enter"]  # send at the end of the answer; from a code block at once
+steer_now = ["ctrl-s"]  # send now with all that waits
 newline = ["ctrl-j", "shift-enter"]  # new line
 backspace = ["backspace"]  # delete the char before
 delete = ["delete"]  # delete the char after

@@ -177,6 +177,12 @@ impl Sessions {
         self.sides.session_of(key)
     }
 
+    /// The fork of the session of the tab `key` went to the agent, and its session did not come
+    /// yet (FORK-13).
+    pub(in crate::core::agent) fn side_fork_asked(&self, key: &str) -> bool {
+        self.sides.fork_asked(key)
+    }
+
     /// The zendo sessions of the tabs of forks.
     pub(in crate::core::agent) fn fork_tabs(&self) -> Vec<usize> {
         self.sides.fork_tabs()

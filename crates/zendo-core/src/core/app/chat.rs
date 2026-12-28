@@ -9,6 +9,7 @@ use crate::core::app::{
     side_info, steps, terminal,
 };
 use crate::core::screen::look;
+use crate::core::shared::agent::Way;
 use crate::core::shared::editor_io;
 use crate::core::{agent, docs};
 use crate::keys::Pane;
@@ -157,7 +158,7 @@ pub(in crate::core) fn toggle_chat(app: &mut App, cmds: &mut Commands) {
 }
 
 /// Send the chat input: the chips in it bring their text as context.
-pub(in crate::core) fn send_input(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn send_input(app: &mut App, cmds: &mut Commands, way: Way) {
     let absent = app.docs.library_view().absent.clone();
     // The choice of the open document in this input goes with the question, also to a side chat or
     // a fork (TOOLS-3).
@@ -175,7 +176,7 @@ pub(in crate::core) fn send_input(app: &mut App, cmds: &mut Commands) {
     };
     events::agent_msg(app, cmds, agent::Msg::Wish(agent::Wish::Input(links)));
     let scope = info::scope(app, Pass::Front);
-    ask_question(app, cmds, q, scope);
+    ask_question_by(app, cmds, q, scope, way);
     save_drafts(app, cmds);
 }
 
@@ -196,7 +197,9 @@ fn without_session(app: &App, key: &str) -> bool {
 #[path = "chat_asks.rs"]
 mod asks;
 pub(in crate::core) use asks::ask;
-pub(in crate::core) use asks::{ask_about, ask_question, dispatch, open_session, send_now};
+pub(in crate::core) use asks::{
+    ask_about, ask_question, ask_question_by, dispatch, open_session, send_now,
+};
 
 #[path = "chat_inputs.rs"]
 mod inputs;

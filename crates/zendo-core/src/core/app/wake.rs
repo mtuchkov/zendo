@@ -141,7 +141,7 @@ pub fn next_wake(app: &App) -> Option<Instant> {
 
 /// Each timed change of the model by its name, with its time while the model waits for it. A
 /// change that is not in this list gets no timer message (VIEW-11).
-pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
+pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 24] {
     let now = app.now.instant;
     let w = &app.wakes;
     let trailing = w
@@ -176,6 +176,11 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
         ("autosave", autosave),
         ("drafts", app.agent.drafts_due_at()),
         ("hold", hold),
+        // A steering request with no answer in its time is overdue (FAIL-1).
+        (
+            "steer answer",
+            app.agent.threads().steer_due_at().map(|at| at + MOMENT),
+        ),
         ("peek", version::peek_ends_at(app)),
         ("tree", tree::tree_stale_at(app)),
         ("worktree recap", worktree::worktree_recap_at(app)),

@@ -144,11 +144,17 @@ impl Items {
     }
 
     pub fn push(&mut self, it: Item) {
+        self.push_shared(Rc::new(it));
+    }
+
+    /// `it` goes after the last item with no copy of it: a fork refers to the items of its thread
+    /// that ended (FORK-24). A change of a shared item changes only a copy of it in this list.
+    pub fn push_shared(&mut self, it: Rc<Item>) {
         let i = self.list.len();
         let stamp = self.changed(i);
         let facts = Facts::of(&it, None);
         self.index.set(self.place(i), &facts, true);
-        self.list.push_back(Rc::new(it));
+        self.list.push_back(it);
         self.stamps.push_back(stamp);
         self.sizes.push_back(facts.size);
     }

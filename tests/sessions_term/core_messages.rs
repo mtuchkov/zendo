@@ -1489,7 +1489,9 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
     }
     let key = info::key(&app);
     assert_eq!(
-        query::agent(&app).threads()[key.as_str()].queue().len(),
+        query::agent(&app).threads()[key.as_str()]
+            .waiting_messages()
+            .len(),
         1,
         "the second question waits in the queue"
     );

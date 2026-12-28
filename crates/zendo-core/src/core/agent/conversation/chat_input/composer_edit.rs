@@ -3,6 +3,7 @@
 //! on the edges. The parent gives the width of the input and the history of the session (COMP-7).
 use super::Composer;
 use crate::core::shared::At;
+use crate::core::shared::agent::Way;
 use crate::core::shared::history::Sent;
 use crate::keys::ChatAct;
 use crate::text::edit;
@@ -34,8 +35,11 @@ pub enum EditOut {
     Templates,
     /// The text that a copy or a cut takes (TEXT-4).
     Copy(String),
-    /// The input goes: `send` or `send now` on a message that is not in a code block.
-    Send,
+    /// The input goes, the way of its action: `send` on a message that is not in a code block,
+    /// `send now` or `steer now` (CLAUDE-72).
+    Send(Way),
+    /// `up` brought the message `0` of the history back into the input (INTER-14).
+    Recalled(String),
     /// `down` on the last row, while no message of the history shows: the chat tools take the
     /// cursor (TOOLS-6).
     Below,
@@ -77,7 +81,9 @@ impl Composer {
             }
             // In a code block, and after the fence that opens it, Enter is a new line (TEXT-10).
             ChatAct::Send if self.in_code() => self.input_mut().enter(true),
-            ChatAct::Send | ChatAct::SendNow => return vec![EditOut::Send],
+            ChatAct::Send => return vec![EditOut::Send(Way::Send)],
+            ChatAct::SendNow => return vec![EditOut::Send(Way::Later)],
+            ChatAct::SteerNow => return vec![EditOut::Send(Way::SteerNow)],
             ChatAct::Newline => self.input_mut().enter(true),
             // The clear can be undone; the chips stay for their labels (UNDO-1).
             ChatAct::Clear => self.input_mut().clear_text(),
@@ -89,7 +95,10 @@ impl Composer {
             ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete
                 if self.input().selection().is_none() && self.chip_key(act) => {}
             // On the edge of the input, up and down take the messages before (HISTORY-1, HISTORY-5).
-            ChatAct::Up if self.input().on_edge(-1, w) && self.recall_back(&history) => {}
+            ChatAct::Up if self.input().on_edge(-1, w) && self.recall_back(&history) => {
+                let shown = self.recall_shown(&history);
+                return shown.map(EditOut::Recalled).into_iter().collect();
+            }
             ChatAct::Down if self.input().on_edge(1, w) && self.recall_forward(&history) => {}
             ChatAct::Down if self.input().on_edge(1, w) => return vec![EditOut::Below],
             ChatAct::Backspace => self.input_mut().delete_selection_or(Editor::backspace),

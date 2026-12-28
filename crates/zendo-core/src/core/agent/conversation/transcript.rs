@@ -2,7 +2,9 @@
 //! messages, the thoughts, the tool calls and the end of a turn change the transcript of their
 //! thread. The parent routes the events of the throwaway sessions elsewhere, answers the agent,
 //! keeps the session IDs and starts the next message of the queue (COMP-7).
-use crate::core::shared::agent::{Attachment, Pick, ToolState};
+use crate::core::shared::agent::{
+    Attachment, Pick, Priority, SteerOutcome, SteerText, Steering, ToolState, Way, ZendoMeta,
+};
 use crate::core::shared::session::Message;
 use crate::core::shared::{At, Item, Outgoing, ToolUse};
 use std::{ops::Range, path::PathBuf, time::Instant};
@@ -55,8 +57,35 @@ pub enum Msg {
     },
     /// The agent process ended: no turn runs.
     Exited,
-    /// The user asks `out` in the thread: it waits in the queue while a turn runs (CLAUDE-66).
-    Ask { key: String, out: Outgoing },
+    /// The user asks `out` in the thread, sent the way `way`: while a turn runs, it waits in the
+    /// queue (CLAUDE-66), goes to an agent that can steer (INTER-1), or waits in zendo (INTER-8).
+    Ask {
+        key: String,
+        out: Outgoing,
+        way: Way,
+    },
+    /// `chat.steer_now` on an empty input: the agent gets at once all that waits (INTER-7).
+    SteerNow { key: String },
+    /// What the agent can do with a message during a turn (INTER-1, CLAUDE-78).
+    Steering(Steering),
+    /// The answer of the agent to the steering request `ticket` (COMP-6, TICKET-1).
+    Steered {
+        key: String,
+        ticket: String,
+        outcome: SteerOutcome,
+    },
+    /// The adapter of zendo handed the messages `ids` to the agent (INTER-6).
+    HandedOver { key: String, ids: Vec<String> },
+    /// The adapter of zendo dropped the held messages `ids`; the end of the turn comes next
+    /// (CLAUDE-75).
+    Dropped { key: String, ids: Vec<String> },
+    /// The time is `at`: a steering request with no answer within its time is overdue (FAIL-1).
+    SteerTick(Instant),
+    /// The user brought the message `text` back into the input with `up` (INTER-14).
+    TakeBack { key: String, text: String },
+    /// The user stopped the turn of the thread `key`: its end puts back what the agent did not
+    /// read, also when the agent ends it as a normal end (CLAUDE-34, HANDOFF-4).
+    Stopping(String),
     /// `out` goes to the agent now: the thread shows it and its turn runs. `known`: the session
     /// of the thread that the repository keeps, to resume (CLAUDE-5).
     Send {
@@ -69,9 +98,10 @@ pub enum Msg {
     Hold { key: String, out: Outgoing },
     /// The thread forgets its session: its next question makes a new one (ASIDE-24).
     Unsession(String),
-    /// The thread `to` starts with the items of the thread `from` as they are now: the copy of the
-    /// history of a thread for its fork (FORK-1).
-    Copy { from: String, to: String },
+    /// The thread `to` shows the history of the thread `from` as it is now before its own items,
+    /// in the place of the one that it showed: the items of the turns that ended and the question
+    /// of a turn that runs, shared, not copied (FORK-1, FORK-13, FORK-24).
+    Share { from: String, to: String },
     /// The first question of a tab leaves its thread, which waits no more; it and the questions of
     /// its queue go back (ASIDE-18).
     Unsend { key: String, question: String },
@@ -169,6 +199,15 @@ pub enum Out {
     },
     /// Send `out` to the agent now.
     Dispatch { key: String, out: Outgoing },
+    /// Send a message to the turn that runs in the thread `key`, in this wire form; its answer
+    /// comes back with `ticket` (INTER-1, INTER-7).
+    Steer {
+        key: String,
+        ticket: String,
+        priority: Priority,
+        zendo: Option<ZendoMeta>,
+        prompt: Vec<SteerText>,
+    },
     /// The question that came to the thread `key` has the number `n` (RESP-1).
     Numbered { key: String, n: usize },
     /// The turn of the question `n` of the thread `key` ended; none: a turn without a number.
@@ -234,30 +273,22 @@ fn event(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
                 t.push(Item::User(text), now);
             }
         }
-        Msg::Text { key, text } => {
-            let t = threads.entry(&key);
-            t.thinking = false;
-            let last = t.items.len().saturating_sub(1);
-            if !t
-                .items
-                .append(last, |it| matches!(it, Item::Agent(_)), &text)
-            {
-                t.push(Item::Agent(text.trim_start().to_string()), now);
-            }
-        }
+        Msg::Text { key, text } => life::text(threads, &key, &text, now),
         Msg::Thought { key } => threads.entry(&key).thinking = true,
         Msg::Replay { key, user, text } => replay(threads, &key, user, text),
         Msg::Session { key, id, resumed } => {
             return session(threads, key, id, resumed).into_iter().collect();
         }
         Msg::Tool { key, tool } => {
+            let kind = threads.steering;
+            steer::stepped(threads.entry(&key), kind, now);
             return tools::tool_call(threads, &key, tool, now)
                 .into_iter()
                 .collect();
         }
         Msg::Item { key, item } => threads.entry(&key).push(item, now),
-        Msg::TurnEnd { key, stop, held } => return turn_end(threads, key, stop, held, at),
-        Msg::Ask { key, out } => return life::ask(threads, key, out),
+        Msg::TurnEnd { key, stop, held } => return life::turn_end(threads, key, stop, held, at),
+        Msg::Ask { key, out, way } => return life::ask(threads, key, out, (way, now)),
         Msg::Send { key, out, known } => return send(threads, key, out, known, now),
         // The session of the fork is kept when it comes (CLAUDE-40).
         Msg::Hold { key, out } => drop(send(threads, key, out, None, now)),
@@ -273,11 +304,7 @@ fn event(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
             shown,
             info,
         } => cli::to_cli(threads, &key, sent, shown, info, now),
-        Msg::Exited => {
-            for t in threads.values_mut() {
-                (t.busy, t.dropped, t.primed, t.opened) = (None, false, false, false);
-            }
-        }
+        Msg::Exited => return life::exited(threads),
         other => return life::life(threads, other, now),
     }
     vec![]
@@ -302,6 +329,8 @@ fn send(
     let t = threads.entry(&key);
     t.push(Item::User(out.question), now);
     (t.busy, t.turn, t.news, t.dropped) = (Some(now), Some(out.n), Some(now), false);
+    (t.outside, t.stopping) = (None, false);
+    t.asked = Some(t.items.last_change());
     t.primed |= !out.command;
     t.files.push(out.sent);
     let keep = t.session.is_some().then(|| Out::KeepSession(key.clone()));
@@ -349,49 +378,12 @@ fn replay(threads: &mut Threads, key: &str, user: bool, text: String) {
     }
 }
 
-/// The turn ends: the runs of tools get their time, a stop says so; a held turn ends its hold,
-/// else the next message of the queue goes.
-fn turn_end(threads: &mut Threads, key: String, stop: String, held: bool, now: At) -> Vec<Out> {
-    let t = threads.entry(&key);
-    (t.busy, t.thinking) = (None, false);
-    let running = |it: &Item| matches!(it, Item::Tools { took: None, .. });
-    for i in t.items.open_tools() {
-        t.items.change(i, running, |it| {
-            if let Item::Tools { took, started, .. } = it {
-                *took = Some(now.since(*started))
-            }
-        });
-    }
-    if stop == "cancelled" {
-        t.push(Item::Info("stopped".into()), now.instant);
-    }
-    ask::close_in_turn(t);
-    let answered = Out::Answered {
-        key: key.clone(),
-        n: t.turn,
-    };
-    if held {
-        return vec![answered, Out::Held(key)];
-    }
-    // `/new` alone sends nothing: the end of the answer rings as with an empty queue (ATTN-5).
-    let follows = t.question_waits();
-    let next = (!t.queue.is_empty()).then(|| t.queue.remove(0));
-    vec![
-        answered,
-        Out::Ended {
-            key,
-            stop,
-            follows,
-            next,
-        },
-    ]
-}
-
 mod ask;
 mod cli;
 mod life;
 mod names;
 pub(in crate::core::agent) mod rounds;
+mod steer;
 mod tools;
 pub(in crate::core::agent::conversation) mod view_rounds;
 pub use ask::Choice;

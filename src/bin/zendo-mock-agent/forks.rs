@@ -81,12 +81,27 @@ pub(crate) fn fork(req: ForkSessionRequest) -> Result<ForkSessionResponse> {
     remember(&id, &req.cwd);
     super::threads::copy(&req.session_id.0, &id);
     let servers = serde_json::to_value(&req.mcp_servers).unwrap_or_default();
+    let parent = req.session_id.0.as_ref();
+    // The prompts that the parent had at the fork: the history that the fork holds (FORK-13).
+    let before = prompts_of(&req.cwd, parent);
     change(&id, "mock-forks.json", |l| {
-        l.push(json!({ "parent": req.session_id.0.as_ref(), "id": id, "mcp_servers": servers }))
+        l.push(
+            json!({ "parent": parent, "id": id, "mcp_servers": servers, "parent_prompts": before }),
+        )
     });
     Ok(ForkSessionResponse::new(id.clone())
         .modes(modes())
         .config_options(settings(&id)))
+}
+
+/// The number of the prompts of session `id` that `mock-prompts.json` in the folder `dir` records.
+fn prompts_of(dir: &Path, id: &str) -> usize {
+    let path = dir.join(".zendo").join("mock-prompts.json");
+    let list: Vec<Value> = fs::read_to_string(path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    list.iter().filter(|p| p["session"] == id).count()
 }
 
 /// Set the mode of a session; with `ZENDO_MOCK_REFUSE_MODE` the mock agent refuses.

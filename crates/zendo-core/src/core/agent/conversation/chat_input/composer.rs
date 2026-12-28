@@ -143,6 +143,16 @@ impl Composer {
         true
     }
 
+    /// The text of the message of the history that shows after `up`, for the waiting messages of
+    /// the thread (INTER-14).
+    pub(in crate::core::agent::conversation::chat_input::composer) fn recall_shown(
+        &self,
+        history: &[Sent],
+    ) -> Option<String> {
+        let (i, ..) = self.recall.as_ref()?;
+        history.get(*i).map(|s| s.text.trim().to_string())
+    }
+
     /// `down` on the last row: the next message, with the cursor at its end; after the newest, the
     /// input and the chips from before the first `up` (HISTORY-6). False when no recall is on.
     pub(in crate::core::agent::conversation::chat_input::composer) fn recall_forward(

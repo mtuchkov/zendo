@@ -71,30 +71,32 @@ fn entry(it: &Item, stamp: u64, w: usize) -> Entry {
 }
 
 impl Laid {
-    /// The entries follow `items` when the items changed, at the width `width`: a thread with no
-    /// change keeps its rows, also at another width, until its next change or cycle.
+    /// The entries follow `items` when the items changed, or are a new list, at the width
+    /// `width`: a thread with no change keeps its rows, also at another width, until its next
+    /// change or cycle.
     pub(in crate::core::agent::conversation::transcript) fn follow(
         &mut self,
         width: usize,
         items: &Items,
     ) {
-        if self.width == 0 || items.last_change() != self.seen {
+        if self.width == 0 || items.last_change() != self.seen || items.number() != self.list {
             self.sync(width, items);
         }
     }
 
     /// The entries are those of `items` at the width `width`, and no item is laid: another width
-    /// makes all items guesses; the items that changed since the last call lose their rows and
-    /// wait for their count, the others keep theirs. Before the chat pane told its width, there
-    /// are no rows.
+    /// or a new list of items makes all items guesses; the items that changed since the last call
+    /// lose their rows and wait for their count, the others keep theirs. Before the chat pane told
+    /// its width, there are no rows.
     fn sync(&mut self, width: usize, items: &Items) {
         if width == 0 {
             return;
         }
-        if width != self.width {
+        if width != self.width || items.number() != self.list {
             let memory = self.memory.emptied();
             *self = Laid {
                 width,
+                list: items.number(),
                 fronts: items.fronts(),
                 budget: self.budget,
                 moves: self.moves,

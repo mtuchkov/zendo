@@ -1,13 +1,13 @@
 ---
-status: "approved"
+status: "draft"
 approved: "2026-12-15"
-revision: "7"
-date: "2026-12-15"
+revision: "8"
+date: "2026-12-27"
 parent: "zendo.md"
 prev: "terminal/terminal.md"
 next: "attention-forks.md"
 level: "how zendo calls the user back when a turn of an agent or a command of a terminal ends: the bell, the blinking button, the sound button"
-note: "From the requests of the user on 2026-11-12 and 2026-11-14. Approved by the user on 2026-11-14. On 2026-11-18 the user moved the branch left of the buttons (ATTN-7). It answers the open point on the bell in sessions.md. Revision 5, after the code review of 2026-11-19: `/new` with no text is no question (ATTN-5); approved by the user on 2026-11-19. Revision 6 (decision of the user on 2026-12-13, issue #252): ATTN-13, the blink at the end of the turn of a fork; approved by the user on 2026-12-15 (#296). Revision 7 (2026-12-15, issue #238), to keep each document within two pages: row ATTN-13 moved unchanged to attention-forks.md; rows ATTN-7, ATTN-8, ATTN-9 and ATTN-12 moved unchanged to attention-sound.md."
+note: "From the requests of the user on 2026-11-12 and 2026-11-14. Approved by the user on 2026-11-14. On 2026-11-18 the user moved the branch left of the buttons (ATTN-7). It answers the open point on the bell in sessions.md. Revision 5, after the code review of 2026-11-19: `/new` with no text is no question (ATTN-5); approved by the user on 2026-11-19. Revision 6 (decision of the user on 2026-12-13, issue #252): ATTN-13, the blink at the end of the turn of a fork; approved by the user on 2026-12-15 (#296). Revision 7 (2026-12-15, issue #238), to keep each document within two pages: row ATTN-13 moved unchanged to attention-forks.md; rows ATTN-7, ATTN-8, ATTN-9 and ATTN-12 moved unchanged to attention-sound.md. Revision 8, a draft for issue #83: ATTN-5 names a message that waits to be sent after the answer, in place of a question in the queue; it waits for the review of the user."
 ---
 
 # Attention
@@ -23,8 +23,8 @@ bell rings once, and the button of the session blinks until the user looks at it
   not ring.
 - A command in a terminal ends, and the shell shows its prompt again (see [Terminal](terminal/terminal.md)).
 
-An answer that the user stopped, an answer with a question in the queue after it, and the end of
-a process do not count.
+An answer that the user stopped, an answer with a message that waits to be sent after it, and the
+end of a process do not count.
 
 **Seen.** The user *sees* a session while its view, or the chat on that agent session, is on the
 screen and the terminal has the focus (from the focus events of the terminal; without them, always).
@@ -92,7 +92,7 @@ The tests are in `tests/sessions_term/attention.rs`, with the mock command line 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
 | ATTN-4  | Event      | When the user sees a session whose button blinks, the system shall stop the blink within 0.5 s. | Design |
-| ATTN-5  | Unwanted   | If the user stopped the answer, or a question waits in the queue after it, then the system shall not ring and shall not blink. `/new` with no text is no question (HISTORY-9). | Design |
+| ATTN-5  | Unwanted   | If the user stopped the answer, or a message waits to be sent after it, then the system shall not ring and shall not blink. `/new` with no text is no question (HISTORY-9). | Design |
 | ATTN-6  | Unwanted   | If no hook of Claude Code reported the change of the state, then the system shall not take it as the end of a turn. | Design |
 | ATTN-10 | State      | While the session buttons are not on the screen, the system shall show each session that blinks in the top line, left of the sound button, and open it on a click. | Design |
 | ATTN-11 | Ubiquitous | The system shall take the focus from the focus events of the terminal, and take a terminal without focus events as one that has the focus. | Design |

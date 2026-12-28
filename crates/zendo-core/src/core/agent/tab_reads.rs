@@ -24,6 +24,12 @@ impl Agent {
         self.sessions.side_session(key)
     }
 
+    /// The fork of the session of the tab `key` went to the agent, and its session did not come
+    /// yet (FORK-13).
+    pub fn side_fork_asked(&self, key: &str) -> bool {
+        self.sessions.side_fork_asked(key)
+    }
+
     /// The zendo sessions of the tabs of forks, also of a fork whose first question did not go yet
     /// (ATTN-13).
     pub fn fork_tabs(&self) -> Vec<usize> {

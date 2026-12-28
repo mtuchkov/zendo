@@ -4,7 +4,7 @@ use crate::common;
 use crate::common::session_key;
 
 use common::waits::{looked_again, tick_until};
-use common::{app, config, ctrl, key, repo, saved, typ, until};
+use common::{app, config, ctrl, draw, key, repo, saved, typ, until};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -21,6 +21,7 @@ use zendo::core::{agent as core_agent, app as core_app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::Driver as App;
 use zendo::setup::codex_trust;
+use zendo::text::select::Region;
 use zendo::text::session_ids as ids;
 use zendo::{board, mcp, runtime};
 
@@ -259,9 +260,17 @@ fn send(a: &mut App, q: &str) {
     key(a, KeyCode::Enter);
 }
 
+/// The thread `key` has its session and answered its last question. The tab of a fork shows the
+/// copy of its thread, with its answers, before the fork has a session: only an answer after the
+/// last question of a thread with a session counts.
 fn answered(a: &App, key: &str) -> bool {
     query::agent(a).threads().get(key).is_some_and(|t| {
-        t.busy().is_none() && t.items().iter().any(|i| matches!(i, Item::Agent(_)))
+        let items = t.items().to_vec();
+        let last = items.iter().rposition(|i| matches!(i, Item::User(_)));
+        let after = last.map_or(&items[..], |at| &items[at + 1..]);
+        t.busy().is_none()
+            && t.session().is_some()
+            && after.iter().any(|i| matches!(i, Item::Agent(_)))
     })
 }
 
@@ -415,6 +424,120 @@ async fn a_new_fork_shows_the_history_of_its_thread() {
         parent.len(),
         "the thread does not change"
     );
+    remove(&[&root, &dir]);
+}
+
+// FORK-1, FORK-6, FORK-13: `/fork` with no question opens the tab of the fork, and the tab shows the
+// history of its thread at once, before the first message of the user; the agent session of the
+// fork is made at once too (issue #83).
+#[tokio::test]
+async fn a_fork_with_no_question_shows_the_history_of_its_thread_at_once() {
+    let (root, dir, mut a) = fork_app("fork-history-at-once");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    let items_of = |a: &App, key: &str| {
+        let t = query::agent(a).threads().get(key);
+        format!("{:?}", t.map(|t| t.items().to_vec()).unwrap_or_default())
+    };
+    let parent = items_of(&a, CHAT_KEY);
+    send(&mut a, "/fork");
+    until(&mut a, "the tab of the fork", |a| shown(a) == "(fork 0-0)").await;
+    assert_eq!(
+        items_of(&a, "(fork 0-0)"),
+        parent,
+        "the tab shows the copy before any message"
+    );
+    assert_eq!(items_of(&a, CHAT_KEY), parent, "the thread does not change");
+    until(
+        &mut a,
+        "the fork of the session with no question (FORK-13)",
+        |_| record(&root, "mock-forks.json").len() == 1,
+    )
+    .await;
+    remove(&[&root, &dir]);
+}
+
+// FORK-13, FORK-1: a fork with no question is made at once, from the history that the agent holds
+// then: the thread goes on before the first question of the fork, and the agent session of the
+// fork holds only the history up to the fork; its first question makes no second fork.
+#[tokio::test]
+async fn a_fork_with_no_question_holds_the_history_of_its_moment() {
+    let (root, dir, mut a) = fork_app("fork-moment");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    alt(&mut a, 'f');
+    assert_eq!(shown(&a), "(fork 0-0)");
+    until(&mut a, "the fork of the session at once", |_| {
+        record(&root, "mock-forks.json").len() == 1
+    })
+    .await;
+    alt(&mut a, 'h');
+    ask_in(&mut a, CHAT_KEY, "second").await;
+    alt(&mut a, 'l');
+    assert_eq!(shown(&a), "(fork 0-0)");
+    ask_in(&mut a, "(fork 0-0)", "go on").await;
+    let forks = record(&root, "mock-forks.json");
+    assert_eq!(forks.len(), 1, "one fork of the session: {forks:?}");
+    assert_eq!(
+        forks[0]["parent_prompts"],
+        json!(1),
+        "the fork holds the history of its moment"
+    );
+    let prompts = record(&root, "mock-prompts.json");
+    let went = prompts.iter().any(|p| {
+        p["session"] == forks[0]["id"] && p["text"].as_str().is_some_and(|t| t.ends_with("go on"))
+    });
+    assert!(went, "the first question went to the fork: {prompts:?}");
+    remove(&[&root, &dir]);
+}
+
+/// The rows of the chat pane on the screen of `a`, 160 by 40, after a frame that tells its width.
+fn panel_rows(a: &mut App) -> Vec<String> {
+    let _ = draw(a, 160, 40);
+    let screen = draw(a, 160, 40);
+    let b = a
+        .screen()
+        .regions()
+        .iter()
+        .find(|(r, _)| *r == Region::Panel)
+        .map(|(_, r)| *r)
+        .expect("the chat pane is on the screen");
+    screen[b.y as usize..b.bottom() as usize].to_vec()
+}
+
+// FORK-1, FORK-6, FORK-13: the action `chat.fork` opens the tab of the fork, and the chat pane draws
+// the history of its thread at once, before the first message of the user; the agent session of
+// the fork is made at once too (issue #83).
+#[tokio::test]
+async fn the_action_chat_fork_draws_the_history_of_its_thread_at_once() {
+    let (root, dir, mut a) = fork_app("fork-history-drawn");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    let answer = query::agent(&a).threads()[CHAT_KEY]
+        .items()
+        .iter()
+        .find_map(|i| match i {
+            Item::Agent(s) => s.split_whitespace().find(|w| w.len() > 3).map(String::from),
+            _ => None,
+        })
+        .expect("the parent answered");
+    alt(&mut a, 'f');
+    assert_eq!(shown(&a), "(fork 0-0)", "the tab of the fork shows");
+    let rows = panel_rows(&mut a).join("\n");
+    assert!(
+        rows.contains("first"),
+        "the question of the parent:\n{rows}"
+    );
+    assert!(
+        rows.contains(&answer),
+        "the answer of the parent, {answer:?}:\n{rows}"
+    );
+    until(
+        &mut a,
+        "the fork of the session with no question (FORK-13)",
+        |_| record(&root, "mock-forks.json").len() == 1,
+    )
+    .await;
     remove(&[&root, &dir]);
 }
 
@@ -1392,49 +1515,23 @@ async fn ctrl_o_on_a_busy_fork_waits_for_its_turn() {
     remove(&[&root, &dir]);
 }
 
-// FORK-13, seam 6: a fork whose first question waits for the turn of its parent goes when that
-// turn ends: the fork sends its question, and its agent answers it.
+// FORK-13, seam 6: a fork made while its parent answers goes at once: the fork sends its question,
+// and its agent answers it while the turn of the parent still runs.
 #[tokio::test]
-async fn a_waiting_fork_goes_when_the_turn_of_its_parent_ends() {
-    let (root, dir, mut a) = fork_app("fork-wait-goes");
+async fn a_fork_during_a_turn_of_its_parent_answers_at_once() {
+    let name = "fork-at-once";
+    let root = repo(name, &[("README.txt", "x\n")]);
+    fs::create_dir_all(root.join(".zendo")).unwrap();
+    let (dir, slow) = (board_dir(name), root.join(".zendo").join("slow-ends"));
+    let slow_ends = slow.display().to_string();
+    let mut a = app_with(&root, &dir, &[("ZENDO_MOCK_SLOW_UNTIL", &slow_ends)]);
     a.open_panel();
     ask_in(&mut a, CHAT_KEY, "first").await;
     send(&mut a, "slow");
     send(&mut a, "/fork go on");
     assert_eq!(shown(&a), "(fork 0-0)");
-    let waits = query::agent(&a)
-        .threads()
-        .get("(fork 0-0)")
-        .is_some_and(|t| {
-            t.items()
-                .iter()
-                .any(|i| matches!(i, Item::Info(s) if s.contains("waits")))
-        });
-    assert!(
-        waits && !answered(&a, "(fork 0-0)"),
-        "the fork waits for the turn of its parent"
-    );
-    until(
-        &mut a,
-        "the answer of the fork after the turn of its parent",
-        |a| answered(a, CHAT_KEY) && answered(a, "(fork 0-0)"),
-    )
-    .await;
-    remove(&[&root, &dir]);
-}
-
-// FORK-13: a fork whose first question waits for the turn of its parent does not stay busy when
-// the agent stops; the question goes back into its input.
-#[tokio::test]
-async fn a_waiting_fork_gives_back_its_question_when_the_agent_stops() {
-    let (root, dir, mut a) = fork_app("fork-wait");
-    a.open_panel();
-    ask_in(&mut a, CHAT_KEY, "first").await;
-    send(&mut a, "slow");
-    send(&mut a, "/fork go on");
-    assert_eq!(shown(&a), "(fork 0-0)");
-    assert!(
-        query::agent(&a)
+    let waits = |a: &App| {
+        query::agent(a)
             .threads()
             .get("(fork 0-0)")
             .is_some_and(|t| {
@@ -1442,7 +1539,42 @@ async fn a_waiting_fork_gives_back_its_question_when_the_agent_stops() {
                     .iter()
                     .any(|i| matches!(i, Item::Info(s) if s.contains("waits")))
             })
+    };
+    assert!(
+        !waits(&a),
+        "the fork does not wait for the turn of its parent"
     );
+    until(
+        &mut a,
+        "the answer of the fork while its parent answers",
+        |a| answered(a, "(fork 0-0)"),
+    )
+    .await;
+    let busy = |a: &App| {
+        query::agent(a)
+            .threads()
+            .get(CHAT_KEY)
+            .is_some_and(|t| t.busy().is_some())
+    };
+    assert!(busy(&a), "the turn of the parent still runs");
+    fs::write(&slow, "").unwrap();
+    until(&mut a, "the end of the turn of the parent", |a| {
+        answered(a, CHAT_KEY)
+    })
+    .await;
+    remove(&[&root, &dir]);
+}
+
+// FORK-13, ASIDE-24: a fork whose first question waits for its fork does not stay busy when the
+// agent stops, also while its parent answers; the question goes back into its input.
+#[tokio::test]
+async fn a_fork_in_the_making_gives_back_its_question_when_the_agent_stops() {
+    let (root, dir, mut a) = fork_app("fork-wait");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "slow");
+    send(&mut a, "/fork go on");
+    assert_eq!(shown(&a), "(fork 0-0)");
     a.on_agent(zendo_agent::Event::Exited {
         text: "agent stopped".into(),
     });

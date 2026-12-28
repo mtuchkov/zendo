@@ -2,7 +2,7 @@
 //! review W52X): an event of the agent lays nothing and costs the same in a long thread and in a
 //! long message; the cycle of the thread that the pane shows lays the items of its window.
 use super::super::{COUNT_BYTES, Work, around, settles};
-use crate::core::agent::conversation::transcript::lay::item_inked;
+use crate::core::agent::conversation::transcript::lay::{ItemInks, item_inked};
 use crate::core::agent::conversation::transcript::{Msg, Threads, update};
 use crate::core::shared::agent::ToolState;
 use crate::core::shared::{At, Item, Outgoing, ToolUse};
@@ -123,6 +123,9 @@ fn thread(n: usize) -> Threads {
 #[test]
 fn a_burst_of_chunks_lays_its_message_once_in_the_next_cycle() {
     let (mut threads, at) = (thread(50), times::now());
+    // The chunks are of the turn that runs: an answer with no turn is an answer of its own
+    // (CLAUDE-77).
+    threads.entry_in_test(KEY).busy = Some(at.instant);
     cycle(&mut threads);
     let chunk = |key: &str| {
         Msg::Text { key: key.to_string(), text: "A line of the answer of about one hundred bytes, which the agent streams in a chunk of its own.\n\n".into() }
@@ -516,4 +519,101 @@ fn a_narrower_pane_lays_more_rows(
         ),
         (10, 2)
     );
+}
+
+/// The question `text` goes to the thread `key` now, or with `hold`, waits for the fork of the
+/// thread (FORK-13).
+fn asked(text: &str, key: &str, hold: bool) -> Msg {
+    let out = Outgoing {
+        question: text.into(),
+        text: text.into(),
+        ..question()
+    };
+    match hold {
+        true => Msg::Hold {
+            key: key.into(),
+            out,
+        },
+        false => Msg::Send {
+            key: key.into(),
+            out,
+            known: None,
+        },
+    }
+}
+
+/// A cycle of the pane, 60 wide, that shows the thread `key` and lays all its items; for each item,
+/// whether its laid rows are the rows of the item now.
+fn laid_as_now(threads: &mut Threads, key: &str) -> Vec<bool> {
+    let at = times::now();
+    let fit = Msg::Fit {
+        key: key.into(),
+        width: 60,
+    };
+    update(threads, fit, at);
+    for _ in 0..settles(H) {
+        let rows = 0..threads[key].laid().rows();
+        update(
+            threads,
+            Msg::Settle {
+                key: key.into(),
+                rows,
+            },
+            at,
+        );
+    }
+    let t = &threads[key];
+    let text = |inks: &ItemInks| -> Vec<String> {
+        inks.rows
+            .iter()
+            .map(|r| r.text.trim_end().to_string())
+            .collect()
+    };
+    (0..t.items().len())
+        .map(|i| {
+            let now = item_inked(&t.items()[i], 60);
+            t.laid().rows_of(i).is_some_and(|r| text(r) == text(&now))
+        })
+        .collect()
+}
+
+// MODEL-7, FORK-24 (review of #132, B-1): a fork that already laid rows of its own items gets the
+// history of its thread before them, in a new list of items; the tab lays the rows of the new
+// items, not the rows that it laid for the items of the old list at the same places.
+#[test]
+fn a_shared_history_lays_the_rows_of_its_items() {
+    let (mut th, at) = (Threads::default(), times::now());
+    let text = |t: &str| Msg::Text {
+        key: "k".into(),
+        text: t.into(),
+    };
+    let end = Msg::TurnEnd {
+        key: "k".into(),
+        stop: "end_turn".into(),
+        held: false,
+    };
+    let share = Msg::Share {
+        from: "k".into(),
+        to: "f".into(),
+    };
+    for msg in [asked("first", "k", false), text("one"), end] {
+        update(&mut th, msg, at);
+    }
+    let note = Msg::Item {
+        key: "f".into(),
+        item: Item::Info("a note of the fork".into()),
+    };
+    for msg in [asked("go", "f", true), note] {
+        update(&mut th, msg, at);
+    }
+    assert!(laid_as_now(&mut th, "f").iter().all(|ok| *ok));
+    for msg in [asked("second", "k", false), text("tw"), share] {
+        update(&mut th, msg, at);
+    }
+    let items = format!("{:?}", th["f"].items().to_vec());
+    assert_eq!(
+        items,
+        r#"[User("first"), Agent("one"), User("second"), User("go"), Info("a note of the fork")]"#
+    );
+    assert_eq!(laid_as_now(&mut th, "f"), vec![true; 5], "{items}");
 }

@@ -114,6 +114,11 @@ impl Msg {
         Msg::Link(link::Msg::Ready { name, images, fork })
     }
 
+    /// What the agent announced about the messages during a turn (INTER-1, CLAUDE-78).
+    pub(in crate::core::agent) fn steering(zendo: Option<u32>, steers: bool) -> Msg {
+        Msg::Link(link::Msg::Steering { zendo, steers })
+    }
+
     /// The model that names the agent sessions (NAMES-12).
     pub(in crate::core::agent) fn name_model(model: Option<String>) -> Msg {
         Msg::Link(link::Msg::NameModel(model))

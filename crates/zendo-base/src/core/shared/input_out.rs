@@ -2,6 +2,7 @@
 //! tells it, and the root reads it.
 use crate::core::shared::Chip;
 use crate::core::shared::agent::Attachment;
+use crate::core::shared::agent::Way;
 use crate::core::shared::question::Question;
 use std::path::PathBuf;
 
@@ -27,7 +28,10 @@ pub enum InputOut {
     Paste,
     Templates,
     Copy(String),
-    Send,
+    /// The input goes, sent the way of its action (CLAUDE-72).
+    Send(Way),
+    /// `up` brought the message `0` of the history back into the input (INTER-14).
+    Recalled(String),
     Below,
 }
 

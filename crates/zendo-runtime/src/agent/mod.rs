@@ -20,7 +20,8 @@ use sessions::{close_session, model_session, open_session};
 use state::Shared;
 
 use crate::core::shared::agent::{
-    Attachment, Choice, Cmd, Command, DiffView, Event, ToolInfo, ToolState, image_mime,
+    Attachment, Choice, Cmd, Command, DiffView, Event, SteerOutcome, ToolInfo, ToolState,
+    image_mime,
 };
 use crate::text::osc52;
 use agent_client_protocol::schema::ProtocolVersion;
@@ -142,6 +143,13 @@ async fn apply(conn: &mut Conn, cmd: Cmd) -> Result<(), agent_client_protocol::E
             .await
         }
         Cmd::Model { key, model } => conn.model(key, &model).await?,
+        // The steering requests come with the runtime of the adapter of zendo; until then the
+        // agent takes none, and zendo keeps the message (CLAUDE-82).
+        Cmd::Steer { key, ticket, .. } => conn.shared.emit(Event::Steered {
+            key,
+            ticket,
+            outcome: SteerOutcome::Failed,
+        }),
     }
     Ok(())
 }

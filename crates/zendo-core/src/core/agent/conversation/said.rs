@@ -27,6 +27,19 @@ impl Conversation {
                 attach,
                 reads,
             }),
+            T::Steer {
+                key,
+                ticket,
+                priority,
+                zendo,
+                prompt,
+            } => Out::Send(agent::Cmd::Steer {
+                key,
+                ticket,
+                priority,
+                zendo,
+                prompt,
+            }),
             T::Reply { request, picks } => Out::Reply { request, picks },
             // The questions of the queue go back into the input of the session of the thread,
             // also while another one is active (CLAUDE-47).
@@ -161,7 +174,8 @@ fn edit_said(out: EditOut) -> Out {
         EditOut::Paste => InputOut::Paste,
         EditOut::Templates => InputOut::Templates,
         EditOut::Copy(text) => InputOut::Copy(text),
-        EditOut::Send => InputOut::Send,
+        EditOut::Send(way) => InputOut::Send(way),
+        EditOut::Recalled(text) => InputOut::Recalled(text),
         EditOut::Below => InputOut::Below,
     })
 }

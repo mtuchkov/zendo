@@ -1,12 +1,12 @@
 ---
-status: "approved"
+status: "draft"
 approved: "2026-11-19"
-revision: "2"
-date: "2026-12-12"
+revision: "3"
+date: "2026-12-27"
 parent: "cli.md"
 next: "init.md"
 level: "what the installer and zendo setup do on the machine"
-note: "Draft, split from commands.md on 2026-11-14. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. The flags: `--claude` of doctor is `--agent`, and `--agent CMD` is `--agent-cmd CMD`, on the request of the user on 2026-11-18 (approved by the user on 2026-11-18). CMD-21 (2026-11-19, from the fix of an empty XDG_DATA_HOME) is a proposal, approved by the user on 2026-11-19. Revision 2 adds CMD-36 to CMD-39, the release download of the installer, from the plan of issue #190 (2026-12-12); the user reviews them in the diff of its pull request."
+note: "Draft, split from commands.md on 2026-11-14. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. The flags: `--claude` of doctor is `--agent`, and `--agent CMD` is `--agent-cmd CMD`, on the request of the user on 2026-11-18 (approved by the user on 2026-11-18). CMD-21 (2026-11-19, from the fix of an empty XDG_DATA_HOME) is a proposal, approved by the user on 2026-11-19. Revision 2 adds CMD-36 to CMD-39, the release download of the installer, from the plan of issue #190 (2026-12-12); the user reviews them in the diff of its pull request. Revision 3, a draft for issue #83: CMD-5 installs for Claude a pinned build of the adapter of zendo (ADR 0055); it waits for the review of the user."
 ---
 
 # Setup
@@ -14,8 +14,10 @@ note: "Draft, split from commands.md on 2026-11-14. Not reviewed by the user. Th
 `zendo setup` prepares the machine. The installer runs it, and the user can run it again at any
 time: a second run changes nothing. See [Commands](cli.md) for the other commands.
 
-**What it writes.** The pinned Claude Code adapter in the data folder of zendo, when it is not
-there. The config of the user, `~/.zendo/config.toml`: the agent and the notes repo
+**What it writes.** The pinned adapter of the agent in the data folder of zendo, when it is not
+there; for Claude, a pinned build of the adapter of zendo from the releases of its repository
+([ADR 0055](../../architecture/decisions/0055-zendo-ships-its-own-fork-of-the-claude-acp-adapter.md)).
+The config of the user, `~/.zendo/config.toml`: the agent and the notes repo
 (`--agent-cmd`, `--notes-repo`, see [Claude](../claude.md) and [Notes repo](../notes-repo.md)). The
 zendo section in the instructions of the user (SESSIONS-22, see [zendo session](../zendo-session.md)). It
 writes nothing in the repository.
@@ -47,7 +49,7 @@ and Rust.
 
 | ID     | Pattern    | Requirement                                                                                                                                                           | Source           |
 | ------ | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| CMD-5  | Event      | When `zendo setup` runs, the system shall install the pinned adapter in the data folder of zendo, if it is not there.                                                 | User, 2026-11-11 |
+| CMD-5  | Event      | When `zendo setup` runs, the system shall install the pinned adapter of the agent, for Claude a pinned build of the adapter of zendo, in the data folder of zendo, if it is not there. | User, 2026-11-11; Design |
 | CMD-6  | Unwanted   | If the adapter install fails with a certificate error, then the system shall try again with the certificate store of the system, and keep that setting when it works. | User, 2026-11-11 |
 | CMD-12 | Unwanted   | If `zendo setup` runs outside a repository, then the system shall not report the repository checks as failures.                                                       | Design           |
 | CMD-13 | Ubiquitous | The installer shall put zendo on the `PATH` and tell the user how to get the new `PATH` in the open shell.                                                            | Design           |
