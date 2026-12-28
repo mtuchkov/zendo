@@ -8,17 +8,18 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-/// What the folder `path` of the repository `root` holds, and whether the trash keeps it, for the
-/// question of its delete (FILES-127, FILES-139).
+/// What the folder `path` of the repository `root` holds, with the files that the view of the tree
+/// shows (`text`: the text files of every kind, else markdown files), and whether the trash keeps
+/// it, for the question of its delete (FILES-127, FILES-139).
 pub(in crate::runtime) fn counted(
     trusted: &[PathBuf],
     ticket: u64,
-    root: PathBuf,
-    path: PathBuf,
+    (root, path): (PathBuf, PathBuf),
+    text: bool,
 ) -> News {
     News::FolderCounted {
         ticket,
-        count: super::perform_folder::count(&root, &path),
+        count: super::perform_folder::count(&root, &path, text),
         keep: super::perform_trash::keep(trusted, &root, &path),
         path,
     }

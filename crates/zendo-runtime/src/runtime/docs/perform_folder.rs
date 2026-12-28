@@ -5,7 +5,7 @@ use crate::core::app::Refusal;
 use crate::core::shared::tree::{Scan, Want};
 use crate::core::shared::{FolderCount, Trashed};
 use crate::docs::tree::notes_of;
-use crate::runtime::platform::tree_walk::Walk;
+use crate::runtime::platform::tree_walk::{self, Walk};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -25,9 +25,15 @@ struct Entry {
 }
 
 /// What the folder `path` of the repository `root` holds, or why it could not be read: the
-/// files of the text view of the tree count as shown, the rest as hidden (FILES-127).
-pub(in crate::runtime) fn count(root: &Path, path: &Path) -> Result<FolderCount, String> {
-    count_on(root, path, DEVICE)
+/// files that the view of the tree shows count as shown, the rest as hidden (FILES-127). `text`:
+/// the view shows the text files of every kind, as the text view and the worktree views; else it
+/// shows markdown files.
+pub(in crate::runtime) fn count(
+    root: &Path,
+    path: &Path,
+    text: bool,
+) -> Result<FolderCount, String> {
+    count_on(root, (path, text), DEVICE)
 }
 
 /// The disk of a path, from its metadata; a test gives its own to stand for a mounted disk.
@@ -37,13 +43,17 @@ type Device = fn(&Path, &fs::Metadata) -> u64;
 const DEVICE: Device = |_, meta| meta.dev();
 
 /// `count`, with the disk of each path from `device`.
-fn count_on(root: &Path, path: &Path, device: Device) -> Result<FolderCount, String> {
+fn count_on(
+    root: &Path,
+    (path, text): (&Path, bool),
+    device: Device,
+) -> Result<FolderCount, String> {
     let entries = entries(path, device).map_err(|error| match error.kind() {
         io::ErrorKind::CrossesDevices => error.to_string(),
         _ => format!("could not read {}/: {error}", name(path)),
     })?;
     let files = entries.iter().filter(|entry| !entry.dir).count();
-    let shown = shown(root, path);
+    let shown = shown(root, path, text);
     Ok(FolderCount {
         files,
         folders: entries.len() - files,
@@ -52,21 +62,24 @@ fn count_on(root: &Path, path: &Path, device: Device) -> Result<FolderCount, Str
     })
 }
 
-/// The files under the folder `path` that the tree shows: of the text view for a folder of the
-/// repository `root`, else of the notes outside it, whose rows hold the whole path (FILES-25).
-fn shown(root: &Path, path: &Path) -> usize {
+/// The files under the folder `path` that the tree shows: of its view for a folder of the
+/// repository `root`, with `text` the text files that are not too large, also markdown ones
+/// (FILES-79), else the markdown files; else of the notes outside it, whose rows hold the whole
+/// path (FILES-25).
+fn shown(root: &Path, path: &Path, text: bool) -> usize {
     let under = path.starts_with(root);
     let scan = Scan {
         root: root.to_path_buf(),
         want: Want::Under {
             under: path.to_path_buf(),
-            text: true,
+            text,
         },
         notes: (!under).then(|| path.to_path_buf()),
         named: Vec::new(),
     };
     if under {
-        Walk::of(&scan).map_or(0, |walk| walk.all().files.len())
+        let shows = |file: &&PathBuf| !text || tree_walk::is_text(&root.join(file));
+        Walk::of(&scan).map_or(0, |walk| walk.all().files.iter().filter(shows).count())
     } else {
         notes_of(&scan).len()
     }

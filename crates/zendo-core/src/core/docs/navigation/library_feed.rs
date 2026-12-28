@@ -4,7 +4,7 @@
 //! newest load goes into the editors, the blocks of an open go to the editor, and a move is
 //! followed by the editors and the writes (COMP-3).
 use super::{Cmd, Navigation, Out};
-use crate::core::docs::navigation::library::{Msg, News, Out as LibraryOut};
+use crate::core::docs::navigation::library::{Cmd as LibraryCmd, Msg, News, Out as LibraryOut};
 use crate::core::shared::{At, Changed};
 use std::mem;
 use std::path::PathBuf;
@@ -125,6 +125,22 @@ impl Navigation {
         self.said(effect).into_iter().chain(followed).collect()
     }
 
+    /// The count of a folder names as not shown the files that the view of the tree does not show:
+    /// the group, the parent of the tree and of the library, gives the view (FILES-127).
+    fn in_view(&self, cmd: LibraryCmd) -> LibraryCmd {
+        match cmd {
+            LibraryCmd::CountFolder {
+                ticket, root, path, ..
+            } => LibraryCmd::CountFolder {
+                ticket,
+                root,
+                path,
+                text: self.tree.view().extensions,
+            },
+            cmd => cmd,
+        }
+    }
+
     /// What the library said goes on; a load goes on with the open note that the library names,
     /// which keeps its mode while it is open: the load reads it whatever its size, so that it does
     /// not leave the library when it grows past the budget (A6W-91). The docs group adds the files
@@ -147,7 +163,7 @@ impl Navigation {
             LibraryOut::Cancel(asked, ticket) => vec![Out::Cancel(asked, ticket)],
             LibraryOut::Saw { there, gone } => vec![Out::Saw { there, gone }],
             LibraryOut::LoadWaits(waiting) => vec![Out::LoadWaits(waiting)],
-            LibraryOut::Do(cmd) => vec![Out::Do(Cmd::Library(cmd))],
+            LibraryOut::Do(cmd) => vec![Out::Do(Cmd::Library(self.in_view(cmd)))],
             LibraryOut::Tree(change) => vec![Out::UndoList(change)],
             // The group gives them to the backups, and a large document that shows to its view,
             // before it asks this (`library_told`).

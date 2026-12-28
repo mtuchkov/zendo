@@ -91,22 +91,17 @@ fn library(ask: library_io::Cmd, context: &Context) -> library_io::News {
             wt,
             base,
             name,
-        } => {
-            let diff = tree_git::diff(&root.join(&wt), DIFF_MAX, base.as_deref());
-            News::WorktreeDiff {
-                wt,
-                diff,
-                name,
-                base,
-            }
-        }
+        } => worktree_diff(&root, wt, base, name),
         Ask::ListFolders { root, parent } => News::Folders {
             names: disk::folders_in(&root, &parent),
             parent,
         },
-        Ask::CountFolder { ticket, root, path } => {
-            undo::counted(&context.trusted, ticket, root, path)
-        }
+        Ask::CountFolder {
+            ticket,
+            root,
+            path,
+            text,
+        } => undo::counted(&context.trusted, ticket, (root, path), text),
         Ask::CheckKeep { root, path } => undo::kept(&context.trusted, root, path),
         Ask::CleanTrash { trash } => undo::cleaned(&trash),
         Ask::Identify { undo, ws } => undo::identified(undo, ws),
@@ -124,6 +119,17 @@ fn library(ask: library_io::Cmd, context: &Context) -> library_io::News {
             hash: note_hash::hash_text(&body),
             body,
         },
+    }
+}
+
+/// The changes of the worktree `wt` of the repository `root` from its base, at most `DIFF_MAX`.
+fn worktree_diff(root: &Path, wt: PathBuf, base: Option<String>, name: String) -> library_io::News {
+    let diff = tree_git::diff(&root.join(&wt), DIFF_MAX, base.as_deref());
+    library_io::News::WorktreeDiff {
+        wt,
+        diff,
+        name,
+        base,
     }
 }
 

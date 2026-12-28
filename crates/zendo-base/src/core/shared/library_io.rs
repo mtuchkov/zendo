@@ -40,11 +40,13 @@ pub enum Cmd {
     /// List the folders in the folder `parent` of the repository `root`.
     ListFolders { root: PathBuf, parent: String },
     /// Count what the folder `path` of the repository `root` holds, for the question of its delete
-    /// (FILES-127); the answer names `ticket` (TICKET-1).
+    /// (FILES-127); the answer names `ticket` (TICKET-1). `text`: the view of the tree shows the
+    /// text files of every kind, else only markdown files; the others count as not shown.
     CountFolder {
         ticket: u64,
         root: PathBuf,
         path: PathBuf,
+        text: bool,
     },
     /// Whether the trash of the repository `root` can keep the file or the folder `path`, for the
     /// question of its delete (FILES-139).

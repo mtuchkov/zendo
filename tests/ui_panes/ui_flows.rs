@@ -145,12 +145,17 @@ fn on_folder(root: &Path, rel: &str) -> Driver {
 }
 
 /// The app `a` with the text view of the tree in focus, and the folder `rel` selected.
-fn reselect(mut a: Driver, rel: &str) -> Driver {
+fn reselect(a: Driver, rel: &str) -> Driver {
+    reselect_in(a, rel, TreeView::Text)
+}
+
+/// The app `a` with the view `view` of the tree in focus, and the folder `rel` selected.
+fn reselect_in(mut a: Driver, rel: &str, view: TreeView) -> Driver {
     if !query::state(&a).tree {
         a.toggle_tree();
     }
     a.settle();
-    a.tree(docs::Msg::tree_show_view(TreeView::Text));
+    a.tree(docs::Msg::tree_show_view(view));
     a.tree(docs::Msg::tree_scan_again());
     a.settle();
     draw(&mut a, 140, 30);
@@ -256,6 +261,23 @@ fn a_folder_with_files_asks_twice_and_goes_whole() {
     key(&mut a, KeyCode::Char('y'));
     assert!(!root.join("docs/zendo").exists(), "the folder is gone");
     assert!(root.join(NOTE).is_file(), "the files beside stay");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// FILES-127 (issue #80): in the docs view, which shows markdown files, the count names a code file
+// in the folder as not shown in the tree; the text view shows it.
+#[test]
+fn the_count_follows_the_view_of_the_tree() {
+    let root = repo("flow-del-view", &files());
+    fs::write(root.join("docs/zendo/run.rs"), "fn main() {}\n").unwrap();
+    for (view, hidden) in [(TreeView::Docs, 1), (TreeView::Text, 0)] {
+        let mut a = reselect_in(app(&root), "docs/zendo", view);
+        a.freeze();
+        key(&mut a, KeyCode::Delete);
+        key(&mut a, KeyCode::Char('y'));
+        let count = second_question(&a).expect("the second question");
+        assert_eq!((count.files, count.hidden), (3, hidden), "{view:?}");
+    }
     let _ = fs::remove_dir_all(&root);
 }
 

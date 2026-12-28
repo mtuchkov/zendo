@@ -48,6 +48,8 @@ impl Library {
             ticket: self.counting.ticket,
             root: root.to_path_buf(),
             path: root.join(rel),
+            // The navigation group gives the view of the tree (`Navigation::in_view`).
+            text: true,
         }))
     }
 

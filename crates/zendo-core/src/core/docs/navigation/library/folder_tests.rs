@@ -121,6 +121,7 @@ fn the_first_yes_asks_the_runtime_to_count_the_folder() {
         ticket: 1,
         root: root.clone(),
         path: root.join("docs"),
+        text: true,
     };
     assert_eq!(out, [Out::Do(count)]);
     let waits = FilePrompt::DeleteAll {
@@ -312,6 +313,7 @@ fn a_changed_folder_is_counted_again() {
         ticket: 1,
         root: root.clone(),
         path,
+        text: true,
     });
     assert_eq!(out, [count]);
     assert!(matches!(
@@ -434,6 +436,7 @@ fn a_moved_folder_is_counted_again_under_its_new_name() {
         ticket: 2,
         root: root.clone(),
         path: root.join("papers"),
+        text: true,
     };
     assert_eq!(out, [Out::Do(count)]);
     let msg = Msg::FolderCounted {
