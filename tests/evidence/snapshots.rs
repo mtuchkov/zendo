@@ -90,7 +90,7 @@ fn snap(scenario: &str, root: PathBuf, app: &mut App, w: u16, h: u16) {
 }
 
 /// The scenarios of EVID-30, by the name of their snapshot.
-const SCENARIOS: [&str; 22] = [
+const SCENARIOS: [&str; 23] = [
     "note",
     "tree",
     "chat",
@@ -113,6 +113,7 @@ const SCENARIOS: [&str; 22] = [
     "fork-question-blink",
     "quit-waits",
     "quit-window",
+    "quit-programs",
 ];
 
 // EVID-27, EVID-28, EVID-30: the note.
@@ -340,6 +341,26 @@ fn quit_window() {
     let frames = vec![frame(&mut a, 100, 16)];
     let _ = fs::remove_dir_all(&root);
     evidence::check("quit-window", &frames);
+}
+
+// EVID-27, EVID-28, EVID-30, WRITE-48, WRITE-51, WRITE-52: the quit with no write gives the
+// notice to the services, and two programs do not stop: the line counts them, and after 11 s with
+// no answer the window `Programs do not stop` offers only the forced close. The count is the fact
+// that the runtime tells, and the clock stands still but for the 11 s that the scenario lets pass.
+#[test]
+fn quit_programs() {
+    let (root, mut a) = scene("quit-programs", &[(NOTE, TEXT)], 100, 12);
+    a.open_file(root.join(NOTE));
+    a.freeze();
+    a.send(Msg::leaving(app::leaving_group::Msg::quit()));
+    a.send(Msg::leaving(app::leaving_group::Msg::settle()));
+    assert!(app::query::quits(&a), "the steps of the quit decided it");
+    a.send(Msg::leaving(app::leaving_group::Msg::stopping(2)));
+    let mut frames = vec![frame(&mut a, 100, 12)];
+    a.pass(Duration::from_secs(11));
+    frames.push(frame(&mut a, 100, 12));
+    let _ = fs::remove_dir_all(&root);
+    evidence::check("quit-programs", &frames);
 }
 
 // EVID-27, EVID-28, EVID-30: the find panel.
