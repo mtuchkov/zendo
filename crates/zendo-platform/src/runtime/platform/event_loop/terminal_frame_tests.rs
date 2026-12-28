@@ -116,7 +116,7 @@ fn write(number: u64, millis: u64) -> frames::Written {
     frames::Written {
         number,
         shows: 0,
-        took: Duration::from_millis(millis),
+        took: Some(Duration::from_millis(millis)),
     }
 }
 
