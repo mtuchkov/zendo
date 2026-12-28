@@ -157,7 +157,7 @@ impl Library {
         at: At,
     ) -> Option<Out> {
         let FilePrompt::DeleteAll {
-            rel,
+            ref rel,
             count,
             ready,
             keep,
@@ -175,8 +175,11 @@ impl Library {
         let due = ready.is_some_and(|ready| now >= ready);
         let ready = match (count, yes && !up) {
             (Some(count), true) if down && due => {
-                let path = self.store.root.join(&rel);
+                let path = self.store.root.join(rel);
                 let trash = self.trash_slot(keep, at, &path);
+                // The question opens again when the delete waits for a move (B4B-245).
+                self.prompt_asked = Some(prompt);
+                self.prompt_why = None;
                 return Some(Out::File(FileOp::DeleteAll { path, count, trash }));
             }
             (Some(_), true) => Some(now + READY_AFTER),
@@ -184,7 +187,7 @@ impl Library {
         };
         if yes || !down {
             self.prompt = Some(FilePrompt::DeleteAll {
-                rel,
+                rel: rel.clone(),
                 count,
                 ready,
                 keep,

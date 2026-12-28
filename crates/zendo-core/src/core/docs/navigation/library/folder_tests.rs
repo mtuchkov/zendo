@@ -386,6 +386,35 @@ fn the_count_of_a_closed_question_does_not_answer_a_new_one() {
     fake_disk::remove_dir_all(&root);
 }
 
+/// The second question of the delete of `docs`, with its count, at `t0`.
+fn second_question(name: &str, t0: Instant) -> (PathBuf, Library) {
+    let (root, mut f) = library(name);
+    asked_and_counting(&mut f, &root, t0);
+    assert!(counted(&mut f, &root, Ok(FULL), t0).is_empty());
+    (root, f)
+}
+
+// COMP-4, B4B-245, FILES-127: when the answered delete waits for a move, the question that opens
+// again is the second question with its count, not the first one.
+#[test]
+fn a_delete_that_waits_asks_the_second_question_again() {
+    let t0 = testing::now();
+    let (root, mut f) = second_question("again", t0);
+    let out = key_at(&mut f, &root, down('y'), t0 + WAIT);
+    assert!(
+        matches!(out[..], [Out::File(FileOp::DeleteAll { .. })]),
+        "{out:?}"
+    );
+    let again = Msg::AskAgain(root.join("docs/old"));
+    assert!(f.update(again, at(t0 + WAIT)).is_empty());
+    assert!(
+        matches!(f.prompt(), Some(FilePrompt::DeleteAll { count: Some(c), .. }) if *c == FULL),
+        "{:?}",
+        f.prompt()
+    );
+    fake_disk::remove_dir_all(&root);
+}
+
 // COMP-4, FILES-130: a late refusal of a changed folder keeps a question that opened while the
 // delete ran, with its typed name, and says why nothing went.
 #[test]
