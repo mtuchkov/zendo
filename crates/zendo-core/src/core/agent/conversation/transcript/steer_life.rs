@@ -53,7 +53,7 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
         }
         Msg::Stopping(key) => {
             if let Some(t) = threads.get_mut(&key).filter(|t| t.busy.is_some()) {
-                t.stopping = true;
+                t.stopping = Some(now);
             }
         }
         _ => {}
@@ -86,6 +86,15 @@ fn tick(threads: &mut Threads, at: Instant) -> Vec<Out> {
     for key in due {
         steer::overdue(threads.entry(&key), at);
         outs.extend(after_answer(threads, key));
+    }
+    // A stop that the agent did not end in its time ends now (C-3 of #132).
+    let late: Vec<String> = threads
+        .keys()
+        .filter(|k| steer::stop_due_at(&threads[k.as_str()]).is_some_and(|d| d <= at))
+        .cloned()
+        .collect();
+    for key in late {
+        outs.extend(super::late(threads, &key, at));
     }
     outs
 }

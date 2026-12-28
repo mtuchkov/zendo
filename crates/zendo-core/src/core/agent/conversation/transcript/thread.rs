@@ -28,8 +28,9 @@ pub struct Thread {
     pub(in crate::core::agent) steers: Vec<Steer>,
     /// The messages that the adapter of zendo dropped, for the end of the turn (CLAUDE-75).
     pub(in crate::core::agent) report: Option<Vec<String>>,
-    /// The user stopped the turn: its end is a stop, whatever the agent tells (CLAUDE-34).
-    pub(in crate::core::agent) stopping: bool,
+    /// When the user stopped the turn: its end is a stop, whatever the agent tells, and with no
+    /// end within the stop time zendo ends it (CLAUDE-34, HANDOFF-6).
+    pub(in crate::core::agent) stopping: Option<Instant>,
     /// The place of the first item of an answer that came with no turn, while it runs (CLAUDE-77).
     pub(in crate::core::agent) outside: Option<usize>,
     /// The number of the question of the turn (`Outgoing::n`).

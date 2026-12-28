@@ -173,7 +173,12 @@ impl Threads {
 
     /// The time at which the oldest steering request with no answer is overdue (FAIL-1).
     pub fn steer_due_at(&self) -> Option<Instant> {
-        self.map.values().filter_map(super::steer::due_at).min()
+        let stops = self.map.values().filter_map(super::steer::stop_due_at);
+        self.map
+            .values()
+            .filter_map(super::steer::due_at)
+            .chain(stops)
+            .min()
     }
 }
 

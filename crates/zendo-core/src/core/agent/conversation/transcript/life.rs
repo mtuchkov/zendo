@@ -2,9 +2,9 @@
 //! queue; and the first question of a tab that leaves its thread.
 use super::{At, Item, Msg, Out, Outgoing, Thread, Threads, ask, steer};
 use crate::core::shared::Items;
+use std::iter;
 use std::rc::Rc;
 use std::time::Instant;
-use std::{iter, mem};
 
 /// The life of a thread at the time `now`: it goes, starts again, opens, ends a late turn; its
 /// queue.
@@ -49,13 +49,7 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
             }
         }
         // A late turn is a stop: what the agent did not read goes back (CLAUDE-34, CLAUDE-75).
-        Msg::Late { key } => {
-            let t = threads.entry(&key);
-            (t.busy, t.thinking, t.dropped) = (None, false, true);
-            t.push(Item::Info("stopped".into()), now);
-            let report = t.report.take();
-            return put_back(&key, steer::not_read(t, report));
-        }
+        Msg::Late { key } => return late(threads, &key, now),
         Msg::Undrop(key) => threads.entry(&key).dropped = false,
         Msg::Unsession(key) => {
             if let Some(t) = threads.get_mut(&key) {
@@ -175,7 +169,7 @@ pub(super) fn turn_end(
     // A stop, or a turn that failed, puts back what the agent did not read (CLAUDE-34,
     // CLAUDE-75, HANDOFF-11); else the agent keeps what it got, and a dropped message waits in
     // zendo (CLAUDE-82).
-    let stopped = mem::take(&mut t.stopping) || stop == "cancelled" || stop == "error";
+    let stopped = t.stopping.take().is_some() || stop == "cancelled" || stop == "error";
     let back = stopped.then(|| steer::not_read(t, report.clone()));
     if back.is_none() {
         steer::ended(t, report.clone());
@@ -202,6 +196,16 @@ pub(super) fn turn_end(
         next,
     });
     outs
+}
+
+/// A stopped turn of the thread `key` that did not end in its time ends now; its late messages do
+/// not show, and what the agent did not read goes back (CLAUDE-34, CLAUDE-75, HANDOFF-6).
+pub(super) fn late(threads: &mut Threads, key: &str, now: Instant) -> Vec<Out> {
+    let t = threads.entry(key);
+    (t.busy, t.thinking, t.dropped, t.stopping) = (None, false, true, None);
+    t.push(Item::Info("stopped".into()), now);
+    let report = t.report.take();
+    put_back(key, steer::not_read(t, report))
 }
 
 /// The messages `back` of the thread `key` go back into the chat input, in their order: they do

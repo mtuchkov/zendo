@@ -287,6 +287,11 @@ pub(super) fn due_at(t: &Thread) -> Option<Instant> {
         .min()
 }
 
+/// The time at which a stop of the turn of `t` that did not end is over (HANDOFF-6, C-3 of #132).
+pub(super) fn stop_due_at(t: &Thread) -> Option<Instant> {
+    t.busy.and(t.stopping).map(|since| since + ANSWER_WITHIN)
+}
+
 /// A request of the thread has no answer yet: the next question waits for it (A-2 of #132).
 pub(super) fn sending(t: &Thread) -> bool {
     t.steers

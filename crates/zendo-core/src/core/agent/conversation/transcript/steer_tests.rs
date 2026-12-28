@@ -573,3 +573,16 @@ fn a_question_while_a_request_waits_after_the_end_waits_behind_it() {
     assert_eq!(next(&outs).as_deref(), Some("a"));
     assert_eq!(waiting(&th), [("q".into(), false)]);
 }
+
+// CLAUDE-34, FAIL-1 (A-7, C-3 of #132): a stop that the agent never ends puts back what the agent
+// did not read when the stop time is over, as the stop of a hand-off does (HANDOFF-6).
+#[test]
+fn an_esc_that_the_agent_never_ends_puts_back_after_the_stop_time() {
+    let mut th = running(Steering::Cannot);
+    ask(&mut th, "a", Way::Send);
+    update(&mut th, Msg::Stopping(K.into()), times::now());
+    let due = th.steer_due_at().expect("the stop has its time");
+    let outs = update(&mut th, Msg::SteerTick(due), times::now());
+    assert_eq!(put_back(&outs), ["a"]);
+    assert!(th[K].busy().is_none());
+}
