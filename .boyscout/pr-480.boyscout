@@ -1,0 +1,83 @@
+pr = 480
+reviewed = "9146ace5c45af8997badf8ee9776428041434a27"
+date = "2026-12-28"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main 6f74175d8 -> 9146ace5c45af8997badf8ee9776428041434a27 9146ace5c"
+table = """
+| test | step | reference | gate | origin/main | 9146ace5c45af8997badf8ee9776428041434a27 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.903 ms | 0.886 ms | -1.9 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.611 ms | 0.901 ms | +47.5 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.898 ms | 0.969 ms | +7.9 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.814 ms | 0.682 ms | -16.2 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.485 ms | 0.511 ms | +5.4 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.587 ms | 0.603 ms | +2.7 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.841 ms | 0.846 ms | +0.6 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.469 ms | 0.524 ms | +11.7 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.478 ms | 0.532 ms | +11.3 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.518 ms | 0.556 ms | +7.3 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.874 ms | 0.888 ms | +1.6 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.775 ms | 0.598 ms | -22.8 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.762 ms | 0.800 ms | +5.0 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.842 ms | 0.694 ms | -17.6 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.475 ms | 0.511 ms | +7.6 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.655 ms | 0.574 ms | -12.4 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.635 ms | 0.797 ms | +25.5 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.474 ms | 0.517 ms | +9.1 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.483 ms | 0.523 ms | +8.3 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.652 ms | 0.673 ms | +3.2 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.145 ms | 8.118 ms | -0.3 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.685 ms | 3.817 ms | -18.5 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.927 ms | 3.704 ms | -5.7 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.984 ms | 3.722 ms | -6.6 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.756 ms | 4.084 ms | +8.7 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.449 ms | 4.405 ms | -1.0 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.352 ms | 3.077 ms | -8.2 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.737 ms | 6.532 ms | -3.0 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.688 ms | 0.699 ms | +1.6 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.659 ms | 0.670 ms | +1.7 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.047 ms | 10.175 ms | +1.3 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.622 ms | 0.528 ms | -15.1 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.712 ms | 0.681 ms | -4.4 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Tests: tests name the requirements that they verify; EARS scope of NOTE-53"
+where = "docs/zendo/write.md (NOTE-53); tests/ui_panes/tab_waits.rs; crates/zendo-core/src/core/app/files.rs"
+summary = "NOTE-53 named only the leave of write mode, while the guard in Msg::SaveText holds for every save; the tab_waits comment and the write_note doc cited it for other saves."
+fix = "NOTE-53 (draft) covers each save of a document with no edit since its read or its last save; the citations match it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "WRITE-3, WRITE-7, NOTE-53"
+where = "crates/zendo-core/src/core/docs/editing/editor/step.rs"
+summary = "A write that failed after esc arrived in read mode, so the text kept no mark: write mode again and esc with no edit wrote nothing, and the failed text waited for the next edit or the quit."
+fix = "Wish::WriteStarted: when write mode starts on a document whose last write failed, the docs group marks the text of the editor as not saved, so the next save writes it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "tea"
+severity = "low"
+rule = "Boyscout part I: each row of the architecture note matches the diff"
+where = "PR #480 body, ## Architecture, row Pillars"
+summary = "The row said the root changed only in a comment, while start_write sends Wish::WriteStarted."
+fix = "The row names the editor and the docs group, and that the root sends Wish::WriteStarted from start_write."
+outcome = "fixed"

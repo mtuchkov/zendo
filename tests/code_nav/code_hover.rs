@@ -5,6 +5,9 @@ use crate::common;
 use crate::common::docs_mode;
 use common::lsp::{MAIN, Mock, click_on, mock, read_cursor, ready};
 use common::{draw, key, until, until_mut};
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 use std::{fs, process};
@@ -333,6 +336,53 @@ async fn the_pointer_moves_into_the_hover_and_selects_its_text() {
     assert!(
         hover::shown(&a).is_none(),
         "the pointer left the name and the hover"
+    );
+}
+
+/// The cells of a frame of 120 by 30, with their styles.
+fn cells(a: &mut App) -> Buffer {
+    let mut term = Terminal::new(TestBackend::new(120, 30)).unwrap();
+    term.draw(|f| a.draw(f)).unwrap();
+    term.backend().buffer().clone()
+}
+
+// NAV-11, NAV-14 (issue #152): a still hover. The pointer that crosses the cells of one name keeps
+// its pause, and the hover of the name stays with no change of a cell; only a move onto another
+// name ends the hover and starts a new pause.
+#[tokio::test]
+async fn the_hover_stays_while_the_pointer_crosses_its_name() {
+    let p = hover_mock("still", HOVER, json!({}));
+    let mut a = frozen(&p).await;
+    // The mock answers the hover at the third char of `Store`, where the pause starts.
+    let (x, y) = cell_of(&mut a, "Store::new", 0);
+    point_at(&mut a, (x + 2, y));
+    let due = hover_timer(&a).expect("the pause has a wake");
+    a.pass(Duration::from_millis(300));
+    point_at(&mut a, (x + 4, y));
+    assert_eq!(
+        hover_timer(&a),
+        Some(due),
+        "a move within the name keeps its pause"
+    );
+    a.pass(Duration::from_millis(200));
+    until(&mut a, "the hover", |a| hover::shown(a).is_some()).await;
+    let shown = cells(&mut a);
+    for dx in 0..5 {
+        point_at(&mut a, (x + dx, y));
+        assert!(hover::shown(&a).is_some(), "the hover stays on cell {dx}");
+        let now = cells(&mut a);
+        let changed: Vec<(u16, u16)> = shown.diff(&now).iter().map(|c| (c.0, c.1)).collect();
+        assert!(
+            changed.is_empty(),
+            "a move on cell {dx} changed {changed:?}"
+        );
+    }
+    point_at(&mut a, (x + 7, y));
+    assert!(hover::shown(&a).is_none(), "the pointer is on another name");
+    assert_eq!(
+        hover_timer(&a),
+        Some(query::now(&a).instant + Duration::from_millis(500)),
+        "a new pause starts on `new`"
     );
 }
 

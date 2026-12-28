@@ -294,6 +294,22 @@ fn a_broken_grid_is_read_once() {
     );
 }
 
+// BUDGET-1, NOTE-49: the caption under a table reads a run of grid borders in its paragraph once at
+// most as the start of a grid, not once for each of its lines.
+#[test]
+fn a_broken_grid_under_a_caption_is_read_once() {
+    let lines: Vec<String> = ["|a|", "|-|", "Table: x"]
+        .map(str::to_string)
+        .into_iter()
+        .chain(iter::repeat_n("+------+".to_string(), 200))
+        .collect();
+    let before = super::super::table_grid::grids();
+    let m = find(&lines[..], 0, false).expect("a table with its caption");
+    assert_eq!(m.parts.len(), lines.len(), "the caption takes the borders");
+    let reads = super::super::table_grid::grids() - before;
+    assert!(reads <= 2, "{reads} reads");
+}
+
 // DOC-15, NOTE-47 (finding 4): a multiline table that no row closes holds no lines: a stray row of
 // dashes keeps the blocks after its paragraph.
 #[test]
