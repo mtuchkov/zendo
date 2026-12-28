@@ -817,6 +817,7 @@ fn scanned(scan: &docs_tree::Scan, files: &[&str]) -> docs_tree::Scanned {
         changes: None,
         made: Default::default(),
         against: None,
+        main_from_origin: false,
     }
 }
 

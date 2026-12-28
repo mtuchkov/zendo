@@ -1,5 +1,6 @@
 //! The base of the worktree changed view that the user chooses, and the bases of the delta
-//! (FILES-91 to FILES-97, WORK-6, WORK-14 to WORK-16), in a real git repository with a worktree for
+//! (FILES-91 to FILES-97, WORK-6, WORK-14 to WORK-16), and the base `main` that zendo makes from
+//! `origin/main` (FILES-128, FILES-147, FILES-148), in a real git repository with a worktree for
 //! agent session 1.
 use crate::common;
 use common::rekey::{click, find, frame, screen};
@@ -323,8 +324,8 @@ fn a_missing_worktree_base_compares_with_head() {
         ("vs worktree base origin/main".into(), "# a\n".into())
     );
     drop(a);
-    // FILES-97: a worktree counts from `origin/main` without a local `main`; with neither, the
-    // base is missing, and the delta says what is missing (FILES-128).
+    // FILES-128: with neither `main` nor `origin/main`, the base is missing, and the delta says what
+    // is missing and what the user can do, whole.
     git(&root, &["branch", "-m", "main", "trunk"]);
     git(&root, &["update-ref", "-d", "refs/remotes/origin/main"]);
     common::saved(&root, |s| s.session = 1);
@@ -333,11 +334,120 @@ fn a_missing_worktree_base_compares_with_head() {
     a.tick();
     a.docs_msg(PlainMsg::Work(WorkPlain::Toggle));
     let (label, text) = delta_text(&mut a);
-    assert!(
-        label.starts_with("vs git HEAD (no worktree base: ")
-            && label.contains("no main and no origin/main"),
-        "{label}"
+    assert_eq!(
+        label,
+        "vs git HEAD (no worktree base: no main and no origin/main: create main or choose a base \
+         in the tree head)"
     );
     assert_eq!(text, "# b\n\nby the agent\n", "the text of HEAD");
+    let _ = fs::remove_dir_all(root.parent().unwrap());
+}
+
+/// The repository of `repo` with `origin/main` and no local `main`: its main checkout is on no
+/// branch (FILES-147).
+fn without_main(name: &str) -> PathBuf {
+    let root = repo(name);
+    git(&root, &["fetch", "-q", "origin"]);
+    git(&root, &["checkout", "-q", "--detach"]);
+    git(&root, &["branch", "-D", "-q", "main"]);
+    root
+}
+
+/// The commit of `rev` in `root`, or none when it names nothing.
+fn commit(root: &Path, rev: &str) -> Option<String> {
+    let out = process::Command::new("git")
+        .args(["rev-parse", "--verify", "-q", rev])
+        .current_dir(root)
+        .output()
+        .unwrap();
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+fn flash(a: &App) -> String {
+    query::status(a).view().said.unwrap_or_default()
+}
+
+// FILES-147, FILES-97: the worktree changed view of a repository with `origin/main` and no local
+// `main` makes `main` from `origin/main`, with it as its upstream, says so in the status bar, and
+// lists the changes against `main`.
+#[test]
+fn the_changed_view_makes_main_from_origin_main() {
+    let root = without_main("make-view");
+    let a = changed_view(&root);
+    assert_eq!(files(&a), [".worktrees/1/a.md", ".worktrees/1/b.md"]);
+    assert_eq!(flash(&a), "created main from origin/main");
+    assert_eq!(query::docs(&a).tree_view().base, Some("main"));
+    assert_eq!(
+        commit(&root, "refs/heads/main"),
+        commit(&root, "origin/main")
+    );
+    assert_eq!(
+        git(&root, &["config", "branch.main.merge"]).trim(),
+        "refs/heads/main"
+    );
+    assert!(
+        commit(&root, "HEAD").is_some(),
+        "the main checkout stays on no branch"
+    );
+    let _ = fs::remove_dir_all(root.parent().unwrap());
+}
+
+// FILES-147, WORK-14: the delta of a file of the worktree makes `main` too, with no tree, and
+// compares with it.
+#[test]
+fn the_delta_makes_main_from_origin_main() {
+    let root = without_main("make-delta");
+    common::saved(&root, |s| s.session = 1);
+    let mut a = app(&root);
+    a.open_file(root.join(".worktrees/1/b.md"));
+    a.tick();
+    a.docs_msg(PlainMsg::Work(WorkPlain::Toggle));
+    wait_for("the base main of the delta", || {
+        let (label, text) = work::delta_base_of(&a);
+        let done = label == "vs worktree base main" && text.is_some();
+        if done {
+            return Ok(text);
+        }
+        a.tick();
+        Err(label)
+    });
+    assert_eq!(delta_text(&mut a).1, "# b\n");
+    assert_eq!(
+        commit(&root, "refs/heads/main"),
+        commit(&root, "origin/main")
+    );
+    let _ = fs::remove_dir_all(root.parent().unwrap());
+}
+
+// FILES-148: when git refuses to make `main`, as for an `origin/main` of no remote, the status bar
+// and the view say why in one line; no branch comes.
+#[test]
+fn a_refusal_of_git_says_why() {
+    let root = without_main("make-refused");
+    git(&root, &["remote", "rename", "origin", "far"]);
+    git(
+        &root,
+        &[
+            "update-ref",
+            "refs/remotes/origin/main",
+            "refs/remotes/far/main",
+        ],
+    );
+    common::saved(&root, |s| s.session = 1);
+    let mut a = app(&root);
+    a.toggle_tree();
+    a.tree(docs::Msg::tree_show_view(View::WorktreeChanged));
+    settle(&mut a, |a| query::docs(a).tree_view().error.is_some());
+    let said = flash(&a);
+    assert!(
+        said.starts_with("cannot create main from origin/main: ")
+            && said.contains("tracking")
+            && !said.contains('\n'),
+        "{said}"
+    );
+    assert_eq!(query::docs(&a).tree_view().error, Some(said.as_str()));
+    assert_eq!(commit(&root, "refs/heads/main"), None);
     let _ = fs::remove_dir_all(root.parent().unwrap());
 }

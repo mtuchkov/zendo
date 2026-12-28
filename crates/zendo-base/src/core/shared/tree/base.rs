@@ -24,6 +24,9 @@ pub struct BaseSaid {
     pub missing: Option<String>,
     /// Why the base was not read: no text is no new file then (WORK-15, WORK-17).
     pub unread: Option<String>,
+    /// The checkout whose default base `main` is missing while `origin/main` is there to make it
+    /// from (FILES-147).
+    pub main_from_origin: Option<PathBuf>,
 }
 
 /// The text of a file at a base of the delta, and what the base was.

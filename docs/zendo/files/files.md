@@ -15,6 +15,7 @@ children:
   - "files-worktree.md"
   - "files-worktree-changes.md"
   - "files-worktree-base.md"
+  - "files-worktree-main.md"
   - "files-worktree-submodules.md"
   - "files-worktree-recap.md"
   - "files-worktree-note.md"
@@ -47,6 +48,7 @@ The children of this document hold the details:
 | [Worktree views](files-worktree.md)   | The worktree of the agent session and its changed files                  |
 | [Kinds of change](files-worktree-changes.md) | New, changed, deleted and moved files in the worktree changed view, and the way between the places of a move |
 | [Base of the changed view](files-worktree-base.md) | The base branch of the worktree changed view, its choice, and the fetch of a branch that is not local |
+| [The base `main` of a worktree](files-worktree-main.md) | The local branch `main` that zendo makes from `origin/main` for the base of a worktree |
 | [Submodules in the changed view](files-worktree-submodules.md) | The files of a submodule in the worktree changed view, the delta and the recap, against the commit that the base records |
 | [Worktree recap](files-worktree-recap.md) | The recap of the changes of the worktree, and when it refreshes |
 | [Document of the session](files-worktree-note.md) | The version of the open document that the note pane shows and the agent gets |

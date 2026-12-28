@@ -425,6 +425,7 @@ fn the_text_of_the_base_comes_with_its_ticket() {
         base: None,
         missing: None,
         unread: Some("a defect".into()),
+        main_from_origin: None,
     };
     w.update(news(
         second,
@@ -490,6 +491,7 @@ fn a_base_that_was_not_read_is_no_new_file() {
         base: None,
         missing: None,
         unread: Some(why.into()),
+        main_from_origin: None,
     };
     for (base, label) in [
         (Base::Worktree, "vs worktree base main · not read: a defect"),
@@ -525,6 +527,7 @@ fn a_base_that_was_not_read_is_no_new_file() {
         base: Some("main".into()),
         missing: Some("no main".into()),
         unread: None,
+        main_from_origin: None,
     };
     let label = label_of(Base::Worktree, Some("main".into()), Some(&head));
     assert_eq!(label, "vs git HEAD (no worktree base: no main)");
@@ -744,4 +747,40 @@ fn the_bases_of_the_delta_go_round() {
     assert_eq!(commit_of(Base::Main), Base::Main);
     let view = Work::default().view();
     assert_eq!(view.next, next_base(view.base));
+}
+
+// FILES-147: a text of the base whose default base `main` is missing while `origin/main` is there
+// tells the parent that the checkout needs `main`; the answer to an older read does not.
+#[test]
+fn a_base_without_main_asks_for_main() {
+    let mut w = Work::default();
+    w.update(Msg::Toggle);
+    let ticket = |out: Vec<Out>| {
+        out.into_iter()
+            .find_map(|o| match o {
+                Out::Do(Cmd::Read { ticket, .. }) => Some(ticket),
+                _ => None,
+            })
+            .expect("a read")
+    };
+    let first = ticket(w.update(ask_head("a.md")));
+    w.update(Msg::HeadAgain);
+    let second = ticket(w.update(ask_head("a.md")));
+    let news = |ticket| {
+        let said = base::BaseSaid {
+            main_from_origin: Some("/r/.worktrees/1".into()),
+            ..Default::default()
+        };
+        Msg::News(News::Read {
+            rel: "a.md".into(),
+            ticket,
+            read: Box::new(AtBase { text: None, said }),
+        })
+    };
+    assert!(w.update(news(first)).is_empty(), "an older read");
+    let out = w.update(news(second));
+    assert!(
+        matches!(&out[..], [Out::NeedMain(dir)] if dir == Path::new("/r/.worktrees/1")),
+        "{out:?}"
+    );
 }

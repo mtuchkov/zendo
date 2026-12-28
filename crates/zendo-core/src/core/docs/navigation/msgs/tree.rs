@@ -37,6 +37,12 @@ impl Msg {
         Msg::Tree(tree::Msg::ScanAgain)
     }
 
+    /// The delta needs the default base `main` of the checkout `dir`, which `origin/main` can give
+    /// (FILES-147).
+    pub(in crate::core::docs) fn tree_need_main(dir: PathBuf) -> Msg {
+        Msg::Tree(tree::Msg::NeedMain(dir))
+    }
+
     /// Ask for `project-structure.toml` of the repository `root` again.
     pub(in crate::core::docs) fn tree_load_structure(path: PathBuf) -> Msg {
         Msg::Tree(tree::Msg::LoadStructure(path))

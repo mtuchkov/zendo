@@ -48,12 +48,15 @@ pub fn answer_walked(scan: Scan, folders: bool) -> (Scanned, Option<(Walk, Walke
         changes: None,
         made: Made::default(),
         against: None,
+        main_from_origin: false,
         scan,
     };
     if let Want::Changes { worktree, base } = &found.scan.want {
         let dir = found.scan.root.join(worktree);
         let named = base_name(&dir, base.as_deref());
+        found.main_from_origin = named == Err(Unbased::MainFromOrigin);
         found.against = Some(shown(&named));
+        let named = named.map_err(Unbased::text);
         found.changes = Some(named.and_then(|to| changes(&dir, Some(&to))));
     }
     (found, walk.zip(walked))
@@ -62,54 +65,92 @@ pub fn answer_walked(scan: Scan, folders: bool) -> (Scanned, Option<(Walk, Walke
 /// A default base: the name that the user knows, and its full ref (FILES-97, FILES-81).
 const MAIN: [&str; 2] = ["main", "refs/heads/main"];
 const ORIGIN: [&str; 2] = ["origin/main", "refs/remotes/origin/main"];
-/// Why a checkout has no default base, and what the user can do: at most 60 chars, as many as the
-/// delta shows of a reason (FILES-128).
-const NO_DEFAULT: &str = "no main and no origin/main: choose a base in the tree head";
+/// Why a checkout has no default base, and what the user can do (FILES-128).
+const NEITHER: &str = "no main and no origin/main: create main or choose a base in the tree head";
+/// A worktree with no local `main` while `origin/main` is there: the core makes `main` from it
+/// (FILES-147); the words stay while git refuses (FILES-148).
+const NO_LOCAL: &str = "no local main, only origin/main";
 
-/// The branch that the changes of `dir` count from while the user chose none (FILES-97): `main` for
-/// a worktree, else `origin/main`; `origin/main` for the main checkout, so that the commits that
-/// origin does not have count too, else `main` (FILES-81). None when the repository has neither
-/// (FILES-128); the error of git when git could not tell, as in a folder of no repository.
-pub fn default_base(dir: &Path) -> Result<Option<&'static str>, String> {
-    let order = if dir.join(".git").is_dir() {
-        [ORIGIN, MAIN]
-    } else {
-        [MAIN, ORIGIN]
-    };
+/// The default base of a checkout, as the refs of its repository have it (FILES-97).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DefaultBase {
+    /// A branch that is there: `main` for a worktree; `origin/main`, else `main`, for the main
+    /// checkout (FILES-81).
+    Is(&'static str),
+    /// A worktree whose repository has `origin/main` and no local `main` (FILES-147).
+    MainFromOrigin,
+    /// Neither `main` nor `origin/main` (FILES-128).
+    Neither,
+}
+
+/// Why a checkout has no base to count from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Unbased {
+    /// The local `main` of a worktree can come from `origin/main` (FILES-147).
+    MainFromOrigin,
+    /// Neither `main` nor `origin/main` (FILES-128).
+    Neither,
+    /// The error of git, as in a folder of no repository.
+    Git(String),
+}
+
+impl Unbased {
+    /// The words for the user: what is missing, or the error of git.
+    pub(crate) fn text(self) -> String {
+        match self {
+            Unbased::MainFromOrigin => NO_LOCAL.to_string(),
+            Unbased::Neither => NEITHER.to_string(),
+            Unbased::Git(e) => e,
+        }
+    }
+}
+
+/// The branch that the changes of `dir` count from while the user chose none (FILES-97): only the
+/// local `main` for a worktree, never `origin/main`; `origin/main` for the main checkout, so that
+/// the commits that origin does not have count too, else `main` (FILES-81). The error of git when
+/// git could not tell, as in a folder of no repository.
+pub fn default_base(dir: &Path) -> Result<DefaultBase, String> {
     // A pattern of `for-each-ref` takes the refs below it too: only a whole line is the ref.
     let refs = git(
         dir,
         &["for-each-ref", "--format=%(refname)", MAIN[1], ORIGIN[1]],
         LIMIT,
     )?;
-    Ok(order
-        .into_iter()
-        .find(|[_, full]| refs.lines().any(|l| l == *full))
-        .map(|[name, _]| name))
+    let has = |[_, full]: [&str; 2]| refs.lines().any(|l| l == full);
+    let main_checkout = dir.join(".git").is_dir();
+    Ok(match (has(MAIN), has(ORIGIN)) {
+        (_, true) if main_checkout => DefaultBase::Is(ORIGIN[0]),
+        (true, _) => DefaultBase::Is(MAIN[0]),
+        (false, true) => DefaultBase::MainFromOrigin,
+        (false, false) => DefaultBase::Neither,
+    })
 }
 
 /// The name of the base of `dir`: the chosen one `to` (FILES-100), else the default one
-/// (FILES-97); with neither, what is missing and what the user can do (FILES-128); or the error of
-/// git.
-pub(crate) fn base_name(dir: &Path, to: Option<&str>) -> Result<String, String> {
-    match to {
-        Some(to) => Ok(to.to_string()),
-        None => default_base(dir)?
-            .map(str::to_string)
-            .ok_or_else(|| NO_DEFAULT.to_string()),
+/// (FILES-97); or why there is none (FILES-128, FILES-147).
+pub(crate) fn base_name(dir: &Path, to: Option<&str>) -> Result<String, Unbased> {
+    if let Some(to) = to {
+        return Ok(to.to_string());
+    }
+    match default_base(dir).map_err(Unbased::Git)? {
+        DefaultBase::Is(name) => Ok(name.to_string()),
+        DefaultBase::MainFromOrigin => Err(Unbased::MainFromOrigin),
+        DefaultBase::Neither => Err(Unbased::Neither),
     }
 }
 
 /// The name of the base, as the head of the tree and the delta show it: the one of `base_name`, else
 /// `main` (FILES-96, FILES-128).
-pub(crate) fn shown(named: &Result<String, String>) -> String {
-    named.clone().unwrap_or_else(|_| MAIN[0].to_string())
+pub(crate) fn shown<E>(named: &Result<String, E>) -> String {
+    named
+        .as_ref()
+        .map_or_else(|_| MAIN[0].to_string(), String::clone)
 }
 
 /// The commit of the base `to` (none: `default_base`) that the branch started from, or the last one
 /// merged into it (FILES-93). Git says nothing when they have no commit in common.
 pub(crate) fn base(wt: &Path, to: Option<&str>) -> Result<String, String> {
-    let to = base_name(wt, to)?;
+    let to = base_name(wt, to).map_err(Unbased::text)?;
     // A name that starts with `-` would be an option of git.
     if to.starts_with('-') {
         return Err(format!("{to} is no branch"));

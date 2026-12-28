@@ -26,6 +26,9 @@ pub enum Msg {
     },
     /// Scan the open tree again at the next tick.
     ScanAgain,
+    /// The delta needs the default base `main` of the checkout `dir`, which `origin/main` can give
+    /// (FILES-147).
+    NeedMain(PathBuf),
     /// What the runtime told: the answer of a scan, or `project-structure.toml`.
     News(News),
     /// The open document, which the library gives when it changes (FILES-58).

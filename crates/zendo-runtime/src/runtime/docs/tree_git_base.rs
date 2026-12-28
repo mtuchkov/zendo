@@ -1,6 +1,6 @@
 //! Git for the base of the worktree changed view (FILES-91 to FILES-99), away from the UI loop
-//! (CORE-1): the local branches to choose from, whether a name names a commit, and the fetch of a
-//! branch that only `origin` has.
+//! (CORE-1): the local branches to choose from, whether a name names a commit, the fetch of a
+//! branch that only `origin` has, and the local `main` made from `origin/main` (FILES-147).
 use crate::core::shared::base_git::{Answer, Cmd, Found, Unfetched};
 use crate::setup::sync::git;
 use crate::text::git_ref;
@@ -118,6 +118,34 @@ pub fn fetch(dir: &Path, name: &str) -> Result<(), Unfetched> {
     )
     .map(drop)
     .map_err(Unfetched::Error)
+}
+
+/// Make the local branch `main` at `origin/main`, with `origin/main` as its upstream, in the
+/// repository of `dir` (FILES-147): no fetch, no checkout, and no force, so a `main` that is there
+/// stays where it is. True when it made `main`; false when `main` was there, as another run made it
+/// meanwhile; else the error of git (FILES-148).
+pub fn make_main(dir: &Path) -> Result<bool, String> {
+    // A run that makes `main` at the same time holds the lock of the ref for a moment: git waits
+    // for it, and then finds its `main`.
+    let made = git(
+        dir,
+        &[
+            "-c",
+            "core.filesRefLockTimeout=4000",
+            "branch",
+            "--track",
+            "main",
+            "refs/remotes/origin/main",
+        ],
+        LIMIT,
+    );
+    match made {
+        Ok(_) => Ok(true),
+        Err(e) => match asks(dir, &["rev-parse", "--verify", "-q", "refs/heads/main"]) {
+            Ok(true) => Ok(false),
+            _ => Err(e),
+        },
+    }
 }
 
 #[cfg(test)]

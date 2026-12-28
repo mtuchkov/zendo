@@ -49,6 +49,9 @@ pub struct Scanned {
     pub made: Made,
     /// The base that the changes count from: the chosen one, or the default (FILES-96).
     pub against: Option<String>,
+    /// The default base `main` of the worktree is missing, and `origin/main` is there to make it
+    /// from (FILES-147).
+    pub main_from_origin: bool,
 }
 
 impl Tree {
@@ -148,6 +151,7 @@ impl Tree {
             changes,
             made,
             against,
+            ..
         } = answer;
         self.named_files = named_files.into_iter().collect();
         match scan.want {
@@ -196,6 +200,20 @@ impl Tree {
             self.reveal(&rel);
         }
         true
+    }
+
+    /// The scan of the worktree changed view again, from the root of the last scan, also while the
+    /// same scan runs: the tree held its answer while it made the base `main` (FILES-147). None in
+    /// another view, or before a scan.
+    pub fn scan_anew(&mut self) -> Option<Scan> {
+        if self.view != View::WorktreeChanged || self.root.as_os_str().is_empty() {
+            return None;
+        }
+        if self.scanning() {
+            self.pending = None;
+        }
+        let root = self.root.clone();
+        self.scan(&root)
     }
 
     /// The walk of the text files runs now.

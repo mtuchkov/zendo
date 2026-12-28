@@ -10,7 +10,7 @@ use zendo::core::docs;
 use zendo::core::shared::base_git::{Found, Unfetched};
 use zendo::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use zendo::core::shared::tree::worktree;
-use zendo::runtime::docs::tree_git;
+use zendo::runtime::docs::tree_git::{self, DefaultBase};
 use zendo::runtime::docs::tree_git_base::{self, branches, check, fetch};
 use zendo::runtime::docs::tree_git_read::{read_at, read_head};
 use zendo::runtime::perform;
@@ -129,20 +129,14 @@ fn no_choice_counts_from_main_or_origin_main() {
             "topic",
         ],
     );
-    assert_eq!(
-        tree_git::default_base(&d.join(".worktrees/1")),
-        Ok(Some("main"))
-    );
-    assert_eq!(
-        tree_git::default_base(&d),
-        Ok(Some("main")),
-        "no origin/main"
-    );
+    let is = |name| Ok(DefaultBase::Is(name));
+    assert_eq!(tree_git::default_base(&d.join(".worktrees/1")), is("main"));
+    assert_eq!(tree_git::default_base(&d), is("main"), "no origin/main");
     git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
-    assert_eq!(tree_git::default_base(&d), Ok(Some("origin/main")));
+    assert_eq!(tree_git::default_base(&d), is("origin/main"));
     assert_eq!(
         tree_git::default_base(&d.join(".worktrees/1")),
-        Ok(Some("main")),
+        is("main"),
         "a worktree keeps main"
     );
     let names = |c: Vec<worktree::Change>| {
@@ -154,48 +148,6 @@ fn no_choice_counts_from_main_or_origin_main() {
         names(tree_git::changes(&d.join(".worktrees/1"), None).unwrap()),
         ["a.md"]
     );
-    let _ = std_fs::remove_dir_all(&d);
-}
-
-// FILES-97: a worktree of a repository with no local branch `main` counts from `origin/main`, also
-// in the recap and in the delta (FILES-28, WORK-14). FILES-128: with neither branch, the view and
-// the delta say what is missing and how to choose a base, not an error of git.
-#[test]
-fn no_local_main_counts_from_origin_main_and_none_says_what_is_missing() {
-    let d = repo("no-main");
-    let wt = d.join(".worktrees/1");
-    git(
-        &d,
-        &[
-            "worktree",
-            "add",
-            "-q",
-            ".worktrees/1",
-            "-b",
-            "agent",
-            "topic",
-        ],
-    );
-    git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
-    git(&d, &["branch", "-D", "-q", "main"]);
-    let names = |c: Vec<worktree::Change>| {
-        c.into_iter()
-            .map(|c| c.rel.display().to_string())
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(names(tree_git::changes(&wt, None).unwrap()), ["a.md"]);
-    assert!(tree_git::diff(&wt, 100_000, None).contains("+topic"));
-    let read = read_at(&wt, "a.md", &Rev::MergeBase(None));
-    assert_eq!(read.text.as_deref(), Some("# a\n"));
-    assert_eq!(read.said.base.as_deref(), Some("origin/main"));
-    git(&d, &["update-ref", "-d", "refs/remotes/origin/main"]);
-    let says = |e: &str| e.contains("no main and no origin/main") && e.contains("choose a base");
-    for dir in [&wt, &d] {
-        let e = tree_git::changes(dir, None).unwrap_err();
-        assert!(says(&e), "{e}");
-    }
-    let missing = read_at(&wt, "a.md", &Rev::MergeBase(None)).said.missing;
-    assert!(missing.as_deref().is_some_and(says), "{missing:?}");
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -324,7 +276,8 @@ fn the_text_at_the_base_is_read() {
         BaseSaid {
             base: Some("main".into()),
             missing: None,
-            unread: None
+            unread: None,
+            main_from_origin: None
         },
         "the default base: main"
     );
@@ -337,7 +290,8 @@ fn the_text_at_the_base_is_read() {
             said: BaseSaid {
                 base: Some("main".into()),
                 missing: None,
-                unread: None
+                unread: None,
+                main_from_origin: None
             }
         },
         "no file at the base"

@@ -223,9 +223,13 @@ pub(super) fn editor_said(out: EditorOut) -> Out {
 }
 
 /// What the delta and the visit tell, as the outs of the group: a command goes on as a command of
-/// the group.
-pub(super) fn work_said(out: WorkOut, text_of: impl FnOnce(&Path) -> Option<String>) -> Out {
-    match out {
+/// the group. None for the need of the base `main`, which the group gives the tree
+/// (`Docs::editing_said`, FILES-147).
+pub(super) fn work_said(
+    out: WorkOut,
+    text_of: impl FnOnce(&Path) -> Option<String>,
+) -> Option<Out> {
+    Some(match out {
         WorkOut::Open(open) => Out::DeltaOpen(open),
         WorkOut::Do(ask) => Out::DeltaDo(ask),
         WorkOut::Cancel(ticket) => Out::DeltaCancel(ticket),
@@ -244,7 +248,8 @@ pub(super) fn work_said(out: WorkOut, text_of: impl FnOnce(&Path) -> Option<Stri
         WorkOut::SyncVisit => Out::SyncVisit,
         WorkOut::DiffWanted { path, key, width } => Out::DiffWanted { path, key, width },
         WorkOut::CountedVisit(counted) => Out::CountedVisit(counted),
-    }
+        WorkOut::NeedMain(_) => return None,
+    })
 }
 
 /// What the find panel tells: a command goes on as a command of the group, and what a key did in
