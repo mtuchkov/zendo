@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 use zendo::core::agent;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, fit, info};
+use zendo::core::app::{Focus, Mode, SAY_HERE, fit, info};
 use zendo::core::docs;
 use zendo::core::shared::agent::Event;
 use zendo::core::shared::file_prompt::FilePrompt;
@@ -240,7 +240,7 @@ async fn a_paste_with_carriage_returns_is_a_chip_of_its_lines() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// NOTE-25, NOTE-27: ctrl-shift-s shows the arrow and puts the chip of the place in the input; the end of the answer removes it.
+// NOTE-25, NOTE-27, NOTE-33: ctrl-shift-s shows the arrow and puts the chip of the place in the input; the end of the answer removes it.
 #[tokio::test]
 async fn say_marks_the_place_until_the_answer_ends() {
     let root = repo("flow-say", &files());
@@ -255,8 +255,8 @@ async fn say_marks_the_place_until_the_answer_ends() {
     ctrl_shift(&mut a, 's');
     assert_eq!(
         common::input::text(&a),
-        "⟦write here :3⟧ ",
-        "a chip with the line of the mark"
+        format!("⟦write here :3⟧ {SAY_HERE}"),
+        "a chip with the line of the mark, and the default question (NOTE-33)"
     );
     assert!(
         common::input::chip_text(&a, &common::input::chips(&a)[0])

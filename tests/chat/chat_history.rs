@@ -278,11 +278,15 @@ fn answering(a: &mut App) {
     );
 }
 
-// HISTORY-10: a question in the queue behind `/new` is the first question of the new thread: it
-// goes with the prompt of zendo, as the first question of the old thread did.
+// HISTORY-10, CLAUDE-9: a question in the queue behind `/new` is the first question of the new
+// thread: it goes with the prompt file of the repository, as the first question of the old thread
+// did.
 #[tokio::test]
 async fn a_question_behind_a_queued_new_is_the_first_of_the_new_thread() {
     let root = repo("history-new-then-question", &[(A, "# A\n")]);
+    let prompt_file = zendo::text::zendo_dir::prompt_file(&root);
+    fs::create_dir_all(prompt_file.parent().unwrap()).unwrap();
+    fs::write(&prompt_file, "The first words of this repository.\n").unwrap();
     let mut a = app(&root);
     a.open_file(root.join(A));
     answering(&mut a);
@@ -301,10 +305,11 @@ async fn a_question_behind_a_queued_new_is_the_first_of_the_new_thread() {
     let (first, last) = (&p[0], p.last().unwrap());
     assert!(last.1.ends_with("Question: what next?"), "{}", last.1);
     assert_ne!(last.0, first.0, "the question goes to the new thread");
-    let prime = first.1.lines().next().expect("the prompt of zendo");
+    let prime = "The first words of this repository.";
+    assert!(first.1.starts_with(prime), "{}", first.1);
     assert!(
         last.1.starts_with(prime),
-        "the new thread gets the prompt of zendo:\n{}",
+        "the new thread gets the prompt file:\n{}",
         last.1
     );
     a.stop_all();
