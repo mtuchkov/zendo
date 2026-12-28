@@ -6,6 +6,7 @@ use crate::core::app::{
     App, At, BaseHash, Cmd, Commands, Focus, Msg, Task, cli, conflict, files, files_apply, info,
     leaving_group, query, step as app_step, wake, write_large,
 };
+use crate::core::screen::status;
 use crate::core::shared::large_doc;
 use crate::core::shared::large_doc::Step;
 use crate::core::shared::large_draft;
@@ -1392,4 +1393,35 @@ fn the_quit_waits_for_a_change_in_order() {
     );
     step(&mut app, Msg::leaving(leaving_group::Msg::in_order(false)));
     assert!(!query::exit_waits(&app), "its end ends the wait");
+}
+
+// WRITE-43, WRITE-34, ADR 0048: the save of a document that the note pane left meets a backup that
+// waits while the quit waits: the docs group tells the refusal, and the window of the quit has a
+// row for the file, also while the status bar still shows the same words from before.
+#[test]
+fn a_refused_save_of_a_left_document_shows_in_the_window() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (_, written) = save_of(
+        &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
+        &text,
+    );
+    drop(open_other(&mut app));
+    run(&mut app, conflict::quit);
+    assert!(app.quit, "the quit waits for the save of the left document");
+    let words = "big.log: not saved: big.log~~ waits for the choice of the version that stays";
+    step(&mut app, Msg::Status(status::Msg::Say(words.into())));
+    let waiting = large_doc::Waiting {
+        path: PathBuf::from("/r/big.log"),
+        backup: PathBuf::from("/r/big.log~~"),
+        file: None,
+        kept: None,
+    };
+    step(&mut app, told(written, Saved::Waits(waiting)));
+    assert!(
+        window_rows(&app).iter().any(|(name, _)| name == "big.log"),
+        "{:?}",
+        window_rows(&app)
+    );
 }

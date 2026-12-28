@@ -142,6 +142,9 @@ pub enum Out {
     /// Edits of a large document are in no file, or its save did not write, so zendo may not leave
     /// with them: a quit that waits stays open once (WRITE-7, WRITE-34).
     Stays,
+    /// The save of the large document `path` did not write, or its edits were dropped when it
+    /// closed; `why` says it (WRITE-43).
+    SaveRefused { path: PathBuf, why: String },
     /// A command of a child, which goes to the runtime after the commands of the root; the root
     /// may send one with its own commands, as `colors::whose_said` sends the question of the tabs
     /// right after the cancel of the old one.

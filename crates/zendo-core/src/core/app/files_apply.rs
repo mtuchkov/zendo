@@ -100,7 +100,7 @@ pub(in crate::core::app) fn docs_said(app: &mut App, cmds: &mut Commands, out: d
         | docs::Out::LinkAsked
         | docs::Out::LinkFile(..)
         | docs::Out::NoLink(_)) => super::link_open::link_said(app, cmds, out),
-        docs::Out::Stays => {}
+        docs::Out::Stays | docs::Out::SaveRefused { .. } => {}
         // The sender of `docs::Msg::Say` reads it (`say::start_say`).
         docs::Out::Say(_) => {}
         // The review starts: the jobs of the agent build it (WORK-13).

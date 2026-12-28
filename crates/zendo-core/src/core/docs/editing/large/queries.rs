@@ -77,11 +77,6 @@ impl LargeDocs {
         self.dropped.len() as u64
     }
 
-    /// The files of the documents that closed and dropped edits, each time (WRITE-43).
-    pub fn dropped(&self) -> &[PathBuf] {
-        &self.dropped
-    }
-
     /// Edits of the document of the view wait for their autosave (WRITE-9).
     pub fn autosave_waits(&self) -> bool {
         self.writing()

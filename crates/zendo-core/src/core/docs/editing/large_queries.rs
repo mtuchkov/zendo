@@ -46,11 +46,6 @@ impl Editing {
         self.large.saving()
     }
 
-    /// The files of the large documents that closed and dropped edits, each time (WRITE-43).
-    pub(in crate::core::docs) fn large_dropped(&self) -> &[PathBuf] {
-        self.large.dropped()
-    }
-
     /// Each large document whose edits are in no file, with why (WRITE-43).
     pub(in crate::core::docs) fn large_in_no_file(&self) -> Vec<(PathBuf, &'static str)> {
         self.large.in_no_file_all()

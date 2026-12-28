@@ -14,11 +14,8 @@ use crate::core::app::shown;
 use crate::core::app::{chat, files_apply, info, modes, quit_wait, work};
 use crate::core::docs;
 use crate::core::shared::large_doc::{Edit, Move, Step};
-use crate::core::shared::large_draft::Saved;
-use crate::core::shared::large_read;
 use crate::keys;
 use crate::keys::WriteAct;
-use std::path::PathBuf;
 
 fn send(app: &mut App, cmds: &mut Commands, step: Step) {
     let height = read_large::height(app);
@@ -174,9 +171,14 @@ pub(in crate::core) fn autosave(app: &mut App, cmds: &mut Commands, after: Durat
 /// closed and dropped its edits; zendo stays open. Try again saves the edits that are kept again;
 /// edits that were dropped cannot go again (WRITE-43, WRITE-45, WRITE-34, DOC-36).
 pub(in crate::core) fn answer(app: &mut App, cmds: &mut Commands, news: docs::News) {
-    let refused = refused_save(&news);
-    let (dropped, before) = (app.docs.large_dropped().len(), app.status.view().said);
-    let stays = docs_stays(app, cmds, docs::Msg::News(news));
+    let (mut stays, mut refused) = (false, Vec::new());
+    for out in shown::docs(app, docs::Msg::News(news)) {
+        match out {
+            docs::Out::Stays => stays = true,
+            docs::Out::SaveRefused { path, why } => refused.push((path, why)),
+            out => files_apply::docs_said(app, cmds, out),
+        }
+    }
     if !app.quit {
         return;
     }
@@ -188,38 +190,11 @@ pub(in crate::core) fn answer(app: &mut App, cmds: &mut Commands, news: docs::Ne
     for (path, why) in &kept {
         quit_wait::failed(app, cmds, path.clone(), || why.to_string(), Again::Text);
     }
-    // A document that closed while the quit waits and dropped edits, or whose save did not write
-    // and that the status bar just named: the edits cannot go again.
-    let said = app
-        .status
-        .view()
-        .said
-        .filter(|said| Some(said) != before.as_ref());
-    let mut gone: Vec<(PathBuf, String)> = app.docs.large_dropped()[dropped..]
-        .iter()
-        .map(|path| {
-            (
-                path.clone(),
-                "the edits are dropped: they could not be saved over the file".into(),
-            )
-        })
-        .collect();
-    gone.extend(refused.zip(said).filter(|(path, said)| {
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
-        said.contains(name.as_ref()) && !kept.iter().any(|(row, _)| row == path)
-    }));
-    for (path, why) in gone {
-        quit_wait::failed(app, cmds, path, || why, Again::Cannot);
-    }
-}
-
-/// The file of a save of a large document whose answer says that it did not write.
-fn refused_save(news: &docs::News) -> Option<PathBuf> {
-    match news {
-        docs::News::Large(large_read::News::Saved { path, answer, .. }) => {
-            (!matches!(answer, Ok(Saved::Written(_)))).then(|| path.clone())
+    // A refusal whose edits no document keeps any more: they cannot go again (WRITE-43).
+    for (path, why) in refused {
+        if !kept.iter().any(|(row, _)| *row == path) {
+            quit_wait::failed(app, cmds, path, || why, Again::Cannot);
         }
-        _ => None,
     }
 }
 
