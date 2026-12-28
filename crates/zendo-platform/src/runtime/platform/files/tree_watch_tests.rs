@@ -13,7 +13,7 @@ use std::fs::Permissions;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, mpsc as std_sync_mpsc};
 use std::time::SystemTime;
-use std::{env, fs, thread, time};
+use std::{env, fs, iter, thread, time};
 use tokio::sync::mpsc as tokio_sync_mpsc;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use zendo_test_support::test_folder;
@@ -153,12 +153,14 @@ struct Fake {
     /// At this number of renames of the churn the subscription ends, from inside the watch: the
     /// test does not race the source.
     ends: Option<(usize, Watched<Scan>)>,
+    /// At the watch of this folder the test acts, at a point of the source that it knows.
+    acts: Option<(PathBuf, Box<dyn FnOnce() + Send>)>,
 }
 
 /// The most renames of a churn of a test: a source that never gives its loop back ends there.
 const CHURN: usize = 10_000;
 
-static FAKES: [Mutex<Option<Fake>>; 12] = [const { Mutex::new(None) }; 12];
+static FAKES: [Mutex<Option<Fake>>; 13] = [const { Mutex::new(None) }; 13];
 
 struct FakeWatcher<const N: usize>;
 
@@ -183,6 +185,9 @@ impl<const N: usize> Watcher for FakeWatcher<N> {
         let renames = fake.churn.as_ref().map_or(0, |c| c.1);
         if let Some((_, wanted)) = fake.ends.take_if(|(at, _)| renames >= *at) {
             *wanted.lock().unwrap() = None;
+        }
+        if let Some((_, act)) = fake.acts.take_if(|(at, _)| at == folder) {
+            act();
         }
         fake.watched.insert(folder.to_path_buf());
         Ok(())
@@ -442,8 +447,14 @@ fn known(
     };
     let (queue, inbox) = tokio_sync_mpsc::unbounded_channel();
     let (told, sink) = (ToldTree::default(), test_sources::ear(&queue, Got::Tree));
+    let wanted = Arc::new(Mutex::new(Some(scan.clone())));
     (
-        full(&told, &*sink, (scan, test_sources::KNOWS), 1),
+        full(
+            (&told, &wanted),
+            &*sink,
+            (scan, test_sources::KNOWS),
+            &mut 0,
+        ),
         told,
         inbox,
         sink,
@@ -639,6 +650,67 @@ fn a_churn_of_folders_lets_the_subscription_end() {
         renames <= 3 + PASSES,
         "the source followed the churn after the end of its subscription: {renames} renames"
     );
+}
+
+// FILES-101, SUB-2: the tree closes and opens again while its old source follows a new folder
+// `a/b`, and `gone.md` goes before the full walk of the new source: the old source tells nothing
+// after the end of its subscription, so `gone.md` does not come back over the walk of the new
+// source. The test acts from inside the watch of `a/b`, in the second pass of the old source.
+#[test]
+fn a_source_whose_subscription_ended_tells_nothing() {
+    let root = repo("reopened", &["a/x.md", "gone.md"]);
+    let scan = Scan {
+        root: root.clone(),
+        want: Want::Text { worktree: None },
+        notes: None,
+        named: Vec::new(),
+    };
+    let backend = fake::<12>(1_000);
+    let (queue, mut inbox) = tokio_sync_mpsc::unbounded_channel();
+    let (old, told, sinks) = (
+        Arc::new(Mutex::new(Some(scan.clone()))),
+        ToldTree::default(),
+        sinks(&queue),
+    );
+    let (ends, told_new, sink_new, gone) = (
+        Arc::clone(&old),
+        ToldTree::clone(&told),
+        Arc::clone(&sinks.tree),
+        root.join("gone.md"),
+    );
+    let reopen = move || {
+        *ends.lock().unwrap() = None;
+        fs::remove_file(gone).unwrap();
+        let new = Arc::new(Mutex::new(Some(scan.clone())));
+        full(
+            (&told_new, &new),
+            &*sink_new,
+            (scan, test_sources::KNOWS),
+            &mut 0,
+        );
+    };
+    with_fake::<12, _>(|f| {
+        f.makes = Some((root.join("a"), root.join("a/b")));
+        f.acts = Some((root.join("a/b"), Box::new(reopen)));
+    });
+    let (ended, end) = std_sync_mpsc::channel();
+    thread::spawn(move || {
+        let known = (Duration::from_secs(30), test_sources::KNOWS);
+        watch_tree(known, old, sinks, &told, backend);
+        let _ = ended.send(());
+    });
+    assert!(
+        end.recv_timeout(WITHIN).is_ok(),
+        "the end of the old source"
+    );
+    assert!(
+        with_fake::<12, _>(|f| f.acts.is_none()),
+        "the reopen at a/b"
+    );
+    let shown = iter::from_fn(|| inbox.try_recv().ok())
+        .filter_map(|m| files(&m))
+        .last();
+    assert_eq!(shown, Some(vec!["a/x.md".to_string()]));
 }
 
 // FILES-101: a burst tells all its paths, and as dropped only the paths of the events that drop

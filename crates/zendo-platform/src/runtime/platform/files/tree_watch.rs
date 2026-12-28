@@ -66,6 +66,8 @@ struct Known {
     /// What the source asks of the documents.
     knows: Knows,
     scan: Scan,
+    /// The subscription of the source: a fact goes only while it wants `scan`.
+    wanted: Watched<Scan>,
     walk: Option<Walk>,
     walked: Walked,
     notes_files: Vec<PathBuf>,
@@ -105,7 +107,7 @@ pub(crate) fn watch_tree(
         let interval = interval(watching.on(), &scan.want, every);
         let (mut now, whole) = match known.take() {
             Some(k) if k.scan == scan && !k.due(interval) => (k, false),
-            _ => (full(told, sink, (scan, knows), next(&mut revs)), true),
+            _ => (full((told, &wanted), sink, (scan, knows), &mut revs), true),
         };
         let settled = follow(&mut watching, &mut now, whole, (told, &sinks), &mut revs);
         // A follow that goes on waits for no time: the next round goes on with it.
@@ -176,16 +178,17 @@ fn next(revs: &mut u64) -> u64 {
     *revs
 }
 
-/// A full walk of the folder of the view, under the lock of the facts of the tree.
+/// A full walk of the folder of the view, under the lock of the facts of the tree, for the source
+/// of the subscription `wanted`; its folders get the next number of `revs`.
 fn full(
-    told: &ToldTree,
+    (told, wanted): (&ToldTree, &Watched<Scan>),
     sink: &dyn Outlet<tree_io::News>,
     (scan, knows): (Scan, Knows),
-    rev: u64,
+    revs: &mut u64,
 ) -> Known {
     #[cfg(any(test, feature = "testing"))]
     held(&scan);
-    let (walk, walked) = tell_found(told, sink, false, || {
+    let (walk, walked) = tell_found(told, sink, Some(wanted), || {
         let (found, walked) = (knows.scan)(scan.clone(), true);
         (
             found,
@@ -202,6 +205,7 @@ fn full(
     Known {
         knows,
         scan,
+        wanted: Arc::clone(wanted),
         walk,
         walked,
         notes_files,
@@ -209,7 +213,7 @@ fn full(
         rules,
         full: Instant::now(),
         force: None,
-        rev,
+        rev: next(revs),
         last_walk: Vec::new(),
         renewed: Vec::new(),
     }
@@ -330,7 +334,8 @@ impl Known {
         if folders.is_empty() && !notes {
             return false;
         }
-        tell_found(told, sink, false, || {
+        let wanted = Arc::clone(&self.wanted);
+        tell_found(told, sink, Some(&wanted), || {
             if notes {
                 (self.notes_files, self.notes_folders) = (
                     (self.knows.notes)(&self.scan),
