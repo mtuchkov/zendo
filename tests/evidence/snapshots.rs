@@ -16,10 +16,12 @@ use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, process};
 use zendo::core::app::{Cmd, Focus, Msg, info, lsp};
 use zendo::core::codenav::{LspCmd, News, Run};
+use zendo::core::docs;
 use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::lsp::client::{self, Answer, Event, Place, Progress, Symbol};
 use zendo::core::shared::lsp::position::Encoding;
 use zendo::core::shared::state;
+use zendo::core::shared::tree::View as TreeView;
 use zendo::core::{agent as core_agent, app, codenav};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::Driver as App;
@@ -90,7 +92,7 @@ fn snap(scenario: &str, root: PathBuf, app: &mut App, w: u16, h: u16) {
 }
 
 /// The scenarios of EVID-30, by the name of their snapshot.
-const SCENARIOS: [&str; 20] = [
+const SCENARIOS: [&str; 21] = [
     "note",
     "tree",
     "chat",
@@ -111,6 +113,7 @@ const SCENARIOS: [&str; 20] = [
     "code-occurrences",
     "fork-blink",
     "fork-question-blink",
+    "delete-folder-question",
 ];
 
 // EVID-27, EVID-28, EVID-30: the note.
@@ -134,6 +137,38 @@ fn tree() {
     a.open_file(root.join(NOTE));
     a.toggle_tree();
     snap("tree", root, &mut a, 100, 30);
+}
+
+// EVID-27, EVID-28, EVID-30, FILES-127, FILES-133: the second question of the delete of a folder
+// with files, which shows the count: at the question the keys show only `n`; 700 ms later `y`
+// shows too, from when it counts.
+#[test]
+fn delete_folder_question() {
+    let files = [
+        (NOTE, TEXT),
+        ("docs/old/a.md", "# A\n"),
+        ("docs/old/deep/b.md", "# B\n"),
+    ];
+    let (root, mut a) = scene("delete-folder-question", &files, 120, 30);
+    a.toggle_tree();
+    a.settle();
+    a.tree(docs::Msg::tree_show_view(TreeView::Text));
+    a.tree(docs::Msg::tree_scan_again());
+    a.settle();
+    a.focus_on(Focus::Tree);
+    a.tree(docs::Msg::tree_reveal("docs/old".into()));
+    key(&mut a, KeyCode::Delete);
+    let at = a.now();
+    let yes = KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE);
+    a.send_at(Msg::Key(yes), at);
+    let shown = frame_at(&mut a, at);
+    let ready = app::At {
+        instant: at.instant + Duration::from_millis(700),
+        local: at.local,
+    };
+    let counts = frame_at(&mut a, ready);
+    let _ = fs::remove_dir_all(&root);
+    evidence::check("delete-folder-question", &[shown, counts]);
 }
 
 // EVID-27, EVID-28, EVID-30: the chat.

@@ -46,9 +46,9 @@ impl Library {
         self.prompt_why = None;
         let Some(text) = prompt.field_mut() else {
             return match (&prompt, act) {
-                (FilePrompt::Delete(rel), Some(QuestionAct::Yes)) => self.delete(root, rel, false),
+                (FilePrompt::Delete(rel), Some(QuestionAct::Yes)) => self.delete(root, rel),
                 (FilePrompt::DeleteFolder(rel), Some(QuestionAct::Yes)) => {
-                    self.delete(root, rel, true)
+                    self.count_folder(root, rel)
                 }
                 _ => None,
             };
@@ -69,8 +69,9 @@ impl Library {
 
     fn finish(&mut self, prompt: FilePrompt, root: &Path) -> Option<Out> {
         match prompt {
-            FilePrompt::Delete(rel) => self.delete(root, &rel, false),
-            FilePrompt::DeleteFolder(rel) => self.delete(root, &rel, true),
+            FilePrompt::Delete(rel) => self.delete(root, &rel),
+            FilePrompt::DeleteFolder(rel) => self.count_folder(root, &rel),
+            FilePrompt::DeleteAll { .. } => None,
             FilePrompt::Rename(rel, name) => self.rename(root, &rel, name.text()),
             FilePrompt::Move(rel, folder) => self.move_to(root, &rel, folder.text()),
             FilePrompt::NewFile(path) => self.make_file(root, path.text()),
@@ -78,27 +79,26 @@ impl Library {
         }
     }
 
-    /// The file `rel`, or the `folder` `rel` only while it is empty (FILES-126, FILES-127).
-    fn delete(&mut self, root: &Path, rel: &Path, folder: bool) -> Option<Out> {
-        let path = root.join(rel);
-        Some(Out::File(match folder {
-            true => FileOp::DeleteFolder { path },
-            false => FileOp::Delete { path },
+    fn delete(&mut self, root: &Path, rel: &Path) -> Option<Out> {
+        Some(Out::File(FileOp::Delete {
+            path: root.join(rel),
         }))
     }
 
     /// The runtime deleted `path`: the lists have it no more. Gives the key of its thread.
     pub(super) fn deleted(&mut self, path: &Path) -> String {
         let key = self.rel(path);
-        if self.current.as_deref() == Some(path) {
+        // A deleted folder takes the files in it along (FILES-127).
+        let gone = |p: &Path| p.starts_with(path);
+        if self.current.as_deref().is_some_and(gone) {
             self.current = None;
         }
         // The file that opens is gone: its answer has no file to show (DOC-12).
-        if self.opening().is_some_and(|p| p == path) {
+        if self.opening().is_some_and(|p| p.starts_with(path)) {
             self.drop_open();
         }
-        self.notes.edit().retain(|n| n.path != path);
-        self.extra.retain(|p| p != path);
+        self.notes.edit().retain(|n| !gone(&n.path));
+        self.extra.retain(|p| !gone(p));
         self.notes_changed();
         key
     }

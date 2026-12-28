@@ -103,6 +103,10 @@ fn library(ask: library_io::Cmd, context: &Context) -> library_io::News {
             names: disk::folders_in(&root, &parent),
             parent,
         },
+        Ask::CountFolder { root, path } => News::FolderCounted {
+            count: super::perform_folder::count(&root, &path),
+            path,
+        },
         Ask::LookAtDisk(look) => News::Seen(Box::new(disk_look::look(&look))),
         Ask::HashFiles {
             ticket,

@@ -1,0 +1,224 @@
+//! The delete of a folder in the library alone (COMP-4): the first question, the count, the
+//! second question and its time, and the command.
+use super::READY_AFTER;
+use crate::core::docs::fake_disk;
+use crate::core::docs::navigation::library::{FilePrompt, Library, Msg, Out};
+use crate::core::shared::library_io::Cmd;
+use crate::core::shared::{At, FileOp, FolderCount, Refusal};
+use crate::keys::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, Keymap, QuestionAct};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+use zendo_test_support::testing;
+
+const FULL: FolderCount = FolderCount {
+    files: 3,
+    folders: 1,
+    hidden: 1,
+    print: 7,
+};
+
+/// A library of the repository `/zendo-folder-<name>` with no documents.
+fn library(name: &str) -> (PathBuf, Library) {
+    let root = PathBuf::from(format!("/zendo-folder-{name}"));
+    fake_disk::remove_dir_all(&root);
+    fake_disk::create_dir_all(root.join("docs/inner")).unwrap();
+    let f = Library::blank(root.clone(), root.join("docs"), at(testing::now()));
+    (root, f)
+}
+
+fn at(instant: Instant) -> At {
+    At {
+        instant,
+        local: testing::clock().1,
+    }
+}
+
+/// The key `code` as it goes down, or with `kind`, at `when`, on the open question.
+fn key_at(
+    f: &mut Library,
+    root: &Path,
+    (code, kind): (KeyCode, KeyEventKind),
+    when: Instant,
+) -> Vec<Out> {
+    let key = KeyEvent::new_with_kind(code, KeyModifiers::NONE, kind);
+    let act = Keymap::defaults().get::<QuestionAct>(&key);
+    let msg = Msg::Prompt {
+        key,
+        act,
+        root: root.to_path_buf(),
+    };
+    f.update(msg, at(when))
+}
+
+fn down(c: char) -> (KeyCode, KeyEventKind) {
+    (KeyCode::Char(c), KeyEventKind::Press)
+}
+
+/// The first question on the folder `docs` and its `y` at `t0`: the runtime counts the folder.
+fn asked_and_counting(f: &mut Library, root: &Path, t0: Instant) -> Vec<Out> {
+    let act = Msg::FileAct {
+        rel: Some("docs".into()),
+        what: 'D',
+        works: false,
+        at: String::new(),
+    };
+    assert!(f.update(act, at(t0)).is_empty(), "the first question opens");
+    assert_eq!(f.prompt(), Some(&FilePrompt::DeleteFolder("docs".into())));
+    key_at(f, root, down('y'), t0)
+}
+
+fn counted(
+    f: &mut Library,
+    root: &Path,
+    count: Result<FolderCount, String>,
+    when: Instant,
+) -> Vec<Out> {
+    let path = root.join("docs");
+    f.update(Msg::FolderCounted { path, count }, at(when))
+}
+
+// COMP-4, FILES-127: `y` on the first question asks the runtime to count the folder, and the
+// question waits for the count.
+#[test]
+fn the_first_yes_asks_the_runtime_to_count_the_folder() {
+    let (root, mut f) = library("count");
+    let out = asked_and_counting(&mut f, &root, testing::now());
+    let count = Cmd::CountFolder {
+        root: root.clone(),
+        path: root.join("docs"),
+    };
+    assert_eq!(out, [Out::Do(count)]);
+    let waits = FilePrompt::DeleteAll {
+        rel: "docs".into(),
+        count: None,
+        ready: None,
+    };
+    assert_eq!(f.prompt(), Some(&waits));
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, FILES-126: an empty folder goes after its count, with no second question.
+#[test]
+fn an_empty_folder_goes_after_its_count() {
+    let (root, mut f) = library("empty");
+    let t0 = testing::now();
+    asked_and_counting(&mut f, &root, t0);
+    let out = counted(&mut f, &root, Ok(FolderCount::default()), t0);
+    let path = root.join("docs");
+    assert_eq!(out, [Out::File(FileOp::DeleteFolder { path })]);
+    assert_eq!(f.prompt(), None);
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, FILES-127, FILES-133: the second question shows the count; `y` counts only from
+// `READY_AFTER` on, and only as a key that goes down, not as the repeat of a held key.
+#[test]
+fn the_second_question_takes_y_only_after_its_time() {
+    let (root, mut f) = library("ready");
+    let t0 = testing::now();
+    asked_and_counting(&mut f, &root, t0);
+    assert!(counted(&mut f, &root, Ok(FULL), t0).is_empty());
+    let asks = FilePrompt::DeleteAll {
+        rel: "docs".into(),
+        count: Some(FULL),
+        ready: Some(t0 + READY_AFTER),
+    };
+    assert_eq!(f.prompt(), Some(&asks));
+    let early = t0 + READY_AFTER - Duration::from_millis(1);
+    assert!(
+        key_at(&mut f, &root, down('y'), early).is_empty(),
+        "a y before the time"
+    );
+    assert_eq!(f.prompt(), Some(&asks), "the question stays");
+    let late = t0 + READY_AFTER;
+    let held = (KeyCode::Char('y'), KeyEventKind::Repeat);
+    assert!(key_at(&mut f, &root, held, late).is_empty(), "a held y");
+    assert_eq!(f.prompt(), Some(&asks), "the question stays");
+    let out = key_at(&mut f, &root, down('y'), late);
+    let path = root.join("docs");
+    assert_eq!(out, [Out::File(FileOp::DeleteAll { path, count: FULL })]);
+    assert_eq!(f.prompt(), None);
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, FILES-133: a `y` that comes before the second question shows is dropped, not kept for
+// later: a double `y` does not delete a full folder.
+#[test]
+fn a_yes_before_the_second_question_is_dropped() {
+    let (root, mut f) = library("double");
+    let t0 = testing::now();
+    asked_and_counting(&mut f, &root, t0);
+    assert!(key_at(&mut f, &root, down('y'), t0).is_empty());
+    assert!(matches!(
+        f.prompt(),
+        Some(FilePrompt::DeleteAll { count: None, .. })
+    ));
+    let shown = t0 + Duration::from_millis(5);
+    assert!(counted(&mut f, &root, Ok(FULL), shown).is_empty());
+    assert!(
+        matches!(f.prompt(), Some(FilePrompt::DeleteAll { count: Some(_), ready: Some(r), .. }) if *r == shown + READY_AFTER),
+        "the second question asks, with its time from when it shows: {:?}",
+        f.prompt()
+    );
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, FILES-133: `n` and `esc` answer the second question at once, also before its time.
+#[test]
+fn no_answers_the_second_question_at_once() {
+    let (root, mut f) = library("no");
+    let t0 = testing::now();
+    for key in [down('n'), (KeyCode::Esc, KeyEventKind::Press)] {
+        asked_and_counting(&mut f, &root, t0);
+        counted(&mut f, &root, Ok(FULL), t0);
+        assert!(key_at(&mut f, &root, key, t0).is_empty());
+        assert_eq!(f.prompt(), None, "{key:?} closes the question");
+    }
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, FILES-130: a folder that changed after the count is counted again, and the status bar
+// says why.
+#[test]
+fn a_changed_folder_is_counted_again() {
+    let (root, mut f) = library("changed");
+    let path = root.join("docs");
+    let op = FileOp::DeleteAll {
+        path: path.clone(),
+        count: FULL,
+    };
+    let done = Msg::Done {
+        op,
+        result: Err(Refusal::Changed),
+    };
+    let out = f.update(done, at(testing::now()));
+    let count = Out::Do(Cmd::CountFolder {
+        root: root.clone(),
+        path,
+    });
+    assert!(out.contains(&count), "{out:?}");
+    assert!(
+        out.iter()
+            .any(|o| matches!(o, Out::Flash(text) if text.contains("changed")))
+    );
+    assert!(matches!(
+        f.prompt(),
+        Some(FilePrompt::DeleteAll { count: None, .. })
+    ));
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, TICKET-1, FILES-127: a count that no question waits for changes nothing; a count that
+// failed closes the question with its reason.
+#[test]
+fn a_count_with_no_question_is_dropped() {
+    let (root, mut f) = library("late");
+    let t0 = testing::now();
+    assert!(counted(&mut f, &root, Ok(FULL), t0).is_empty());
+    assert_eq!(f.prompt(), None);
+    asked_and_counting(&mut f, &root, t0);
+    let out = counted(&mut f, &root, Err("no access".into()), t0);
+    assert_eq!(out, [Out::Flash("delete failed: no access".into())]);
+    assert_eq!(f.prompt(), None);
+    fake_disk::remove_dir_all(&root);
+}

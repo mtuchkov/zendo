@@ -9,6 +9,7 @@ pub(super) mod link_resolve;
 pub(super) mod perform_backup;
 pub(super) mod perform_docs;
 pub(super) mod perform_files;
+pub(super) mod perform_folder;
 pub(super) mod perform_link;
 pub(super) mod perform_view;
 pub(in crate::runtime) mod placed;

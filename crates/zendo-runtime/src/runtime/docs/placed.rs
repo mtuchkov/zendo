@@ -57,6 +57,10 @@ impl Placed {
             FileOp::DeleteFolder { path } => FileOp::DeleteFolder {
                 path: self.real(path),
             },
+            FileOp::DeleteAll { path, count } => FileOp::DeleteAll {
+                path: self.real(path),
+                count,
+            },
             FileOp::Move { old, target, done } => FileOp::Move {
                 old: self.real(old),
                 target: self.inside(target),

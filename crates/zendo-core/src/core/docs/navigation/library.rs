@@ -330,6 +330,7 @@ impl Library {
 
 mod disk;
 mod field;
+pub(in crate::core) mod folder;
 mod msg;
 pub use msg::{Answer, Cmd, Msg, News};
 mod new;

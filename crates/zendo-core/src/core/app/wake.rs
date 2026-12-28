@@ -12,6 +12,7 @@ use crate::core::app::{
 };
 use crate::core::docs;
 use crate::core::screen::status;
+use crate::core::shared::file_prompt::FilePrompt;
 use crate::core::shared::session;
 use crate::core::shared::session::SLOTS;
 
@@ -141,7 +142,7 @@ pub fn next_wake(app: &App) -> Option<Instant> {
 
 /// Each timed change of the model by its name, with its time while the model waits for it. A
 /// change that is not in this list gets no timer message (VIEW-11).
-pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
+pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 24] {
     let now = app.now.instant;
     let w = &app.wakes;
     let trailing = w
@@ -166,6 +167,13 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
         .hint_until
         .filter(|t| now < *t)
         .map(|at| at + MOMENT);
+    // The `y` of the second question of the delete of a folder shows at its time (FILES-133).
+    let ready = match app.docs.library_view().prompt {
+        Some(FilePrompt::DeleteAll {
+            ready: Some(ready), ..
+        }) => Some(*ready).filter(|at| now < *at).map(|at| at + MOMENT),
+        _ => None,
+    };
     // A new width while a document loads asks for its wrap once it stays (DOC-14).
     let rewrap = app.docs.library_view().rewrap_at.map(|at| at + MOMENT);
     [
@@ -198,6 +206,7 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
         ("occurrences", occurrences::due_at(app)),
         // The question about the syntaxes waits for a pause of the keys (SYNTAX-2).
         ("syntaxes", syntax_question::due(app).map(|at| at + MOMENT)),
+        ("delete question", ready),
     ]
 }
 

@@ -3,11 +3,13 @@ use crate::common;
 use crate::common::docs_mode;
 use common::{app, ctrl, draw, key, repo, typ, until};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 use zendo::core::agent;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, fit, info};
+use zendo::core::app::{Focus, Mode, fit, info, wake};
 use zendo::core::docs;
+use zendo::core::shared::FolderCount;
 use zendo::core::shared::agent::Event;
 use zendo::core::shared::file_prompt::FilePrompt;
 use zendo::core::shared::read_place;
@@ -136,8 +138,14 @@ fn f3_with_a_markdown_name_makes_a_file_not_a_folder() {
 /// An app with the text view of the tree, which shows every folder (FILES-17), and the folder
 /// `rel` selected.
 fn on_folder(root: &Path, rel: &str) -> Driver {
-    let mut a = app(root);
-    a.toggle_tree();
+    reselect(app(root), rel)
+}
+
+/// The app `a` with the text view of the tree in focus, and the folder `rel` selected.
+fn reselect(mut a: Driver, rel: &str) -> Driver {
+    if !query::state(&a).tree {
+        a.toggle_tree();
+    }
     a.settle();
     a.tree(docs::Msg::tree_show_view(TreeView::Text));
     a.tree(docs::Msg::tree_scan_again());
@@ -177,30 +185,97 @@ fn delete_and_yes_delete_an_empty_folder() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// FILES-127 (issue #80): a folder that holds a file or a folder keeps all that it holds, also
-// what the tree does not show, and the status bar says why.
-#[test]
-fn delete_of_a_folder_that_is_not_empty_deletes_nothing() {
-    let root = repo("flow-del-full", &files());
+/// The first question on the folder `docs/zendo`, which holds `inner/` and `picture.bin` too, and
+/// its `y`, on a clock that moves only when the test lets time pass.
+fn asked_twice(name: &str) -> (PathBuf, Driver) {
+    let root = repo(name, &files());
     fs::create_dir_all(root.join("docs/zendo/inner")).unwrap();
     fs::write(root.join("docs/zendo/picture.bin"), [0u8, 159, 146, 150]).unwrap();
     let mut a = on_folder(&root, "docs/zendo");
+    a.freeze();
     key(&mut a, KeyCode::Delete);
     key(&mut a, KeyCode::Char('y'));
-    let kept = [
-        "docs/zendo/zendo.md",
-        "docs/zendo/notes.md",
-        "docs/zendo/picture.bin",
-    ];
-    for file in kept {
-        assert!(root.join(file).is_file(), "{file} stays");
+    (root, a)
+}
+
+fn second_question(a: &Driver) -> Option<FolderCount> {
+    match query::docs(a).library_view().prompt {
+        Some(FilePrompt::DeleteAll { count, .. }) => *count,
+        _ => None,
     }
+}
+
+// FILES-127, FILES-133 (issue #80): a folder with files asks a second question with its count;
+// a `y` within 700 ms of it is dropped, and a `y` after deletes the folder with all that it holds.
+#[test]
+fn a_folder_with_files_asks_twice_and_goes_whole() {
+    let (root, mut a) = asked_twice("flow-del-full");
+    let count = second_question(&a).expect("the second question");
+    assert_eq!((count.files, count.folders, count.hidden), (3, 1, 1));
+    let screen = draw(&mut a, 140, 30);
     assert!(
-        root.join("docs/zendo/inner").is_dir(),
-        "the inner folder stays"
+        screen[29].contains("DELETE ALL")
+            && screen[29].contains("zendo/ holds 3 files and 1 folder, 1 not shown in the tree"),
+        "the last row: {}",
+        screen[29]
+    );
+    // VIEW-11: the `y` of the key hint comes at a wake.
+    let wake_at = |a: &Driver| {
+        let timers = wake::timers(a);
+        timers
+            .into_iter()
+            .find(|(name, _)| *name == "delete question")
+            .and_then(|(_, at)| at)
+    };
+    assert!(
+        wake_at(&a).is_some(),
+        "the y of the question waits for a wake"
+    );
+    a.pass(Duration::from_millis(699));
+    key(&mut a, KeyCode::Char('y'));
+    assert!(root.join("docs/zendo/zendo.md").is_file(), "a y too early");
+    assert!(second_question(&a).is_some(), "the question stays");
+    a.pass(Duration::from_millis(1));
+    assert!(wake_at(&a).is_none(), "the wake came");
+    let screen = draw(&mut a, 140, 30);
+    assert!(
+        screen[29].contains("delete all? y / n"),
+        "the last row: {}",
+        screen[29]
+    );
+    key(&mut a, KeyCode::Char('y'));
+    assert!(!root.join("docs/zendo").exists(), "the folder is gone");
+    assert!(root.join(NOTE).is_file(), "the files beside stay");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// FILES-129 (issue #80): a folder with a file whose text is not saved stays whole, and the status
+// bar names the file.
+#[test]
+fn a_folder_with_unsaved_text_stays() {
+    let root = repo("flow-del-unsaved", &files());
+    let mut a = app(&root);
+    a.open_file(root.join("docs/zendo/notes.md"));
+    a.focus_on(Focus::Note);
+    a.freeze();
+    draw(&mut a, 140, 30);
+    key(&mut a, KeyCode::Char('i'));
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
+    typ(&mut a, "more ");
+    let mut a = reselect(a, "docs/zendo");
+    key(&mut a, KeyCode::Delete);
+    key(&mut a, KeyCode::Char('y'));
+    a.pass(Duration::from_millis(700));
+    key(&mut a, KeyCode::Char('y'));
+    assert!(
+        root.join("docs/zendo/zendo.md").is_file(),
+        "the folder stays"
     );
     let said = query::status(&a).view().said.unwrap_or_default();
-    assert!(said.contains("not empty"), "the status bar: {said}");
+    assert!(
+        said.contains("unsaved text in docs/zendo/notes.md"),
+        "{said}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 

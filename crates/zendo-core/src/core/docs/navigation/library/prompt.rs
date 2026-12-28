@@ -31,6 +31,7 @@ pub(super) fn moved(prompt: &mut FilePrompt, old: &Path, new: &Path) {
     }
     if let FilePrompt::Delete(rel)
     | FilePrompt::DeleteFolder(rel)
+    | FilePrompt::DeleteAll { rel, .. }
     | FilePrompt::Rename(rel, _)
     | FilePrompt::Move(rel, _) = prompt
         && let Some(to) = follow(rel)
@@ -44,7 +45,10 @@ pub(super) fn moved(prompt: &mut FilePrompt, old: &Path, new: &Path) {
         FilePrompt::NewFile(text) | FilePrompt::NewFolder(text) => {
             follow_text(text, (&old, &new), false)
         }
-        FilePrompt::Delete(_) | FilePrompt::DeleteFolder(_) | FilePrompt::Rename(..) => {}
+        FilePrompt::Delete(_)
+        | FilePrompt::DeleteFolder(_)
+        | FilePrompt::DeleteAll { .. }
+        | FilePrompt::Rename(..) => {}
     }
 }
 

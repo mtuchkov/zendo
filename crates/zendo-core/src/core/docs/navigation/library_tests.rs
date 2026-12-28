@@ -744,34 +744,6 @@ fn a_component_runs_alone() {
     fake_disk::remove_dir_all(&root);
 }
 
-// COMP-4, FILES-126: the delete of a folder asks about the folder, and `y` gives the command that
-// deletes the folder only while it is empty, not the delete of a file.
-#[test]
-fn the_delete_of_a_folder_asks_and_gives_the_delete_of_a_folder() {
-    let (root, mut f) = repo("folder-delete");
-    let act = library::Msg::FileAct {
-        rel: Some("docs".into()),
-        what: 'D',
-        works: false,
-        at: String::new(),
-    };
-    assert!(f.update(act, times::now()).is_empty(), "the question opens");
-    assert_eq!(f.prompt(), Some(&FilePrompt::DeleteFolder("docs".into())));
-    let yes = key(KeyCode::Char('y'));
-    let out = f.update(
-        library::Msg::Prompt {
-            key: yes,
-            act: action_of::<QuestionAct>(yes),
-            root: root.clone(),
-        },
-        times::now(),
-    );
-    let path = root.join("docs");
-    assert_eq!(out, [Out::File(FileOp::DeleteFolder { path })]);
-    assert!(f.prompt().is_none(), "the question is gone");
-    fake_disk::remove_dir_all(&root);
-}
-
 /// The open of `path` with its answer, as the runtime gives it (DOC-9).
 fn open_now(f: &mut Library, path: PathBuf) {
     if let Some(Out::Open { ticket, path, text }) = f.open(path, testing::now()) {

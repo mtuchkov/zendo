@@ -136,7 +136,10 @@ pub(in crate::runtime) fn file_op_when(
     let folder_of = |path: &Path| path.parent().map_or(Ok(()), fs::create_dir_all);
     match op {
         FileOp::Delete { path } => fs::remove_file(path).map(|()| None).map_err(failed),
-        // `remove_dir` deletes only an empty folder: what it holds stays (FILES-127).
+        FileOp::DeleteAll { path, count } => {
+            super::perform_folder::delete_all(path, count).map(|()| None)
+        }
+        // `remove_dir` deletes only an empty folder: what it holds stays (FILES-126).
         FileOp::DeleteFolder { path } => {
             fs::remove_dir(path)
                 .map(|()| None)

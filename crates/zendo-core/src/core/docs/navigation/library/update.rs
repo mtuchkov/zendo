@@ -122,7 +122,8 @@ impl Library {
                 at,
             } => self.tree_act(super::TreeAct::File(rel, what), works, at),
             Msg::Confirm { yes, at } => self.key_confirm(yes, at),
-            Msg::Prompt { key, act, root } => self.key_prompt(key, act, &root),
+            Msg::Prompt { key, act, root } => self.prompt_key(key, act, &root, now.instant),
+            Msg::FolderCounted { path, count } => self.folder_counted(path, count, now.instant),
             Msg::FieldKey { act, key } => self.field_key(act, &key),
             Msg::FieldPaste(text) => self.field_paste(&text),
             Msg::Structure(now) => self.structure_loaded(*now),
@@ -184,9 +185,12 @@ impl Library {
         // A file that opens in a renamed folder opens under its new name (B4B-262).
         let mut reopen = None;
         let effect = match (op, result) {
-            (FileOp::Delete { path } | FileOp::DeleteFolder { path }, Ok(_)) => {
-                Out::Deleted(self.deleted(&path))
-            }
+            (
+                FileOp::Delete { path }
+                | FileOp::DeleteFolder { path }
+                | FileOp::DeleteAll { path, .. },
+                Ok(_),
+            ) => Out::Deleted(self.deleted(&path)),
             (FileOp::Move { old, target, done }, Ok(_)) => {
                 let moved;
                 (moved, reopen) = self.move_done(old, target, done);
@@ -197,6 +201,10 @@ impl Library {
                 Out::MadeFile(path)
             }
             (FileOp::MakeFolder { path }, Ok(_)) => Out::MadeFolder(path),
+            // FILES-130: the question counts the folder again.
+            (FileOp::DeleteAll { path, .. }, Err(Refusal::Changed)) => {
+                return self.count_again(&path);
+            }
             (op, Err(refusal)) => Out::Refused { op, refusal },
         };
         [Some(effect), reopen].into_iter().flatten().collect()
@@ -298,6 +306,7 @@ impl Library {
             | Msg::FileAct { .. }
             | Msg::Confirm { .. }
             | Msg::Prompt { .. }
+            | Msg::FolderCounted { .. }
             | Msg::FieldKey { .. }
             | Msg::FieldPaste(_)
             | Msg::Structure(_)
