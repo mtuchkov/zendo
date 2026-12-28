@@ -116,6 +116,16 @@ impl Editing {
         self.writer.read_selection_text(key)
     }
 
+    /// The text of a drag of the mouse in read mode (PANES-43, PANES-70).
+    pub(in crate::core::docs) fn read_drag_text(
+        &self,
+        key: Option<u64>,
+        ends: ((usize, usize), (usize, usize)),
+        lines: bool,
+    ) -> String {
+        self.writer.read_drag_text(key, ends, lines)
+    }
+
     /// The selection of read mode is in a table (PANES-34).
     pub(in crate::core::docs) fn read_selects_in_table(&self, key: Option<u64>) -> bool {
         self.writer.read_selects_in_table(key)

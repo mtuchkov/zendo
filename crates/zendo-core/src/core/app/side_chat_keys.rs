@@ -63,8 +63,8 @@ pub(in crate::core) fn close_children_of(app: &mut App, cmds: &mut Commands, s: 
     }
 }
 
-/// A click on a tab of the second row: show its chat, or close the tab with `×` (ASIDE-4,
-/// ASIDE-11).
+/// A click on a tab of the second row: show its chat, also in place of a terminal in the chat
+/// pane, or close the tab with `×` (ASIDE-4, ASIDE-11).
 pub(in crate::core) fn click_side_tab(
     app: &mut App,
     cmds: &mut Commands,
@@ -73,19 +73,20 @@ pub(in crate::core) fn click_side_tab(
 ) {
     match (key, close) {
         (Some(key), true) => close_tab(app, cmds, &key),
-        (key, _) => drop(sides_msg(
-            app,
-            cmds,
-            AgentMsg::side_show(side_session(app), key),
-        )),
+        (key, _) => {
+            sides_msg(app, cmds, AgentMsg::side_show(side_session(app), key));
+            events::agent_msg(app, cmds, AgentMsg::term_pane(None));
+        }
     }
     forks::open_fork_session(app, cmds);
     app.focus = Focus::Claude;
 }
 
-/// `chat.side_next` and `chat.side_prev`: the next or the previous tab (ASIDE-11).
+/// `chat.side_next` and `chat.side_prev`: the next or the previous tab, also in place of a
+/// terminal in the chat pane (ASIDE-11).
 pub(in crate::core) fn step_tab(app: &mut App, cmds: &mut Commands, back: bool) {
     sides_msg(app, cmds, AgentMsg::side_step(side_session(app), back));
+    events::agent_msg(app, cmds, AgentMsg::term_pane(None));
     forks::open_fork_session(app, cmds);
 }
 
@@ -127,3 +128,7 @@ pub(in crate::core) fn close_tab(app: &mut App, cmds: &mut Commands, key: &str) 
         close_side_key(app, cmds, key)
     }
 }
+
+#[cfg(test)]
+#[path = "side_chat_keys_tests.rs"]
+mod tests;

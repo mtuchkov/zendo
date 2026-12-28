@@ -31,3 +31,4 @@ mod ui_undo;
 mod upgrade_button;
 mod view;
 mod wakes;
+mod wrapped_text;
