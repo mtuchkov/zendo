@@ -109,6 +109,8 @@ fn up_said(o: conversation::Out) -> Option<Out> {
         C::Withdrawn { key, ns } => Out::Withdrawn { key, ns },
         C::Queued { key, parts } => Out::Queued { key, parts },
         C::Unsent { key, parts } => Out::Unsent { key, parts },
+        // The first question of a tab, with the notes of its thread (BG-15, ASIDE-3).
+        C::Noted(out) => Out::SidePending(Box::new(out)),
         C::OpenSession(key) => Out::OpenSession(key),
         C::CliAnswered(key) => Out::CliAnswered(key),
         C::OpenStepFile {

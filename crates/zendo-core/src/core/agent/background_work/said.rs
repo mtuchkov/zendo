@@ -18,12 +18,13 @@ pub(super) fn jobs_said(o: jobs::Out) -> Out {
     }
 }
 
-/// What the background processes tell: a line of a thread, the failure of the log and a stop go to
-/// the agent group; the rest goes to the root.
+/// What the background processes tell: a line of a thread, a note for its agent, the failure of
+/// the log and a stop go to the agent group; the rest goes to the root.
 pub(super) fn background_said(o: BgOut) -> Out {
     match o {
         BgOut::LogFailed(failure) => Out::LogFailed(failure),
         BgOut::Info { key, text } => Out::Info { key, text },
+        BgOut::Note { key, text } => Out::Note { key, text },
         BgOut::Do(background::Cmd::Stop { pgid, force, label }) => Out::Stop { pgid, force, label },
         BgOut::Place(groups) => Out::Place(groups),
         BgOut::Flash(text) => Out::Flash(text),
