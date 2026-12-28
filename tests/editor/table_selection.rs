@@ -15,6 +15,7 @@ use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::Driver;
+use zendo::text::select::Region;
 
 const NOTE: &str = "docs/notes/2026-11-13-table.md";
 
@@ -513,5 +514,39 @@ fn a_drag_up_past_the_top_left_of_the_panel_copies_what_is_lit() {
         (Some("b2\nb"), "b2\nb"),
         "{screen:#?}"
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// PANES-41 (issue #91): in write mode the copy comes from the cells of the screen, which tell the
+// core no cell of a table: a drag straight down past the view from a cell on its last row lights
+// nothing and copies nothing, so the highlight agrees with the copy.
+#[test]
+fn a_drag_straight_past_the_bottom_in_write_mode_lights_and_copies_nothing() {
+    let root = repo("table-straight-write", &[(NOTE, &table_on_the_last_rows())]);
+    let mut a = app(&root);
+    draw(&mut a, 120, 30);
+    key(&mut a, KeyCode::Char('i'));
+    let (screen, before) = frame(&mut a);
+    let (x, y) = cell_at(&screen, "b2");
+    let (_, note) = a
+        .screen()
+        .regions()
+        .into_iter()
+        .find(|(r, _)| *r == Region::Note)
+        .expect("the note");
+    assert_eq!(
+        usize::from(note.bottom()) - 1,
+        y,
+        "b2 on the last row: {screen:#?}"
+    );
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    draw(&mut a, 120, 30);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x, y + 2);
+    let (shown, buf) = frame(&mut a);
+    let bg = |b: &Buffer| b[((x + 1) as u16, y as u16)].bg;
+    assert_eq!(bg(&buf), bg(&before), "b2 is not lit: {shown:#?}");
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x, y + 2);
+    draw(&mut a, 120, 30);
+    assert_eq!(a.clip(), None, "no copy");
     let _ = fs::remove_dir_all(&root);
 }

@@ -120,7 +120,8 @@ impl Selection {
     }
 
     /// The head is on the cell of the press. Past the edge of the region, a cell of a table still
-    /// holds text, which only the screen tells (PANES-41).
+    /// holds text: in read mode the rows of the docs group tell it, and elsewhere nothing does
+    /// (PANES-41).
     pub fn is_empty(&self) -> bool {
         self.anchor == self.head
     }
