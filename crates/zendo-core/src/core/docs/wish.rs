@@ -17,6 +17,10 @@ pub enum Wish {
     /// The editor in front resumes the stored history of its document; with no file yet, nothing
     /// (UNDO-4, UNDO-6).
     ResumeLog,
+    /// Write mode started: when the last write of the document of the editor in front failed, the
+    /// editor marks its text as not saved, so that a save with no edit writes it again; else
+    /// nothing (WRITE-3, NOTE-53).
+    WriteStarted,
     /// `step` goes on when the writes of the document of the editor in front settle: the group
     /// tells `WritesWait` while one waits; with no file, nothing (UNDO-12).
     WritesThen(AfterWrite),
@@ -119,6 +123,12 @@ impl Docs {
             Wish::ResumeLog => self
                 .edit_rel()
                 .map_or_else(Vec::new, |rel| self.route(Msg::editor_resume_log(rel), at)),
+            Wish::WriteStarted => match self.edit_path().cloned() {
+                Some(path) if self.storage.writes_failed().contains(&path) => {
+                    self.route(Msg::editor_not_written(path), at)
+                }
+                _ => Vec::new(),
+            },
             Wish::WritesThen(step) => match self.edit_path().cloned() {
                 Some(path) => self.route(Msg::writes_then(path, step), at),
                 None => Vec::new(),

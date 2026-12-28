@@ -314,15 +314,20 @@ fn alt_key(c: char) -> Msg {
     Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT))
 }
 
-// JUMP-3, LINK-8: `ctrl-enter` in write mode asks for the write of the document before the search
-// of the link, and the runtime does the search in the order of the writes: a heading of the new
-// text is in the file when the search reads it.
+// JUMP-3, LINK-8: `ctrl-enter` in write mode asks for the write of the edited document before the
+// search of the link, and the runtime does the search in the order of the writes: a heading of the
+// new text is in the file when the search reads it. A document with no edit has nothing to write
+// (NOTE-53), so the test edits another line first and puts the cursor back on the link.
 #[tokio::test]
 async fn ctrl_enter_writes_the_document_before_the_search() {
     let root = scratch("write-first");
     let mut a = on_a(&root);
     click(&mut a, "src/a.rs:30", 3, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('i'));
+    let (row, col) = query::docs(&a).edit_cursor();
+    a.editor(docs::Msg::editor_cursor(usize::MAX, usize::MAX));
+    typ(&mut a, " more");
+    a.editor(docs::Msg::editor_cursor(row, col));
     let cmds = a.commands_of(
         Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL)),
         clock::now(),

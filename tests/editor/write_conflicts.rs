@@ -1368,3 +1368,18 @@ async fn a_failed_keep_before_a_quit_says_no_words_of_the_quit() {
     assert!(!query::quit(&a), "no quit was asked");
     let _ = std_fs::remove_dir_all(&root);
 }
+
+// WRITE-3, NOTE-53: a write that failed after the leave of write mode is no save: write mode again
+// and its leave with no edit write the text.
+#[tokio::test]
+async fn a_failed_write_is_written_at_the_next_leave_with_no_edit() {
+    let root = repo("failed-leave-again", &[(A, "# A\n\nfirst\n")]);
+    let mut a = failed_save(&root, true);
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 120, 30);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode");
+    key(&mut a, KeyCode::Esc);
+    a.tick();
+    assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
+    let _ = std_fs::remove_dir_all(&root);
+}

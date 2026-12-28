@@ -624,3 +624,38 @@ fn the_file_of_the_text_tells_the_editor_whether_it_is_prose() {
         assert_eq!(!w.editor().text().contains("//"), prose, "{path}: the date");
     }
 }
+
+// NOTE-53, COMP-4: a document with no edit since its read or its last save gives no text to save,
+// so write mode that ends writes nothing; an edit, a failed write and a new note each give it.
+#[test]
+fn a_document_with_no_edit_gives_no_text_to_save() {
+    let mut w = Writer::default();
+    let at = times::now();
+    let path = PathBuf::from("/r/a.md");
+    let start = Msg::StartOn {
+        text: "# A\n\none".into(),
+        path: path.clone(),
+    };
+    update(&mut w, start, at);
+    update(&mut w, Msg::Mode(Mode::Write), at);
+    let gives = |w: &mut Writer| {
+        let outs = update(w, Msg::SaveText, times::now());
+        outs.iter().any(|o| matches!(o, Out::SaveText(_)))
+    };
+    assert!(!gives(&mut w), "no edit since the read");
+    let typed = Msg::Key(Key::Char {
+        c: 'x',
+        width: 80,
+        dates: DateFormat::default(),
+    });
+    update(&mut w, typed, at);
+    assert!(gives(&mut w), "an edit");
+    update(&mut w, Msg::Saved { path: path.clone() }, at);
+    assert!(!gives(&mut w), "no edit since the save");
+    update(&mut w, Msg::NotWritten(path), at);
+    assert!(gives(&mut w), "the write failed: the text is not on disk");
+    let mut new = Writer::default();
+    update(&mut new, Msg::StartNew, at);
+    update(&mut new, Msg::Mode(Mode::Write), at);
+    assert!(gives(&mut new), "a new note has no file yet");
+}
