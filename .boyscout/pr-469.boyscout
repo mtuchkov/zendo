@@ -1,0 +1,93 @@
+pr = 469
+reviewed = "c5d43780ed00e3c0beb0ba572e89cedbef89828a"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main ef59f4c5b -> c5d43780ed00e3c0beb0ba572e89cedbef89828a c5d43780e"
+table = """
+| test | step | reference | gate | origin/main | c5d43780ed00e3c0beb0ba572e89cedbef89828a | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.836 ms | 0.872 ms | +4.3 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.661 ms | 0.772 ms | +16.8 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.677 ms | 0.787 ms | +16.2 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.733 ms | 0.718 ms | -2.0 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.509 ms | 0.529 ms | +3.9 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.617 ms | 0.657 ms | +6.5 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.703 ms | 0.890 ms | +26.6 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.518 ms | 0.504 ms | -2.7 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.522 ms | 0.513 ms | -1.7 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.547 ms | 0.538 ms | -1.6 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.863 ms | 0.863 ms | +0.0 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.601 ms | 0.576 ms | -4.2 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.671 ms | 0.788 ms | +17.4 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.836 ms | 0.686 ms | -17.9 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.515 ms | 0.515 ms | +0.0 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.739 ms | 0.747 ms | +1.1 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.721 ms | 0.757 ms | +5.0 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.517 ms | 0.503 ms | -2.7 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.528 ms | 0.514 ms | -2.7 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.537 ms | 0.730 ms | +35.9 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.026 ms | 8.162 ms | +1.7 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.205 ms | 3.954 ms | -6.0 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.657 ms | 3.912 ms | +7.0 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.023 ms | 4.014 ms | -0.2 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.483 ms | 4.008 ms | +15.1 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.687 ms | 4.779 ms | +2.0 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.221 ms | 3.355 ms | +4.2 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.417 ms | 6.271 ms | -2.3 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.606 ms | 0.694 ms | +14.5 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.715 ms | 0.728 ms | +1.8 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.393 ms | 10.361 ms | -0.3 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.613 ms | 0.562 ms | -8.3 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.602 ms | 0.730 ms | +21.3 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Defects, Tests (evidence of the fix); EVID-44"
+where = "pull request 469 description: What was wrong, What the user perceives"
+summary = "The description stated the cause of the blink as a fact, but the blink was not reproduced in a real terminal."
+fix = "Say that the cause is inferred, give the bytes of a move in a pseudo-terminal (32 before the fix, 0 after it), and ask the user to check in a terminal."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Tests (a test for the fixed behavior); FRAME-4"
+where = "tests/sessions_term/program_terminal.rs:1208"
+summary = "Only the writer was tested; nothing guarded the whole loop, where a mouse move builds an equal frame and writes no byte."
+fix = "Add a pseudo-terminal test that sends mouse moves, then a key, and counts the frames with no change that reach the terminal."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Tests; FRAME-8, FRAME-9"
+where = "crates/zendo-platform/src/runtime/platform/event_loop/terminal_frame.rs:255"
+summary = "The branch where a frame that sent nothing adds no digest sample and no slow-write record had no test."
+fix = "Add a case to terminal_frame_tests.rs: no digest sample, no slow record, and the core still learns that the frame was drawn."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "tea"
+severity = "low"
+rule = "Boyscout part I: architecture note template, Known limits"
+where = "pull request 469 description: Architecture, Known limits"
+summary = "The note named no known limit, but the writer now repairs the terminal only with a frame that differs."
+fix = "List the limit: a change of the terminal from outside zendo waits for the next frame that differs, and the cursor is no longer sent again with each frame."
+outcome = "fixed"

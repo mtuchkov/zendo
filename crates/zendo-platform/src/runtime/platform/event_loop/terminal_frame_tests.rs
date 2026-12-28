@@ -116,7 +116,7 @@ fn write(number: u64, millis: u64) -> frames::Written {
     frames::Written {
         number,
         shows: 0,
-        took: Duration::from_millis(millis),
+        took: Some(Duration::from_millis(millis)),
     }
 }
 
@@ -151,6 +151,47 @@ async fn a_slow_write_of_a_frame_is_a_record() {
         (records[0]["frame"].as_u64(), records[0]["micros"].as_u64()),
         (Some(2), Some(150_000))
     );
+}
+
+// FRAME-4, FRAME-8, FRAME-9 (issue #152): a frame equal to the one on the screen sent nothing to
+// the terminal: its report adds no time to the digest of the writes and no record of a slow write,
+// and the core still hears of the frame after messages that it shows (FRAME-7).
+#[tokio::test]
+async fn a_frame_that_sent_nothing_is_no_write() {
+    let mut program = TestProgram::default();
+    let (mut executor, kept) = recording();
+    let mut writes = Writes::default();
+    let minute = |m: i64| chrono::DateTime::from_timestamp(m * 60, 0).unwrap();
+    written(
+        &mut program,
+        &executor,
+        &mut writes,
+        write(1, 150),
+        minute(7),
+    );
+    let still = frames::Written {
+        number: 2,
+        shows: 2,
+        took: None,
+    };
+    written(&mut program, &executor, &mut writes, still, minute(7));
+    written(
+        &mut program,
+        &executor,
+        &mut writes,
+        write(3, 20),
+        minute(8),
+    );
+    let _ = executor.finish(WITHIN);
+    let slow = records(&kept, "slow_frame_write");
+    assert_eq!(slow.len(), 1, "only the write of 150 ms is slow: {slow:?}");
+    let digests = records(&kept, "frame_writes");
+    assert_eq!(
+        digests.first().and_then(|d| d["count"].as_u64()),
+        Some(1),
+        "minute 7 holds the one write, not the frame that sent nothing: {digests:?}"
+    );
+    assert_eq!(program.told, ["told:Drawn(2)"], "the core hears of frame 2");
 }
 
 // MOUSE-1, MOUSE-2 (S81-7): the write of a frame puts its cells and its elements where the mouse

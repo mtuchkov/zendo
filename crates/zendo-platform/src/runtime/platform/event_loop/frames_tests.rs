@@ -409,6 +409,59 @@ fn the_terminal_gets_the_cells_and_the_cursor_of_each_frame() {
     );
 }
 
+#[test]
+fn an_equal_frame_sends_nothing_to_the_terminal() {
+    // FRAME-4, FRAME-6 (issue #152): a frame with the cells and the cursor of the frame that the
+    // terminal shows, as each move of the mouse that changes nothing builds, sends nothing to the
+    // terminal: no cell, no cursor, no flush; the writer still tells its number. A new place of the
+    // cursor, and a frame after bytes of the loop, which can move the cursor, go to the terminal.
+    let got = Arc::new(Mutex::new(Got::default()));
+    let backend = Recorder {
+        inner: TestBackend::new(4, 2),
+        drawn: 0,
+        got: Arc::clone(&got),
+    };
+    let (tell, told) = mpsc::channel();
+    let mut writer = Writer::spawn(
+        Terminal::new(backend).unwrap(),
+        Order(Arc::clone(&got)),
+        (Given::default(), Hold::EachFrame),
+        move |w| {
+            let _ = tell.send((w.number, w.took.is_some()));
+        },
+    );
+    // The number of each frame that the writer tells, and whether the terminal got it.
+    let wait = |number: u64, sent: bool| {
+        assert_eq!(told.recv_timeout(WITHIN).ok(), Some((number, sent)));
+    };
+    let cells = || Buffer::with_lines(["abcd", "efgh"]);
+    writer.show(cells(), Some(Position::new(1, 1)), 1);
+    wait(1, true);
+    writer.show(cells(), Some(Position::new(1, 1)), 2);
+    wait(2, false);
+    writer.show(cells(), Some(Position::new(2, 1)), 3);
+    wait(3, true);
+    writer.bytes().write_all(b"\x07").unwrap();
+    wait_until("the terminal gets the bytes of the loop", || {
+        got.lock().unwrap().order.contains(&"bytes")
+    });
+    writer.show(cells(), Some(Position::new(2, 1)), 4);
+    wait(4, true);
+    writer.finish();
+    let got = got.lock().unwrap();
+    let cursors: Vec<Option<Position>> = got.flushes.iter().map(|f| f.2).collect();
+    assert_eq!(
+        cursors,
+        [
+            Some(Position::new(1, 1)),
+            Some(Position::new(2, 1)),
+            Some(Position::new(2, 1))
+        ],
+        "the equal frame 2 is not written; the new cursor of frame 3 and frame 4 after the bytes are: {:?}",
+        got.flushes
+    );
+}
+
 /// A terminal whose writes fail with an error of the kind `kind`; it counts the writes that it
 /// got.
 struct Fails {
@@ -720,18 +773,21 @@ fn the_time_of_a_write_is_the_write_itself() {
             .expect("the writer asks the size");
         let (entered, flushed) = spans[k];
         let flushed = flushed.expect("the write ends with a flush");
+        let took = w
+            .took
+            .expect("each frame differs: the terminal gets each one");
         assert!(
-            w.took <= told.duration_since(asked),
+            took <= told.duration_since(asked),
             "frame {}: {:?} is longer than the write, {:?}",
             w.number,
-            w.took,
+            took,
             told.duration_since(asked)
         );
         assert!(
-            w.took >= flushed.duration_since(entered),
+            took >= flushed.duration_since(entered),
             "frame {}: {:?} is shorter than the terminal took, {:?}",
             w.number,
-            w.took,
+            took,
             flushed.duration_since(entered)
         );
         after = *told;
