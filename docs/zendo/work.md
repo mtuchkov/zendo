@@ -66,7 +66,7 @@ recap, `R` shows or hides it; `ctrl-r` twice asks for a review.
 | WORK-5  | Ubiquitous | The system shall show the delta with line numbers, and mark the changed words in the changed lines.                               | User, 2026-11-11 |
 | WORK-6  | Event      | When the user runs the action `delta.base`, the system shall switch the base in turn to the worktree base, the last visit that counted, the git `HEAD`, the last commit of `main`, and the last commit of `origin/main`. | Issue #104; User, 2026-12-10 |
 | WORK-7  | Event      | When a file changes outside zendo, the system shall show the change in the note and the delta without a restart.                   | Design           |
-| WORK-8  | Event      | When the user runs the action `delta.ask`, the system shall put a default question about the changes into the chat input as selected text. | Design; Issue #78 |
+| WORK-8  | Event      | When the user runs the action `delta.ask`, the system shall put a default question about the changes into the chat input as selected text (CLAUDE-86). | Design; Issue #78 |
 | WORK-9  | Event      | When the user runs the action `read.recap` or `delta.recap`, the system shall ask Claude for a recap of the open file.                          | User, 2026-11-11 |
 | WORK-10 | Ubiquitous | The system shall write the recaps of the most recently worked files first, and only a set number of recaps in each hour.          | Design           |
 | WORK-11 | Event      | When the user runs the action `read.recap_toggle`, the system shall show or hide the recap above the note.                                                | Design           |

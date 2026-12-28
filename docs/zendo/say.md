@@ -37,7 +37,7 @@ of a document; the default question asks for code too (NOTE-33, NOTE-44). The no
 | ------- | ---------- | ----------- | ------ |
 | NOTE-25 | Event      | When the user runs the action `read.say` or `write.say`, the system shall show an arrow left of the line of the cursor, start the chat input with the chip `write here :<line>`, and send the line and the column of the cursor, the paragraph above and the paragraph below with the question. | User, 2026-11-12 |
 | NOTE-26 | Event      | When the user runs the action `read.say` or `write.say` with a selection, the system shall start the chat input with the chip `rewrite this :<line>`, and send the selection and the paragraphs around it. | User, 2026-11-12 |
-| NOTE-33 | Event      | When the user starts say here, the system shall put the chip and, after it, the default question as selected text into the chat input: write what fits there, or write the selection again clearer and shorter. | User, 2026-11-12; Issue #78 |
+| NOTE-33 | Event      | When the user starts say here, the system shall put the chip and, after it, the default question as selected text into the chat input: write what fits there, or write the selection again clearer and shorter (CLAUDE-86). | User, 2026-11-12; Issue #78 |
 | NOTE-27 | Event      | When the answer ends, or the user presses `esc` in the chat or in the note, the system shall remove the arrow. | User, 2026-11-12 |
 | NOTE-44 | Optional   | Where the note is a code file, the system shall send the code around the mark and a task to fit the idea into the code and follow the conventions of the file, in place of the task of a document. | User, 2026-12-11 |
 
