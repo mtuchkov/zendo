@@ -40,8 +40,12 @@ pub enum Cmd {
     /// List the folders in the folder `parent` of the repository `root`.
     ListFolders { root: PathBuf, parent: String },
     /// Count what the folder `path` of the repository `root` holds, for the question of its delete
-    /// (FILES-127).
-    CountFolder { root: PathBuf, path: PathBuf },
+    /// (FILES-127); the answer names `ticket` (TICKET-1).
+    CountFolder {
+        ticket: u64,
+        root: PathBuf,
+        path: PathBuf,
+    },
     /// Whether the trash of the repository `root` can keep the file or the folder `path`, for the
     /// question of its delete (FILES-139).
     CheckKeep { root: PathBuf, path: PathBuf },
@@ -144,8 +148,10 @@ pub enum News {
     },
     /// The folders in a folder of the repository.
     Folders { parent: String, names: Vec<PathBuf> },
-    /// What the folder `path` holds, or why it could not be read (FILES-127).
+    /// What the folder `path` holds, or why it could not be read (FILES-127), for the count
+    /// `ticket`.
     FolderCounted {
+        ticket: u64,
         path: PathBuf,
         count: Result<FolderCount, String>,
         keep: Keep,

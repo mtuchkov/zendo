@@ -46,6 +46,8 @@ pub struct Library {
     prompt: Option<FilePrompt>,
     prompt_asked: Option<FilePrompt>,
     prompt_why: Option<(FilePrompt, PathBuf)>,
+    /// The count of the folder of a delete that the question waits for (FILES-127, TICKET-1).
+    counting: folder::Counting,
     /// The actions of the tree that `tree.undo` takes back (FILES-136).
     history: undo::History,
     /// The folders that the path of the question can go on with, as the runtime listed them.
@@ -134,6 +136,12 @@ impl Library {
     #[cfg(test)]
     pub fn prompt(&self) -> Option<&FilePrompt> {
         self.prompt.as_ref()
+    }
+
+    /// The ticket of the count of a folder that the question waits for: the unit tests answer it.
+    #[cfg(test)]
+    pub fn count_ticket(&self) -> u64 {
+        self.counting.ticket
     }
 
     /// Open a question about a file.

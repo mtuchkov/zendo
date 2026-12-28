@@ -1,7 +1,7 @@
 //! The delete of a folder from the file tree: the first question, the count of what the folder
 //! holds, the second question with the count, and the command (FILES-126, FILES-127, FILES-133).
 //! The runtime counts and deletes; the library decides.
-use super::{FilePrompt, Library, Out};
+use super::{FilePrompt, Library, Msg, Out};
 use crate::core::shared::library_io::Cmd;
 use crate::core::shared::{At, FileOp, FolderCount, Keep};
 use crate::keys::{KeyEvent, KeyEventKind, QuestionAct};
@@ -14,6 +14,13 @@ use std::time::Duration;
 /// from the timing skill (FILES-133).
 pub const READY_AFTER: Duration = Duration::from_secs(2);
 
+/// The count of a folder that the question of its delete waits for: the ticket of the last count
+/// that the library asked for; an answer with another ticket is dropped (TICKET-1).
+#[derive(Debug, Default)]
+pub(in crate::core::docs) struct Counting {
+    pub(super) ticket: u64,
+}
+
 impl Library {
     /// `y` on the first question: the runtime counts what the folder `rel` holds, and the question
     /// waits for the count (FILES-127), with whether the trash keeps it (FILES-139).
@@ -24,7 +31,9 @@ impl Library {
             ready: None,
             keep,
         });
+        self.counting.ticket += 1;
         Some(Out::Do(Cmd::CountFolder {
+            ticket: self.counting.ticket,
             root: root.to_path_buf(),
             path: root.join(rel),
         }))
@@ -43,12 +52,27 @@ impl Library {
             .collect()
     }
 
-    /// The runtime counted the folder `path`, and found whether the trash keeps it (`keep`): an
-    /// empty folder goes; else the second question asks, and `y` counts from `READY_AFTER` on. A
-    /// count that no question waits for is dropped (TICKET-1).
-    pub(super) fn folder_counted(
+    /// The message of a count of a folder (`folder_counted`).
+    pub(super) fn counted_msg(&mut self, msg: Msg, at: At) -> Option<Out> {
+        let Msg::FolderCounted {
+            ticket,
+            path,
+            count,
+            keep,
+        } = msg
+        else {
+            return None;
+        };
+        self.folder_counted((ticket, path), (count, keep), at)
+    }
+
+    /// The runtime counted the folder `path` for the count `ticket`, and found whether the trash
+    /// keeps it (`keep`): an empty folder goes; else the second question asks, and `y` counts from
+    /// `READY_AFTER` on. A count that no question waits for, also the count of a question that
+    /// closed before another question of the same folder, is dropped (TICKET-1).
+    fn folder_counted(
         &mut self,
-        path: PathBuf,
+        (ticket, path): (u64, PathBuf),
         (count, keep): (Result<FolderCount, String>, Keep),
         at: At,
     ) -> Option<Out> {
@@ -58,7 +82,7 @@ impl Library {
         else {
             return None;
         };
-        if self.store.root.join(rel) != path {
+        if ticket != self.counting.ticket || self.store.root.join(rel) != path {
             return None;
         }
         let rel = rel.clone();

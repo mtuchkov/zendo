@@ -218,8 +218,9 @@ pub enum Msg {
         names: Vec<PathBuf>,
     },
     /// What the folder `path` holds, for the question of its delete (FILES-127), and whether the
-    /// trash keeps it (FILES-139).
+    /// trash keeps it (FILES-139), as the count `ticket` found it (TICKET-1).
     FolderCounted {
+        ticket: u64,
         path: PathBuf,
         count: Result<FolderCount, String>,
         keep: Keep,

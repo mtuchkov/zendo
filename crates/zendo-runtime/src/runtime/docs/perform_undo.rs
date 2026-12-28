@@ -10,8 +10,14 @@ use std::{fs, io};
 
 /// What the folder `path` of the repository `root` holds, and whether the trash keeps it, for the
 /// question of its delete (FILES-127, FILES-139).
-pub(in crate::runtime) fn counted(trusted: &[PathBuf], root: PathBuf, path: PathBuf) -> News {
+pub(in crate::runtime) fn counted(
+    trusted: &[PathBuf],
+    ticket: u64,
+    root: PathBuf,
+    path: PathBuf,
+) -> News {
     News::FolderCounted {
+        ticket,
         count: super::perform_folder::count(&root, &path),
         keep: super::perform_trash::keep(trusted, &root, &path),
         path,

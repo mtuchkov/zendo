@@ -104,7 +104,9 @@ fn library(ask: library_io::Cmd, context: &Context) -> library_io::News {
             names: disk::folders_in(&root, &parent),
             parent,
         },
-        Ask::CountFolder { root, path } => undo::counted(&context.trusted, root, path),
+        Ask::CountFolder { ticket, root, path } => {
+            undo::counted(&context.trusted, ticket, root, path)
+        }
         Ask::CheckKeep { root, path } => undo::kept(&context.trusted, root, path),
         Ask::CleanTrash { trash } => undo::cleaned(&trash),
         Ask::Identify { undo, ws } => undo::identified(undo, ws),

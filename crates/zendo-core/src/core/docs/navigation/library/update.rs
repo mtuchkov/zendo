@@ -125,9 +125,7 @@ impl Library {
             } => self.tree_act(super::TreeAct::File(rel, what), works, at),
             Msg::Confirm { yes, at } => self.key_confirm(yes, at),
             Msg::Prompt { key, act, root } => self.prompt_key(key, act, &root, now),
-            Msg::FolderCounted { path, count, keep } => {
-                self.folder_counted(path, (count, keep), now)
-            }
+            msg @ Msg::FolderCounted { .. } => self.counted_msg(msg, now),
             Msg::CleanTrash => Some(self.clean_trash()),
             Msg::TrashCleaned(Err(why)) => {
                 super::out::flash(format!("the trash could not be cleaned: {why}"))

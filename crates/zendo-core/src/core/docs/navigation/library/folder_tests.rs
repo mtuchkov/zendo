@@ -101,7 +101,14 @@ fn counted(
 ) -> Vec<Out> {
     let path = root.join("docs");
     let keep = NOT_KEPT;
-    f.update(Msg::FolderCounted { path, count, keep }, at(when))
+    let ticket = f.count_ticket();
+    let msg = Msg::FolderCounted {
+        ticket,
+        path,
+        count,
+        keep,
+    };
+    f.update(msg, at(when))
 }
 
 // COMP-4, FILES-127: `y` on the first question asks the runtime to count the folder, and the
@@ -111,6 +118,7 @@ fn the_first_yes_asks_the_runtime_to_count_the_folder() {
     let (root, mut f) = library("count");
     let out = asked_and_counting(&mut f, &root, testing::now());
     let count = Cmd::CountFolder {
+        ticket: 1,
         root: root.clone(),
         path: root.join("docs"),
     };
@@ -296,6 +304,7 @@ fn a_changed_folder_is_counted_again() {
     };
     let out = f.update(done, at(testing::now()));
     let count = Out::Do(Cmd::CountFolder {
+        ticket: 1,
         root: root.clone(),
         path,
     });
@@ -323,5 +332,40 @@ fn a_count_with_no_question_is_dropped() {
     let out = counted(&mut f, &root, Err("no access".into()), t0);
     assert_eq!(out, [Out::Flash("delete failed: no access".into())]);
     assert_eq!(f.prompt(), None);
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, TICKET-1, COMP-6: the count of a question that closed does not answer a new question of
+// the same folder: its error does not close the new question, and only the count that the new
+// question waits for opens the second question.
+#[test]
+fn the_count_of_a_closed_question_does_not_answer_a_new_one() {
+    let (root, mut f) = library("ticket");
+    let t0 = testing::now();
+    asked_and_counting(&mut f, &root, t0);
+    let old = f.count_ticket();
+    let esc = (KeyCode::Esc, KeyEventKind::Press);
+    assert!(key_at(&mut f, &root, esc, t0).is_empty());
+    asked_and_counting(&mut f, &root, t0);
+    let late = Msg::FolderCounted {
+        ticket: old,
+        path: root.join("docs"),
+        count: Err("no access".into()),
+        keep: NOT_KEPT,
+    };
+    assert!(
+        f.update(late, at(t0)).is_empty(),
+        "the old error says nothing"
+    );
+    assert!(
+        matches!(f.prompt(), Some(FilePrompt::DeleteAll { count: None, .. })),
+        "the new question still waits: {:?}",
+        f.prompt()
+    );
+    assert!(counted(&mut f, &root, Ok(FULL), t0).is_empty());
+    assert!(matches!(
+        f.prompt(),
+        Some(FilePrompt::DeleteAll { count: Some(_), .. })
+    ));
     fake_disk::remove_dir_all(&root);
 }
