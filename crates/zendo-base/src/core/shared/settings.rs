@@ -23,8 +23,8 @@ pub struct Settings {
     pub keymap: (Keymap, Vec<String>),
     /// The width of the text column, in chars.
     pub width: Option<u16>,
-    /// A file of the run after the config sets `width`: the width keys write the text column
-    /// there, not for the repository (PANES-72).
+    /// The file that a change of `width` goes to is the profile file or an overrides file, and
+    /// sets `width`: the width keys write the text column there, not for the repository (PANES-72).
     pub width_layered: bool,
     /// The terminal bell (docs/zendo/attention.md).
     pub sound: Option<bool>,

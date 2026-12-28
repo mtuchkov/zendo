@@ -61,8 +61,7 @@ pub fn file_of_path_in(locks: &Path, config: &Path, sources: &Sources, path: &[&
 }
 
 /// What the core reads at its start of the settings `cfg` of the run (`settings_of`), with whether
-/// a file of the run after the config sets `width`, read under their locks in `locks`: the width
-/// keys then write the text column into the file that a change goes to (PANES-72).
+/// the width keys write the text column into a file (PANES-72), read under the locks in `locks`.
 pub fn settings_of_run(
     cfg: &UserConfig,
     locks: &Path,
@@ -70,9 +69,28 @@ pub fn settings_of_run(
     sources: &Sources,
 ) -> Settings {
     Settings {
-        width_layered: file_of_path_in(locks, config, sources, &["width"]) != config,
+        width_layered: goes_where_set(locks, config, sources, "width"),
         ..super::settings_of(cfg, locks)
     }
+}
+
+/// The file that a change of the setting `key` goes to (REPO-3, PROFILE-23) is an overrides file
+/// or the profile file, and sets the setting already. A setting that only the repository file
+/// sets goes into an overrides file that does not set it, so this is false. It only reads, and
+/// records no choice, unlike `file_for_in`.
+fn goes_where_set(locks: &Path, config: &Path, sources: &Sources, key: &str) -> bool {
+    if config.as_os_str().is_empty() {
+        return false;
+    }
+    let name = sources.profile.as_deref();
+    let sets_key = |p: PathBuf| sets(&read_raw(&text_in(locks, &p)).all, &[key]);
+    let overrides = name.map(|n| profile_overrides_file(config, n));
+    let team = || sets(&load_in(locks, config, sources).from_repo, &[key]);
+    overrides
+        .into_iter()
+        .chain([overrides_file(config)])
+        .any(&sets_key)
+        || (!team() && name.is_some_and(|n| sets_key(profile_file(config, n))))
 }
 
 /// The extensions that a decline of `exts` in zendo writes into its file: a list goes into a file

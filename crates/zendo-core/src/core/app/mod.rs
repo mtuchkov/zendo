@@ -192,8 +192,8 @@ pub struct App {
     key_seq: key_seq::KeySeq,
     /// The width of the text column of the settings of the run, when the repository sets none.
     width_default: u16,
-    /// A file of the run after the config sets `width`: its width applies, and the width keys
-    /// write the text column there (PANES-72).
+    /// The profile file or an overrides file that a change of `width` goes to sets it: its width
+    /// applies, and the width keys write the text column there (PANES-72).
     width_layered: bool,
     /// The message of the status bar, and the ones that wait for it (ENV-7).
     status: status::Status,

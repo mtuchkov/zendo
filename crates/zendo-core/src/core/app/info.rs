@@ -280,7 +280,7 @@ pub fn flash_each(app: &mut App, messages: impl IntoIterator<Item = String>) {
 }
 
 /// The width of the text column: the one of this repository, else the one of the settings; the
-/// one of the settings while a file after the config sets it (PANES-72).
+/// one of the settings while the width keys write it into a file (PANES-72).
 pub fn column_width(app: &App) -> u16 {
     app.state
         .column
@@ -302,8 +302,8 @@ pub fn code_width(app: &App) -> u16 {
 }
 
 /// `alt-=` and `alt--`: a wider or a narrower column, kept for the repository: the code column
-/// on a code file, else the text column (PANES-22). While a file after the config sets `width`,
-/// the text column goes into the file that a change of the setting goes to (PANES-72), and the
+/// on a code file, else the text column (PANES-22). While the profile file or an overrides file
+/// that a change of `width` goes to sets it, the text column goes into that file (PANES-72), and the
 /// status bar says it when the answer comes (`config_set`).
 pub(in crate::core) fn change_width(app: &mut App, cmds: &mut Commands, by: i16) {
     let code = active_doc(app, Pass::Front).is_some_and(|path| code::is_code(path));

@@ -75,9 +75,10 @@ fn the_profile_builds_the_command_line_of_the_handoff() {
     );
 }
 
-// PANES-72, PANES-22: while a file after the config sets `width`, its width applies over the width
-// of the repository, and the width keys send the text column to that file, not to the state of the
-// repository; the answer says the width, and that it is not saved when the write failed.
+// PANES-72, PANES-22: while the file that a change of `width` goes to sets it, its width applies
+// over the width of the repository, and the width keys send the text column to that file, not to
+// the state of the repository; the answer says the width, and that it is not saved when the write
+// failed.
 #[test]
 fn the_width_keys_send_the_text_column_to_the_file_that_sets_it() {
     use crate::core::app::{At, Cmd, Msg, Setting, step};

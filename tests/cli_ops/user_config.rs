@@ -215,8 +215,8 @@ fn the_width_keys_write_the_profile_file_that_sets_the_width() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// PANES-22, PANES-72: while no file after the config sets `width`, the width keys keep the text
-// column for the repository and write no settings file.
+// PANES-22, PANES-72: while neither the profile file nor an overrides file sets `width`, the width
+// keys keep the text column for the repository and write no settings file.
 #[test]
 fn the_width_keys_keep_the_width_for_the_repository_without_a_width_in_the_profile() {
     let root = repo("user-config-profile-no-width", &[]);
