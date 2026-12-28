@@ -2,9 +2,10 @@ use super::{
     Answers, CODEX_TRUST, FONT_RECIPE, PathBuf, fingerprint, mark_upgrade, take_upgrade_mark,
 };
 use std::io::ErrorKind;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{env, fs, thread};
 use zendo_test_support::test_folder;
-use zendo_test_support::testing::waits;
 
 fn dir(name: &str) -> PathBuf {
     let d = test_folder::own(
@@ -102,22 +103,37 @@ fn a_yes_that_did_not_persist_leaves_a_mark() {
 fn two_writers_keep_both_changes() {
     let d = dir("two-writers");
     let path = d.join("answers.json");
-    let writer = |name: &'static str| {
+    let done = [
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicBool::new(false)),
+    ];
+    let writer = |name: &'static str, me: usize| {
         let answers = Answers::at(path.clone(), d.join("locks"));
-        // Under load the other writer can hold the lock past the tries of one change: the change
-        // goes again, so the test counts lost changes, not the time of a lock (AGENTS.md, Tests).
+        let (mine, other) = (Arc::clone(&done[me]), Arc::clone(&done[1 - me]));
+        // A `WouldBlock` comes only while the other writer holds the lock for a change of its own,
+        // which ends: the change goes again until the other writer is done, and then once more,
+        // with no lock held. The test counts lost changes, not the time of a lock, which the
+        // other writer can hold past the tries of one change on a loaded machine (AGENTS.md, Tests).
         let remember = move |i: usize| {
-            waits::wait_until("a change of the answers takes the lock", || {
-                match answers.remember(&format!("{name}-{i}"), "s", false) {
-                    Ok(()) => true,
-                    Err(e) if e.kind() == ErrorKind::WouldBlock => false,
+            let change = || answers.remember(&format!("{name}-{i}"), "s", false);
+            loop {
+                match change() {
+                    Ok(()) => return,
+                    Err(e)
+                        if e.kind() == ErrorKind::WouldBlock && !other.load(Ordering::SeqCst) => {}
+                    Err(e) if e.kind() == ErrorKind::WouldBlock => {
+                        return change().unwrap_or_else(|e| panic!("{name}-{i}, alone: {e}"));
+                    }
                     Err(e) => panic!("{name}-{i}: {e}"),
                 }
-            })
+            }
         };
-        thread::spawn(move || (0..20).for_each(remember))
+        thread::spawn(move || {
+            (0..20).for_each(remember);
+            mine.store(true, Ordering::SeqCst);
+        })
     };
-    let (a, b) = (writer("a"), writer("b"));
+    let (a, b) = (writer("a", 0), writer("b", 1));
     a.join().unwrap();
     b.join().unwrap();
     let answers = Answers::at(path.clone(), d.join("locks"));
