@@ -360,6 +360,16 @@ async fn an_agent_rename_takes_the_undo_history_along() {
     let _ = fs::remove_dir_all(&root);
 }
 
+/// What a test waits for after it lets the rename of the mock agent go.
+const RENAME_DONE: &str = "the mock agent renamed the note: the new file is there, the old is gone";
+
+/// The rename of the mock agent is done, as the `mv` of an agent is one step. The mock writes the
+/// new file first and deletes the old one after it; with the new file alone a look of zendo sees
+/// two notes and no rename.
+fn rename_done(root: &Path) -> bool {
+    root.join(RENAMED).exists() && !root.join(NOTE).exists()
+}
+
 /// The mock agent got the question `question` about the open note and waits at its gate: the
 /// tool call that reads the note is in the chat. Then the note is in write mode, with ` unsaved`
 /// typed at the end of its last paragraph and not saved.
@@ -432,7 +442,7 @@ async fn the_focus_brings_an_agent_rename_before_its_tool_call() {
     fs::write(root.join(OTHER), "# Other\n").unwrap();
     at_the_gate(&mut a, "rename the note").await;
     let renamed = root.join(RENAMED);
-    released(&go, "the mock agent renamed the note", || renamed.exists()).await;
+    released(&go, RENAME_DONE, || rename_done(&root)).await;
     a.on_focus(false);
     a.on_focus(true);
     assert_eq!(
@@ -594,7 +604,7 @@ async fn a_held_load_that_answers_after_the_load_of_the_agent_changes_nothing() 
     fs::write(root.join(OTHER), "# Other\n").unwrap();
     at_the_gate(&mut a, "rename the note").await;
     let renamed = root.join(RENAMED);
-    released(&go, "the mock agent renamed the note", || renamed.exists()).await;
+    released(&go, RENAME_DONE, || rename_done(&root)).await;
     let at = a.now();
     let held = a.commands_of(Msg::Focus(true), at);
     assert!(
