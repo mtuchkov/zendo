@@ -1,7 +1,7 @@
 //! The count and the delete of a folder with all that it holds, on the disk.
 use super::{count, count_on, delete_all, delete_on};
-use crate::core::app::Refusal;
 use crate::atomic;
+use crate::core::app::Refusal;
 use std::cell::Cell;
 use std::io;
 use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
@@ -67,7 +67,10 @@ fn a_delete_takes_all_and_a_link_as_a_link() {
     symlink(root.join("outside.md"), x.join("sub/link.md")).unwrap();
     symlink(root.join("docs"), x.join("up")).unwrap();
     let counted = count(&root, &x).unwrap();
-    assert_eq!(delete_all(&x, &counted, (&locks(&root), &live), None), Ok(()));
+    assert_eq!(
+        delete_all(&x, &counted, (&locks(&root), &live), None),
+        Ok(())
+    );
     assert!(!x.exists(), "the folder is gone");
     assert_eq!(
         fs::read_to_string(root.join("outside.md")).unwrap(),
@@ -85,7 +88,10 @@ fn a_changed_folder_deletes_nothing() {
     let (root, x) = repo("folder-changed");
     let counted = count(&root, &x).unwrap();
     fs::write(x.join("sub/new.md"), "# N\n").unwrap();
-    assert_eq!(delete_all(&x, &counted, (&locks(&root), &live), None), Err(Refusal::Changed));
+    assert_eq!(
+        delete_all(&x, &counted, (&locks(&root), &live), None),
+        Err(Refusal::Changed)
+    );
     for file in ["a.md", "sub/b.md", "sub/new.md", "picture.bin"] {
         assert!(x.join(file).is_file(), "{file} stays");
     }
@@ -181,7 +187,10 @@ fn a_changed_text_of_the_same_size_deletes_nothing() {
         .open(x.join("a.md"))
         .and_then(|file| file.set_modified(later))
         .unwrap();
-    assert_eq!(delete_all(&x, &counted, (&locks(&root), &live), None), Err(Refusal::Changed));
+    assert_eq!(
+        delete_all(&x, &counted, (&locks(&root), &live), None),
+        Err(Refusal::Changed)
+    );
     assert_eq!(fs::read_to_string(x.join("a.md")).unwrap(), "# Z\n");
 }
 
@@ -216,7 +225,10 @@ fn a_mounted_disk_in_the_folder_deletes_nothing() {
     fs::create_dir_all(x.join("sub/mnt")).unwrap();
     fs::write(x.join("sub/mnt/disk.md"), "# D\n").unwrap();
     let why = "x/sub/mnt is another disk mounted in the folder";
-    assert_eq!(count_on(&root, &x, mnt_mounted), Err(why.to_string()));
+    assert_eq!(
+        count_on(&root, &x, mnt_mounted),
+        Err(why.to_string())
+    );
     let counted = count(&root, &x).unwrap();
     let refused = delete_on(&x, &counted, (&locks(&root), &live, None), mnt_mounted);
     assert_eq!(refused, Err(Refusal::Failed(why.into())));
@@ -231,7 +243,10 @@ fn a_folder_that_is_a_mounted_disk_deletes_nothing() {
     let mnt = root.join("docs/mnt");
     fs::rename(&x, &mnt).unwrap();
     let why = "mnt is another disk mounted in the folder";
-    assert_eq!(count_on(&root, &mnt, mnt_mounted), Err(why.to_string()));
+    assert_eq!(
+        count_on(&root, &mnt, mnt_mounted),
+        Err(why.to_string())
+    );
     let counted = count(&root, &mnt).unwrap();
     let refused = delete_on(&mnt, &counted, (&locks(&root), &live, None), mnt_mounted);
     assert_eq!(refused, Err(Refusal::Failed(why.into())));
@@ -262,7 +277,10 @@ fn a_notes_folder_outside_the_repository_counts_and_goes() {
         (4, 0, 2),
         "{counted:?}"
     );
-    assert_eq!(delete_all(&old, &counted, (&locks(&root), &live), None), Ok(()));
+    assert_eq!(
+        delete_all(&old, &counted, (&locks(&root), &live), None),
+        Ok(())
+    );
     assert!(!old.exists() && notes.join("keep.md").is_file());
     let _ = fs::remove_dir_all(&notes);
 }
@@ -286,7 +304,10 @@ fn a_folder_goes_into_the_trash_whole() {
     assert_eq!(changed, Err(Refusal::Changed));
     assert!(x.join("late.md").is_file() && !to.slot.exists());
     let counted = count(&root, &x).unwrap();
-    assert_eq!(delete_all(&x, &counted, (&locks, &live), Some((&to, &into))), Ok(()));
+    assert_eq!(
+        delete_all(&x, &counted, (&locks, &live), Some((&to, &into))),
+        Ok(())
+    );
     assert!(!x.exists());
     assert_eq!(
         fs::read_to_string(to.item.join("sub/b.md")).unwrap(),
@@ -329,7 +350,6 @@ fn a_file_replaced_with_the_same_size_and_time_deletes_nothing() {
     assert_eq!(fs::read_to_string(&file).unwrap(), "# Z\n");
 }
 
-
 // FILES-132, FILES-129: a link in the folder to a file outside it whose backup waits goes as a
 // link: the backup of its target does not hold the delete, and the target and its backup stay.
 #[test]
@@ -343,7 +363,6 @@ fn a_link_to_a_file_whose_backup_waits_goes_as_a_link() {
     assert!(!x.exists(), "the folder is gone");
     assert!(root.join("outside.md").is_file() && root.join("outside.md~~").is_file());
 }
-
 
 // FILES-132: a folder in the folder that another program replaces with a link to a folder outside
 // after the checks, right before the removals: the delete removes the link as a link and changes
@@ -370,4 +389,3 @@ fn a_folder_replaced_by_a_link_before_the_removals_keeps_the_files_outside() {
         "# Outside\n"
     );
 }
-
