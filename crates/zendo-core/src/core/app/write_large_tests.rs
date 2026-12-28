@@ -1304,3 +1304,87 @@ fn keys_that_wait_for_the_scan_after_a_save_keep_zendo_open() {
         warning(&app)
     );
 }
+
+/// The answer `msg` of a save as a failure with the words `why`.
+fn failed_save(msg: large_read::News, why: &str) -> Msg {
+    let large_read::News::Saved {
+        doc, ticket, path, ..
+    } = msg
+    else {
+        panic!("no save")
+    };
+    to_docs(large_read::News::Saved {
+        doc,
+        ticket,
+        path,
+        answer: Err(why.into()),
+    })
+}
+
+/// The app with `a` saved and `b` typed during that save; the quit asked, and its exit waits.
+/// Returns the app, its document, the saved text and the answer of the save.
+fn quit_during_a_save(text: &str) -> (App, u64, String, large_read::News) {
+    let mut app = writing(text);
+    let doc = app.docs.large_doc().expect("the view");
+    typed(&mut app, "a");
+    let (saved, written) = save_of(
+        &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
+        text,
+    );
+    typed(&mut app, "b");
+    run(&mut app, conflict::quit);
+    (app, doc, saved, written)
+}
+
+// DOC-36, A6W-202: the time limit kept zendo open for keys that waited for the scan after a save;
+// the scan ends, and the save of those keys fails: the next quit tries it once more.
+#[test]
+fn keys_after_a_late_scan_whose_save_fails_get_one_more_try() {
+    let text = text(20_000);
+    let (mut app, doc, saved, written) = quit_during_a_save(&text);
+    let scan = asks(&step(&mut app, to_docs(written)));
+    settle(&mut app);
+    let (_, again) = save_of(&answer_doc(&mut app, doc, &saved, scan), &saved);
+    step(&mut app, failed_save(again, "the disk is full"));
+    let cmds = run(&mut app, conflict::quit);
+    assert!(
+        !asks(&cmds).is_empty() && app.quit,
+        "the quit tries the save once more"
+    );
+}
+
+// DOC-36, A6W-202: the time limit kept zendo open for a save during which keys were typed; the
+// save writes, the scan ends, and the save of those keys fails: the next quit tries it once more.
+#[test]
+fn keys_typed_during_a_late_save_whose_save_fails_get_one_more_try() {
+    let text = text(20_000);
+    let (mut app, doc, saved, written) = quit_during_a_save(&text);
+    settle(&mut app);
+    let scan = asks(&step(&mut app, to_docs(written)));
+    let (_, again) = save_of(&answer_doc(&mut app, doc, &saved, scan), &saved);
+    step(&mut app, failed_save(again, "the disk is full"));
+    let cmds = run(&mut app, conflict::quit);
+    assert!(
+        !asks(&cmds).is_empty() && app.quit,
+        "the quit tries the save once more"
+    );
+}
+
+// DOC-36, A6W-102, WRITE-34: the time limit kept zendo open for keys that waited for the scan
+// after a save; the scan sees a change from outside, and the keys are a conflict: the next quit
+// stays and names the file.
+#[test]
+fn keys_after_a_late_scan_that_meets_a_change_keep_the_next_quit() {
+    let text = text(20_000);
+    let (mut app, doc, saved, written) = quit_during_a_save(&text);
+    let scan = asks(&step(&mut app, to_docs(written)));
+    settle(&mut app);
+    let changed = saved.replacen("line 000005", "LINE 000005", 1);
+    answer_doc(&mut app, doc, &changed, scan);
+    run(&mut app, conflict::quit);
+    assert!(
+        !app.quit && flash(&app).contains("big.log"),
+        "{}",
+        flash(&app)
+    );
+}

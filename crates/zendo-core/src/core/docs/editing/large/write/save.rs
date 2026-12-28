@@ -37,7 +37,10 @@ impl Writing {
         if !self.save.resolve(ticket, ()) {
             return false;
         }
-        let late = mem::take(&mut self.late);
+        // The words of a late save named a save that runs. Where it ends, so does their warning:
+        // what follows, a failure, a backup, or the save of keys typed since, has its own words,
+        // and the next quit tries it again or stays for it (A6W-202, WRITE-34, DOC-36).
+        self.warned &= !mem::take(&mut self.late);
         let (changed, refused) = (
             told == Told::Changed,
             match told {
@@ -59,9 +62,6 @@ impl Writing {
         }
         (self.saving, self.conflict, self.refused) =
             (Saving::Idle, self.conflict || changed, refused);
-        // The words of a late save named a save that runs; a save that did not write has its own
-        // words, and the next quit tries it again or stays for it (A6W-202, WRITE-34, DOC-36).
-        self.warned &= !late;
         self.since.clear();
         false
     }
@@ -103,7 +103,9 @@ impl Writing {
                     .edits_mut()
                     .replace(op.at..op.at + op.removed.len(), op.added.clone())
             });
-        (self.saving, self.late) = (Saving::Idle, false);
+        // The words of keys that waited for this scan end with it, as at the answer of a save.
+        self.warned &= !mem::take(&mut self.late);
+        self.saving = Saving::Idle;
         if !replayed {
             (self.over, self.conflict) = (false, true);
             return;
