@@ -319,10 +319,13 @@ pub(in crate::core) fn prompt_waits(app: &App) -> Option<String> {
 /// A file operation that the library asks for goes to the runtime, unless a waiting move or a
 /// conflict holds it.
 pub(in crate::core) fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
-    // FILES-129: a folder with unsaved text in it stays, with all its files; so does a new file
-    // with unsaved text, whose undo would remove it (FILES-138).
+    // FILES-129: a folder with unsaved text in it stays, with all its files, also a folder whose
+    // files another program removed; so does a new file with unsaved text, whose undo would remove
+    // it (FILES-138).
     let (unsaved, what) = match &op {
-        FileOp::DeleteAll { path, .. } => (unsaved_in(app, path), "delete"),
+        FileOp::DeleteAll { path, .. } | FileOp::DeleteFolder { path, .. } => {
+            (unsaved_in(app, path), "delete")
+        }
         FileOp::Unmake { path, .. } => (unsaved_in(app, path), "undo"),
         _ => (Vec::new(), ""),
     };

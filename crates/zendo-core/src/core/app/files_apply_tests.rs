@@ -2254,3 +2254,37 @@ fn the_root_sends_a_waited_move_and_a_held_write_after_its_commands() {
         cmds.files
     );
 }
+
+/// The folder operations among `commands`.
+fn folder_ops(commands: &[Cmd]) -> Vec<FileOp> {
+    let ops = commands.iter().filter_map(|command| match command {
+        Cmd::File(op @ (FileOp::DeleteAll { .. } | FileOp::DeleteFolder { .. })) => {
+            Some(op.clone())
+        }
+        _ => None,
+    });
+    ops.collect()
+}
+
+// FILES-129: an empty folder with a file whose text no file holds stays: another program removed
+// the file while its write runs, and the delete of the empty folder names the file.
+#[test]
+fn an_empty_folder_with_unsaved_text_stays() {
+    let mut app = tests::app();
+    let mut cmds = app::Commands::default();
+    let folder = PathBuf::from("/r/docs/gone");
+    files::write_doc(&mut app, &mut cmds, folder.join("a.md"), "# A\n".into());
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
+    let op = FileOp::DeleteFolder {
+        path: folder,
+        trash: None,
+    };
+    super::file_op(&mut app, &mut cmds, op);
+    let commands = step::finish(&mut app, mem::take(&mut cmds));
+    assert_eq!(folder_ops(&commands), [], "the folder stays");
+    let said = app.status.view().said.unwrap_or_default();
+    assert!(
+        said.contains("unsaved text in") && said.contains("docs/gone/a.md: save it first"),
+        "{said}"
+    );
+}
