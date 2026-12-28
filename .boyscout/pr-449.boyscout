@@ -1,5 +1,5 @@
 pr = 449
-reviewed = "20c3b509a3e336beb3ee6e83e2c2a83a15a9270f"
+reviewed = "06294524fb4c1eda7ac2df64de370251646cab90"
 date = "2026-12-27"
 
 [tea]
@@ -220,4 +220,24 @@ rule = ".skills/git-commit: the title says what the change does"
 where = "Title of the pull request"
 summary = "The title described only the first version: the delete of an empty folder."
 fix = "Retitle to 'fix(tree): delete a folder with all it holds after a second question'."
+outcome = "fixed"
+
+[[finding]]
+id = "B-18"
+part = "requirements"
+severity = "high"
+rule = "AGENTS.md, Boyscout review"
+where = ".boyscout/pr-449.boyscout:2"
+summary = "The reviewed commit was older than a commit that changed a file of docs/, so the boyscout check failed at the head."
+fix = "Record the review of 06294524f."
+outcome = "fixed"
+
+[[finding]]
+id = "B-19"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md, No AI attribution"
+where = "docs/zendo/files/files-actions.md:10"
+summary = "The note of the front matter named the session that relayed the acceptance of the user."
+fix = "Say only that the words of the user were relayed."
 outcome = "fixed"
