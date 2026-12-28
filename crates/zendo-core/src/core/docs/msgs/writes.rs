@@ -12,11 +12,6 @@ impl Msg {
         Msg::Storage(storage::Msg::writes_then(path, step))
     }
 
-    /// A write of the path failed during an exit: zendo stays open this time (WRITE-7).
-    pub fn writes_exit_stopped(path: PathBuf) -> Msg {
-        Msg::Storage(storage::Msg::writes_exit_stopped(path))
-    }
-
     /// The document was deleted in zendo (S76-16).
     pub fn writes_deleted(path: PathBuf) -> Msg {
         Msg::Storage(storage::Msg::writes_deleted(path))

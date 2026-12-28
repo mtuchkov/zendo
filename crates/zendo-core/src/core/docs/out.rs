@@ -101,12 +101,7 @@ pub enum Out {
     /// The runtime wrote a file: the steps that waited for its writes go on (WRITE-3, UNDO-12).
     WritesGo(Vec<AfterWrite>),
     /// The write of `path` failed with `error`: its text waits for one more try (WRITE-3).
-    /// `stopped`: an exit stopped once for this text already, so another one does not (S76-3).
-    WriteFailed {
-        path: PathBuf,
-        error: String,
-        stopped: bool,
-    },
+    WriteFailed { path: PathBuf, error: String },
     /// The runtime gave a new note the file `at` in place of `asked`: the document follows the
     /// file (NOTE-35).
     NotePlaced { asked: PathBuf, at: PathBuf },

@@ -55,8 +55,6 @@ pub enum Msg {
     /// The backup of `path` went with no choice of this zendo: what the file holds is not known,
     /// and the text that waits goes only by the check of WRITE-10 (S74-2).
     Unknown(PathBuf),
-    /// A write of the path failed during an exit: zendo stays open this time (WRITE-7).
-    ExitStopped(PathBuf),
     /// The user quits: each text whose write failed goes once more (WRITE-7, S76-12).
     Retry,
     /// The user quits while the texts of zendo `0` are in no file: each one that no exit stopped
@@ -114,12 +112,7 @@ pub enum Out {
     /// The runtime wrote the file: the steps that waited for the writes go on now.
     Go(Vec<AfterWrite>),
     /// The write of `path` failed with `error`: its text waits for one more try (WRITE-3).
-    /// `stopped`: an exit stopped once for this text already, so another one does not (S76-3).
-    Failed {
-        path: PathBuf,
-        error: String,
-        stopped: bool,
-    },
+    Failed { path: PathBuf, error: String },
     /// The text of the model merged with the change outside.
     Merged(String),
     /// The change outside meets the text of the model `0`, which stays for the backup (WRITE-18).
@@ -230,10 +223,6 @@ impl Writes {
                 text,
             } => self.release(&path, disk, write, text),
             Msg::Unknown(path) => self.unknown(&path),
-            Msg::ExitStopped(path) => {
-                self.stop_exit(path);
-                None
-            }
             Msg::Retry => return self.retries(),
             Msg::Quit(in_no_file) => self.quit(in_no_file),
             Msg::Deleted(path) => {
@@ -284,13 +273,8 @@ impl Writes {
                 path,
                 result: Err(error),
             } => {
-                let stopped = self.stopped_for(&path);
                 self.failed(&path);
-                vec![Out::Failed {
-                    path,
-                    error,
-                    stopped,
-                }]
+                vec![Out::Failed { path, error }]
             }
             News::Ended { path, done } => self.ended(&path, done),
             News::Outside { path, disk } => {

@@ -185,11 +185,6 @@ impl Msg {
         Msg::Writes(writes::Msg::Then { path, step })
     }
 
-    /// An exit stopped once for the text of `path` (S76-3).
-    pub(in crate::core::docs) fn writes_exit_stopped(path: PathBuf) -> Msg {
-        Msg::Writes(writes::Msg::ExitStopped(path))
-    }
-
     /// The document `path` is deleted: its failed write has no more try (S76-16).
     pub(in crate::core::docs) fn writes_deleted(path: PathBuf) -> Msg {
         Msg::Writes(writes::Msg::Deleted(path))
@@ -238,13 +233,8 @@ pub struct Loaded {
 pub enum Out {
     /// The runtime wrote a file: the steps that waited for its writes go on (WRITE-3, UNDO-12).
     Go(Vec<AfterWrite>),
-    /// The write of `path` failed with `error`; `stopped`: an exit stopped once for this text
-    /// already (WRITE-3, S76-3).
-    WriteFailed {
-        path: PathBuf,
-        error: String,
-        stopped: bool,
-    },
+    /// The write of `path` failed with `error` (WRITE-3).
+    WriteFailed { path: PathBuf, error: String },
     /// The runtime gave a new note the file `at` in place of `asked` (NOTE-35).
     NotePlaced { asked: PathBuf, at: PathBuf },
     /// The step waits for the writes of its document (UNDO-12).
@@ -348,15 +338,7 @@ pub(super) fn chosen_said(out: writes::Out) -> Option<Out> {
 pub(super) fn writes_said(out: writes::Out) -> Option<Out> {
     match out {
         writes::Out::Go(steps) => Some(Out::Go(steps)),
-        writes::Out::Failed {
-            path,
-            error,
-            stopped,
-        } => Some(Out::WriteFailed {
-            path,
-            error,
-            stopped,
-        }),
+        writes::Out::Failed { path, error } => Some(Out::WriteFailed { path, error }),
         writes::Out::Placed { asked, at } => Some(Out::NotePlaced { asked, at }),
         writes::Out::Waits => Some(Out::WritesWait),
         writes::Out::Waiting(paths) => Some(Out::Waiting(paths)),
