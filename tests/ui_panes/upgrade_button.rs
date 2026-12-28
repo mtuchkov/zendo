@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::machine::version::{self, RELEASE_BUILD};
-use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime;
 use zendo::runtime::Driver as App;
 
@@ -146,5 +146,24 @@ async fn the_upgrade_key_of_a_release_build_names_install_sh() {
         "the whole message in 80 columns: {rows:#?}"
     );
     assert!(!query::upgrades(&a) && !query::quit(&a));
+    let _ = fs::remove_dir_all(&root);
+}
+
+// KEEP-2: after a width key, the upgrade at the quit asks the question about the settings of the
+// run first, as the quit key does; zendo does not quit before the answer.
+#[tokio::test]
+async fn the_upgrade_asks_the_question_at_the_quit_first() {
+    use zendo::core::app::overlays::Overlay;
+    let (root, mut a) = with_newer("upgrade-asks-first");
+    a.on_key(KeyEvent::new(KeyCode::Char('='), KeyModifiers::ALT));
+    let rows = draw(&mut a, 160, 30);
+    let at = find(&rows, "[upgrade]").expect("the upgrade button");
+    click(&mut a, at);
+    let asks = query::overlays(&a).top() == Some(Overlay::KeepSettings);
+    assert!(
+        asks && !query::quit(&a),
+        "asks={asks} quit={}",
+        query::quit(&a)
+    );
     let _ = fs::remove_dir_all(&root);
 }
