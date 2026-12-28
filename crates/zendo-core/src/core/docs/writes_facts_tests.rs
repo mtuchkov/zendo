@@ -1,5 +1,6 @@
 //! The facts of the writes that the root and the runtime read, with no door into the model of the
 //! writes (MODEL-2, COMP-2, PILLAR-4).
+use crate::core::docs::held_texts;
 use crate::core::docs::storage::{self, writes};
 use crate::core::docs::{Cmd, Docs, Msg, Out};
 use crate::core::shared::writes_io;
@@ -79,4 +80,15 @@ fn the_group_names_the_failed_writes_and_their_texts() {
         "the quit writes it again"
     );
     assert!(d.writes_again().is_empty());
+}
+
+// FILES-129: a text of zendo that waits for the choice of a version and that no file holds is
+// unsaved text in its folder: its write neither runs nor failed, and it still keeps a delete of
+// the folder.
+#[test]
+fn a_held_text_in_no_file_is_unsaved_in_its_folder() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/x/a.md");
+    held_texts::in_no_file(&mut d, &path);
+    assert_eq!(d.unsaved_under(Path::new("/r/docs/x")), [path]);
 }

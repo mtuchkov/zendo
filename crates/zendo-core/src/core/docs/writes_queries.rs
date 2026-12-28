@@ -15,14 +15,16 @@ impl Docs {
     }
 
     /// The files under `folder` whose text no file holds yet: a draft of the note pane or of the
-    /// float, the write mode of a large document, and a write that runs or failed (FILES-129).
+    /// float, the write mode of a large document, a write that runs or failed, and a text of zendo
+    /// that waits for the choice of a version and that no file holds (FILES-129).
     pub fn unsaved_under(&self, folder: &Path) -> Vec<PathBuf> {
         let editors = self.editing.unsaved_docs().into_iter();
         let large = self.editing.large_unsaved_paths();
         let writes = self
             .writes_running()
             .into_iter()
-            .chain(self.writes_failed());
+            .chain(self.writes_failed())
+            .chain(self.texts_in_no_file());
         let mut files: Vec<PathBuf> = (editors.chain(large).chain(writes))
             .filter(|file| file.starts_with(folder))
             .collect();
