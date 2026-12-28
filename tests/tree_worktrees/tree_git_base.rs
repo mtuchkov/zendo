@@ -131,14 +131,18 @@ fn no_choice_counts_from_main_or_origin_main() {
     );
     assert_eq!(
         tree_git::default_base(&d.join(".worktrees/1")),
-        Some("main")
+        Ok(Some("main"))
     );
-    assert_eq!(tree_git::default_base(&d), Some("main"), "no origin/main");
+    assert_eq!(
+        tree_git::default_base(&d),
+        Ok(Some("main")),
+        "no origin/main"
+    );
     git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
-    assert_eq!(tree_git::default_base(&d), Some("origin/main"));
+    assert_eq!(tree_git::default_base(&d), Ok(Some("origin/main")));
     assert_eq!(
         tree_git::default_base(&d.join(".worktrees/1")),
-        Some("main"),
+        Ok(Some("main")),
         "a worktree keeps main"
     );
     let names = |c: Vec<worktree::Change>| {
@@ -192,6 +196,23 @@ fn no_local_main_counts_from_origin_main_and_none_says_what_is_missing() {
     }
     let missing = read_at(&wt, "a.md", &Rev::MergeBase(None)).said.missing;
     assert!(missing.as_deref().is_some_and(says), "{missing:?}");
+    let _ = std_fs::remove_dir_all(&d);
+}
+
+// FILES-128, FAIL-6: a folder of no repository and a folder that is gone give the error of git, not
+// the text of a repository without `main` and `origin/main`.
+#[test]
+fn a_failure_of_git_is_no_missing_default_base() {
+    let d = folder("no-repo");
+    let gone = d.join("gone");
+    for dir in [&d, &gone] {
+        let e = tree_git::changes(dir, None).unwrap_err();
+        assert!(
+            !e.is_empty() && !e.contains("no main and no origin/main"),
+            "{e}"
+        );
+        assert!(tree_git::default_base(dir).is_err(), "{}", dir.display());
+    }
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -347,8 +368,8 @@ fn a_base_branch_that_is_not_there_is_not_read() {
 #[test]
 fn a_missing_base_gives_the_text_of_head() {
     let d = repo("missing");
-    git(&d, &["branch", "-m", "main", "trunk"]);
-    let read = read_at(&d, "a.md", &Rev::MergeBase(None));
+    // A chosen base that is gone: git fails for it, and its reason comes without `fatal: `.
+    let read = read_at(&d, "a.md", &Rev::MergeBase(Some("gone".into())));
     assert_eq!(
         read.text.as_deref(),
         Some("# a\n\ntopic\n"),
@@ -358,7 +379,7 @@ fn a_missing_base_gives_the_text_of_head() {
         read.said
             .missing
             .as_deref()
-            .is_some_and(|m| m.contains("main") && !m.starts_with("fatal")),
+            .is_some_and(|m| m.contains("gone") && !m.starts_with("fatal")),
         "{read:?}"
     );
     let _ = std_fs::remove_dir_all(&d);

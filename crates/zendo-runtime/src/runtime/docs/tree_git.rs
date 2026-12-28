@@ -69,28 +69,35 @@ const NO_DEFAULT: &str = "no main and no origin/main: choose a base in the tree 
 /// The branch that the changes of `dir` count from while the user chose none (FILES-97): `main` for
 /// a worktree, else `origin/main`; `origin/main` for the main checkout, so that the commits that
 /// origin does not have count too, else `main` (FILES-81). None when the repository has neither
-/// (FILES-128).
-pub fn default_base(dir: &Path) -> Option<&'static str> {
+/// (FILES-128); the error of git when git could not tell, as in a folder of no repository.
+pub fn default_base(dir: &Path) -> Result<Option<&'static str>, String> {
     let order = if dir.join(".git").is_dir() {
         [ORIGIN, MAIN]
     } else {
         [MAIN, ORIGIN]
     };
-    let there = |full: &str| {
-        git(dir, &["rev-parse", "--verify", "-q", full], LIMIT).is_ok_and(|s| !s.is_empty())
-    };
-    order
+    // A pattern of `for-each-ref` takes the refs below it too: only a whole line is the ref.
+    let refs = git(
+        dir,
+        &["for-each-ref", "--format=%(refname)", MAIN[1], ORIGIN[1]],
+        LIMIT,
+    )?;
+    Ok(order
         .into_iter()
-        .find(|[_, full]| there(full))
-        .map(|[name, _]| name)
+        .find(|[_, full]| refs.lines().any(|l| l == *full))
+        .map(|[name, _]| name))
 }
 
 /// The name of the base of `dir`: the chosen one `to` (FILES-100), else the default one
-/// (FILES-97); with neither, what is missing and what the user can do (FILES-128).
+/// (FILES-97); with neither, what is missing and what the user can do (FILES-128); or the error of
+/// git.
 pub(crate) fn base_name(dir: &Path, to: Option<&str>) -> Result<String, String> {
-    to.or_else(|| default_base(dir))
-        .map(str::to_string)
-        .ok_or_else(|| NO_DEFAULT.to_string())
+    match to {
+        Some(to) => Ok(to.to_string()),
+        None => default_base(dir)?
+            .map(str::to_string)
+            .ok_or_else(|| NO_DEFAULT.to_string()),
+    }
 }
 
 /// The name of the base, as the head of the tree and the delta show it: the one of `base_name`, else

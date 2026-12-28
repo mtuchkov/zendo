@@ -86,12 +86,13 @@ FILES-94, FILES-95)
 | FILES-128 | Unwanted | If no base is chosen and the repository has neither `main` nor `origin/main`, then the system shall say in the worktree changed view and the delta that both are missing and that the user can choose a base. | Design |
 | FILES-100 | Ubiquitous | The system shall use the chosen base of a checkout in place of the base of FILES-27 and FILES-81, in the worktree changed view and in the worktree recap of FILES-28. | Design |
 
-Tests that verify detailed requirements, in `crates/zendo-runtime/src/runtime/docs/tree_git_base_tests.rs`:
+Tests that verify detailed requirements, in `tests/tree_worktrees/tree_git_base.rs`:
 `a_branch_of_origin_is_fetched_into_a_local_branch` (FILES-95, FILES-98),
 `no_choice_counts_from_main_or_origin_main` (FILES-97),
 `no_local_main_counts_from_origin_main_and_none_says_what_is_missing` (FILES-97, FILES-128),
+`a_failure_of_git_is_no_missing_default_base` (FILES-128),
 `a_rev_expression_or_an_invalid_name_is_no_branch` (FILES-99), and
-`the_recap_diff_counts_from_the_chosen_branch` (FILES-100); in `src/docs/tree/base_tests.rs`:
+`the_recap_diff_counts_from_the_chosen_branch` (FILES-100); in `crates/zendo-base/src/core/shared/tree/base_tests.rs`:
 `the_tree_keeps_a_base_for_each_checkout` (FILES-96, FILES-97); in
-`crates/zendo-core/src/core/docs/base_pick_tests.rs`: `typing_filters_the_branches` (FILES-92) and
+`crates/zendo-core/src/core/docs/navigation/base_pick_tests.rs`: `typing_filters_the_branches` (FILES-92) and
 `an_invalid_name_says_so_and_fetches_nothing` (FILES-99).
