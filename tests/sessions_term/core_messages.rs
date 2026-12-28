@@ -384,6 +384,14 @@ fn the_first_commands_bring_the_state_the_documents_and_the_agent(first: &[core_
         )),
         "the agent: {first:?}"
     );
+    // FILES-151: the folders of deletes that did not finish come back.
+    assert!(
+        asks(|c| matches!(
+            c,
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::FindLeft { .. }))
+        )),
+        "the folders of deletes that did not finish: {first:?}"
+    );
 }
 
 /// The text of a frame of 140 x 30 cells of `core` at `at`, after the size of the terminal.
