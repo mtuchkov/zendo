@@ -149,10 +149,12 @@ pub(super) fn in_no_file_words(name: &str, why: &str) -> String {
 
 /// Whether `owner` waits for nothing before it closes: no save of it runs, or its draft waits for
 /// the scan after a save while no scan runs, as that scan failed, also after its tries, and a
-/// document that does not show is not scanned again (A6W-150, A6W-170).
+/// document that does not show is not scanned again (A6W-150, A6W-170). Keys typed during a save
+/// that merged or kept the edits keep it while the scan before their save runs (A6W-131, WRITE-18).
 pub(super) fn settled(owner: &Large) -> bool {
     let stuck = owner.writing().is_some_and(Writing::waits_for_scan) && !owner.scanning();
-    !owner.writing().is_some_and(Writing::saving) || stuck
+    let retry = owner.writing().is_some_and(Writing::recovers) && owner.scanning();
+    (!owner.writing().is_some_and(Writing::saving) || stuck) && !retry
 }
 
 /// The words of edits of `owner` that are dropped: they could not be saved over the file.

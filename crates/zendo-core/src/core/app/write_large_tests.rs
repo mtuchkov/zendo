@@ -1489,3 +1489,31 @@ fn a_kept_save_asks_with_the_words_of_a_conflict() {
         "{words}"
     );
 }
+
+// A6W-131, WRITE-18 (issue #72): keys typed during a save that merged go again also when the
+// document closed meanwhile: it stays until their save ends.
+#[test]
+fn keys_typed_during_a_merge_are_saved_after_the_document_closes() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    let doc = app.docs.large_doc().expect("the view");
+    typed(&mut app, "a");
+    let (saved, written) = save_of(
+        &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
+        &text,
+    );
+    typed(&mut app, "b");
+    open_other(&mut app);
+    let scan = asks(&step(&mut app, merged_of(written)));
+    assert!(
+        app.docs.large_kept(doc),
+        "the document waits for the save of the keys"
+    );
+    let saves = answer_doc(&mut app, doc, &saved, scan);
+    assert!(
+        of(doc, asks(&saves))
+            .iter()
+            .any(|ask| matches!(ask, large_read::Cmd::Save { .. })),
+        "the keys go again: {saves:?}"
+    );
+}
