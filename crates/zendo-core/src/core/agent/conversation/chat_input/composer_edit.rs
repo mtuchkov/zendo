@@ -118,14 +118,30 @@ impl Composer {
     }
 
     /// Move the cursor `delta` rows of `width` that keep each chip whole; with `select`, the
-    /// selection goes with it (CLAUDE-70).
+    /// selection goes with it. A cursor that the move puts inside a chip goes to the nearer edge
+    /// of that chip, as a chip is one unit (CLAUDE-70).
     fn rows_move(&mut self, delta: isize, width: usize, select: bool) {
-        let step = |e: &mut Editor| e.vertical_kept(delta, width, chip_ranges);
+        let step = |e: &mut Editor| {
+            e.vertical_kept(delta, width, chip_ranges);
+            out_of_chip(e);
+        };
         if select {
             self.input_mut().select_with(step);
         } else {
             step(self.input_mut());
         }
+    }
+}
+
+/// The cursor of `e` inside a chip goes to the nearer edge of that chip; at the middle, to its
+/// start.
+fn out_of_chip(e: &mut Editor) {
+    let col = e.col;
+    let inside = chip_ranges(&e.lines[e.row])
+        .into_iter()
+        .find(|&(a, b)| a < col && col < b);
+    if let Some((a, b)) = inside {
+        e.col = if col - a <= b - col { a } else { b };
     }
 }
 

@@ -268,3 +268,37 @@ fn a_chip_at_the_end_of_a_long_line_wraps_whole() {
         "down goes to the row of the chip"
     );
 }
+
+// CLAUDE-70 (review): up and down, also with the selection, never put the cursor inside a chip:
+// a row below that has a chip at the column of the cursor puts it on the nearer edge of the chip.
+#[test]
+fn a_move_down_stops_on_an_edge_of_a_chip() {
+    for act in [ChatAct::Down, ChatAct::SelectDown] {
+        let mut p = ChatPane::default();
+        input(&mut p, 0, ComposerMsg::TypeStr("aaaa bb ".into()));
+        chip(&mut p, 0, "c d e", None, None);
+        input(&mut p, 0, ComposerMsg::TypeStr("f".into()));
+        let text = p.input_text(0);
+        let [(a, b)] = chip_ranges(&text)[..] else {
+            panic!("one chip in {text:?}");
+        };
+        let key = |act| Msg::Edit {
+            session: 0,
+            msg: EditMsg::Act {
+                act,
+                width: 12,
+                history: Vec::new(),
+            },
+        };
+        p.update(key(ChatAct::Home), times::now());
+        (0..4).for_each(|_| {
+            p.update(key(ChatAct::Right), times::now());
+        });
+        p.update(key(act), times::now());
+        let (_, col) = p.input_cursor(0);
+        assert!(
+            col <= a || b <= col,
+            "{act:?}: the cursor {col} is inside the chip {a}..{b} of {text:?}"
+        );
+    }
+}
