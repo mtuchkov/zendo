@@ -123,14 +123,21 @@ fn a_stopped_delete_keeps_the_rest_and_says_how_far() {
     let Err(Refusal::Failed(why)) = refused else {
         panic!("a failure: {refused:?}");
     };
-    // In path order `.hidden.md`, `a.md` and `ignored.md` go before `picture.bin`, and
-    // `sub/b.md` stops the delete.
+    // `sub/b.md` stops the delete; the files before it in the order of the disk are gone. The
+    // refusal counts what is left on the disk.
+    let numbers: Vec<usize> = why
+        .split(|c: char| !c.is_ascii_digit())
+        .filter_map(|n| n.parse().ok())
+        .collect();
     assert!(
-        why.starts_with("stopped after 4 of 5 files, 1 left in x/: "),
+        why.contains(" of 5 files, ") && why.contains(" left in x/: "),
+        "{why}"
+    );
+    assert!(
+        matches!(numbers[..], [done, 5, kept, ..] if done + kept == 5 && kept >= 1),
         "{why}"
     );
     assert!(x.join("sub/b.md").is_file(), "the rest stays");
-    assert!(!x.join("a.md").exists());
 }
 
 // FILES-129, S73-9: a backup `name~~` whose `name` is gone still waits: the folder stays, and the
@@ -178,28 +185,21 @@ fn a_changed_text_of_the_same_size_deletes_nothing() {
     assert_eq!(fs::read_to_string(x.join("a.md")).unwrap(), "# Z\n");
 }
 
-// FAIL-9, FILES-131: once zendo ends by a panic, the delete stops before its next removal, and
-// says how far it came.
+// FAIL-9, FILES-131: once zendo ends by a panic, the delete starts no removal, and says that
+// nothing went.
 #[test]
 fn a_delete_stops_when_zendo_ends() {
     let (root, x) = repo("folder-panic");
     let counted = count(&root, &x).unwrap();
-    let calls = Cell::new(0);
-    let alive = || {
-        calls.set(calls.get() + 1);
-        match calls.get() {
-            1 | 2 => Ok(()),
-            _ => Err(io::Error::other("zendo ends")),
-        }
-    };
+    let alive = || Err(io::Error::other("zendo ends"));
     let refused = delete_all(&x, &counted, (&locks(&root), &alive), None);
     assert_eq!(
         refused,
         Err(Refusal::Failed(
-            "stopped after 2 of 5 files, 3 left in x/: zendo ends".into()
+            "stopped after 0 of 5 files, 5 left in x/: zendo ends".into()
         ))
     );
-    assert!(x.join("ignored.md").is_file() && x.join("sub/b.md").is_file());
+    assert!(x.join("a.md").is_file() && x.join("sub/b.md").is_file());
 }
 
 /// The disk of each path as the system tells it, but a folder named `mnt`, where another disk is
@@ -342,5 +342,32 @@ fn a_link_to_a_file_whose_backup_waits_goes_as_a_link() {
     assert_eq!(deleted, Ok(()));
     assert!(!x.exists(), "the folder is gone");
     assert!(root.join("outside.md").is_file() && root.join("outside.md~~").is_file());
+}
+
+
+// FILES-132: a folder in the folder that another program replaces with a link to a folder outside
+// after the checks, right before the removals: the delete removes the link as a link and changes
+// no file outside.
+#[test]
+fn a_folder_replaced_by_a_link_before_the_removals_keeps_the_files_outside() {
+    let (root, x) = repo("folder-swap");
+    let outside = root.join("elsewhere");
+    fs::create_dir_all(outside.join("deeper")).unwrap();
+    fs::write(outside.join("b.md"), "# Outside\n").unwrap();
+    let counted = count(&root, &x).unwrap();
+    let swapped = Cell::new(false);
+    let alive = || {
+        if !swapped.replace(true) {
+            fs::rename(x.join("sub"), outside.join("deeper/sub"))?;
+            symlink(&outside, x.join("sub"))?;
+        }
+        Ok(())
+    };
+    let _ = delete_all(&x, &counted, (&locks(&root), &alive), None);
+    assert!(swapped.get(), "the folder was replaced");
+    assert_eq!(
+        fs::read_to_string(outside.join("b.md")).unwrap(),
+        "# Outside\n"
+    );
 }
 

@@ -10,7 +10,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
-use std::{fs, io, iter};
+use std::{fs, io};
 
 /// One thing in a folder: a file, a link or a folder, with its file of the disk (`ino`) and the
 /// time of the last change of its status (`changed`, seconds and nanoseconds).
@@ -74,9 +74,9 @@ fn shown(root: &Path, path: &Path) -> usize {
 
 /// Deletes the folder `path` with all that it holds, while it holds what the question counted
 /// (`asked`): else nothing goes (FILES-130), and nothing goes while a backup in it waits
-/// (FILES-129). A link goes as a link (FILES-132). The files go first, then the folders from the
-/// deepest. Before each removal zendo must be `alive` (FAIL-9); at the first failure the rest
-/// stays, and the refusal says how far it came (FILES-131).
+/// (FILES-129). A link goes as a link, and no removal follows a link (FILES-132). Before the
+/// removals zendo must be `alive` (FAIL-9); at the first failure the rest stays, and the refusal
+/// says how far it came (FILES-131).
 pub(in crate::runtime) fn delete_all(
     path: &Path,
     asked: &FolderCount,
@@ -109,36 +109,40 @@ fn delete_on(
     if print(&entries) != asked.print {
         return Err(Refusal::Changed);
     }
-    let (dirs, files): (Vec<&Entry>, Vec<&Entry>) = entries.iter().partition(|entry| entry.dir);
-    if let Some(waits) = files.iter().find_map(|file| backup_waits(file)) {
+    let mut files = entries.iter().filter(|entry| !entry.dir);
+    if let Some(waits) = files.find_map(backup_waits) {
         return Err(waits);
     }
     if let Some((to, into)) = trash {
         return alive().and_then(|()| into(to)).map_err(failed);
     }
-    let total = files.len();
-    let stopped = |done: usize, error: io::Error| {
-        let left = total - done;
-        let what = format!(
-            "stopped after {done} of {total} files, {left} left in {}/",
-            name(path)
-        );
-        Refusal::Failed(format!("{what}: {error}"))
-    };
-    let remove = |remove: fn(&Path) -> io::Result<()>, at: &Path| alive().and_then(|()| remove(at));
-    files.iter().enumerate().try_for_each(|(done, file)| {
-        remove(|at| fs::remove_file(at), &file.path).map_err(|e| stopped(done, e))
-    })?;
-    let folders = dirs.iter().rev().map(|dir| dir.path.as_path());
-    folders
-        .chain(iter::once(path))
-        .try_for_each(|dir| remove(|at| fs::remove_dir(at), dir).map_err(|e| stopped(total, e)))
+    // FILES-132: the removal goes through the handles of the folders, and does not follow a link
+    // that replaced a folder after the checks.
+    alive()
+        .and_then(|()| fs::remove_dir_all(path))
+        .map_err(|error| stopped(path, asked.files, device, &error))
 }
 
 /// The locks of zendo on the files of `entries` that are no link, in path order (WRITE-17).
 fn lock_files(locks: &Path, entries: &[Entry]) -> io::Result<Vec<atomic::Locked>> {
     let files = entries.iter().filter(|entry| !entry.dir && !entry.link);
     files.map(|file| atomic::lock(locks, &file.path)).collect()
+}
+
+/// The refusal of a delete of the folder `path` of `total` files that stopped on `error`: how far
+/// it came, from the files that are left on the disk (FILES-131).
+fn stopped(path: &Path, total: usize, device: Device, error: &io::Error) -> Refusal {
+    let left = match entries(path, device) {
+        Ok(entries) => entries.iter().filter(|entry| !entry.dir).count().min(total),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => 0,
+        Err(_) => total,
+    };
+    let done = total - left;
+    let what = format!(
+        "stopped after {done} of {total} files, {left} left in {}/",
+        name(path)
+    );
+    Refusal::Failed(format!("{what}: {error}"))
 }
 
 /// The refusal for the file `file` while a backup waits for the choice of the user: its own
