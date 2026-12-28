@@ -16,9 +16,12 @@ impl Storage {
     }
 
     /// The last write of `path` failed, also before the runtime ended its requests: its text is
-    /// not saved (WRITE-3).
+    /// not saved (WRITE-3). While the moves that wait take the file to `path`, its writes are under
+    /// the name where the file is before them (B4B-153).
     pub(in crate::core::docs) fn write_failed(&self, path: &Path) -> bool {
-        self.writes.failed_of(path)
+        [path.to_path_buf(), self.moving.source_of(path)]
+            .iter()
+            .any(|name| self.writes.failed_of(name))
     }
 
     /// The files whose last write failed: their text is not saved (WRITE-7).

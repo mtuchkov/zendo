@@ -343,3 +343,30 @@ fn the_group_tells_the_paths_whose_write_waits() {
         "{settled:?}"
     );
 }
+
+// WRITE-3, NOTE-53: while the move of a note waits for its answer, a write of the old name that
+// failed counts for the new name, so write mode on the new name writes the text again.
+#[test]
+fn a_failed_write_counts_for_the_new_name_of_a_waiting_move() {
+    let mut s = Storage::default();
+    let (old, new) = (note("a.md"), note("b.md"));
+    s.update(save(&old, "mine\n", Some("old\n")), times::now());
+    let failed = News::Written {
+        path: old.clone(),
+        result: Err("no room".into()),
+    };
+    s.update(Msg::News(failed), times::now());
+    let ended = News::Ended {
+        path: old.clone(),
+        done: 1,
+    };
+    s.update(Msg::News(ended), times::now());
+    assert!(s.write_failed(&old), "the write of a.md failed");
+    let moved = Msg::Moved {
+        old,
+        new: new.clone(),
+        follow: Follow::Asked,
+    };
+    s.update(moved, times::now());
+    assert!(s.write_failed(&new), "the failure of a.md counts for b.md");
+}
