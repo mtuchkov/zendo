@@ -1517,3 +1517,36 @@ fn keys_typed_during_a_merge_are_saved_after_the_document_closes() {
         "the keys go again: {saves:?}"
     );
 }
+
+// WRITE-18, WRITE-19 (issue #72): after the choice of the backup that a save kept while keys were
+// typed, only those keys go again: the merge is over the text that the save kept.
+#[test]
+fn after_the_choice_only_the_keys_typed_during_a_kept_save_go_again() {
+    use crate::core::shared::backup::{Found, Side};
+    use crate::core::shared::backup_io;
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "mine ");
+    let (saved, save) = save_of(&key(&mut app, KeyCode::Esc), &text);
+    key(&mut app, KeyCode::Char('i'));
+    typed(&mut app, "more ");
+    let grown = text.clone() + "OUTSIDE-APPEND\n";
+    step(
+        &mut app,
+        told(save, Saved::Kept(waiting_beside(&grown, &saved))),
+    );
+    let chosen = backup_io::News::Found {
+        path: PathBuf::from("/r/big.log"),
+        found: Found::Chosen(Side::File),
+    };
+    let cmds = step(&mut app, Msg::docs(chosen));
+    let merged = asks(&cmds).into_iter().find_map(|ask| match ask {
+        large_read::Cmd::Save { draft, .. } => Some(draft.merged().is_some()),
+        _ => None,
+    });
+    assert_eq!(
+        merged,
+        Some(true),
+        "the save goes over the kept text: {cmds:?}"
+    );
+}

@@ -59,6 +59,8 @@ impl Writing {
             // The file holds the edits that the merge sent: the next merge is over them (DOC-38).
             if matches!(told, Told::Merged(_)) {
                 self.draft.set_merged(self.sent.take());
+            } else if !self.since.is_empty() {
+                self.kept_sent = self.sent.take();
             }
             self.kept();
             return false;
@@ -149,6 +151,7 @@ impl Writing {
         // copy of the bytes that the save wrote (DOC-44, WRITE-18).
         if !replayed && let Some(again) = written.and_then(|wrote| self.over_written(&wrote)) {
             (self.draft, self.over, self.conflict, self.recover) = (again, false, true, true);
+            self.kept_sent = None;
             self.since.clear();
             return;
         }
@@ -160,7 +163,7 @@ impl Writing {
             (self.over, self.conflict) = (false, true);
             return;
         }
-        (self.draft, self.over, self.conflict) = (draft, true, false);
+        (self.draft, self.over, self.conflict, self.kept_sent) = (draft, true, false, None);
         self.since.clear();
         self.asked = if self.draft.edits().edited() {
             self.asked
@@ -203,6 +206,7 @@ impl Writing {
         let lines = self.draft.edits().file_lines();
         *self.draft.edits_mut() = Edits::new(lines);
         self.draft.set_merged(None);
+        self.kept_sent = None;
         (self.undo, self.redo) = (Vec::new(), Vec::new());
         (self.conflict, self.warned, self.asked) = (false, false, self.changes);
     }
@@ -217,11 +221,16 @@ impl Writing {
         };
     }
 
-    /// The backup that the last save met is chosen: true when that save goes again (WRITE-26).
+    /// The backup that the last save met, or kept, is chosen: true when the save of the edits goes
+    /// again. The file holds the chosen version, so a save that kept edits while keys were typed
+    /// goes over the text of the kept edits: only the keys meet that version (WRITE-26, WRITE-19).
     pub(in crate::core::docs::editing::large) fn chosen(&mut self) -> bool {
-        let waited = self.refused == Some(false);
+        let waited = self.refused == Some(false) || (self.conflict && self.recover);
         if waited {
             self.refused = None;
+            if let Some(kept) = self.kept_sent.take() {
+                self.draft.set_merged(Some(kept));
+            }
         }
         waited
     }

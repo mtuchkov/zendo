@@ -73,6 +73,9 @@ pub struct Writing {
     /// The edits that the running save sent: the lines of the document that it writes, and the
     /// edits that a merge puts into the file (DOC-38).
     sent: Option<Edits>,
+    /// The edits that a save kept in `name~~` while keys were typed: after the choice of that
+    /// backup, the save of the keys goes over the text that they make (WRITE-19).
+    kept_sent: Option<Edits>,
     /// The bytes that the last save wrote, until the scan after it (A6W-132).
     wrote: Option<Written>,
     save: Latest<()>,
@@ -115,6 +118,7 @@ impl Writing {
             redo: Vec::new(),
             since: Vec::new(),
             sent: None,
+            kept_sent: None,
             wrote: None,
             save: Latest::new(()),
             saving: Saving::Idle,
