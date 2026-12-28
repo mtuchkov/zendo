@@ -1,0 +1,64 @@
+# The [performance] table is from a quiet re-run (perf batch 3, 18:09-18:16): the first measurement window was disturbed by the full check of another agent.
+pr = 445
+reviewed = "d8a453e9e1faaeaf3d0c4d9490aaecbc02e14d65"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main dd677c54e -> d8a453e9e1faaeaf3d0c4d9490aaecbc02e14d65 d8a453e9e"
+table = """
+| test | step | reference | gate | origin/main | d8a453e9e1faaeaf3d0c4d9490aaecbc02e14d65 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.915 ms | 0.916 ms | +0.1 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.650 ms | 0.697 ms | +7.2 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.973 ms | 0.881 ms | -9.5 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.704 ms | 0.717 ms | +1.8 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.528 ms | 0.525 ms | -0.6 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.678 ms | 0.619 ms | -8.7 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.897 ms | 0.867 ms | -3.3 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.506 ms | 0.521 ms | +3.0 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.511 ms | 0.528 ms | +3.3 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.530 ms | 0.540 ms | +1.9 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.933 ms | 0.929 ms | -0.4 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.602 ms | 0.812 ms | +34.9 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.716 ms | 0.732 ms | +2.2 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.754 ms | 0.684 ms | -9.3 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.515 ms | 0.519 ms | +0.8 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.647 ms | 0.661 ms | +2.2 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.851 ms | 0.697 ms | -18.1 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.511 ms | 0.506 ms | -1.0 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.524 ms | 0.510 ms | -2.7 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.671 ms | 0.664 ms | -1.0 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.069 ms | 8.590 ms | +6.5 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 3.899 ms | 4.593 ms | +17.8 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.877 ms | 3.707 ms | -4.4 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.993 ms | 4.060 ms | +1.7 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.861 ms | 3.761 ms | -2.6 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.264 ms | 5.719 ms | +34.1 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.132 ms | 4.066 ms | +29.8 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.515 ms | 6.521 ms | +0.1 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.717 ms | 0.715 ms | -0.3 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.716 ms | 0.666 ms | -7.0 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.051 ms | 9.999 ms | -0.5 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.531 ms | 0.558 ms | +5.1 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.814 ms | 0.783 ms | -3.8 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md Defects that the agent finds"
+where = "PR #445 body"
+summary = "The PR closed #81 on an unconfirmed guess."
+fix = "Refs #81; the user decides on the issue."
+outcome = "fixed"
