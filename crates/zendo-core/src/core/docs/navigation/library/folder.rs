@@ -94,9 +94,10 @@ impl Library {
 
     /// A key on the second question. `y` deletes only when the count is there and `ready` is
     /// past, and only as a key that goes down. Any other `y` that goes down or repeats starts the
-    /// wait again, so that a held key, which many terminals send as presses, never answers: the
-    /// user lets it go and presses again. Any other key that goes down is no; a release changes
-    /// nothing (FILES-133).
+    /// wait again, so that a held key, which many terminals send as presses, does not answer while
+    /// its repeats come faster than the wait: the user lets it go and presses again. A first repeat
+    /// later than the wait looks like a press (a known limit that the user kept). Any other key
+    /// that goes down is no; a release changes nothing (FILES-133).
     fn key_delete_all(
         &mut self,
         prompt: FilePrompt,
