@@ -409,8 +409,9 @@ async fn say_after_a_drag_rewrites_the_drag() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// NOTE-18: in read mode, `add_to_chat` right after a drag of the mouse that starts and ends inside
-// a row adds exactly the text of the drag, the chars of the press and of the release in it.
+// NOTE-18, PANES-70: in read mode, `add_to_chat` right after a drag of the mouse that starts and
+// ends inside a row adds exactly the text of the drag, the chars of the press and of the release
+// in it, with the rows that the wrap broke joined as in the source.
 #[tokio::test]
 async fn add_to_chat_adds_the_exact_text_of_a_drag() {
     for (i, d) in DRAGS.iter().enumerate() {
@@ -424,8 +425,9 @@ async fn add_to_chat_adds_the_exact_text_of_a_drag() {
     }
 }
 
-// NOTE-6: in read mode, `copy` right after a drag of the mouse that starts and ends inside a row
-// copies exactly the text of the drag, the chars of the press and of the release in it.
+// NOTE-6, PANES-70: in read mode, `copy` right after a drag of the mouse that starts and ends
+// inside a row copies exactly the text of the drag, the chars of the press and of the release in
+// it, with the rows that the wrap broke joined as in the source.
 #[tokio::test]
 async fn copy_copies_the_exact_text_of_a_drag() {
     for (i, d) in DRAGS.iter().enumerate() {

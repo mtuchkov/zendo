@@ -1,6 +1,7 @@
 //! Drags of the mouse over the rows of the paragraph of `Alpha` to `Delta` at the width 50, each
 //! with the exact text that it selects, both end chars in it, for the keys of read mode that act on
-//! the selection right after a drag (NOTE-5, NOTE-6, NOTE-18, NOTE-26).
+//! the selection right after a drag (NOTE-5, NOTE-6, NOTE-18, NOTE-26). A row that the wrap broke
+//! joins the row before it with the space of the break, as the source holds it (PANES-70).
 use super::draw;
 use zendo::keys::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::Driver as App;
@@ -29,7 +30,7 @@ pub const DRAGS: [Drag; 4] = [
         name: "from the middle of a row to the middle of the next",
         from: (0, "two", 0),
         to: (1, "Charlie", 6),
-        text: "two is here and it goes on for a while.\nCharlie",
+        text: "two is here and it goes on for a while. Charlie",
     },
     Drag {
         name: "within one row",
@@ -41,13 +42,13 @@ pub const DRAGS: [Drag; 4] = [
         name: "backwards",
         from: (1, "Charlie", 6),
         to: (0, "two", 0),
-        text: "two is here and it goes on for a while.\nCharlie",
+        text: "two is here and it goes on for a while. Charlie",
     },
     Drag {
         name: "from the start of a row into a word of the next",
         from: (0, "Bravo", 0),
         to: (1, "three", 2),
-        text: "Bravo two is here and it goes on for a while.\nCharlie thr",
+        text: "Bravo two is here and it goes on for a while. Charlie thr",
     },
 ];
 
