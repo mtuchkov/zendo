@@ -127,7 +127,7 @@ pub(super) fn info_of(head: &str) -> &str {
 }
 
 /// Whether the line `text` can open or close a code fence (NOTE-54): three backticks or three
-/// tildes or more after its indent.
+/// tildes or more after its indent, and no backtick in the info string of a fence of backticks.
 pub(super) fn is_fence(text: &str) -> bool {
     Opener::of(text).is_some()
 }
