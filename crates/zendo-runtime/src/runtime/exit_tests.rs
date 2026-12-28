@@ -18,7 +18,9 @@ use crate::runtime::perform;
 use crate::runtime::perform::Context;
 use crate::runtime::platform::clock;
 use crate::runtime::platform::executor::Perform;
-use crate::runtime::platform::exit::{Exit, Left, end, exit, last_words, leave, leaving, way_out};
+use crate::runtime::platform::exit::{
+    Exit, Left, end, exit, last_words, leave, leaving, way_out, way_out_within,
+};
 use crate::runtime::platform::program::Program;
 use crate::runtime::test_app;
 use crate::runtime::{Executor, Router};
@@ -2110,57 +2112,36 @@ async fn a_quit_while_a_text_waits_for_a_choice_stays_once() {
 async fn a_way_out_writes_a_save_that_a_move_done_in_its_drain_releases() {
     // FAIL-2, WRITE-7 (B4B-120, B4B-91): the first move ended, and the second ends during the way
     // out: the save that waited for it is written within the limit of the way out, and no words
-    // claim a backup. The move and the save share the time limit of the way out: a run over it
-    // runs again, in a folder of its own (AGENTS.md, Tests).
-    let mut run = 0;
-    within_three_runs(|| {
-        run += 1;
-        let root = test_folder::temp(&format!("zendo-way-out-late-save-{run}"));
-        async move {
-            let (mut app, mut executor, mut answers) = on_disk(
-                &root,
-                &[],
-                (
-                    "a.md",
-                    &[("a.md", "b.md"), ("b.md", "c.md")],
-                    Some(("c.md", "# A\nmore\n")),
-                ),
-                false,
-            );
-            // The answer of the first move: the held move goes to the runtime.
-            held_moves_answered(&mut app, &executor, &mut answers, 0).await;
-            let mut app = Engine::new(app);
-            let mut given = None;
-            let start = Instant::now();
-            let _ = way_out(
-                Err::<(), &str>("no terminal"),
-                &mut app,
-                &mut executor,
-                &mut answers,
-                &mut given,
-            );
-            let took = start.elapsed();
-            drop(executor);
-            let found = texts(&root, &["a.md", "b.md", "c.md"]);
-            let _ = fs::remove_dir_all(&root);
-            // Words come only from a run over the limit: it took the limit, and the words name the
-            // save that did not end, whose backup stays, or claim no backup.
-            if let Some(said) = given {
-                assert!(
-                    took >= runtime::platform::EXIT_LIMIT,
-                    "words within the limit of the way out ({took:?}): {said}"
-                );
-                assert!(
-                    said.contains("zendo ended before the write of") || !said.contains("backup"),
-                    "{said}"
-                );
-                return Err(format!("the limit of the way out ran out: {said}"));
-            }
-            assert_eq!(found, [None, None, Some("# A\nmore\n".to_string())]);
-            Ok(())
-        }
-    })
-    .await;
+    // claim a backup. The limit of this way out is far above the time of its writes, as the limit
+    // is not its subject: a slow disk of a loaded machine does not run out of it (AGENTS.md, Tests).
+    let root = test_folder::temp("zendo-way-out-late-save");
+    let (mut app, mut executor, mut answers) = on_disk(
+        &root,
+        &[],
+        (
+            "a.md",
+            &[("a.md", "b.md"), ("b.md", "c.md")],
+            Some(("c.md", "# A\nmore\n")),
+        ),
+        false,
+    );
+    // The answer of the first move: the held move goes to the runtime.
+    held_moves_answered(&mut app, &executor, &mut answers, 0).await;
+    let mut app = Engine::new(app);
+    let mut given = None;
+    let _ = way_out_within(
+        WITHIN,
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
+    drop(executor);
+    let found = texts(&root, &["a.md", "b.md", "c.md"]);
+    let _ = fs::remove_dir_all(&root);
+    assert_eq!(given, None, "the way out gave up nothing");
+    assert_eq!(found, [None, None, Some("# A\nmore\n".to_string())]);
 }
 
 #[test]
@@ -2181,7 +2162,9 @@ fn a_way_out_writes_a_save_that_a_refusal_in_its_drain_sends_back() {
     );
     let mut app = Engine::new(app);
     let mut given = None;
-    let _ = way_out(
+    // The limit is not the subject: it is far above the time of the writes (AGENTS.md, Tests).
+    let _ = way_out_within(
+        WITHIN,
         Err::<(), &str>("no terminal"),
         &mut app,
         &mut executor,
@@ -2243,51 +2226,36 @@ async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
 async fn a_way_out_does_the_moves_that_its_drain_releases() {
     // WRITE-7, FAIL-2 (B4B-141, B4B-140): three chained moves and a save of the last name; the
     // first move ended before the way out. The way out has time left: it does the move that its
-    // drain releases, then the save that the answer of that move releases, in a second round.
-    // Both rounds share the time limit of the way out: a run over it runs again (AGENTS.md, Tests).
-    // Each run has a folder of its own: a late move of a run over the limit lands in its folder.
-    let mut run = 0;
-    within_three_runs(|| {
-        run += 1;
-        let root = test_folder::temp(&format!("zendo-way-out-late-moves-{run}"));
-        async move {
-            let (mut app, mut executor, mut answers) = on_disk(
-                &root,
-                &[],
-                (
-                    "a.md",
-                    &[("a.md", "b.md"), ("b.md", "c.md"), ("c.md", "d.md")],
-                    Some(("d.md", "# A\nmore\n")),
-                ),
-                false,
-            );
-            held_moves_answered(&mut app, &executor, &mut answers, 1).await;
-            let mut app = Engine::new(app);
-            let mut given = None;
-            let start = Instant::now();
-            let _ = way_out(
-                Err::<(), &str>("no terminal"),
-                &mut app,
-                &mut executor,
-                &mut answers,
-                &mut given,
-            );
-            let took = start.elapsed();
-            drop(executor);
-            let found = texts(&root, &["a.md", "b.md", "c.md", "d.md"]);
-            let _ = fs::remove_dir_all(&root);
-            if let Some(said) = given {
-                assert!(
-                    took >= runtime::platform::EXIT_LIMIT,
-                    "words within the limit of the way out ({took:?}): {said}"
-                );
-                return Err(format!("the limit of the way out ran out: {said}"));
-            }
-            assert_eq!(found, [None, None, None, Some("# A\nmore\n".to_string())]);
-            Ok(())
-        }
-    })
-    .await;
+    // drain releases, then the save that the answer of that move releases, in a second round. The
+    // limit of this way out is far above the time of its writes, as the limit is not its subject:
+    // a slow disk of a loaded machine does not run out of it (AGENTS.md, Tests).
+    let root = test_folder::temp("zendo-way-out-late-moves");
+    let (mut app, mut executor, mut answers) = on_disk(
+        &root,
+        &[],
+        (
+            "a.md",
+            &[("a.md", "b.md"), ("b.md", "c.md"), ("c.md", "d.md")],
+            Some(("d.md", "# A\nmore\n")),
+        ),
+        false,
+    );
+    held_moves_answered(&mut app, &executor, &mut answers, 1).await;
+    let mut app = Engine::new(app);
+    let mut given = None;
+    let _ = way_out_within(
+        WITHIN,
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
+    drop(executor);
+    let found = texts(&root, &["a.md", "b.md", "c.md", "d.md"]);
+    let _ = fs::remove_dir_all(&root);
+    assert_eq!(given, None, "the way out gave up nothing");
+    assert_eq!(found, [None, None, None, Some("# A\nmore\n".to_string())]);
 }
 
 /// The answers that come, until `left` moves are held: the moves that the answers release go to

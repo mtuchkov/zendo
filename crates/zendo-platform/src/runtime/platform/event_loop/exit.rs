@@ -180,6 +180,20 @@ pub fn way_out<T, E, P: Program>(
     results: &mut UnboundedReceiver<MsgOf<P>>,
     given_up: &mut Option<String>,
 ) -> Result<T, E> {
+    way_out_within(super::EXIT_LIMIT, result, app, executor, results, given_up)
+}
+
+/// As `way_out`, with the time limit `limit` of the exit in place of `EXIT_LIMIT`: a test whose
+/// subject is not the limit gives one far above the time of its writes, so that a slow disk of a
+/// loaded machine does not run out of it (AGENTS.md, Tests).
+pub fn way_out_within<T, E, P: Program>(
+    limit: Duration,
+    result: Result<T, E>,
+    app: &mut P,
+    executor: &mut Executor<P::Route>,
+    results: &mut UnboundedReceiver<MsgOf<P>>,
+    given_up: &mut Option<String>,
+) -> Result<T, E> {
     if result.is_err() {
         // The core quits unless the quit asked for its writes already (B4B-21). The message is a
         // full step of the core: also with a quit asked earlier, its commands are those of a step,
@@ -187,8 +201,8 @@ pub fn way_out<T, E, P: Program>(
         let way_out = app.message(Told::WayOut);
         let saves = app.update(way_out, clock::now());
         saves.into_iter().for_each(|command| executor.run(command));
-        let end = std_time::Instant::now() + super::EXIT_LIMIT;
-        let change = executor.finish(super::EXIT_LIMIT);
+        let end = std_time::Instant::now() + limit;
+        let change = executor.finish(limit);
         // The moves that wait now: the answer of a move can release a held move, whose command no
         // executor takes any more, so the moves are read before the model takes the answers
         // (B4B-41). Each answer goes to the model, also of a new note on its free name and of a
