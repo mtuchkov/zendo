@@ -22,9 +22,12 @@ impl FileTree {
 
     /// The answer of a scan, as the tree takes it: an answer that needs `main` waits while `main`
     /// is made, and its first need makes it (the command, if any); after a refusal of git, the
-    /// view says why (FILES-147, FILES-148).
+    /// view says why (FILES-147, FILES-148). An answer of a scan that the tree shows no more, as
+    /// the user chose another base or left the view, needs nothing (FILES-100, TICKET-1).
     pub(super) fn main_scanned(&mut self, mut answer: Scanned) -> Result<Scanned, Option<Out>> {
-        if !answer.main_from_origin {
+        let shown = self.tree.watched() == Some(&answer.scan)
+            && self.tree.want(&answer.scan.root) == answer.scan.want;
+        if !answer.main_from_origin || !shown {
             return Ok(answer);
         }
         if let MainMake::Refused(line) = &self.main {

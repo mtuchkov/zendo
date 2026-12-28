@@ -145,3 +145,36 @@ fn the_delta_needs_main_once() {
         "a need after a make"
     );
 }
+
+// FILES-147, FILES-100, TICKET-1: an answer of a scan that the tree waits for no more, as the user
+// chose another base or left the view, makes no `main`.
+#[test]
+fn an_old_answer_makes_no_main() {
+    let (mut f, scan) = changed_view();
+    let set = Msg::SetBase {
+        dir: ".worktrees/1".into(),
+        name: "refs/heads/topic".into(),
+    };
+    up(&mut f, set);
+    let out = up(&mut f, answer(&scan, true));
+    assert!(
+        !out.iter()
+            .any(|o| matches!(o, Out::Do(Cmd::MakeMain { .. }))),
+        "{out:?}"
+    );
+    let (mut f, scan) = changed_view();
+    up(&mut f, Msg::ShowView(View::Text));
+    let out = up(&mut f, answer(&scan, true));
+    assert!(
+        !out.iter()
+            .any(|o| matches!(o, Out::Do(Cmd::MakeMain { .. }))),
+        "{out:?}"
+    );
+    assert!(
+        matches!(
+            &up(&mut f, Msg::NeedMain("/r".into()))[..],
+            [Out::Do(Cmd::MakeMain { .. })]
+        ),
+        "no make started"
+    );
+}
