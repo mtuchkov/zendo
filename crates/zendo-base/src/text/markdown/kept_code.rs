@@ -2,14 +2,14 @@
 //! code of the fences of a note, with their language. The blocks hold no highlight: the view takes
 //! it from its cache.
 use super::change::Change;
-use super::{Kept, Mark, Parse, fence_info};
+use super::{Kept, Mark, Opener, Parse, fence_info};
 use crate::text::decor::{CHUNK, Chunks, Run, Text, hashes};
 use crate::text::memo;
 use std::borrow::Cow;
-use std::cell;
 use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
+use std::{cell, iter};
 
 thread_local! {
     /// The lines that the search of the fences of this thread looked at: a test counts the work.
@@ -22,10 +22,15 @@ pub(super) fn fence_looks() -> usize {
     LOOKS.get()
 }
 
-/// Whether the line `text` opens or closes a code fence; the search counts it.
-fn is_fence_line(text: &str) -> bool {
+/// A line that can open or close a code fence: its line, its fence, and whether it can close a
+/// block, with nothing after its fence (NOTE-54).
+pub(super) type FenceLine = (usize, Opener, bool);
+
+/// The fence of the line `text` when it can open or close a code fence, and whether it can close
+/// one; the search counts it.
+fn fence_line(text: &str) -> Option<(Opener, bool)> {
     LOOKS.set(LOOKS.get() + 1);
-    text.trim_start().starts_with("```")
+    Opener::of(text).map(|o| (o, o.closes(text)))
 }
 
 impl Kept {
@@ -152,33 +157,14 @@ impl Kept {
             len: body.len(),
             want,
         });
-        // A fence is open at the first block after an odd number of fence lines: the last one opens
-        // it. The index of the fences tells them with no look at the lines (BUDGET-1).
-        let fences =
-            &self.fences[self.fences_from(front)..self.fences_from(lines.start.max(front))];
-        let mut heads: Vec<usize> = fences
-            .last()
-            .copied()
-            .filter(|_| fences.len() % 2 == 1)
-            .into_iter()
-            .collect();
-        let mut at = heads.last().map_or(lines.start, |h| self.fence_end(*h) + 1);
-        while let Some(head) = self
-            .fences
-            .get(self.fences_from(at.max(front)))
-            .copied()
-            .filter(|h| *h < lines.end)
-        {
-            heads.push(head);
-            at = self.fence_end(head) + 1;
-        }
-        yaml.into_iter()
-            .chain(
-                heads
-                    .into_iter()
-                    .filter_map(|head| self.run_of(head, &lines)),
-            )
-            .collect()
+        // The fences pair from the front matter on by the rule of NOTE-54: the index of the fences
+        // tells each with no look at the lines (BUDGET-1).
+        let runs = self
+            .fence_pairs(self.fences_from(front))
+            .take_while(|(head, _)| *head < lines.end)
+            .filter(|(_, end)| *end >= lines.start)
+            .filter_map(|pair| self.run_of(pair, &lines));
+        yaml.into_iter().chain(runs).collect()
     }
 
     /// The lines of the body of the front matter: between its two `---`, or to the end of a front
@@ -193,11 +179,11 @@ impl Kept {
         }
     }
 
-    /// The run of the fence that the line `head` opens, with the lines of `lines` that it has; none
-    /// with no language or no such line.
-    fn run_of(&self, head: usize, lines: &Range<usize>) -> Option<Run> {
+    /// The run of the fence that the line `head` opens and the line `end` closes, with the lines
+    /// of `lines` that it has; none with no language or no such line.
+    fn run_of(&self, (head, end): (usize, usize), lines: &Range<usize>) -> Option<Run> {
         let (lang, every) = fence_info(&self.src[head].0);
-        let (first, end) = (head + 1, self.fence_end(head));
+        let first = head + 1;
         let want = lines.start.max(first) - first..lines.end.min(end).saturating_sub(first);
         (!lang.is_empty() && !want.is_empty()).then_some(Run {
             lang,
@@ -208,17 +194,23 @@ impl Kept {
         })
     }
 
-    /// The line that closes the fence that the line `head` opens, or the end of the document.
-    fn fence_end(&self, head: usize) -> usize {
-        self.fences
-            .get(self.fences_from(head + 1))
-            .copied()
-            .unwrap_or(self.src.len())
+    /// The line that opens each code block from the place `k` of the index of the fences on, and
+    /// the line that closes it, or the end of the document (NOTE-54).
+    fn fence_pairs(&self, mut k: usize) -> impl Iterator<Item = (usize, usize)> + '_ {
+        iter::from_fn(move || {
+            let &(head, opener, _) = self.fences.get(k)?;
+            let close = self.fences[k + 1..]
+                .iter()
+                .position(|&(_, fence, can)| can && opener.closed_by(fence))
+                .map(|j| k + 1 + j);
+            k = close.map_or(self.fences.len(), |c| c + 1);
+            Some((head, close.map_or(self.src.len(), |c| self.fences[c].0)))
+        })
     }
 
     /// The place in the index of the fences of the first fence line at `line` or after it.
     fn fences_from(&self, line: usize) -> usize {
-        self.fences.partition_point(|l| *l < line)
+        self.fences.partition_point(|l| l.0 < line)
     }
 
     /// The index of the fences after the change `change` with its new lines `lines`: the entries
@@ -229,15 +221,13 @@ impl Kept {
             self.fences_from(change.same()),
             self.fences_from(change.old_end),
         );
-        let moved: Vec<usize> = self.fences[tail..]
+        let moved: Vec<FenceLine> = self.fences[tail..]
             .iter()
-            .map(|l| l - change.old_end + change.new_end)
+            .map(|&(l, o, can)| (l - change.old_end + change.new_end, o, can))
             .collect();
-        let new = lines
-            .iter()
-            .enumerate()
-            .filter(|(_, (text, _))| is_fence_line(text))
-            .map(|(i, _)| change.same() + i);
+        let new = lines.iter().enumerate().filter_map(|(i, (text, _))| {
+            fence_line(text).map(|(o, can)| (change.same() + i, o, can))
+        });
         self.fences.truncate(cut);
         self.fences.extend(new);
         self.fences.extend(moved);

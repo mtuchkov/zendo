@@ -5,10 +5,12 @@
 //! keeps its lines in the colors of the language of the file (ADR 0039); the markdown of the
 //! lines is in `doc_markdown.rs`. The row of each source line is the first row of what it renders
 //! in, so a line that starts a row shows its number (FILES-121).
-use super::fence::{Fence, is_fence};
+use super::fence::{Fence, info_of};
 use super::logicals::render_logicals;
 use super::split::Parse;
-use super::{FILE_FENCE, Hue, Ink, Inked, Logical, Mark, Renderer, Row, code_pieces, join, piece};
+use super::{
+    FILE_FENCE, Hue, Ink, Inked, Logical, Mark, Opener, Renderer, Row, code_pieces, join, piece,
+};
 use md::{Md, markdown};
 use std::iter;
 use std::sync::Arc;
@@ -143,16 +145,25 @@ pub(super) fn render(src: &[(String, Mark)], width: usize, at: Parse) -> (Inked,
 /// no language holds code in the language of the file `lang`, in its colors (ADR 0039).
 fn prose(part: &[Md], width: usize, lang: &str) -> Inked {
     let text: Vec<(String, Mark)> = part.iter().map(|l| (l.text.clone(), Mark::None)).collect();
-    let logicals = join(&text, false, false);
+    let logicals = join(&text, false, None);
+    // Each line that opens a fence names its language; a line that closes one stays (NOTE-54).
+    let mut open = None;
     let heads: Vec<Logical> = logicals
         .iter()
-        .map(|l| Logical {
-            text: if !l.verbatim && is_fence(&l.text) {
-                labeled(&l.text, lang)
+        .map(|l| {
+            let opens = open.is_none() && !l.verbatim;
+            open = if l.verbatim {
+                open
             } else {
-                l.text.clone()
-            },
-            ..*l
+                Opener::after(open, &l.text)
+            };
+            Logical {
+                text: match open.filter(|_| opens) {
+                    Some(o) => labeled(o, &l.text, lang),
+                    None => l.text.clone(),
+                },
+                ..*l
+            }
         })
         .collect();
     let (code, _) = code_pieces(&heads, None);
@@ -173,7 +184,7 @@ fn prose(part: &[Md], width: usize, lang: &str) -> Inked {
 /// in the language of the file `lang`: a line of it that looks like a fence is code too (FILES-125).
 fn code_rows(part: &[Md], width: usize, lang: &str) -> Inked {
     let lines: Vec<String> = part.iter().map(|l| l.text.clone()).collect();
-    let (kinds, _) = Fence::opened(&labeled("```", lang)).go_on(&lines);
+    let (kinds, _) = Fence::opened(&labeled(Opener::ticks(), "```", lang)).go_on(&lines);
     let code = kinds
         .map(|rows| rows.into_iter().enumerate().collect())
         .unwrap_or_default();
@@ -181,7 +192,7 @@ fn code_rows(part: &[Md], width: usize, lang: &str) -> Inked {
         width,
         skip_title: false,
         out: Vec::new(),
-        fence: true,
+        fence: Some(Opener::ticks()),
         title_skipped: true,
         skip_blank: false,
         code,
@@ -243,16 +254,14 @@ fn framed(r: Inked, n: usize, md: &[Md], indent: usize) -> Inked {
     }
 }
 
-/// The head of the fence `text` with the language that its code is in, as the fence of a whole
-/// file, where every language is on: the one that it names, else `lang`.
-fn labeled(text: &str, lang: &str) -> String {
-    let t = text.trim_start();
-    let ticks = t.chars().take_while(|c| *c == '`').count();
-    let word = t[ticks..].split([',', ' ']).next().unwrap_or("").trim();
+/// The head `text` of the fence `opener` with the language that its code is in, as the fence of a
+/// whole file, where every language is on: the one that it names, else `lang`.
+fn labeled(opener: Opener, text: &str, lang: &str) -> String {
+    let word = info_of(text).split([',', ' ']).next().unwrap_or("").trim();
     let named = !word.is_empty() && !NO_LANGUAGE.contains(&word) && !word.starts_with("edition");
     format!(
         "{}{} {FILE_FENCE}",
-        "`".repeat(ticks),
+        opener.marks(),
         if named { word } else { lang }
     )
 }

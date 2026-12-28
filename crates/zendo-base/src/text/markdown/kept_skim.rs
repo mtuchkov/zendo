@@ -3,7 +3,7 @@
 //! wrap kept and no style, so that only the rows that must be current render, from the state of a
 //! new parse (DOC-9, DOC-17, DOC-25). A later scroll renders the skimmed blocks from their states.
 use super::split::skim_from;
-use super::{Block, BlockState, Change, Kept, Mark, Parse};
+use super::{Block, BlockState, Change, Kept, Mark, Opener, Parse};
 use crate::text::code::lang_of;
 use crate::text::markdown::plain;
 use std::mem;
@@ -82,7 +82,7 @@ impl Kept {
     pub(super) fn skim_part(
         &mut self,
         part: &[(String, Mark)],
-        (at, fenced): (&Parse, bool),
+        (at, fenced): (&Parse, Option<Opener>),
         (place, row): (usize, usize),
         old: Option<Block>,
     ) -> Block {

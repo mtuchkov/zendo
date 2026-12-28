@@ -246,7 +246,7 @@ pub(super) fn block_rows(text: &[String], width: usize) -> Vec<Row> {
         ..split::Parse::start(false)
     };
     logicals::render_logicals(
-        &join(&src, false, false),
+        &join(&src, false, None),
         &src,
         width,
         &at,

@@ -1,5 +1,5 @@
 //! A comment of documentation in read mode (FILES-119, FILES-121, FILES-125).
-use super::{Hue, Ink, Inked, Mark, Parse, Row, labeled, render, strip};
+use super::{Hue, Ink, Inked, Mark, Opener, Parse, Row, labeled, render, strip};
 use crate::text::highlight::Kind;
 
 fn src(lines: &[&str]) -> Vec<(String, Mark)> {
@@ -245,10 +245,11 @@ fn a_table_in_a_comment_renders_with_borders() {
 // keeps it.
 #[test]
 fn a_fence_of_rustdoc_attributes_is_in_the_language_of_the_file() {
-    assert_eq!(labeled("```", "rs"), "```rs file");
-    assert_eq!(labeled("```no_run", "rs"), "```rs file");
-    assert_eq!(labeled("```rust,ignore", "rs"), "```rs file");
-    assert_eq!(labeled("```toml", "rs"), "```toml file");
+    let ticks = Opener::of("```").expect("a fence");
+    assert_eq!(labeled(ticks, "```", "rs"), "```rs file");
+    assert_eq!(labeled(ticks, "```no_run", "rs"), "```rs file");
+    assert_eq!(labeled(ticks, "```rust,ignore", "rs"), "```rs file");
+    assert_eq!(labeled(ticks, "```toml", "rs"), "```toml file");
 }
 
 // FILES-119, FILES-121: a block comment reads its lone `*` as a mark; a first or a last line of
@@ -400,4 +401,29 @@ fn the_indent_of_an_item_counts_its_tabs_as_columns() {
     );
     let r = comment(&["/// - item", "///\t- inner", "///", "///\t\t\tlet a = 1;"]);
     assert_eq!(r.code.last(), Some(&true), "{:#?}", texts(&r));
+}
+
+// NOTE-54, FILES-125: a comment reads its fences as a note does: a fence of four tildes holds a
+// fence of three backticks as code in the colors of the file, up to a fence of four tildes.
+#[test]
+fn a_fence_of_tildes_in_a_comment_holds_a_fence_of_backticks() {
+    let r = comment(&[
+        "/// ~~~~",
+        "/// ```",
+        "/// let s = 1;",
+        "/// ```",
+        "/// ~~~~",
+        "/// After.",
+    ]);
+    assert_eq!(
+        r.code,
+        [false, true, true, true, false, false],
+        "{:?}",
+        texts(&r)
+    );
+    assert!(
+        r.lines[2].kinds.iter().any(|(_, _, k)| *k == Kind::Keyword),
+        "{:?}",
+        r.lines[2]
+    );
 }

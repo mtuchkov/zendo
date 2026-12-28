@@ -1,8 +1,9 @@
 //! The lines of one render: the methods of `Renderer` that lay a logical line out as rows, as
 //! front matter, as code, or as prose.
+use super::fence::info_of;
 use super::{
-    Hue, Ink, Logical, Mark, Piece, Renderer, Row, Tone, bullet, hard_wrap, heading, inline,
-    only_tags, pad, piece, task_box, wrap_rows,
+    Hue, Ink, Logical, Mark, Opener, Piece, Renderer, Row, Tone, bullet, hard_wrap, heading,
+    inline, only_tags, pad, piece, task_box, wrap_rows,
 };
 use crate::text::highlight::Kind;
 use std::iter;
@@ -26,10 +27,12 @@ impl Renderer {
             return self.front_line(i, raw, dim);
         }
         let trimmed = raw.trim_start();
-        if trimmed.starts_with("```") {
-            self.fence = !self.fence;
-            let label = trimmed.trim_start_matches('`').trim();
-            let label = if !self.fence || label.is_empty() {
+        let after = Opener::after(self.fence, raw);
+        if after != self.fence {
+            // The line opens or closes a fence (NOTE-54).
+            self.fence = after;
+            let label = info_of(raw).trim();
+            let label = if self.fence.is_none() || label.is_empty() {
                 vec![]
             } else {
                 vec![piece(format!(" {label}"), dim)]
@@ -38,7 +41,7 @@ impl Renderer {
                 .push(pad(label, width, Ink::default().bg(Hue::Panel)));
             return;
         }
-        if self.fence {
+        if self.fence.is_some() {
             return self.code_line(i, raw, mark);
         }
         if !self.title_skipped && !trimmed.is_empty() {

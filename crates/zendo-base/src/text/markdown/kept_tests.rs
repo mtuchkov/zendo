@@ -725,6 +725,10 @@ fn line() -> impl Strategy<Value = String> {
         "--- ---",
         "a  b",
         "Table: x",
+        "~~~",
+        "~~~~rust",
+        "````",
+        "``` no close",
     ])
     .prop_map(str::to_string)
 }

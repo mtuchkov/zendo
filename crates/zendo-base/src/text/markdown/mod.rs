@@ -31,6 +31,7 @@ pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 pub use change::lines_read;
 pub use code::FILE_FENCE;
 use code::{Pieces, code_lines, code_pieces};
+pub(crate) use fence::Opener;
 pub(crate) use fence::fence_info;
 use fence::{Cuts, Fence};
 pub use inline::inline;
@@ -123,12 +124,12 @@ pub fn raw_inked(text: &str, width: usize) -> Vec<Row> {
         .collect()
 }
 
-/// The state of one render: the lines so far, and whether a code fence is open.
+/// The state of one render: the lines so far, and the code fence that is open.
 struct Renderer {
     width: usize,
     skip_title: bool,
     out: Vec<Row>,
-    fence: bool,
+    fence: Option<Opener>,
     title_skipped: bool,
     skip_blank: bool,
     code: HashMap<usize, Vec<(Kind, String)>>,

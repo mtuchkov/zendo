@@ -4,6 +4,7 @@
 //! are not current (DOC-10, DOC-17); a resize wraps each block again, up to the limit. In a code
 //! file a block is a line, or a comment of documentation (DOC-8, FILES-125). No block holds a
 //! highlight of code but such a comment: the view takes it from its cache (DOC-3, ADR 0039).
+use super::Opener;
 use super::change::Change;
 use super::spare::{Spare, Spared, hash_of};
 use super::split::{Parse, render_from};
@@ -75,8 +76,8 @@ struct Block {
     at: Parse,
     end: Parse,
     /// Whether a code fence is open for the split at the start of the block and at its end.
-    fenced: bool,
-    fenced_end: bool,
+    fenced: Option<Opener>,
+    fenced_end: Option<Opener>,
     /// Not rendered: a row for each source line, its text (DOC-17).
     raw: bool,
     /// Not rendered, with the states at its start and at its end of a new parse and its words: a
@@ -120,7 +121,7 @@ impl Block {
         (src, line): (&[(String, Mark)], usize),
         part: &[(String, Mark)],
         at: &Parse,
-        fenced: bool,
+        fenced: Option<Opener>,
     ) -> bool {
         self.known() && self.lines(src, line) == part && self.at == *at && self.fenced == fenced
     }
@@ -141,8 +142,8 @@ impl Block {
             src: Lines::At(n),
             at: at.clone(),
             end: at.clone(),
-            fenced: false,
-            fenced_end: false,
+            fenced: None,
+            fenced_end: None,
             raw: true,
             skimmed: false,
             width,
@@ -185,8 +186,8 @@ pub struct Kept {
     blocks: Vec<Block>,
     /// The lines of the document, once: a block in it keeps only their count (D21-2).
     src: Vec<(String, Mark)>,
-    /// The lines of `src` that open or close a code fence, in order (DOC-3, BUDGET-1).
-    fences: Vec<usize>,
+    /// The lines of `src` that can open or close a code fence, in order (DOC-3, BUDGET-1).
+    fences: Vec<code::FenceLine>,
     /// The source line, the row and the words before each block, and the ends of the last one.
     offsets: Offsets,
     /// What the update or the render of a window changed so far (D17-5).

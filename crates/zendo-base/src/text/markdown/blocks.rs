@@ -1,5 +1,6 @@
 //! Source lines joined into logical lines, and the kind of each block line.
-use super::Mark;
+use super::fence::is_fence;
+use super::{Mark, Opener};
 
 /// One logical line: source lines that markdown reads as one paragraph or list item.
 pub(super) struct Logical {
@@ -33,7 +34,7 @@ pub(super) fn starts_block(t: &str) -> bool {
         || heading(t).is_some()
         || bullet(t).is_some()
         || t.starts_with('>')
-        || t.starts_with("```")
+        || is_fence(t)
         || t.starts_with('|')
         || t.starts_with('<')
         || is_rule(t)
@@ -42,8 +43,12 @@ pub(super) fn starts_block(t: &str) -> bool {
 /// Join hard-wrapped lines: markdown reads them as one paragraph, so the reader rewraps them
 /// to the width of the pane. Code, tables, headings, front matter and hard breaks stay.
 /// `at_start`: the lines are the start of the document, where `---` opens the front matter; in a
-/// block further down it is a rule. `in_fence`: the lines start in a code fence.
-pub(super) fn join(src: &[(String, Mark)], at_start: bool, in_fence: bool) -> Vec<Logical> {
+/// block further down it is a rule. `in_fence`: the fence that is open at the start of the lines.
+pub(super) fn join(
+    src: &[(String, Mark)],
+    at_start: bool,
+    in_fence: Option<Opener>,
+) -> Vec<Logical> {
     let mut out: Vec<Logical> = Vec::new();
     let mut fence = in_fence;
     let mut front = at_start && src.first().is_some_and(|l| l.0.trim() == "---");
@@ -67,7 +72,7 @@ pub(super) fn join(src: &[(String, Mark)], at_start: bool, in_fence: bool) -> Ve
             continue;
         }
         let table = (held == 0)
-            .then(|| finder.find(src, i, fence))
+            .then(|| finder.find(src, i, fence.is_some()))
             .flatten()
             .map(|m| m.parts.len());
         if held > 0 || table.is_some() {
@@ -78,12 +83,10 @@ pub(super) fn join(src: &[(String, Mark)], at_start: bool, in_fence: bool) -> Ve
             });
             continue;
         }
-        if t.starts_with("```") {
-            fence = !fence;
-            out.push(new(false));
-            continue;
-        }
-        if fence {
+        // A line in a fence, and one that opens or closes it, is a logical line of its own.
+        let after = Opener::after(fence, t);
+        if after.is_some() || fence.is_some() {
+            fence = after;
             out.push(new(false));
             continue;
         }
@@ -103,7 +106,7 @@ fn continues(l: &Logical, t: &str, mark: Mark) -> bool {
         && l.table.is_none()
         && l.mark == mark
         && heading(lt).is_none()
-        && !lt.starts_with("```")
+        && !is_fence(lt)
         && !lt.starts_with('|')
         && !lt.starts_with('<')
         && !is_rule(lt);

@@ -1,5 +1,6 @@
-//! A code fence that is open at the start of a block (DOC-16), the cuts of its lines into pieces
-//! (DOC-15), and the cache of the highlight of its pieces (DOC-9, BUDGET-1).
+//! The rule of the fences of a code block (NOTE-54), a code fence that is open at the start of a
+//! block (DOC-16), the cuts of its lines into pieces (DOC-15), and the cache of the highlight of its
+//! pieces (DOC-9, BUDGET-1).
 use super::is_separator;
 use crate::text::highlight;
 use crate::text::highlight::{Carry, Rows};
@@ -28,6 +29,8 @@ const STATE_BYTES: usize = 1024;
 /// (DOC-3).
 #[derive(Clone, Debug)]
 pub struct Fence {
+    /// The fence that opened the block: the line that closes it.
+    opener: Opener,
     lang: String,
     /// `file`: the fence of a whole file in the note pane, where every language is on.
     file: bool,
@@ -41,7 +44,8 @@ pub struct Fence {
 
 impl PartialEq for Fence {
     fn eq(&self, other: &Self) -> bool {
-        (&self.lang, self.file, &self.carry) == (&other.lang, other.file, &other.carry)
+        (self.opener, &self.lang, self.file, &self.carry)
+            == (other.opener, &other.lang, other.file, &other.carry)
     }
 }
 
@@ -53,18 +57,78 @@ impl Hash for Fence {
     }
 }
 
+/// The fence that opens a code block (NOTE-54): its char, a backtick or a tilde, and the count of
+/// its chars, three at least.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Opener {
+    tilde: bool,
+    len: usize,
+}
+
+impl Opener {
+    /// The fence that the line `text` opens out of a code block: three backticks or three tildes or
+    /// more after its indent, with an info string after them or none.
+    pub(crate) fn of(text: &str) -> Option<Opener> {
+        let t = text.trim_start();
+        let tilde = t.starts_with('~');
+        let mark = if tilde { b'~' } else { b'`' };
+        let len = t.bytes().take_while(|b| *b == mark).count();
+        (len >= 3).then_some(Opener { tilde, len })
+    }
+
+    /// Whether the line `text` closes the code block that this fence opens: a fence of the same
+    /// char, at least as long, with nothing after it but spaces.
+    pub(crate) fn closes(self, text: &str) -> bool {
+        Opener::of(text)
+            .is_some_and(|o| self.closed_by(o) && text.trim_start()[o.len..].trim().is_empty())
+    }
+
+    /// Whether a fence `fence` with nothing after it closes the block that this fence opens.
+    pub(super) fn closed_by(self, fence: Opener) -> bool {
+        fence.tilde == self.tilde && fence.len >= self.len
+    }
+
+    /// The fence that is open after the line `text`, with the fence `open` open before it: a line
+    /// that closes the block ends it, and out of a block a fence opens one.
+    pub(crate) fn after(open: Option<Opener>, text: &str) -> Option<Opener> {
+        match open {
+            Some(o) => (!o.closes(text)).then_some(o),
+            None => Opener::of(text),
+        }
+    }
+
+    /// The fence of three backticks: the head of a block of code that no line opens.
+    pub(super) fn ticks() -> Opener {
+        Opener {
+            tilde: false,
+            len: 3,
+        }
+    }
+
+    /// The chars of this fence.
+    pub(super) fn marks(self) -> String {
+        (if self.tilde { "~" } else { "`" }).repeat(self.len)
+    }
+}
+
 /// The language of the fence that the line `head` opens, and whether it is the fence of a whole
 /// file (`FILE_FENCE`), where every language is on.
 pub(crate) fn fence_info(head: &str) -> (String, bool) {
-    let mut info = head.trim_start().trim_start_matches('`').split_whitespace();
+    let mut info = info_of(head).split_whitespace();
     let lang = info.next().unwrap_or("").to_string();
     (lang, info.next() == Some(super::FILE_FENCE))
 }
 
-/// Whether the line `text` opens or closes a code fence: it starts with three backticks after its
-/// indent, as the renders of notes read it.
+/// The info string of the fence `head`: its text after the chars of the fence.
+pub(super) fn info_of(head: &str) -> &str {
+    let t = head.trim_start();
+    t.trim_start_matches(if t.starts_with('~') { '~' } else { '`' })
+}
+
+/// Whether the line `text` can open or close a code fence (NOTE-54): three backticks or three
+/// tildes or more after its indent.
 pub(super) fn is_fence(text: &str) -> bool {
-    text.trim_start().starts_with("```")
+    Opener::of(text).is_some()
 }
 
 /// The pieces of some lines from a fence, and the fence after them.
@@ -73,12 +137,14 @@ type Cache = HashMap<(u64, u64), Piece>;
 static CACHE: OnceLock<Mutex<(Cache, usize)>> = OnceLock::new();
 
 impl Fence {
-    fn new(lang: String, file: bool, carry: Option<Carry>) -> Fence {
+    fn new(opener: Opener, lang: String, file: bool, carry: Option<Carry>) -> Fence {
         // The text of the state names each of its parts: equal states have equal texts.
         // The state names its load of the syntaxes too: after a reload, no key finds the old pieces
         // (SYNTAX-5).
-        let hash = memo::stamp((&lang, file, carry.as_ref().map(|c| format!("{c:?}"))));
+        let state = carry.as_ref().map(|c| format!("{c:?}"));
+        let hash = memo::stamp((opener, &lang, file, state));
         Fence {
+            opener,
             lang,
             file,
             carry: carry.map(Arc::new),
@@ -86,7 +152,8 @@ impl Fence {
         }
     }
 
-    /// The fence that the line `head` opens, before its first line of code.
+    /// The fence that the line `head` opens, before its first line of code; a line that opens no
+    /// fence opens one of three backticks.
     pub(super) fn opened(head: &str) -> Fence {
         let (lang, file) = fence_info(head);
         let carry = if lang.is_empty() {
@@ -94,7 +161,13 @@ impl Fence {
         } else {
             highlight::start(&lang, file)
         };
-        Fence::new(lang, file, carry)
+        let opener = Opener::of(head).unwrap_or_else(Opener::ticks);
+        Fence::new(opener, lang, file, carry)
+    }
+
+    /// The fence that opened the block.
+    pub(super) fn opener(&self) -> Opener {
+        self.opener
     }
 
     /// The pieces of the lines `body` of this fence, and the fence after them: piece by piece, as
@@ -118,9 +191,10 @@ impl Fence {
         )
     }
 
-    /// A fence with no colors: the state of a fence for the words, which code has none of.
-    pub(super) fn plain() -> Fence {
-        Fence::new(String::new(), false, None)
+    /// A fence with no colors that `opener` opened: the state of a fence for the words, which code
+    /// has none of.
+    pub(super) fn plain(opener: Opener) -> Fence {
+        Fence::new(opener, String::new(), false, None)
     }
 
     /// The pieces of the lines `body` of one block of this fence, and the fence after them: from
@@ -142,15 +216,20 @@ impl Fence {
             return (Some(rows), next);
         }
         let Some((rows, carry)) = carry.pieces(body) else {
-            return (None, Fence::new(self.lang.clone(), self.file, None));
+            return (None, self.with(None));
         };
-        let next = Fence::new(self.lang.clone(), self.file, Some(carry));
+        let next = self.with(Some(carry));
         put(
             &mut cache.lock().unwrap(),
             key,
             (self.clone(), rows.clone(), next.clone()),
         );
         (Some(rows), next)
+    }
+
+    /// This fence with the state `carry` of its highlight.
+    fn with(&self, carry: Option<Carry>) -> Fence {
+        Fence::new(self.opener, self.lang.clone(), self.file, carry)
     }
 }
 

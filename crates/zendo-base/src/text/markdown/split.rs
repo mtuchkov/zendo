@@ -2,7 +2,8 @@
 //! again only the blocks that it changed (DOC-7).
 use super::logicals::render_logicals;
 use super::{
-    Cuts, Fence, HashMap, Inked, Mark, Rendered, bullet, code_lines, code_pieces, heading, join,
+    Cuts, Fence, HashMap, Inked, Mark, Opener, Rendered, bullet, code_lines, code_pieces, heading,
+    join,
 };
 use std::cell;
 use std::ops::Range;
@@ -31,7 +32,7 @@ pub fn rendered() {
 /// fence a block starts where `Cuts` says, so an open fence is a run of blocks (DOC-15). A list with no blank line is a
 /// block for each item (DOC-7, BUDGET-1).
 pub fn blocks(src: &[(String, Mark)]) -> Vec<Range<usize>> {
-    Splits::new(src, 0, false).collect()
+    Splits::new(src, 0, None).collect()
 }
 
 /// The blocks of `src` from the line `start`, where a block starts, with a code fence open there
@@ -39,8 +40,8 @@ pub fn blocks(src: &[(String, Mark)]) -> Vec<Range<usize>> {
 pub struct Splits<'a> {
     src: &'a [(String, Mark)],
     start: usize,
-    /// The cuts of the lines of the open fence in this block.
-    fence: Option<Cuts>,
+    /// The open fence, and the cuts of its lines in this block.
+    fence: Option<(Opener, Cuts)>,
     front: bool,
     /// The line where the table that the block holds ends: no block starts in it (NOTE-47).
     table_end: usize,
@@ -48,21 +49,21 @@ pub struct Splits<'a> {
 }
 
 impl<'a> Splits<'a> {
-    pub fn new(src: &'a [(String, Mark)], start: usize, fenced: bool) -> Self {
+    pub fn new(src: &'a [(String, Mark)], start: usize, fenced: Option<Opener>) -> Self {
         let front = start == 0 && src.first().is_some_and(|l| l.0.trim() == "---");
         Splits {
             src,
             start,
-            fence: fenced.then(Cuts::default),
+            fence: fenced.map(|o| (o, Cuts::default())),
             front,
             table_end: 0,
             finder: Default::default(),
         }
     }
 
-    /// Whether a code fence is open at the start of the next block.
-    pub fn fenced(&self) -> bool {
-        self.fence.is_some()
+    /// The code fence that is open at the start of the next block.
+    pub fn fenced(&self) -> Option<Opener> {
+        self.fence.map(|(o, _)| o)
     }
 
     /// Whether a block starts at the line `i`, the next line of the block.
@@ -77,7 +78,7 @@ impl<'a> Splits<'a> {
             && (caption(i - 1) || (i >= 2 && src[i - 1].0.trim().is_empty() && caption(i - 2)));
         let after_blank = i > start && src[i - 1].0.trim().is_empty() && !t.is_empty();
         match &mut self.fence {
-            Some(cuts) => cuts.cut(raw),
+            Some((_, cuts)) => cuts.cut(raw),
             None => {
                 let alone = i > start
                     && !t.is_empty()
@@ -97,7 +98,7 @@ impl Iterator for Splits<'_> {
             return None;
         }
         // The lines of the fence count from the start of the block.
-        if let Some(cuts) = &mut self.fence {
+        if let Some((_, cuts)) = &mut self.fence {
             *cuts = Cuts::default();
         }
         let end = (start..self.src.len()).find(|&i| {
@@ -111,12 +112,12 @@ impl Iterator for Splits<'_> {
                     && let Some(m) = self.finder.find(self.src, i, false)
                 {
                     self.table_end = i + m.parts.len();
-                } else if raw.trim_start().starts_with("```") && i >= self.table_end {
-                    self.fence = if self.fence.is_some() {
-                        None
-                    } else {
-                        Some(Cuts::default())
-                    };
+                } else if i >= self.table_end {
+                    // A line that opens a fence starts its cuts; one in it keeps them (NOTE-54).
+                    let after = Opener::after(self.fenced(), raw);
+                    if after != self.fenced() {
+                        self.fence = after.map(|o| (o, Cuts::default()));
+                    }
                 }
             }
             split
@@ -177,7 +178,10 @@ impl Parse {
     /// (DOC-3, DOC-17).
     pub(super) fn light(&self) -> Parse {
         Parse {
-            fence: self.fence.as_ref().map(|_| Arc::new(Fence::plain())),
+            fence: self
+                .fence
+                .as_ref()
+                .map(|f| Arc::new(Fence::plain(f.opener()))),
             colors: false,
             ..self.clone()
         }
@@ -265,7 +269,7 @@ pub(crate) fn render_from(
     if at.code {
         return code_lines(src, width, at);
     }
-    let logicals = join(src, at.front, at.fence.is_some());
+    let logicals = join(src, at.front, at.fence.as_ref().map(|f| f.opener()));
     if !at.colors {
         // The front matter wraps by its words as the whole render does, and takes the kinds of its
         // highlight from the cache of the view, as code does (DOC-3, ASYNC-4).
@@ -280,7 +284,7 @@ pub(crate) fn render_from(
         return (
             r,
             Parse {
-                fence: open.then(|| Arc::new(Fence::plain())),
+                fence: open.map(|o| Arc::new(Fence::plain(o))),
                 ..end
             },
         );
@@ -297,7 +301,7 @@ pub(super) fn words_from(src: &[(String, Mark)], width: usize, at: &Parse) -> (u
     if at.code {
         return (0, at.after_code());
     }
-    let logicals = join(src, at.front, at.fence.is_some());
+    let logicals = join(src, at.front, at.fence.as_ref().map(|f| f.opener()));
     let (r, end, open) = render_logicals(
         &logicals,
         src,
@@ -309,7 +313,7 @@ pub(super) fn words_from(src: &[(String, Mark)], width: usize, at: &Parse) -> (u
     (
         r.words.iter().sum(),
         Parse {
-            fence: open.then(|| Arc::new(Fence::plain())),
+            fence: open.map(|o| Arc::new(Fence::plain(o))),
             ..end
         },
     )
@@ -324,7 +328,7 @@ pub fn count_rows(src: &[(String, Mark)], width: usize) -> usize {
         ..Parse::start(false)
     };
     render_logicals(
-        &join(src, false, false),
+        &join(src, false, None),
         src,
         width.max(10),
         &at,

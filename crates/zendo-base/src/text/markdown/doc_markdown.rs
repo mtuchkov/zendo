@@ -2,7 +2,7 @@
 //! comment marks, the lines of the blocks of code that four spaces indent, as CommonMark and rustdoc
 //! read them, also in an item of a list and not in a table, and no first or last line of only
 //! marks.
-use super::super::fence::is_fence;
+use super::super::Opener;
 use super::super::table_find::Finder;
 use super::super::{Mark, bullet};
 use super::strip;
@@ -19,7 +19,7 @@ pub(super) struct Md {
 /// Where the scan of the markdown of a comment is: in a fence, in an indented block of code and
 /// its indent, after a blank line, in an item of a list and the indent of its text.
 struct Scan {
-    fence: bool,
+    fence: Option<Opener>,
     code: Option<usize>,
     blank: bool,
     list: Option<usize>,
@@ -66,15 +66,15 @@ impl Scan {
         let deep = columns(text).is_some_and(|c| c >= need);
         let opens = deep && (self.code.is_some() || self.blank);
         let goes_on = blank && self.code.is_some() && next.is_some_and(|c| c >= need);
-        let code = (!self.fence && !table && (opens || goes_on)).then_some(need);
-        let prose = code.is_none() && !blank && !self.fence && !table;
+        let code = (self.fence.is_none() && !table && (opens || goes_on)).then_some(need);
+        let prose = code.is_none() && !blank && self.fence.is_none() && !table;
         if let Some(rest) = bullet(text.trim_start()).filter(|_| prose) {
             self.list = Some(text[..text.len() - rest.len()].chars().map(width).sum());
         } else if prose && self.blank && !text.starts_with([' ', '\t']) {
             self.list = None;
         }
-        if code.is_none() && !table && is_fence(text) {
-            self.fence = !self.fence;
+        if code.is_none() && !table {
+            self.fence = Opener::after(self.fence, text);
         }
         (self.code, self.blank) = (code, blank);
         code
@@ -140,7 +140,7 @@ pub(super) fn markdown(src: &[(String, Mark)], block: bool) -> Vec<Md> {
     let strs: Vec<&str> = texts.iter().map(|t| t.0).collect();
     let (mut finder, mut table_end) = (Finder::default(), 0);
     let mut scan = Scan {
-        fence: false,
+        fence: None,
         code: None,
         blank: true,
         list: None,
@@ -151,7 +151,7 @@ pub(super) fn markdown(src: &[(String, Mark)], block: bool) -> Vec<Md> {
         .enumerate()
         .map(|(i, (&(text, skip), next))| {
             // A table that starts at a line of text with no indent of code holds its lines (NOTE-46).
-            if i >= table_end && !scan.fence && columns(text).is_some_and(|c| c < 4) {
+            if i >= table_end && scan.fence.is_none() && columns(text).is_some_and(|c| c < 4) {
                 table_end = finder
                     .find(&strs[..], i, false)
                     .map_or(0, |m| i + m.parts.len());

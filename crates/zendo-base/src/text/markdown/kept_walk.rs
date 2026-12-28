@@ -1,7 +1,7 @@
 //! The walk of an edit over the blocks of a document: from the block that the edit changed to the
 //! first block that is the same as before (DOC-15, DOC-16, DOC-18), or to the limit of rows, after
 //! which the blocks are not current (DOC-10, DOC-17).
-use super::{Block, BlockTags, Change, Kept, Lines, Mark, Parse};
+use super::{Block, BlockTags, Change, Kept, Lines, Mark, Opener, Parse};
 use crate::text::markdown::split::Splits;
 use std::ops::Range;
 use std::{cell, mem};
@@ -24,7 +24,7 @@ struct Walk {
     from: usize,
     line: usize,
     at: Parse,
-    fenced: bool,
+    fenced: Option<Opener>,
     rows: usize,
 }
 
@@ -44,8 +44,8 @@ impl Block {
             src: Lines::At(0),
             at: at.clone(),
             end: at,
-            fenced: false,
-            fenced_end: false,
+            fenced: None,
+            fenced_end: None,
             raw: true,
             skimmed: false,
             width: 0,
@@ -98,11 +98,9 @@ impl Kept {
         from: usize,
         limit: Option<usize>,
     ) -> Stop {
-        let (at, fenced) = from
-            .checked_sub(1)
-            .map_or((self.first.clone(), false), |k| {
-                (out[k].end.clone(), out[k].fenced_end)
-            });
+        let (at, fenced) = from.checked_sub(1).map_or((self.first.clone(), None), |k| {
+            (out[k].end.clone(), out[k].fenced_end)
+        });
         let (line, rows) = self.prefix(out, from);
         let mut w = Walk {
             from,
@@ -293,15 +291,15 @@ impl Kept {
         walked
     }
 
-    /// The source lines of the block that starts at `line`, and whether a fence is open after it.
+    /// The source lines of the block that starts at `line`, and the fence that is open after it.
     pub(super) fn part(
         &self,
         src: &[(String, Mark)],
         line: usize,
-        fenced: bool,
-    ) -> (Range<usize>, bool) {
+        fenced: Option<Opener>,
+    ) -> (Range<usize>, Option<Opener>) {
         if self.is_code() {
-            return (line..self.code_part_end(line), false);
+            return (line..self.code_part_end(line), None);
         }
         let mut splits = Splits::new(src, line, fenced);
         let range = splits.next().expect("a line is left");

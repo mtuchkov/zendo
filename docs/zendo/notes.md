@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "draft"
 approved: "2026-12-11"
 revision: "2"
 date: "2026-11-30"
@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "panes/panes.md"
 next: "notes-tables.md"
 level: "the note pane: read mode and write mode"
-note: "Rewrite of the reference of zendo 0.9.1. On 2026-12-01 the text of NOTE-5, 6, 17 and 18 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 adds NOTE-36, whose text the user gave on 2026-11-30. The user approved this document on 2026-12-11 in chat."
+note: "Rewrite of the reference of zendo 0.9.1. On 2026-12-01 the text of NOTE-5, 6, 17 and 18 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 adds NOTE-36, whose text the user gave on 2026-11-30. The user approved this document on 2026-12-11 in chat. NOTE-54 (issue #168) is new and waits for the review of the user."
 ---
 
 # Notes
@@ -75,7 +75,10 @@ colors: `sh`, `rust`, `java`, `python`, `go`, `yaml` and `json` are on; other la
 | NOTE-21 | Optional   | Where a `.sublime-syntax` file is in `~/.zendo/syntaxes/`, or a language is in `[highlight] languages`, the system shall highlight that language. | User, 2026-11-11 |
 | NOTE-36 | State      | While the notes are not read yet, the system shall say that it reads them, in the note pane and in the notes view of the tree. | User, 2026-11-30 |
 | NOTE-34 | Ubiquitous | The system shall show the body rows of a table with alternate backgrounds of the same tone: the page color, and the page color mixed with 5 % of the text color. | User, 2026-11-12 |
+| NOTE-54 | Ubiquitous | The system shall read a fenced code block as CommonMark reads it: a line of three or more backticks, or of three or more tildes, opens the block, and only a line of the same char, at least as many of them, with nothing after them but spaces, closes it. | Design |
 
 Tests that verify detailed requirements: `bold_italic_underline_and_tables_render` (NOTE-2),
 `the_default_languages_are_on` (NOTE-2), `a_language_is_on_by_config_or_by_plugin_file` (NOTE-21),
-`table_rows_alternate_backgrounds` (NOTE-34).
+`table_rows_alternate_backgrounds` (NOTE-34), `a_fence_of_tildes_holds_code_up_to_a_fence_of_tildes`,
+`four_backticks_keep_a_fence_of_three_as_code`, `a_shorter_fence_is_code_and_a_longer_one_closes`
+(NOTE-54).
