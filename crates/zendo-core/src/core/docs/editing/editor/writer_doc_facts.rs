@@ -25,10 +25,10 @@ impl Writer {
     }
 
     /// The text of the selection of the read cursor in front in the rows `text`, with no row of an
-    /// annotation; without a selection, of the paragraph under the cursor.
+    /// annotation; without a selection, of the paragraph under the cursor. The rows have no
+    /// break of the wrap.
     pub fn read_selection_in(&self, text: &[String]) -> String {
-        let note: &[bool] = &[];
-        self.reader().selection_text(text, note)
+        self.reader().selection_text(text, &[], &[])
     }
 
     /// The other end of the selection of write mode in front, while one is set.

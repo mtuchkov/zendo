@@ -210,8 +210,8 @@ pub(in crate::core) fn open_link_at_editor(app: &mut App, cmds: &mut Commands) {
 
 /// `enter` in the transcript, or a ctrl-click there: the link under its cursor. In a message of
 /// the agent the source line comes first, as in read mode: it has the target of a markdown link
-/// and the whole of a long address (LINK-1). A path that the wrap broke is found in the row
-/// joined with the next or the previous row (ADR 0031). False when no link is there.
+/// (LINK-1). A path that the wrap broke over rows is found whole in the line of the row, whose
+/// rows join as the marks of the wrap tell (PANES-71, ADR 0052). False when no link is there.
 pub(in crate::core) fn open_link_at_transcript(
     app: &mut App,
     cmds: &mut Commands,
