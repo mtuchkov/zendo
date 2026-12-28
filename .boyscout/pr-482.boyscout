@@ -1,0 +1,224 @@
+# The [performance] table is from perf-482 (a quiet run of the head against origin/main).
+pr = 482
+reviewed = "7c924e48ba22456af33e0e29980696c079fa121a"
+date = "2026-12-28"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main 6f74175d8 -> 7c924e48ba22456af33e0e29980696c079fa121a 7c924e48b"
+table = """
+| test | step | reference | gate | origin/main | 7c924e48ba22456af33e0e29980696c079fa121a | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.816 ms | 0.953 ms | +16.8 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.540 ms | 0.678 ms | +25.6 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.792 ms | 0.704 ms | -11.1 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.622 ms | 0.705 ms | +13.3 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.479 ms | 0.499 ms | +4.2 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.609 ms | 0.672 ms | +10.3 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.812 ms | 0.771 ms | -5.0 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.483 ms | 0.487 ms | +0.8 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.478 ms | 0.497 ms | +4.0 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.499 ms | 0.533 ms | +6.8 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.851 ms | 0.830 ms | -2.5 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.699 ms | 0.748 ms | +7.0 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.683 ms | 0.753 ms | +10.2 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.691 ms | 0.629 ms | -9.0 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.481 ms | 0.480 ms | -0.2 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.523 ms | 0.597 ms | +14.1 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.676 ms | 0.710 ms | +5.0 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.486 ms | 0.482 ms | -0.8 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.477 ms | 0.480 ms | +0.6 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.574 ms | 0.640 ms | +11.5 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.106 ms | 8.349 ms | +3.0 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.262 ms | 4.399 ms | +3.2 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 4.001 ms | 3.946 ms | -1.4 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.920 ms | 4.591 ms | +17.1 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.975 ms | 4.188 ms | +5.4 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.528 ms | 4.411 ms | -2.6 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.228 ms | 3.253 ms | +0.8 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.504 ms | 6.970 ms | +7.2 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.707 ms | 0.727 ms | +2.8 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.728 ms | 0.782 ms | +7.4 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.085 ms | 9.562 ms | -5.2 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.621 ms | 0.560 ms | -9.8 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.601 ms | 0.706 ms | +17.5 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "NOTE-54, NOTE-29"
+where = "crates/zendo-base/src/text/editor/wrap.rs:24"
+summary = "Write-mode hard wrap read code by the parity of backtick lines and let a wrap start a line with a fence of tildes."
+fix = "Fold Opener::after over the lines above the row and add ~~~ to starts_block; tests name NOTE-29 and NOTE-54."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "medium"
+rule = "NOTE-54, JUMP-1"
+where = "crates/zendo-runtime/src/docs/link_find.rs:18"
+summary = "The headings of links closed a fence at any line of the same three chars, so a # line in code was a jump target."
+fix = "Fold the shared rule Opener::after; test with a four-backtick block that holds an inner fence and a # line."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "NOTE-54, NOTE-13"
+where = "crates/zendo-base/src/text/note_names.rs:69"
+summary = "The tags read fences by backtick parity, in tags_in and in the tags of the blocks of the model."
+fix = "Use Opener in tags_in and line_tags, and keep the fence lines of a block in order in BlockTags."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "NOTE-54, TERM-7, TEXT-7, TEXT-10"
+where = "crates/zendo-base/src/text/shell.rs:45"
+summary = "Shell blocks, the closing fence of the editor and the hover kept their own reading of fences."
+fix = "Move shell::blocks, editor/fence.rs and code_hover_lay.rs onto Opener, each with a test."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Documentation and requirement authority"
+where = "docs/zendo/notes.md:78"
+summary = "NOTE-54 claimed CommonMark, which zendo does not follow on the indent of fences."
+fix = "State the rule that zendo holds, add the backtick-info rule to Opener::of, add no indent rule."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "low"
+rule = "NOTE-54, DOC-16"
+where = "crates/zendo-base/src/text/markdown/kept_tests.rs:733"
+summary = "No property generator made a fence line with a backtick in its info string."
+fix = "Add the backtick-info line and the tilde line with a backtick in its info to line() of kept_tests.rs and split_tests.rs."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: EARS"
+where = "docs/zendo/notes.md:78"
+summary = "NOTE-54 had clauses with other subjects than the system."
+fix = "Keep The system shall as the one subject."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Commits"
+where = "pull request 482: title"
+summary = "The title of the pull request still named CommonMark."
+fix = "Retitle to fix(markdown): read fenced code blocks by one rule."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Tests (WITHIN, a named failure)"
+where = "crates/zendo-runtime/src/setup/answers_tests.rs:122"
+summary = "The retry of a blocked change had no bound, so a leaked lock would hang the test with no message."
+fix = "Count the changes of each writer and fail with a named message when the other writer makes none within WITHIN."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "tea"
+severity = "low"
+rule = "crates/zendo-platform/CLAUDE.md: hooks of testing"
+where = "crates/zendo-platform/src/runtime/platform/event_loop/exit.rs:191"
+summary = "way_out_within was a public item of the product for the tests only."
+fix = "Keep the body in a private function and expose way_out_within behind the feature testing."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Tests (time)"
+where = "crates/zendo-runtime/src/runtime/exit_tests.rs:2107"
+summary = "a_way_out_writes_a_save_that_a_move_done_in_its_drain_releases failed under load: cause, real writes within the way-out limit EXIT_LIMIT of 2 s, which slow syncs ran out of."
+fix = "The test gives way_out_within the limit WITHIN and runs once with no time bound."
+outcome = "fixed"
+
+[[finding]]
+id = "B-12"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Tests (time)"
+where = "crates/zendo-runtime/src/runtime/exit_tests.rs:2221"
+summary = "a_way_out_does_the_moves_that_its_drain_releases failed under load: cause, the same 2 s way-out limit on real writes."
+fix = "The test gives way_out_within the limit WITHIN and runs once with no time bound."
+outcome = "fixed"
+
+[[finding]]
+id = "B-13"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Tests (time)"
+where = "crates/zendo-runtime/src/runtime/exit_tests.rs:2143"
+summary = "a_way_out_writes_a_save_that_a_refusal_in_its_drain_sends_back failed under load: cause, the save did not end within the 2 s way-out limit."
+fix = "The test gives way_out_within the limit WITHIN."
+outcome = "fixed"
+
+[[finding]]
+id = "B-14"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Tests (time)"
+where = "crates/zendo-runtime/src/runtime/exit_tests.rs:1807"
+summary = "a_held_save_goes_to_the_note_when_its_move_is_refused failed under load: cause, a 2 s bound on an exit with real writes."
+fix = "At once is now: the exit ends before its limit WITHIN with nothing given up; one run."
+outcome = "fixed"
+
+[[finding]]
+id = "B-15"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Tests (time)"
+where = "crates/zendo-runtime/src/runtime/exit_tests.rs:3273"
+summary = "a_refused_title_move_takes_back_each_move_after_it failed under load: cause, the status text goes at the next step after FLASH (4 s), and the test read it after slow answers."
+fix = "all_answers_seen lets the test keep each status text after each answer."
+outcome = "fixed"
+
+[[finding]]
+id = "B-16"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Tests (time)"
+where = "crates/zendo-runtime/src/setup/config/mod_tests.rs:250"
+summary = "two_saves_of_the_config_at_one_time_keep_both failed under load: cause, the other save had to let the lock go within the tries of the lock (about 1 s, WRITE-17); no lock-order bug."
+fix = "The first pause of the save (atomic::on_first_pause) lets the other save end and waits until it let the lock go."
+outcome = "fixed"
+
+[[finding]]
+id = "B-17"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Tests (time)"
+where = "crates/zendo-runtime/src/setup/answers_tests.rs:108"
+summary = "two_writers_keep_both_changes failed under load: cause, the lock is not fair and one writer held it past the 30 s deadline of the test; no lost change."
+fix = "A change goes again while the other writer makes changes, bounded by its progress within WITHIN (B-9)."
+outcome = "fixed"
