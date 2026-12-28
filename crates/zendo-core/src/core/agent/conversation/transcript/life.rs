@@ -63,6 +63,7 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
         }
         Msg::Undrop(key) => threads.entry(&key).dropped = false,
         Msg::Note { key, text } => threads.entry(&key).note(text),
+        Msg::Noted { key, out } => return given(threads, key, out),
         Msg::Unsession(key) => {
             if let Some(t) = threads.get_mut(&key) {
                 (t.session, t.opened) = (None, false);
@@ -190,4 +191,11 @@ pub(super) fn send(
 pub(super) fn noted(threads: &mut Threads, key: &str, out: Outgoing) -> Outgoing {
     let text = threads.entry(key).with_notes(out.text, out.command);
     Outgoing { text, ..out }
+}
+
+/// `out` goes to the agent outside the transcript: it takes the notes of the thread `key`, which
+/// the parent reads (BG-15, ASIDE-3).
+fn given(threads: &mut Threads, key: String, out: Outgoing) -> Vec<Out> {
+    let out = noted(threads, &key, out);
+    vec![Out::Noted(out)]
 }

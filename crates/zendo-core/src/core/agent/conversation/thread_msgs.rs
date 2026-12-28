@@ -16,6 +16,12 @@ impl Msg {
         Msg::Transcript(T::Note { key, text })
     }
 
+    /// `out` goes to the agent outside the transcript: it takes the notes of the thread `key`
+    /// (BG-15, ASIDE-3).
+    pub(in crate::core::agent) fn thread_noted(key: String, out: Outgoing) -> Msg {
+        Msg::Transcript(T::Noted { key, out })
+    }
+
     /// The thread `key` has the Claude session `id`, resumed or new.
     pub(in crate::core::agent) fn thread_session(key: String, id: String, resumed: bool) -> Msg {
         Msg::Transcript(T::Session { key, id, resumed })

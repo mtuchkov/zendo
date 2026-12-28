@@ -69,6 +69,10 @@ pub enum Wish {
     /// The agent stopped: the side chats stay, and their next questions go to new forks
     /// (ASIDE-24).
     ReopenSides,
+    /// The fork of the tab `key` is there: its first question leaves the tab, with the notes for
+    /// the agent of its thread before its text, and the group tells `SidePending` (ASIDE-3,
+    /// BG-15).
+    SideFirst(String),
     /// The chat key: a chat that shows hides and lets go of its pin, and the group tells
     /// `Told::ChatHidden`; else it tells `Out::OpenPanel`, as the open of the chat falls on the
     /// root, the float and the look (PANES-15).
@@ -139,6 +143,7 @@ impl Agent {
             Wish::Input(wish) => self.input_wish(wish, at, out),
             Wish::QuestionBack { key, fallback } => self.question_back(&key, fallback, at, out),
             Wish::ReopenSides => self.reopen_sides(at, out),
+            Wish::SideFirst(key) => self.side_first(key, at, out),
             Wish::ToggleChat if self.chat_shown() => {
                 self.route(Msg::view_hide(), at, out);
                 self.route(Msg::view_unpin(), at, out);

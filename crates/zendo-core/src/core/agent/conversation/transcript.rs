@@ -49,6 +49,9 @@ pub enum Msg {
     Item { key: String, item: Item },
     /// Words for the agent, which go before the text of the next question of the thread (BG-15).
     Note { key: String, text: String },
+    /// `out` goes to the agent outside the transcript, as the first question of a tab whose fork
+    /// is there: it takes the notes of the thread (BG-15, ASIDE-3).
+    Noted { key: String, out: Outgoing },
     /// The turn ended with `stop`. `held`: the hold of the turn waits for its end.
     TurnEnd {
         key: String,
@@ -191,6 +194,8 @@ pub enum Out {
     Queued { key: String, parts: Vec<String> },
     /// The first question of the tab `key` and its queue left the thread (ASIDE-18).
     Unsent { key: String, parts: Vec<String> },
+    /// The question with the notes of its thread before its text (BG-15).
+    Noted(Outgoing),
     /// Ask the agent to open the session of the thread.
     Open(String),
     /// The answer to the question `request` of the agent; none: cancelled.
