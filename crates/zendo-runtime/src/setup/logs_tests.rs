@@ -62,19 +62,23 @@ fn old_loglets_go_to_the_last_workspace() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// FILES-146: a write goes over an older write, or a file with no number, and not over a later
-// write of another run of zendo.
+// FILES-146: a write goes only over the write that this run last read or wrote, or over no file
+// or a file with no number; a file that another run of zendo wrote meanwhile stays, also for a
+// later write of this run.
 #[test]
 fn a_later_write_of_another_run_stays() {
     let root = dir("gen");
     fs::create_dir_all(root.join(".zendo")).unwrap();
-    let text = |n: u64| Loglets::of_workspaces(BTreeMap::new(), n).text();
-    assert!(super::writable(&root, &text(1)).is_ok(), "no file");
-    fs::write(root.join(".zendo").join(FILE), text(5)).unwrap();
-    assert!(super::writable(&root, &text(6)).is_ok());
-    let refused = super::writable(&root, &text(5)).unwrap_err();
-    assert_eq!(refused.to_string(), super::ANOTHER);
+    let text = |n: u64, base: u64| Loglets::of_workspaces(BTreeMap::new(), (n, base)).text();
+    assert!(super::writable(&root, &text(1, 0)).is_ok(), "no file");
+    fs::write(root.join(".zendo").join(FILE), text(5, 4)).unwrap();
+    assert!(super::writable(&root, &text(6, 5)).is_ok());
+    fs::write(root.join(".zendo").join(FILE), text(7, 6)).unwrap();
+    for later in [text(6, 5), text(8, 7 - 1), text(9, 8)] {
+        let refused = super::writable(&root, &later).unwrap_err();
+        assert_eq!(refused.to_string(), super::ANOTHER);
+    }
     fs::write(root.join(".zendo").join(FILE), r#"{"docs":{}}"#).unwrap();
-    assert!(super::writable(&root, &text(1)).is_ok(), "an older form");
+    assert!(super::writable(&root, &text(1, 0)).is_ok(), "an older form");
     let _ = fs::remove_dir_all(&root);
 }

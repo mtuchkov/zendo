@@ -5,7 +5,9 @@
 use super::{FilePrompt, Library, Out};
 use crate::core::shared::Refusal;
 use crate::core::shared::library_io::Cmd;
-use crate::core::shared::{At, FileId, FileOp, Keep, Trashed, TreeChange, TreeEntry, Undo};
+use crate::core::shared::{
+    At, FileId, FileOp, Keep, Trashed, TreeChange, TreeEntry, Undo, UndoFact,
+};
 use crate::text::zendo_dir;
 use std::mem;
 use std::path::Path;
@@ -20,6 +22,9 @@ pub(super) struct History {
     /// The action that the question of the undo asks about, and the one whose undo runs, with its
     /// operation: its answer takes it out of the list.
     asked: Option<TreeEntry>,
+    /// The action whose check of the disk the library waits for: only its answer counts
+    /// (TICKET-1).
+    checking: Option<TreeEntry>,
     undoing: Option<(FileOp, TreeEntry)>,
     /// The operations of the tree that the library asked for, each with the workspace where the
     /// user asked: its action goes into the list of that workspace, also when the answer comes
@@ -70,17 +75,19 @@ impl Library {
     /// `y` on the question of an undo: the runtime looks whether the disk still fits the action.
     pub(super) fn check_undo(&mut self) -> Option<Out> {
         let entry = self.history.asked.take()?;
+        self.history.checking = Some(entry.clone());
         Some(Out::Do(Cmd::CheckUndo { entry }))
     }
 
-    /// The runtime looked at the disk for the undo of `entry`: the operation that takes it back,
-    /// or why not; the action leaves the list unless the cause can pass (FILES-138).
-    pub(super) fn undo_checked(
-        &mut self,
-        entry: TreeEntry,
-        fits: Result<(), (String, bool)>,
-    ) -> Vec<Out> {
-        if let Err((why, stays)) = fits {
+    /// The runtime looked at the disk for the undo of `entry`, which the library waits for: the
+    /// operation that takes it back, or why not in words; the action leaves the list unless its
+    /// place is taken (FILES-138, TICKET-1).
+    pub(super) fn undo_checked(&mut self, entry: TreeEntry, fact: UndoFact) -> Vec<Out> {
+        if self.history.checking.as_ref() != Some(&entry) {
+            return Vec::new();
+        }
+        self.history.checking = None;
+        if let Some((why, stays)) = refusal_words(&entry.undo, fact) {
             let flash = Out::Flash(format!("undo failed: {why}"));
             let gone = (!stays).then_some(Out::Tree(TreeChange::Remove(entry)));
             return [Some(flash), gone].into_iter().flatten().collect();
@@ -232,6 +239,32 @@ impl Library {
             trash: zendo_dir::trash(&self.store.root),
         })
     }
+}
+
+/// Why the undo of `undo` does not go, for the fact `fact` of the disk, and whether the action
+/// stays in the list: only while its place is taken (FILES-138); none when the disk fits.
+fn refusal_words(undo: &Undo, fact: UndoFact) -> Option<(String, bool)> {
+    let item = name(undo_path(undo));
+    let folder = matches!(undo, Undo::MadeFolder { .. });
+    let item = if folder { format!("{item}/") } else { item };
+    let why = match (fact, undo) {
+        (UndoFact::Fits, _) => return None,
+        (UndoFact::Taken, Undo::Deleted { path, .. } | Undo::Moved { old: path, .. }) => {
+            return Some((format!("{} is there", name(path)), true));
+        }
+        (UndoFact::Taken, _) => return Some((format!("{item} is there"), true)),
+        (UndoFact::Back, _) => format!("{item} is back already"),
+        (UndoFact::NotThere, Undo::Deleted { .. }) => {
+            format!("the trash does not hold {item} any more")
+        }
+        (UndoFact::NotThere, _) => format!("{item} is not there"),
+        (UndoFact::Changed, Undo::Deleted { .. }) => format!("{item} changed in the trash"),
+        (UndoFact::Changed, Undo::Moved { .. }) => format!("{item} changed since the move"),
+        (UndoFact::Changed, _) => format!("{item} changed since it was made"),
+        (UndoFact::Full, _) => format!("the folder {item} holds files now"),
+        (UndoFact::Unreadable(error), _) => format!("{item}: {error}"),
+    };
+    Some((why, false))
 }
 
 /// The path that the question of the undo of `undo` names.

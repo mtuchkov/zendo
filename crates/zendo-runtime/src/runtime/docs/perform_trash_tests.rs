@@ -113,3 +113,74 @@ fn the_cleaning_keeps_1_gb_and_the_newest() {
     assert!(foreign.exists(), "a folder of another name stays");
     assert!(clean(&root.join("no-trash")).unwrap().is_empty());
 }
+
+// FILES-149: after a delete into the trash, git does not see the trash: the rules of git, as the
+// walk of the `ignore` crate reads them, leave out each file under `.zendo/trash`, and the
+// `.gitignore` of the repository stays as it was.
+#[test]
+fn git_does_not_see_the_trash() {
+    use crate::core::shared::{FileOp, Trashed};
+    let (root, _) = repo("trash-git");
+    test_folder::make_repo(&root);
+    fs::write(root.join(".gitignore"), "target/\n").unwrap();
+    let slot = root.join(".zendo/trash/1-1-2");
+    let delete = FileOp::Delete {
+        path: root.join("docs/a.md"),
+        trash: Some(Trashed {
+            item: slot.join("docs/a.md"),
+            slot,
+        }),
+    };
+    let locks = root.join(".zendo/locks");
+    let done = super::super::perform_files::file_op_when(Ok(()), &locks, &delete);
+    assert_eq!(done, Ok(None));
+    let seen: Vec<PathBuf> = ignore::WalkBuilder::new(&root)
+        .hidden(false)
+        .require_git(false)
+        .build()
+        .flatten()
+        .map(|entry| entry.into_path())
+        .filter(|path| path.starts_with(root.join(".zendo/trash")))
+        .collect();
+    assert!(
+        seen.iter().all(|p| p == &root.join(".zendo/trash")),
+        "{seen:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(root.join(".gitignore")).unwrap(),
+        "target/\n"
+    );
+}
+
+// FILES-145: a delete that the question offered to keep, whose item the trash cannot keep at the
+// answer, is refused, and nothing is deleted.
+#[test]
+fn a_delete_that_cannot_be_kept_any_more_deletes_nothing() {
+    use super::refused;
+    use crate::core::app::Refusal;
+    use crate::core::shared::{FileOp, Trashed};
+    let (root, trusted) = repo("trash-refused");
+    let outside = test_folder::temp("trash-refused-outside");
+    fs::create_dir_all(&outside).unwrap();
+    fs::write(outside.join("b.md"), "# B\n").unwrap();
+    symlink(&outside, root.join("out")).unwrap();
+    let delete = |path: PathBuf| FileOp::Delete {
+        trash: Some(Trashed {
+            slot: root.join(".zendo/trash/1-1-2"),
+            item: root.join(".zendo/trash/1-1-2/out/b.md"),
+        }),
+        path,
+    };
+    let why = "b.md cannot be kept for undo: it is outside the folder you trusted; nothing was \
+               deleted";
+    let op = delete(root.join("out/b.md"));
+    assert_eq!(
+        refused(&trusted, &root, &op),
+        Some(Refusal::Failed(why.into()))
+    );
+    assert!(outside.join("b.md").is_file());
+    assert_eq!(
+        refused(&trusted, &root, &delete(root.join("docs/a.md"))),
+        None
+    );
+}

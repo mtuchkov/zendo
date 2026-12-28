@@ -113,13 +113,13 @@ impl Storage {
         }
     }
 
-    /// What the question of a backup that waits for the choice of the user shows (WRITE-18 to
-    /// WRITE-20).
     /// The newest action of the undo list of the file tree of the workspace `ws` (FILES-136).
     pub(in crate::core::docs) fn newest_tree(&self, ws: usize) -> Option<&TreeEntry> {
         self.logs.newest_tree(ws)
     }
 
+    /// What the question of a backup that waits for the choice of the user shows (WRITE-18 to
+    /// WRITE-20).
     pub(in crate::core::docs) fn view(&self) -> QuestionView {
         self.conflicts.view()
     }

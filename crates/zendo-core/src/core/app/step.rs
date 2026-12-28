@@ -15,6 +15,7 @@ use crate::core::app::{
 };
 use crate::core::screen::side;
 use crate::core::{agent, docs, ui};
+use crate::text::loglets;
 use ratatui::layout::Size;
 use std::mem;
 
@@ -158,7 +159,14 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::Mouse(msg) => pointer::outside_msg(app, cmds, msg),
         Msg::Agent(msg) => events::agent_msg(app, cmds, msg),
         // The answers to the commands that read or write the disk and git.
-        Msg::Wrote { file, failure } => wrote(app, file, failure),
+        Msg::Wrote { file, failure } => {
+            // FILES-146: another run of zendo keeps the undo history; this run writes it no more.
+            if file == Own::Logs && failure.as_deref() == Some(loglets::ANOTHER) {
+                let stop = docs::Msg::Logs(docs::LogsMsg::Stop);
+                super::files_apply::docs_msg(app, cmds, stop);
+            }
+            wrote(app, file, failure)
+        }
         Msg::Status(msg) => app.status.update(msg, app.now.instant),
         Msg::WatchLimit(msg) => watch_limit::watch_limit_msg(app, cmds, msg),
         Msg::WasRead { why, text } => was_read(app, cmds, why, text),

@@ -9,27 +9,26 @@ use std::path::Path;
 
 pub const FILE: &str = "db.log.json";
 
-/// What zendo says when another run of zendo wrote the file after this run (FILES-146).
-pub const ANOTHER: &str = "another zendo keeps the undo history of this project";
+pub use crate::text::loglets::ANOTHER;
 
-/// The name of the file, when the text `text` of the write `gen` may go over it: the file holds an
-/// older write, or none, or a text with no number. A later number in the file is of another run
-/// of zendo in the project: then nothing is written (FILES-146). The number is at the start of
-/// both texts (`Loglets`), so only that start is read.
+/// The name of the file, when the text `text` may go over it: the file holds the write that the
+/// text goes over (its `base`), or no file, or a text with no number. Another number in the file
+/// is of another run of zendo in the project: then nothing is written (FILES-146). The numbers
+/// are at the start of both texts (`Loglets`), so only that start is read.
 pub fn writable(root: &Path, text: &str) -> io::Result<&'static str> {
-    let mut start = [0u8; 64];
+    let mut start = [0u8; 128];
     let file = fs::File::open(zendo_dir::dir(root).join(FILE));
     let read = file.and_then(|mut file| file.read(&mut start)).unwrap_or(0);
-    let there = gen_of(&String::from_utf8_lossy(&start[..read]));
-    match (there, gen_of(text)) {
-        (Some(there), Some(new)) if there >= new => Err(io::Error::other(ANOTHER)),
+    let there = number(&String::from_utf8_lossy(&start[..read]), "gen");
+    match (there, number(text, "base")) {
+        (Some(there), Some(base)) if there != base => Err(io::Error::other(ANOTHER)),
         _ => Ok(FILE),
     }
 }
 
-/// The number of the write at the start of the text of the file: `{"v":1,"gen":7,...`.
-fn gen_of(text: &str) -> Option<u64> {
-    let rest = text.split_once("\"gen\":")?.1;
+/// The number `key` at the start of the text of the file: `{"v":1,"gen":7,"base":6,...`.
+fn number(text: &str, key: &str) -> Option<u64> {
+    let rest = text.split_once(&format!("\"{key}\":"))?.1;
     let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
     digits.parse().ok()
 }

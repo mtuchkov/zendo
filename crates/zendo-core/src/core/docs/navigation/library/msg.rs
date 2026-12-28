@@ -5,7 +5,7 @@ use crate::core::shared::disk::{Look, Seen, StructureNow};
 use crate::core::shared::note::Note;
 use crate::core::shared::{
     FileId, FileOp, FileRequest, FolderCount, Keep, Other, Place, Refusal, Ticket, TreeEntry, Undo,
-    Visible, Wrap,
+    UndoFact, Visible, Wrap,
 };
 use crate::keys::KeyEvent;
 use crate::keys::QuestionAct;
@@ -234,10 +234,10 @@ pub enum Msg {
     Undo {
         newest: Option<TreeEntry>,
     },
-    /// The runtime looked whether the disk fits the action `entry` for its undo (FILES-138).
+    /// What the runtime found on the disk for the undo of the action `entry` (FILES-138).
     UndoChecked {
         entry: TreeEntry,
-        fits: Result<(), (String, bool)>,
+        fact: UndoFact,
     },
     /// The identity of the item of the action `undo` of the workspace `ws` came (FILES-138).
     Identified {

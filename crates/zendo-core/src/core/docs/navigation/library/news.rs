@@ -50,7 +50,7 @@ pub(super) fn message(news: News, waiting: &[PathBuf], held: Option<PathBuf>) ->
         News::KeepChecked { path, keep } => Msg::KeepChecked { path, keep },
         News::TrashCleaned(result) => Msg::TrashCleaned(result),
         News::Identified { undo, id, ws } => Msg::Identified { undo, id, ws },
-        News::UndoChecked { entry, fits } => Msg::UndoChecked { entry, fits },
+        News::UndoChecked { entry, fact } => Msg::UndoChecked { entry, fact },
         News::Seen(seen) => Msg::Seen(seen),
         News::Marked { ticket, marks } => Msg::Marked { ticket, marks },
         News::Sync(label) => Msg::Sync(label),

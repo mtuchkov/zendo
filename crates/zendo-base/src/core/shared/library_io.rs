@@ -7,7 +7,7 @@ use crate::core::shared::disk::{Look, Seen, Source, Stamp};
 use crate::core::shared::note::Note;
 use crate::core::shared::{
     Changed, FileId, FileOp, FileRequest, FolderCount, Keep, Other, Place, Refusal, Ticket,
-    TreeChange, TreeEntry, Undo, Visible, Wrap,
+    TreeChange, TreeEntry, Undo, UndoFact, Visible, Wrap,
 };
 use crate::text::field::Typed;
 use crate::text::markdown;
@@ -161,12 +161,8 @@ pub enum News {
         id: Option<FileId>,
         ws: usize,
     },
-    /// The disk fits the action `entry` for its undo, or why not and whether the action stays in
-    /// the list (FILES-138).
-    UndoChecked {
-        entry: TreeEntry,
-        fits: Result<(), (String, bool)>,
-    },
+    /// What the disk holds for the undo of the action `entry` (FILES-138).
+    UndoChecked { entry: TreeEntry, fact: UndoFact },
     /// What a look at the disk found.
     Seen(Box<Seen>),
     /// The files whose text differs from the last visit that counted, for the ask `ticket`.

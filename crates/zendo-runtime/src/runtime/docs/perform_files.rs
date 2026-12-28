@@ -134,12 +134,12 @@ pub(in crate::runtime) fn file_op_when(
         FileOp::Delete {
             path,
             trash: Some(to),
-        } => into_trash(path, to).map(|()| None).map_err(failed),
+        } => into_trash(locks, path, to).map(|()| None).map_err(failed),
         FileOp::Delete { path, trash: None } => {
             fs::remove_file(path).map(|()| None).map_err(failed)
         }
         FileOp::DeleteAll { path, count, trash } => {
-            let into = |to: &Trashed| into_trash(path, to);
+            let into = |to: &Trashed| into_trash(locks, path, to);
             let trash = trash
                 .as_ref()
                 .map(|to| (to, &into as &dyn Fn(&Trashed) -> _));
@@ -147,7 +147,7 @@ pub(in crate::runtime) fn file_op_when(
         }
         // `remove_dir` deletes only an empty folder: what it holds stays (FILES-126); so does the
         // move into the trash.
-        FileOp::DeleteFolder { path, trash } => empty_folder(path, trash.as_ref())
+        FileOp::DeleteFolder { path, trash } => empty_folder(locks, path, trash.as_ref())
             .map(|()| None)
             .map_err(|error| match error.kind() {
                 ErrorKind::DirectoryNotEmpty => Refusal::Failed(NOT_EMPTY.to_string()),
@@ -186,21 +186,22 @@ pub(in crate::runtime) fn file_op_when(
 
 /// Deletes the empty folder `path`: into the trash at `trash`, else for good (FILES-126,
 /// FILES-137).
-fn empty_folder(path: &Path, trash: Option<&Trashed>) -> io::Result<()> {
+fn empty_folder(locks: &Path, path: &Path, trash: Option<&Trashed>) -> io::Result<()> {
     let Some(to) = trash else {
         return fs::remove_dir(path);
     };
     if fs::read_dir(path)?.next().is_some() {
         return Err(io::Error::from(ErrorKind::DirectoryNotEmpty));
     }
-    into_trash(path, to)
+    into_trash(locks, path, to)
 }
 
 /// Moves `path` into the trash: a new folder `to.slot`, and in it the item at `to.item`, by a
 /// rename, which copies nothing (FILES-137); the core then asks to clean the trash (FILES-144). A rename that fails leaves no new folder, and the item where it was (FILES-145).
-pub(in crate::runtime) fn into_trash(path: &Path, to: &Trashed) -> io::Result<()> {
+pub(in crate::runtime) fn into_trash(locks: &Path, path: &Path, to: &Trashed) -> io::Result<()> {
     let trash = to.slot.parent().unwrap_or(&to.slot);
     fs::create_dir_all(trash)?;
+    trash_ignored(locks, trash)?;
     fs::create_dir(&to.slot)?;
     let moved = to
         .item
@@ -211,6 +212,17 @@ pub(in crate::runtime) fn into_trash(path: &Path, to: &Trashed) -> io::Result<()
         drop_empty(to.item.parent(), trash);
     }
     moved
+}
+
+/// Git does not see the trash: a `.gitignore` with `*` in the trash itself, a file of zendo, which
+/// the cleaning leaves; the `.gitignore` of the repository and `.git/info/exclude` stay as they are
+/// (FILES-149).
+fn trash_ignored(locks: &Path, trash: &Path) -> io::Result<()> {
+    let file = trash.join(".gitignore");
+    match fs::symlink_metadata(&file) {
+        Ok(_) => Ok(()),
+        Err(_) => atomic::in_place(locks, &file, "*\n"),
+    }
 }
 
 /// Puts the item `trashed` of the trash back at `path`, while nothing is at `path` and the trash
@@ -248,9 +260,18 @@ fn put_back(trashed: &Path, path: &Path) -> io::Result<()> {
     }
     match fs::hard_link(trashed, path) {
         Ok(()) => fs::remove_file(trashed),
-        Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(error),
-        // A file system with no second names: the rename, after the check of the place.
-        Err(_) => fs::rename(trashed, path),
+        // A file system with no second names: the rename, after the check of the place (a known
+        // limit: a file that comes at the place between the check and the rename is replaced).
+        Err(error)
+            if matches!(
+                error.kind(),
+                ErrorKind::Unsupported | ErrorKind::PermissionDenied
+            ) =>
+        {
+            fs::rename(trashed, path)
+        }
+        // Any other failure changes nothing: the trash keeps the item (FILES-138).
+        Err(error) => Err(error),
     }
 }
 

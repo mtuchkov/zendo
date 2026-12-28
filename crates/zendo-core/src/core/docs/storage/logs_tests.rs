@@ -218,7 +218,7 @@ fn each_workspace_keeps_its_own_lists() {
         at
     )));
     let file = logs.view();
-    assert_eq!(file.generation, 3);
+    assert_eq!((file.generation, file.base), (3, 2));
     let (_, ws) = file.into_workspaces(0);
     assert_eq!(ws.keys().copied().collect::<Vec<_>>(), [0, 2]);
     logs.update(Msg::Workspace(0), at);
@@ -289,4 +289,31 @@ fn a_save_after_a_switch_stays_with_the_workspace_of_the_edits() {
         logs.get("docs/a.md").is_some(),
         "in the list of workspace 1"
     );
+}
+
+// FILES-146, COMP-4: after another run of zendo wrote the file, this run writes it no more: two
+// later changes give no write.
+#[test]
+fn no_write_goes_after_another_run_wrote() {
+    let at = testing::clock().1;
+    let mut logs = with("docs/a.md");
+    assert!(logs.update(Msg::Stop, at).is_empty());
+    assert!(logs.update(put("docs/b.md"), at).is_empty());
+    assert!(logs.update(put("docs/c.md"), at).is_empty());
+}
+
+// FILES-150: the list of the file tree of a workspace keeps the newest 100 actions; the oldest
+// goes first.
+#[test]
+fn the_tree_list_keeps_the_newest_100_actions() {
+    let at = testing::clock().1;
+    let mut logs = Logs::default();
+    for n in 0..=100 {
+        let entry = made(&format!("/r/{n}"));
+        logs.update(Msg::Tree(TreeChange::Did { ws: 0, entry }), at);
+    }
+    let (_, ws) = logs.view().into_workspaces(0);
+    let tree = &ws[&0].tree;
+    assert_eq!(tree.len(), 100);
+    assert_eq!(tree.first(), Some(&made("/r/1")), "the oldest went");
 }

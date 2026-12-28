@@ -59,6 +59,36 @@ fn the_group_resumes_the_history_of_the_document_of_its_editor() {
     assert!(wish(&mut new, Wish::ResumeLog).is_empty());
 }
 
+// UNDO-4, FILES-136: each workspace undoes only its own edits: the history that workspace 0 saved
+// for a document does not come back in write mode in workspace 1, and comes back in workspace 0.
+#[test]
+fn each_workspace_undoes_its_own_edits() {
+    let history = |d: &mut Docs, ws: usize| {
+        d.update(Msg::Logs(logs::Msg::Workspace(ws)), times::now());
+        wish(d, Wish::ResumeLog);
+        d.edit_external_next()
+    };
+    let mut d = editing("/r/docs/a.md", "theirs note mine", false);
+    let mut log = Loglet::default();
+    log.record(ot::Op::diff("note", "note mine"));
+    let kept = logs::Kept {
+        log,
+        text: "note mine".into(),
+    };
+    d.update(Msg::Logs(logs::Msg::Workspace(0)), times::now());
+    let put = logs::Msg::Put {
+        rel: "docs/a.md".into(),
+        kept,
+        ws: 0,
+    };
+    d.update(Msg::Logs(put), times::now());
+    assert!(
+        !history(&mut d, 1),
+        "workspace 1 has no history of docs/a.md"
+    );
+    assert!(history(&mut d, 0), "workspace 0 has its own history");
+}
+
 // UNDO-12: a step waits for the writes of the document of the editor in front; a new note with no
 // file has none.
 #[test]

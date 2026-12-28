@@ -272,7 +272,8 @@ fn a_folder_goes_into_the_trash_whole() {
         item: slot.join("docs/x"),
         slot,
     };
-    let into = |to: &Trashed| super::super::perform_files::into_trash(&x, to);
+    let locks = root.join(".zendo/locks");
+    let into = |to: &Trashed| super::super::perform_files::into_trash(&locks, &x, to);
     let counted = count(&root, &x).unwrap();
     fs::write(x.join("late.md"), "# L\n").unwrap();
     let changed = delete_all(&x, &counted, &live, Some((&to, &into)));

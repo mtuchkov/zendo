@@ -1,9 +1,9 @@
 //! The disk for the undo of the file tree: whether the trash keeps an item, the identity of the
 //! item of an action, and whether the disk still fits an action before its undo (FILES-136 to
-//! FILES-139). The core decides the words of the question; here the disk is read, and nothing
+//! FILES-139). The core decides the words and what follows; here the disk is read, and nothing
 //! changes but the cleaning of the trash.
 use crate::core::shared::library_io::News;
-use crate::core::shared::{FileId, TreeEntry, Undo};
+use crate::core::shared::{FileId, TreeEntry, Undo, UndoFact};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
@@ -43,7 +43,7 @@ pub(in crate::runtime) fn identified(undo: Undo, ws: usize) -> News {
 /// Whether the disk fits the action `entry` for its undo (FILES-138).
 pub(in crate::runtime) fn checked(entry: TreeEntry) -> News {
     News::UndoChecked {
-        fits: fits(&entry),
+        fact: fits(&entry),
         entry,
     }
 }
@@ -70,59 +70,46 @@ pub(in crate::runtime) fn item_of(undo: &Undo) -> &Path {
     }
 }
 
-/// Whether the disk fits the action `entry` for its undo; else why not, and whether the action
-/// stays in the list: only while its place is taken (FILES-138).
-pub(in crate::runtime) fn fits(entry: &TreeEntry) -> Result<(), (String, bool)> {
+/// What the disk holds for the undo of the action `entry`, as a fact: the item of a delete must
+/// have in the trash the identity, the size and the time of change of the entry; a renamed, moved
+/// or new item only its identity (FILES-138). The library words it.
+pub(in crate::runtime) fn fits(entry: &TreeEntry) -> UndoFact {
     let item = item_of(&entry.undo);
+    let deleted = matches!(entry.undo, Undo::Deleted { .. });
     let same = |id: Option<FileId>| match (id, entry.id) {
-        (Some(now), Some(then)) => now.same(&then),
+        (Some(now), Some(then)) if deleted => now.same(&then),
+        (Some(now), Some(then)) => now.same_item(&then),
         (now, None) => now.is_some(),
         (None, Some(_)) => false,
     };
-    let gone = |why: String| Err((why, false));
-    match &entry.undo {
-        Undo::Deleted { path, .. } => {
-            let back = id_of(path).is_some_and(|_| id_of(item).is_none() && same(id_of(path)));
-            match (id_of(item), id_of(path)) {
-                _ if back => gone(format!("{} is back already", name(path))),
-                (_, Some(_)) => Err((format!("{} is there", name(path)), true)),
-                (None, None) => gone(format!("the trash does not hold {} any more", name(path))),
-                (now, None) if !same(now) => gone(format!("{} changed in the trash", name(path))),
-                _ => Ok(()),
-            }
-        }
-        Undo::Moved { old, .. } => match id_of(item) {
-            None => gone(format!("{} is not there", name(item))),
-            now if !same(now) => gone(format!("{} changed since the move", name(item))),
-            _ if id_of(old).is_some() => Err((format!("{} is there", name(old)), true)),
-            _ => Ok(()),
+    let (now, place) = (id_of(item), place_of(&entry.undo).map(id_of));
+    match (&entry.undo, now, place) {
+        (Undo::Deleted { path, .. }, None, Some(Some(_))) if same(id_of(path)) => UndoFact::Back,
+        (_, _, Some(Some(_))) => UndoFact::Taken,
+        (_, None, _) => UndoFact::NotThere,
+        (_, now, _) if !same(now) => UndoFact::Changed,
+        (Undo::MadeFolder { .. }, _, _) => match holds(item) {
+            Ok(true) => UndoFact::Full,
+            Ok(false) => UndoFact::Fits,
+            Err(error) => UndoFact::Unreadable(error.to_string()),
         },
-        Undo::Made { .. } => match id_of(item) {
-            None => gone(format!("{} is not there", name(item))),
-            now if !same(now) => gone(format!("{} changed since it was made", name(item))),
-            _ => Ok(()),
-        },
-        Undo::MadeFolder { .. } => match (id_of(item), holds(item)) {
-            (None, _) => gone(format!("{}/ is not there", name(item))),
-            (now, _) if !same(now) => gone(format!("{}/ changed since it was made", name(item))),
-            (_, Ok(true)) => gone(format!("the folder {}/ holds files now", name(item))),
-            (_, Err(error)) => gone(format!("{}/: {error}", name(item))),
-            _ => Ok(()),
-        },
+        _ => UndoFact::Fits,
+    }
+}
+
+/// The place that the undo of `undo` fills: where a deleted item goes back, where a moved one
+/// was; none for a new file or folder.
+fn place_of(undo: &Undo) -> Option<&Path> {
+    match undo {
+        Undo::Deleted { path, .. } => Some(path),
+        Undo::Moved { old, .. } => Some(old),
+        Undo::Made { .. } | Undo::MadeFolder { .. } => None,
     }
 }
 
 /// The folder `path` holds something.
 fn holds(path: &Path) -> io::Result<bool> {
     Ok(fs::read_dir(path)?.next().is_some())
-}
-
-/// The name of a file for a message: the user knows the folder (FAIL-6).
-fn name(path: &Path) -> String {
-    path.file_name()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned()
 }
 
 #[cfg(test)]

@@ -95,6 +95,7 @@ pub mod nav;
 pub mod trash;
 pub use file_op::{
     FileId, FileOp, FileRequest, FolderCount, Keep, Refusal, Trashed, TreeChange, TreeEntry, Undo,
+    UndoFact,
 };
 pub mod other;
 pub mod shown;

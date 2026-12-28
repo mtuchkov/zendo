@@ -69,19 +69,27 @@ pub struct Lists {
     pub tree: Vec<TreeEntry>,
 }
 
+/// What zendo says when another run of zendo wrote the file after this run (FILES-146).
+pub const ANOTHER: &str = "another zendo keeps the undo history of this project";
+
 /// The form of the file that this zendo writes; a file with no form is of an older zendo, with no
 /// workspaces (UNDO-19).
 pub const VERSION: u32 = 1;
 
 /// The undo lists in their file: `v` the form, `gen` the number of the write, which a second run
-/// of zendo in the project sees (FILES-146), and the lists of each workspace. `v` and `gen` come
-/// first in the text, so that the runtime reads them from its start.
+/// of zendo in the project sees, `base` the write that it goes over (FILES-146), and the lists of
+/// each workspace. `v`, `gen` and `base` come first in the text, so that the runtime reads them
+/// from its start.
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Loglets {
     #[serde(default)]
     pub v: u32,
     #[serde(default, rename = "gen")]
     pub generation: u64,
+    /// The number of the write that this run last read or wrote: the write goes only over a file
+    /// of that number, or of none (FILES-146).
+    #[serde(default)]
+    pub base: u64,
     #[serde(default)]
     ws: BTreeMap<usize, Lists>,
     /// The loglets of the file of an older zendo, by document: read, never written (UNDO-19).
@@ -105,14 +113,16 @@ impl Loglets {
             docs,
             tree: Vec::new(),
         };
-        Self::of_workspaces(BTreeMap::from([(0, lists)]), 0)
+        Self::of_workspaces(BTreeMap::from([(0, lists)]), (0, 0))
     }
 
-    /// The file of the lists `ws` of each workspace, as the write `generation` (FILES-146).
-    pub fn of_workspaces(ws: BTreeMap<usize, Lists>, generation: u64) -> Self {
+    /// The file of the lists `ws` of each workspace, as the write `generation` over the write
+    /// `base` (FILES-146).
+    pub fn of_workspaces(ws: BTreeMap<usize, Lists>, (generation, base): (u64, u64)) -> Self {
         Self {
             v: VERSION,
             generation,
+            base,
             ws,
             docs: BTreeMap::new(),
         }

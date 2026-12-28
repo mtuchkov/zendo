@@ -43,6 +43,10 @@ change of the user before it; `esc` does nothing.
 
 ### Acceptance tests
 
+**`each_workspace_undoes_its_own_edits`** (unit test; verifies UNDO-4)
+
+- Write mode on `docs/a.md` with a history of workspace 0, in workspace 1, then 0: only 0 has it.
+
 **`undo_works_after_a_restart`** (mock agent; verifies UNDO-4)
 
 - Given a note where the user typed `added` in write mode and pressed `esc`.
@@ -81,7 +85,7 @@ change of the user before it; `esc` does nothing.
 
 Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/loglet_tests.rs`,
 `crates/zendo-base/src/text/editor/history_tests.rs`, `crates/zendo-base/src/text/loglets_tests.rs`, `crates/zendo-core/src/core/docs/logs_tests.rs` and
-`crates/zendo-runtime/src/setup/logs_tests.rs` (UNDO-4, UNDO-6, UNDO-11, UNDO-13, UNDO-14, UNDO-16, UNDO-19, UNDO-20), and in
+`crates/zendo-runtime/src/setup/logs_tests.rs` (UNDO-4, UNDO-6, UNDO-11, UNDO-13, UNDO-14, UNDO-16, UNDO-19), and in
 `tests/editor/undo.rs`: `undo_and_redo_in_write_mode` (UNDO-17),
 `an_external_change_merges_with_unsaved_text` (UNDO-13), `the_undo_key_again_keeps_the_question` (UNDO-18), `a_change_while_the_note_was_closed` and
 `the_focus_brings_the_external_change` (UNDO-15).

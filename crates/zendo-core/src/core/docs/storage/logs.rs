@@ -30,6 +30,10 @@ pub struct Logs {
     active: usize,
     editing: Option<(String, usize)>,
     generation: u64,
+    /// The write that the next write goes over: the one that this run last read or wrote.
+    base: u64,
+    /// Another run of zendo wrote the file: this run writes it no more (FILES-146).
+    stopped: bool,
 }
 
 impl Debug for Logs {
@@ -71,6 +75,8 @@ pub enum Msg {
     Close(usize),
     /// A change of the list of the file tree (FILES-136).
     Tree(TreeChange),
+    /// Another run of zendo wrote the file after this run: no later write goes (FILES-146).
+    Stop,
 }
 
 /// What the history tells its parent.
@@ -120,12 +126,17 @@ impl Logs {
             }
             Msg::Close(n) => self.close(n),
             Msg::Tree(change) => self.tree(change),
+            Msg::Stop => {
+                self.stopped = true;
+                false
+            }
         };
-        if changed {
-            self.generation += 1;
+        if !changed || self.stopped {
+            return Vec::new();
         }
-        let file = || Out::Changed(OwnText::Logs(Box::new(self.view())));
-        changed.then(file).into_iter().collect()
+        self.base = self.generation;
+        self.generation += 1;
+        vec![Out::Changed(OwnText::Logs(Box::new(self.view())))]
     }
 
     /// The history as its file shows it: a copy that shares the loglets and their texts with the
@@ -133,7 +144,7 @@ impl Logs {
     pub fn view(&self) -> Loglets {
         let mut ws = self.ws.clone();
         ws.retain(|_, lists| !lists.docs.is_empty() || !lists.tree.is_empty());
-        Loglets::of_workspaces(ws, self.generation)
+        Loglets::of_workspaces(ws, (self.generation, self.base))
     }
 
     /// The newest action of the list of the file tree of the workspace `ws` (FILES-136).
@@ -188,6 +199,7 @@ impl Logs {
     fn loaded(&mut self, saved: Loglets, last: usize) {
         let (generation, ws) = saved.into_workspaces(last);
         (self.generation, self.ws, self.active) = (generation, ws, last);
+        self.base = generation;
     }
 
     /// The loglets of each workspace through `change`; true when one changed. A rename or a delete

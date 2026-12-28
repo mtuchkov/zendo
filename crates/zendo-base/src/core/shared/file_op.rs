@@ -132,11 +132,38 @@ pub struct FileId {
 }
 
 impl FileId {
-    /// The item that has `self` is still the item of `entry`.
+    /// The item that has `self` is still the item of `entry`, with its size and its time of
+    /// change for a file: the item of a delete in the trash (FILES-138).
     pub fn same(&self, entry: &FileId) -> bool {
-        let item = (self.dev, self.ino, self.dir) == (entry.dev, entry.ino, entry.dir);
-        item && (self.dir || (self.size, self.mtime_ns) == (entry.size, entry.mtime_ns))
+        self.same_item(entry)
+            && (self.dir || (self.size, self.mtime_ns) == (entry.size, entry.mtime_ns))
     }
+
+    /// The item that has `self` is the item of `entry` on the disk, whatever its text: a renamed,
+    /// moved or new file (FILES-138).
+    pub fn same_item(&self, entry: &FileId) -> bool {
+        (self.dev, self.ino, self.dir) == (entry.dev, entry.ino, entry.dir)
+    }
+}
+
+/// What the runtime found on the disk for the undo of an action of the tree; the library words
+/// it and decides whether the action stays in the list (FILES-138).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UndoFact {
+    /// The disk fits the action.
+    Fits,
+    /// Something takes the place that the undo would fill.
+    Taken,
+    /// The item is at its place again, with the identity of the entry.
+    Back,
+    /// The item is not there: not in the trash, or not at its place.
+    NotThere,
+    /// The item is another one than the entry, or changed.
+    Changed,
+    /// The new folder holds something now.
+    Full,
+    /// The item could not be read, for this reason.
+    Unreadable(String),
 }
 
 /// One action of the undo list of the file tree of a workspace, as `.zendo/db.log.json` holds it

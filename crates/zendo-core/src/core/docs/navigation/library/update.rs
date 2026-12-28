@@ -48,7 +48,7 @@ impl Library {
             }
             Msg::Done { op, result } => self.done(op, result, now.local),
             Msg::Undo { newest } => self.ask_undo(newest),
-            Msg::UndoChecked { entry, fits } => self.undo_checked(entry, fits),
+            Msg::UndoChecked { entry, fact } => self.undo_checked(entry, fact),
             Msg::Loaded {
                 ticket,
                 notes,

@@ -58,6 +58,8 @@ fn in_trash(root: &Path) -> Vec<PathBuf> {
     }
     let mut out = Vec::new();
     walk(&root.join(".zendo/trash"), &mut out);
+    // The `.gitignore` of the trash keeps git away from it (FILES-149): no item of the user.
+    out.retain(|path| *path != root.join(".zendo/trash/.gitignore"));
     out
 }
 

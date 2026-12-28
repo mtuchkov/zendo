@@ -3,7 +3,9 @@
 use crate::core::docs::fake_disk;
 use crate::core::docs::navigation::library::{FilePrompt, Library, Msg, Out};
 use crate::core::shared::library_io::Cmd;
-use crate::core::shared::{At, FileOp, Keep, Refusal, Trashed, TreeChange, TreeEntry, Undo};
+use crate::core::shared::{
+    At, FileOp, Keep, Refusal, Trashed, TreeChange, TreeEntry, Undo, UndoFact,
+};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers, Keymap, QuestionAct};
 use std::path::{Path, PathBuf};
 use zendo_test_support::testing;
@@ -224,7 +226,7 @@ fn an_undo_restores_the_newest_delete() {
     };
     let fits = Msg::UndoChecked {
         entry: newest.clone(),
-        fits: Ok(()),
+        fact: UndoFact::Fits,
     };
     assert_eq!(f.update(fits, now()), [Out::File(restore.clone())]);
     let gone = Out::Tree(TreeChange::Remove(newest));
@@ -244,7 +246,7 @@ fn a_lasting_cause_takes_the_action_out() {
     undo_yes(&mut f, &root, made.clone());
     let taken = Msg::UndoChecked {
         entry: made.clone(),
-        fits: Err(("new/ is there".into(), true)),
+        fact: UndoFact::Taken,
     };
     assert_eq!(
         f.update(taken, now()),
@@ -253,14 +255,14 @@ fn a_lasting_cause_takes_the_action_out() {
     undo_yes(&mut f, &root, made.clone());
     let full = Msg::UndoChecked {
         entry: made.clone(),
-        fits: Err(("the folder new/ holds files now".into(), false)),
+        fact: UndoFact::Full,
     };
     let out = f.update(full, now());
     assert_eq!(out[1..], [Out::Tree(TreeChange::Remove(made.clone()))]);
     undo_yes(&mut f, &root, made.clone());
     let fits = Msg::UndoChecked {
         entry: made.clone(),
-        fits: Ok(()),
+        fact: UndoFact::Fits,
     };
     let op = FileOp::UnmakeFolder {
         path: root.join("new"),
@@ -320,7 +322,7 @@ fn a_rename_a_move_and_a_new_file_go_back() {
         let out = f.update(
             Msg::UndoChecked {
                 entry: e,
-                fits: Ok(()),
+                fact: UndoFact::Fits,
             },
             now(),
         );
@@ -386,5 +388,71 @@ fn an_action_answered_after_a_switch_stays_with_its_workspace() {
         _ => None,
     });
     assert_eq!(ws, Some(1), "{out:?}");
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, FILES-138: the words of each fact of the disk, and whether the action stays: only while
+// its place is taken.
+#[test]
+fn each_fact_of_the_disk_has_its_words() {
+    use super::refusal_words;
+    let p = PathBuf::from;
+    let deleted = Undo::Deleted {
+        path: p("/r/docs/a.md"),
+        trashed: p("/r/.zendo/trash/1-1-2/docs/a.md"),
+    };
+    let moved = Undo::Moved {
+        old: p("/r/docs/a.md"),
+        target: p("/r/b.md"),
+        renamed: false,
+    };
+    let folder = Undo::MadeFolder { path: p("/r/new") };
+    let said = |undo: &Undo, fact| refusal_words(undo, fact);
+    let gone = |why: &str| Some((why.to_string(), false));
+    assert_eq!(said(&deleted, UndoFact::Fits), None);
+    assert_eq!(
+        said(&deleted, UndoFact::Taken),
+        Some(("a.md is there".into(), true))
+    );
+    assert_eq!(
+        said(&moved, UndoFact::Taken),
+        Some(("a.md is there".into(), true))
+    );
+    assert_eq!(said(&deleted, UndoFact::Back), gone("a.md is back already"));
+    let not_held = "the trash does not hold a.md any more";
+    assert_eq!(said(&deleted, UndoFact::NotThere), gone(not_held));
+    assert_eq!(
+        said(&deleted, UndoFact::Changed),
+        gone("a.md changed in the trash")
+    );
+    assert_eq!(said(&moved, UndoFact::NotThere), gone("b.md is not there"));
+    assert_eq!(
+        said(&moved, UndoFact::Changed),
+        gone("b.md changed since the move")
+    );
+    let full = "the folder new/ holds files now";
+    assert_eq!(said(&folder, UndoFact::Full), gone(full));
+    assert_eq!(
+        said(&folder, UndoFact::Changed),
+        gone("new/ changed since it was made")
+    );
+}
+
+// COMP-4, TICKET-1, FILES-138: only the check that the library waits for counts: a second answer
+// for the same action, or an answer with no question, changes nothing.
+#[test]
+fn only_the_check_that_waits_counts() {
+    let (root, mut f) = library("checking");
+    let made = entry(Undo::MadeFolder {
+        path: root.join("new"),
+    });
+    let fits = || Msg::UndoChecked {
+        entry: made.clone(),
+        fact: UndoFact::Fits,
+    };
+    assert!(f.update(fits(), now()).is_empty(), "no check waits");
+    undo_yes(&mut f, &root, made.clone());
+    assert_eq!(f.update(fits(), now()).len(), 1, "the operation");
+    assert!(f.update(fits(), now()).is_empty(), "a second answer");
     fake_disk::remove_dir_all(&root);
 }
