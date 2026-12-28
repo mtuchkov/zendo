@@ -55,7 +55,11 @@ impl Composer {
         let (act, w, history) = match msg {
             EditMsg::Type { c, dates } => {
                 let e = self.input_mut();
-                if offer { e.type_char(c) } else { e.type_over(c) }
+                if offer {
+                    e.type_char(c)
+                } else {
+                    e.type_over(c)
+                }
                 if c == '/' {
                     e.slashes_to_date(at.today(), dates);
                 }
