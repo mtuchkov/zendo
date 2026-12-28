@@ -85,6 +85,8 @@ async fn edit_is_proposed_and_applied_only_after_allow() {
             }
             // The options of the session can list zendo's commands before the agent lists its own.
             Event::Commands { list } => commands = list,
+            // What the agent announced about the messages during a turn (CLAUDE-78).
+            Event::Steering { .. } => {}
             e => panic!("unexpected {e:?}"),
         }
     }

@@ -23,7 +23,7 @@ zendo-runtime = { path = "crates/zendo-runtime" }
 # The tea demo, `zendo tea-demo` (ADR 0049): only `main` names it (TEA-1).
 zendo-tea-demo = { path = "crates/zendo-tea-demo" }
 smart-default = "0.7"
-agent-client-protocol = { version = "5.2.0", features = ["process", "stdio", "unstable_session_fork"] }
+agent-client-protocol = { version = "5.2.0", features = ["process", "stdio", "unstable_session_fork", "unstable_subagents"] }
 anyhow = "1.0.104"
 chrono = { version = "0.4.45", features = ["serde"] }
 globset = "0.4.21"

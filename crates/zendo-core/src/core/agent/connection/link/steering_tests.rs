@@ -13,7 +13,13 @@ fn the_profile_and_the_announcement_decide_the_steering() {
         (Kind::Claude, None, None, true, Steering::NoAdapter),
         (Kind::Codex, None, None, true, Steering::NextStep),
         (Kind::Codex, None, None, false, Steering::NextStep),
-        (Kind::Other, Some("codex-acp"), None, false, Steering::Cannot),
+        (
+            Kind::Other,
+            Some("codex-acp"),
+            None,
+            false,
+            Steering::Cannot,
+        ),
         (Kind::Other, Some("my-agent"), None, true, Steering::Cannot),
         (
             Kind::Other,

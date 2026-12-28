@@ -16,7 +16,7 @@ zendo-core = { path = "../zendo-core" }
 # The platform below the pillars (ADR 0049, PILLAR-18): the runtime re-exports its modules by name.
 zendo-platform = { path = "../zendo-platform" }
 smart-default = "0.7"
-agent-client-protocol = { version = "5.2.0", features = ["process", "stdio", "unstable_session_fork"] }
+agent-client-protocol = { version = "5.2.0", features = ["process", "stdio", "unstable_session_fork", "unstable_subagents"] }
 anyhow = "1.0.104"
 chrono = { version = "0.4.45", features = ["serde"] }
 globset = "0.4.21"
