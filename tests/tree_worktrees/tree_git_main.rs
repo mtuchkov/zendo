@@ -255,3 +255,34 @@ fn neither_main_nor_origin_main_says_what_to_do() {
     assert_eq!(read.said.main_from_origin, None);
     remove(&d);
 }
+
+// FILES-97, FILES-81: git gets the full ref of the default base, so a local branch named
+// `origin/main` or a tag named `main` does not stand for it; the view and the delta name it short.
+#[test]
+fn the_default_base_counts_from_its_full_ref() {
+    let d = clone_without_main("full-ref");
+    let wt = d.join(".worktrees/1");
+    out(&d, &["branch", "origin/main", "agent"]);
+    out(&d, &["checkout", "-q", "--detach", "agent"]);
+    let read = read_at(&d, "a.md", &Rev::MergeBase(None));
+    assert_eq!(
+        (read.text.as_deref(), read.said.base.as_deref()),
+        (Some("# a\n"), Some("origin/main")),
+        "the main checkout counts from refs/remotes/origin/main"
+    );
+    assert_eq!(
+        tree_git::changes(&d, None).map(|c| c.iter().any(|c| c.rel.ends_with("a.md"))),
+        Ok(true)
+    );
+    assert_eq!(make_main(&d), Ok(true));
+    out(&d, &["tag", "main", "agent"]);
+    let read = read_at(&wt, "a.md", &Rev::MergeBase(None));
+    assert_eq!(
+        (read.text.as_deref(), read.said.base.as_deref()),
+        (Some("# a\n"), Some("main")),
+        "the worktree counts from refs/heads/main"
+    );
+    let found = changed(&d);
+    assert_eq!(names(&found), ["a.md"]);
+    remove(&d);
+}

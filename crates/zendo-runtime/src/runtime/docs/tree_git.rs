@@ -9,6 +9,7 @@ use crate::core::shared::tree::{Made, Scan, Scanned, Want};
 use crate::docs::tree::{named_of, notes_of};
 use crate::runtime::platform::tree_walk::{Walk, Walked};
 use crate::setup::sync::git;
+use crate::text::git_ref;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{fs, mem};
@@ -74,8 +75,9 @@ const NO_LOCAL: &str = "no local main, only origin/main";
 /// The default base of a checkout, as the refs of its repository have it (FILES-97).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DefaultBase {
-    /// A branch that is there: `main` for a worktree; `origin/main`, else `main`, for the main
-    /// checkout (FILES-81).
+    /// A branch that is there, by its full ref, so that no branch or tag of the same short name
+    /// stands for it: `main` for a worktree; `origin/main`, else `main`, for the main checkout
+    /// (FILES-81).
     Is(&'static str),
     /// A worktree whose repository has `origin/main` and no local `main` (FILES-147).
     MainFromOrigin,
@@ -119,15 +121,15 @@ pub fn default_base(dir: &Path) -> Result<DefaultBase, String> {
     let has = |[_, full]: [&str; 2]| refs.lines().any(|l| l == full);
     let main_checkout = dir.join(".git").is_dir();
     Ok(match (has(MAIN), has(ORIGIN)) {
-        (_, true) if main_checkout => DefaultBase::Is(ORIGIN[0]),
-        (true, _) => DefaultBase::Is(MAIN[0]),
+        (_, true) if main_checkout => DefaultBase::Is(ORIGIN[1]),
+        (true, _) => DefaultBase::Is(MAIN[1]),
         (false, true) => DefaultBase::MainFromOrigin,
         (false, false) => DefaultBase::Neither,
     })
 }
 
-/// The name of the base of `dir`: the chosen one `to` (FILES-100), else the default one
-/// (FILES-97); or why there is none (FILES-128, FILES-147).
+/// The name of the base of `dir`, for git: the chosen one `to` (FILES-100), else the full ref of the
+/// default one (FILES-97); or why there is none (FILES-128, FILES-147). The view shows it short.
 pub(crate) fn base_name(dir: &Path, to: Option<&str>) -> Result<String, Unbased> {
     if let Some(to) = to {
         return Ok(to.to_string());
@@ -155,7 +157,12 @@ pub(crate) fn base(wt: &Path, to: Option<&str>) -> Result<String, String> {
     if to.starts_with('-') {
         return Err(format!("{to} is no branch"));
     }
-    let none = || format!("the branch has no commit in common with {to}");
+    let none = || {
+        format!(
+            "the branch has no commit in common with {}",
+            git_ref::short(&to)
+        )
+    };
     match git(wt, &["merge-base", "HEAD", &to], LIMIT) {
         Ok(b) if !b.is_empty() => Ok(b),
         Err(e) if !e.is_empty() => Err(e),

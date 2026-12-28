@@ -130,13 +130,14 @@ fn no_choice_counts_from_main_or_origin_main() {
         ],
     );
     let is = |name| Ok(DefaultBase::Is(name));
-    assert_eq!(tree_git::default_base(&d.join(".worktrees/1")), is("main"));
-    assert_eq!(tree_git::default_base(&d), is("main"), "no origin/main");
+    let main = "refs/heads/main";
+    assert_eq!(tree_git::default_base(&d.join(".worktrees/1")), is(main));
+    assert_eq!(tree_git::default_base(&d), is(main), "no origin/main");
     git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
-    assert_eq!(tree_git::default_base(&d), is("origin/main"));
+    assert_eq!(tree_git::default_base(&d), is("refs/remotes/origin/main"));
     assert_eq!(
         tree_git::default_base(&d.join(".worktrees/1")),
-        is("main"),
+        is(main),
         "a worktree keeps main"
     );
     let names = |c: Vec<worktree::Change>| {
