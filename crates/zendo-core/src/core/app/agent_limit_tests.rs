@@ -3,7 +3,8 @@ use super::limit;
 use std::time::Duration;
 
 // CLAUDE-69: a command that runs a program that downloads the agent first, also after `env` and
-// `NAME=value` words or by the path of the program, has 180 s.
+// `NAME=value` words or by the path of the program, has 180 s. The words are those of a shell, as
+// the runtime splits them: quotes group, a backslash escapes.
 #[test]
 fn a_command_that_downloads_first_has_180_s() {
     for command in [
@@ -13,9 +14,19 @@ fn a_command_that_downloads_first_has_180_s() {
         "uvx some-acp",
         "pnpm dlx some-acp",
         "yarn dlx some-acp",
+        "npm exec some-acp",
+        "npm x some-acp",
+        "bun x some-acp",
+        "pipx run some-acp",
         "env NODE_OPTIONS=--use-system-ca npx some-acp",
         "HTTPS_PROXY=http://proxy:3128 npx some-acp",
         "/usr/local/bin/npx some-acp",
+        "NODE_OPTIONS=\"--use-system-ca --trace-warnings\" npx some-acp",
+        "\"npx\" -y some-acp",
+        "'npx' some-acp",
+        "\"/opt/my tools/npx\" some-acp",
+        "/opt/my\\ tools/npx some-acp",
+        "/usr/bin/env FOO=1 npx some-acp",
     ] {
         assert_eq!(limit(command), Duration::from_secs(180), "{command}");
     }
@@ -32,6 +43,9 @@ fn a_command_that_starts_at_once_has_10_s() {
         "pnpm exec some-acp",
         "yarn run some-acp",
         "env FOO=1 codex-acp",
+        "npm install some-acp",
+        "bun run some-acp",
+        "\"npx tool\" some-acp",
     ] {
         assert_eq!(limit(command), Duration::from_secs(10), "{command}");
     }
