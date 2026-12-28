@@ -220,11 +220,12 @@ pub(super) fn resolve_sending(t: &mut Thread) {
     t.report = None;
 }
 
-/// The adapter of zendo handed the messages `ids` to the agent (INTER-6).
+/// The adapter of zendo handed the messages `ids` to the agent (INTER-6): proof that the agent got
+/// each, also one that zendo took back for a slow answer (CLAUDE-74, C-5 of #132).
 pub(super) fn handed_over(t: &mut Thread, ids: &[String], now: Instant) {
     let mut read = Vec::new();
     for s in &mut t.steers {
-        if !matches!(s.at, Held::Read | Held::Zendo) && ids.contains(&wire_id(s.out.n)) {
+        if s.at != Held::Read && ids.contains(&wire_id(s.out.n)) {
             s.at = Held::Read;
             read.push(s.out.question.clone());
         }

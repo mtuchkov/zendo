@@ -586,3 +586,22 @@ fn an_esc_that_the_agent_never_ends_puts_back_after_the_stop_time() {
     assert_eq!(put_back(&outs), ["a"]);
     assert!(th[K].busy().is_none());
 }
+
+// CLAUDE-74 (C-5 of #132): a hand-over proves that the agent got the message, also after zendo
+// took it back for a slow answer: the end of the turn sends it no second time.
+#[test]
+fn a_hand_over_after_an_overdue_answer_sends_the_message_once() {
+    let mut th = running(Steering::Hold);
+    ask(&mut th, "a", Way::Send);
+    let a = id_of(&th, "a");
+    let due = th.steer_due_at().expect("the request has its time");
+    update(&mut th, Msg::SteerTick(due), times::now());
+    assert_eq!(waiting(&th), [("a".into(), false)], "zendo holds it again");
+    let handed = Msg::HandedOver {
+        key: K.into(),
+        ids: vec![a],
+    };
+    update(&mut th, handed, times::now());
+    assert!(waiting(&th).is_empty());
+    assert_eq!(next(&end(&mut th, "end_turn", false)), None);
+}
