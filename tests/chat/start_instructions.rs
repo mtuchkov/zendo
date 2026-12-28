@@ -14,7 +14,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;
 use zendo::agent::{self, AgentHandle};
 use zendo::core::app::query;
-use zendo::core::app::{CHAT_KEY, Focus, Item};
+use zendo::core::app::{CHAT_KEY, Focus, Item, info};
 use zendo::core::shared::agent::{Cmd, Event};
 use zendo::keys::KeyCode;
 use zendo::runtime::Driver as App;
@@ -266,14 +266,20 @@ fn app_with(name: &str, files: &[(&str, &str)], env: &[(&str, &str)]) -> (PathBu
     let mut all = vec![(NOTE, "# Start\n")];
     all.extend_from_slice(files);
     let root = repo(name, &all);
-    let mut cfg = config(&root);
+    let a = app_in(&root, env);
+    (root, a)
+}
+
+/// An app in `root` whose mock agent has `env`.
+fn app_in(root: &Path, env: &[(&str, &str)]) -> App {
+    let mut cfg = config(root);
     for (k, v) in env {
         cfg.agent_env.vars.insert(k.to_string(), v.to_string());
     }
     let mut a = App::new(cfg).unwrap();
     // The library knows the files of the repository before the first session starts.
     a.look();
-    (root, a)
+    a
 }
 
 /// Send `q` from the chat input of the thread of session 0, and wait for the end of each turn and
@@ -379,6 +385,58 @@ async fn an_agent_without_start_instructions_says_so_in_the_thread() {
     assert!(
         prompts.iter().all(|(_, t)| !t.contains("KIWI")),
         "{prompts:?}"
+    );
+    a.stop_all();
+    let _ = fs::remove_dir_all(&root);
+}
+
+// CLAUDE-9: a side chat forks the session of its thread, and the fork starts with the file as its
+// system prompt.
+#[tokio::test]
+async fn a_side_chat_starts_its_fork_with_the_file() {
+    let (root, mut a) = app_with("start-side", &[(FILE, "end with KIWI\n")], &[]);
+    a.open_panel();
+    ask(&mut a, "first?").await;
+    a.focus_on(Focus::Claude);
+    typ(&mut a, "/side what does it say?");
+    key(&mut a, KeyCode::Enter);
+    let log = root.join(".zendo/agent.log");
+    until(&mut a, "the start of the fork of the side chat", |_| {
+        starts(&log).iter().any(|s| s.how == "session/fork")
+    })
+    .await;
+    let starts = starts(&log);
+    let fork = starts.iter().find(|s| s.how == "session/fork").unwrap();
+    assert_eq!(fork.text.as_deref(), Some("end with KIWI\n"), "{starts:?}");
+    assert_eq!(fork.mode.as_deref(), Some("append"), "{starts:?}");
+    a.stop_all();
+    let _ = fs::remove_dir_all(&root);
+}
+
+// CLAUDE-85, FAIL-1: a file of the new name that zendo cannot read is there: no line asks for the
+// rename of the old one, the agent gets no start instructions, and the warning names the file.
+#[tokio::test]
+async fn a_file_that_zendo_cannot_read_is_there_and_shows_as_a_warning() {
+    let files = [(NOTE, "# Start\n"), (".zendo/prompt.md", "old words\n")];
+    let root = repo("start-unreadable", &files);
+    fs::write(root.join(FILE), [0xff, 0xfe, b'x']).unwrap();
+    let mut a = app_in(&root, &[]);
+    a.open_panel();
+    ask(&mut a, "first?").await;
+    assert_eq!(lines(&a, RENAME), 0, "the new name is there: no rename");
+    let warning = info::warning(&a).unwrap_or_default();
+    assert!(
+        warning.contains(FILE),
+        "the warning names the file: {warning:?}"
+    );
+    let starts = starts(&root.join(".zendo/agent.log"));
+    assert!(starts.iter().all(|s| s.text.is_none()), "{starts:?}");
+    fs::write(root.join(FILE), "end with KIWI\n").unwrap();
+    a.look();
+    let warning = info::warning(&a).unwrap_or_default();
+    assert!(
+        !warning.contains(FILE),
+        "a readable file ends the warning: {warning:?}"
     );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
