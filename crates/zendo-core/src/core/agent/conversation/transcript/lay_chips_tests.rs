@@ -2,6 +2,7 @@
 //! CLAUDE-63).
 use super::{MessageChips, Row, chip_inks, chip_places, piece};
 use crate::core::agent::conversation::transcript::lay;
+use crate::text::rejoin::{self, Part};
 
 /// The texts of the chips at the places, in order.
 fn texts(places: &MessageChips) -> Vec<&str> {
@@ -98,4 +99,21 @@ fn the_last_space_of_a_chip_at_the_end_stays_its_place() {
     };
     assert_eq!(of_long(&alone), [(1, 3, 8), (2, 3, 8), (3, 3, 1)]);
     assert_eq!(of_long(&alone), of_long(&followed));
+}
+
+// CLAUDE-70, PANES-70: a copy of a message whose chip moved to the next row joins the two rows with
+// one space: the space before the label that moved with the chip is part of the lead of its row.
+#[test]
+fn a_moved_chip_joins_the_row_above_with_one_space() {
+    let (rows, _) = lay::user_inked("ask about it ⟦one two⟧", 20);
+    let texts: Vec<String> = rows
+        .iter()
+        .map(|row| row.pieces().iter().map(|(text, _)| text.as_str()).collect())
+        .collect();
+    let parts: Vec<Part> = texts
+        .iter()
+        .zip(&rows)
+        .map(|(text, row)| Part::whole(text, row.cont))
+        .collect();
+    assert_eq!(rejoin::joined(&parts), " › ask about it one\u{a0}two");
 }

@@ -3,6 +3,7 @@
 use super::MessageChips;
 use crate::core::shared::{CHAT_MARK, chip_text};
 use crate::text::ink::{Hue, Ink, Piece, Row, Tone, piece, width_of};
+use crate::text::rejoin::Cont;
 use unicode_width::UnicodeWidthStr;
 
 /// The pieces of a message with its chips, and the text in the marks of each chip. A label keeps
@@ -42,9 +43,15 @@ pub(in crate::core) fn message_pieces(
 /// of that chip: the wrap breaks after the space before the label of a chip that does not fit the
 /// rest of the row, and that space would stay behind as one cell in the color of the chip
 /// (CLAUDE-70). The space goes to the start of the next row, after its indent, while that row has
-/// room in `width`; else it takes the ink `base` of the text and is no place of the chip. The last
-/// space of a chip stays where it is.
-pub(in crate::core) fn move_lone_pads(rows: &mut [Vec<Piece>], base: Ink, width: usize) {
+/// room in `width`, and joins the lead of that row in `conts`, so that a copy keeps one space between
+/// the rows (PANES-70); else it takes the ink `base` of the text and is no place of the chip. The
+/// last space of a chip stays where it is.
+pub(in crate::core) fn move_lone_pads(
+    rows: &mut [Vec<Piece>],
+    conts: &mut [Option<Cont>],
+    base: Ink,
+    width: usize,
+) {
     for below in 1..rows.len() {
         let (above, rest) = rows.split_at_mut(below);
         let (row, next) = (&mut above[below - 1], &mut rest[0]);
@@ -54,6 +61,9 @@ pub(in crate::core) fn move_lone_pads(rows: &mut [Vec<Piece>], base: Ink, width:
         });
         match row.pop() {
             Some(pad) if lone && width_of(next) + pad.0.width() <= width => {
+                if let Some(cont) = conts.get_mut(below).and_then(Option::as_mut) {
+                    cont.lead += pad.0.chars().count();
+                }
                 next.insert(1.min(next.len()), pad);
             }
             Some((text, tone)) if lone => row.push((text, Tone { ink: base, ..tone })),
