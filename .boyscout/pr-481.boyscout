@@ -1,0 +1,53 @@
+pr = 481
+reviewed = "22586b1e510b557b8a04d215b51f7219e6030ab1"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main 6f74175d8 -> 22586b1e510b557b8a04d215b51f7219e6030ab1 22586b1e5"
+table = """
+| test | step | reference | gate | origin/main | 22586b1e510b557b8a04d215b51f7219e6030ab1 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.895 ms | 0.874 ms | -2.3 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.598 ms | 0.632 ms | +5.7 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.650 ms | 0.969 ms | +49.1 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.629 ms | 0.722 ms | +14.8 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.502 ms | 0.513 ms | +2.2 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.687 ms | 0.607 ms | -11.6 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.686 ms | 0.819 ms | +19.4 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.480 ms | 0.516 ms | +7.5 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.491 ms | 0.518 ms | +5.5 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.515 ms | 0.539 ms | +4.7 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.907 ms | 0.862 ms | -5.0 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.583 ms | 0.781 ms | +34.0 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.819 ms | 0.693 ms | -15.4 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.706 ms | 0.681 ms | -3.5 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.489 ms | 0.517 ms | +5.7 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.618 ms | 0.565 ms | -8.6 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.858 ms | 0.873 ms | +1.7 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.481 ms | 0.510 ms | +6.0 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.496 ms | 0.529 ms | +6.7 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.660 ms | 0.724 ms | +9.7 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.342 ms | 8.013 ms | -3.9 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.083 ms | 4.167 ms | +2.1 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.925 ms | 3.775 ms | -3.8 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.486 ms | 3.770 ms | -16.0 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.501 ms | 3.513 ms | +0.3 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.538 ms | 4.201 ms | -7.4 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.192 ms | 3.121 ms | -2.2 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.761 ms | 6.405 ms | -5.3 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.725 ms | 0.622 ms | -14.2 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.710 ms | 0.685 ms | -3.5 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.059 ms | 10.489 ms | +4.3 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.565 ms | 0.540 ms | -4.4 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.726 ms | 0.612 ms | -15.7 % | within |
+"""
