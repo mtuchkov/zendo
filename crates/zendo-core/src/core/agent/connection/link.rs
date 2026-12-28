@@ -209,19 +209,15 @@ impl AgentLink {
                 env,
                 root,
                 log,
-            } => {
-                // The agent runs already: one process serves all (ZENDO-2).
-                if self.running {
-                    return vec![];
-                }
-                (self.running, self.down, self.asked_at) = (true, None, Some(now));
-                vec![Out::Cmd(Cmd::StartAgent(Launch {
+            } => self.start(
+                Launch {
                     command,
                     env,
                     root,
                     log,
-                }))]
-            }
+                },
+                now,
+            ),
             Msg::Down(why) => {
                 (self.running, self.down) = (false, Some(why));
                 vec![]
@@ -233,8 +229,7 @@ impl AgentLink {
                 fork,
                 instructions,
             } => {
-                (self.name, self.images) = (Some(name), images);
-                self.instructions = instructions;
+                (self.name, self.images, self.instructions) = (Some(name), images, instructions);
                 vec![Out::Forks(fork)]
             }
             Msg::NameModel(model) => {
@@ -276,6 +271,16 @@ impl AgentLink {
             } => self.ask_api(question, prompt, image).into_iter().collect(),
             Msg::News(news) => self.news(news),
         }
+    }
+
+    /// Ask the runtime for the agent process `launch` at `now`, unless it runs already: one process
+    /// serves all (ZENDO-2). What made the last one go down is past.
+    fn start(&mut self, launch: Launch, now: Instant) -> Vec<Out> {
+        if self.running {
+            return vec![];
+        }
+        (self.running, self.down, self.asked_at) = (true, None, Some(now));
+        vec![Out::Cmd(Cmd::StartAgent(launch))]
     }
 
     /// A command for the agent goes only while it runs.
