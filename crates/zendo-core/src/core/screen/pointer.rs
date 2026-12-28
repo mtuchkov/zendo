@@ -75,6 +75,12 @@ impl Pointer {
         outs
     }
 
+    /// The button is down on a selection that grows: its drag and its release belong to it, also
+    /// off the panel where it started (PANES-3, PANES-13).
+    pub fn dragging(&self) -> bool {
+        self.gesture.dragging()
+    }
+
     /// What the pointer shows, with what the parent knows of the selection (VIEW-1).
     pub fn view(&self, ctx: Context) -> Shown {
         let g = &self.gesture;

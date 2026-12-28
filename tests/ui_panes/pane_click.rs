@@ -3,6 +3,8 @@
 use crate::common;
 use crate::common::docs_mode;
 use common::{app, draw, key, repo};
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
 use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
@@ -144,6 +146,66 @@ async fn a_click_off_the_float_closes_it() {
         (Mode::Read, Focus::Note),
         "the screen as it was before the float"
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A mouse event of the left button at `x`, `y`.
+fn mouse(a: &mut App, kind: MouseEventKind, x: u16, y: u16) {
+    a.on_mouse(MouseEvent {
+        kind,
+        column: x,
+        row: y,
+        modifiers: KeyModifiers::NONE,
+    });
+}
+
+// PANES-3, PANES-13, PANES-47 (issue #91): a drag that starts on the text of the float and leaves
+// the float selects to the edge of the float, and its release off the float copies the text and
+// keeps the float open.
+#[tokio::test]
+async fn a_drag_out_of_the_float_selects_to_its_edge_and_copies() {
+    let (root, mut a) = three_panes("pane-click-float-drag");
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
+    "hello float"
+        .chars()
+        .for_each(|c| key(&mut a, KeyCode::Char(c)));
+    let rows = draw(&mut a, 160, 30);
+    let r = query::docs(&a)
+        .float_rect_in(read_place::Pass::Front)
+        .expect("the float is open");
+    let y = rows
+        .iter()
+        .position(|row| row.contains("hello float"))
+        .unwrap_or_else(|| panic!("the text in the float: {rows:#?}"));
+    let x = rows[y][..rows[y].find("hello float").unwrap()]
+        .chars()
+        .count();
+    let (x, y) = (x as u16, y as u16);
+    let off = (r.right() + 3, r.bottom() + 1);
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    draw(&mut a, 160, 30);
+    mouse(
+        &mut a,
+        MouseEventKind::Drag(MouseButton::Left),
+        off.0,
+        off.1,
+    );
+    let mut term = Terminal::new(TestBackend::new(160, 30)).unwrap();
+    term.draw(|f| a.draw(f)).unwrap();
+    let buf = term.backend().buffer();
+    assert_eq!(
+        buf[(x + 10, y)].bg,
+        buf[(x, y)].bg,
+        "the drag off the float lights the text to its end"
+    );
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), off.0, off.1);
+    draw(&mut a, 160, 30);
+    assert_eq!(
+        a.clip(),
+        Some("hello float"),
+        "the release off the float copies"
+    );
+    assert!(query::docs(&a).float_open(), "the float stays open");
     let _ = fs::remove_dir_all(&root);
 }
 

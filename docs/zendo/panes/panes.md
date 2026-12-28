@@ -75,7 +75,8 @@ Tests that verify detailed requirements: `the_width_keys_change_the_text_column`
 `the_wheel_after_a_press_moves_the_view_by_its_rows`, `a_key_after_a_press_never_moves_the_view_the_other_way`,
 `a_drag_from_a_cell_on_the_last_rows_of_the_view_takes_its_column` and
 `a_drag_on_the_last_row_of_the_view_copies_the_text_under_it` (PANES-73), `a_click_off_the_float_closes_it`,
-`a_click_off_the_help_closes_it` and `a_click_off_the_find_panel_closes_it` (PANES-47).
+`a_click_off_the_help_closes_it` and `a_click_off_the_find_panel_closes_it` (PANES-47),
+`a_drag_out_of_the_float_selects_to_its_edge_and_copies` (PANES-3, PANES-13, PANES-47).
 
 Retired in revision 7: PANES-1, PANES-2, PANES-4 to PANES-9 and PANES-21 (the layout presets and the
 hiding of panes from the edges); SIDE-1 to SIDE-11 of [Side panels](side-panels.md) replace them
