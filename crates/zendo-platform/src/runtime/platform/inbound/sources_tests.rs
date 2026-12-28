@@ -95,7 +95,10 @@ fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
     );
     one_more_look::<0>();
     assert!(inbox.try_recv().is_err(), "nothing changed: no message");
-    std_fs::write(root.join("docs/a.md"), "# A\n").unwrap();
+    // The note comes whole, by a rename: a write in place creates the file and then changes its
+    // time, and a look between the two would see two changes.
+    std_fs::write(root.join("docs/a.md.part"), "# A\n").unwrap();
+    std_fs::rename(root.join("docs/a.md.part"), root.join("docs/a.md")).unwrap();
     let Some(Got::Disk(library_io::News::Seen(seen))) = next(&mut inbox, WITHIN) else {
         panic!("a new note is a change")
     };
