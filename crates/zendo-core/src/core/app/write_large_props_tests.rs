@@ -429,6 +429,7 @@ impl World {
             block: written.index.block(),
             sums: written.sums,
             copied: false,
+            copy_failed: None,
         }))
     }
 

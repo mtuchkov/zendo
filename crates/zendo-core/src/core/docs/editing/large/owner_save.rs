@@ -77,6 +77,11 @@ impl Large {
             Err(_) => Told::Failed,
         };
         let changed = matches!(told, Told::Changed | Told::Kept | Told::Merged(_));
+        // A save that wrote but could not renew the copy of the base says so (DOC-40).
+        let uncopied = match answer {
+            Ok(Saved::Written(written) | Saved::Merged(written)) => written.copy_failed.clone(),
+            _ => None,
+        };
         let snapshot: Vec<String> = self
             .rows(view.clone())
             .into_iter()
@@ -91,7 +96,9 @@ impl Large {
         if !writing.saved(ticket, told, (view.start, snapshot)) && !changed {
             return Vec::new();
         }
-        self.scan()
+        let mut outs = self.scan();
+        outs.extend(uncopied.map(|error| self.no_copy(&error)));
+        outs
     }
 
     /// Why the edits are in no file, when they are: they cannot be saved over the file on the

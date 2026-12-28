@@ -47,6 +47,9 @@ pub struct Written {
     pub sums: Vec<u64>,
     /// The copy `next` of the save holds these bytes (DOC-37).
     pub copied: bool,
+    /// The words of the failure of the renewal of the copy, when the save had a copy and wrote the
+    /// file but could not renew it (DOC-40).
+    pub copy_failed: Option<String>,
 }
 
 impl Written {

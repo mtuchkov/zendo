@@ -288,3 +288,23 @@ fn keys_on_the_line_of_a_merged_save_merge_again() {
     assert_eq!(fs::read_to_string(&path).unwrap(), both);
     assert_eq!(names(&folder_of_files), ["big.md"], "no question");
 }
+
+// DOC-40 (issue #72): a save that wrote the file but could not renew the copy of the base tells the
+// failure, with no copy of the new base, and the file holds the edits.
+#[test]
+fn a_failed_renewal_is_told() {
+    let (_, locks, path) = big_file("renewal", &long_text(50_000));
+    let draft = edited(&path, 1, "mine");
+    assert!(keep(&locks, &path, draft.base(), 0).unwrap());
+    fs::create_dir_all(folder(&locks).join(copy_name(1)).join("inside")).unwrap();
+    let Saved::Written(written) =
+        save(&locks, &path, &draft, Some(Copy { held: 0, next: 1 })).unwrap()
+    else {
+        panic!("written")
+    };
+    assert!(
+        !written.copied && written.copy_failed.is_some(),
+        "{written:?}"
+    );
+    assert!(fs::read_to_string(&path).unwrap().contains("\nmine\n"));
+}

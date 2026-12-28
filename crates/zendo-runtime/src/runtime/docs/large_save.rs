@@ -75,8 +75,10 @@ pub(in crate::runtime) fn save_with(
     Ok(match over {
         None => {
             let (text, merged) = wrote.unwrap_or_default();
-            let copied = copy.is_some_and(|copy| large_base::renew(locks, copy, &text).is_ok());
-            let written = written(&text, draft.base().block(), copied);
+            // A renewal that fails costs only the copy: the file holds the edits (DOC-40).
+            let renewed = copy.map(|copy| large_base::renew(locks, copy, &text));
+            let mut written = written(&text, draft.base().block(), matches!(renewed, Some(Ok(()))));
+            written.copy_failed = renewed.and_then(Result::err).map(|error| error.to_string());
             if merged {
                 Saved::Merged(written)
             } else {
@@ -111,6 +113,7 @@ fn written(text: &[u8], block: u64, copied: bool) -> large_draft::Written {
         block,
         sums: text.chunks(size).map(Sum::of).collect(),
         copied,
+        copy_failed: None,
     }
 }
 

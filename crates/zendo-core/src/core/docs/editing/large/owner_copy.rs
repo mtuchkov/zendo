@@ -50,12 +50,17 @@ impl Large {
         }
         let mut outs = self.copies_gone();
         if let Err(error) = answer {
-            let name = self.path.file_name().unwrap_or_default().to_string_lossy();
-            outs.push(Out::Flash(format!(
-                "{name}: no copy of the file: {error}; until a save makes one, only an append from outside keeps the edits"
-            )));
+            outs.push(self.no_copy(error));
         }
         outs
+    }
+
+    /// The words of a copy of the base that failed with `error`, which name the file (DOC-40).
+    pub(super) fn no_copy(&self, error: &str) -> Out {
+        let name = self.path.file_name().unwrap_or_default().to_string_lossy();
+        Out::Flash(format!(
+            "{name}: no copy of the file: {error}; until a save makes one, only an append from outside keeps the edits"
+        ))
     }
 
     /// The document closes: its copies go (DOC-37).

@@ -28,6 +28,7 @@ fn written(text: &str) -> Written {
         block: scan.index.block(),
         sums: scan.sums,
         copied: false,
+        copy_failed: None,
     }
 }
 

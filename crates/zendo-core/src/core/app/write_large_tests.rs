@@ -276,6 +276,7 @@ fn save_of(cmds: &[Cmd], text: &str) -> (String, large_read::News) {
         block: scan.index.block(),
         sums: scan.sums,
         copied: false,
+        copy_failed: None,
     };
     (
         saved,
@@ -1548,5 +1549,30 @@ fn after_the_choice_only_the_keys_typed_during_a_kept_save_go_again() {
         merged,
         Some(true),
         "the save goes over the kept text: {cmds:?}"
+    );
+}
+
+// DOC-40 (issue #72): a save that wrote the file but could not renew the copy of the base says so,
+// and names the file.
+#[test]
+fn a_failed_renewal_of_the_copy_warns() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (_, written) = save_of(&key(&mut app, KeyCode::Esc), &text);
+    let large_read::News::Saved {
+        answer: Ok(Saved::Written(wrote)),
+        ..
+    } = &written
+    else {
+        panic!("a save that wrote")
+    };
+    let mut wrote = wrote.clone();
+    wrote.copy_failed = Some("No space left on device".into());
+    step(&mut app, told(written, Saved::Written(wrote)));
+    assert!(
+        flash(&app).contains("big.log") && flash(&app).contains("No space left"),
+        "{}",
+        flash(&app)
     );
 }
