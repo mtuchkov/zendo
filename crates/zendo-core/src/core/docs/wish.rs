@@ -198,7 +198,6 @@ impl Docs {
         )
     }
 
-    /// Write mode with changes and no edit for `pause`: the save is due.
     /// `step` waits for the writes of `path`; when none waits, for a look at the file, so that a
     /// change from outside that the disk did not tell yet comes into the loglet first; the group
     /// tells `WritesWait` (UNDO-12, UNDO-15).
@@ -212,6 +211,7 @@ impl Docs {
         outs
     }
 
+    /// Write mode with changes and no edit for `pause`: the save is due.
     fn autosave(&self, pause: Duration, at: At) -> Vec<Out> {
         let due = self.writing() && self.edit_dirty() && self.idle(at.instant) > pause;
         if due {
