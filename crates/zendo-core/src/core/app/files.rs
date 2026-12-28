@@ -100,7 +100,8 @@ pub(in crate::core) fn save(app: &mut App, cmds: &mut Commands) {
     write_note(app, cmds);
 }
 
-/// Write the text of the editor to its file. A new note gets its file name from the title.
+/// Write the text of the editor to its file. A new note gets its file name from the title. A
+/// document with no edit since its last save gives no text, and nothing is written (NOTE-53).
 pub(in crate::core) fn write_note(app: &mut App, cmds: &mut Commands) {
     // PROFILE-16: the float with the notes off writes no note.
     if float::notes_off(app) {

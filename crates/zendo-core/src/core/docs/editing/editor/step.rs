@@ -22,6 +22,7 @@ pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
             return front_writes(writer, Out::Save);
         }
         Msg::SaveDirty => return Vec::new(),
+        Msg::SaveText if unchanged(writer) => return Vec::new(),
         Msg::Behind => return behind(writer, at),
         Msg::Finish => return front_writes(writer, Out::Finish),
         msg => msg,
@@ -40,6 +41,14 @@ pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
         }
     };
     edited.then_some(Out::Edited).into_iter().collect()
+}
+
+/// The document in front has a file and no edit since zendo read it or saved it: a save has
+/// nothing to write, so its file keeps its text and its modified time (NOTE-53). A failed write
+/// marks its text as edited again (WRITE-3), and a new note has no file yet.
+fn unchanged(writer: &Writer) -> bool {
+    let save = writer.save_in(Pass::Front);
+    save.file && !save.dirty
 }
 
 /// The chat opens beside the note pane: read mode stays read mode, and a float in front keeps the
