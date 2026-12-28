@@ -75,8 +75,8 @@ impl Thread {
             .map(|i| &self.queue[i..])
     }
 
-    /// The thread that the next question goes to has the prompt of zendo: this thread, or the new
-    /// thread of a `/new` in the queue when a question goes to it before.
+    /// The thread that the next question goes to has its first words (CLAUDE-9): this thread, or
+    /// the new thread of a `/new` in the queue when a question goes to it before.
     pub fn primed_for_next(&self) -> bool {
         self.after_new().map_or(self.primed, |q| {
             q.iter().any(|o| !o.command && !o.text.is_empty())

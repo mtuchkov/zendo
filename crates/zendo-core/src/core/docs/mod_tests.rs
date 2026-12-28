@@ -2755,9 +2755,9 @@ fn with_code_open() -> (Docs, PathBuf) {
     (d, path)
 }
 
-// NOTE-25, NOTE-33, NOTE-44, FLOAT-3, seam 1: say it here: the docs group decides the place of the
-// mark, the chip and the question from its own data and the lines that the screen shows, and
-// whether a float keeps the keys; with no note it says so.
+// NOTE-25, NOTE-33, NOTE-44, CLAUDE-87, FLOAT-3, seam 1: say it here: the docs group decides the
+// place of the mark, the chip and the question from its own data and the lines that the screen
+// shows, and whether a float keeps the keys; with no note it says so.
 #[test]
 fn say_it_here_takes_the_place_and_the_chip_from_the_documents() {
     let say =
@@ -2779,7 +2779,8 @@ fn say_it_here_takes_the_place_and_the_chip_from_the_documents() {
         (&start.say.path, start.say.line, start.say.rewrite),
         (&path, 0, false)
     );
-    assert_eq!(start.label, "write here :1");
+    // The label names the task and the place, line and column (CLAUDE-87).
+    assert_eq!(start.label, "write here :1:1");
     assert!(start.question.contains("code"), "{}", start.question);
     assert_eq!((start.about, start.keeps), ("the mark", false));
     assert!(
@@ -2791,8 +2792,8 @@ fn say_it_here_takes_the_place_and_the_chip_from_the_documents() {
     );
 }
 
-// NOTE-26, seam 1: say it here with a read selection asks to write the selection again, and ends
-// the read selection.
+// NOTE-26, CLAUDE-87, seam 1: say it here with a read selection asks to write the selection again,
+// and ends the read selection.
 #[test]
 fn say_it_here_with_a_selection_rewrites_it_and_ends_it() {
     let (mut d, _) = with_code_open();
@@ -2815,8 +2816,10 @@ fn say_it_here_with_a_selection_rewrites_it_and_ends_it() {
     }) else {
         panic!("{outs:?}")
     };
+    // The label names the task and the place (CLAUDE-87). The start of the selection comes from
+    // the rows of the screen, which this test does not give; the test of `say_label` checks it.
     assert!(
-        start.say.rewrite && start.label == "rewrite this :1",
+        start.say.rewrite && start.label == "rewrite this :1:1",
         "{start:?}"
     );
     assert_eq!(start.about, "the selection");

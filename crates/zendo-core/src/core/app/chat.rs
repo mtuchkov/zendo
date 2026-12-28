@@ -209,6 +209,7 @@ pub(in crate::core) use inputs::{attach, attach_pasted_image};
 
 #[path = "chat_prompt.rs"]
 mod prompt;
+pub(in crate::core) use prompt::first_words;
 
 /// `a` in the tree: the file goes to the chat as an attachment; the focus stays in the tree.
 pub(in crate::core) fn attach_tree_file(app: &mut App, cmds: &mut Commands, rel: Option<PathBuf>) {

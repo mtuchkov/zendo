@@ -43,8 +43,8 @@ pub struct View<'a> {
     pub has_structure_file: bool,
     /// What the sync of the notes repository wants the user to know.
     pub sync_label: Option<&'a str>,
-    /// The text that starts each new thread.
-    pub prompt_text: &'a str,
+    /// The text that starts each new thread: the prompt file of the repository, if any (CLAUDE-9).
+    pub prompt_text: Option<&'a str>,
     /// The paths that the screen names and that the last look did not find.
     pub absent: &'a BTreeSet<PathBuf>,
     /// The files that changed since the last visit that counted: the marks of the tree.

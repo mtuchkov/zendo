@@ -39,18 +39,19 @@ fn started(app: &mut App, cmds: &mut Commands, start: SayStart) {
         ..start.say
     };
     files_apply::docs_msg(app, cmds, docs::Msg::editor_start_say(say));
-    let default =
-        agent::Msg::input_default(side_info::input_slot(app), start.question, start.about);
-    events::agent_msg(app, cmds, default);
     events::agent_msg(
         app,
         cmds,
         agent::Msg::input_clear(side_info::input_slot(app)),
     );
-    // The chip brings the place and the task; the user writes the idea after it.
+    // The chip brings the place and the task; the default question follows it as selected text,
+    // and the idea of the user takes its place (NOTE-33, CLAUDE-86).
     super::chat::label_of(super::chat::input(app, cmds, |n| {
         agent::Msg::input_chip(n, start.label, Some(start.context), None, false)
     }));
+    let default =
+        agent::Msg::input_default(side_info::input_slot(app), start.question, start.about);
+    events::agent_msg(app, cmds, default);
     if !start.keeps {
         app.focus = Focus::Claude;
     }

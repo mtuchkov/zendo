@@ -25,8 +25,7 @@ pub(super) fn prompt_text(
             .get(key)
             .is_some_and(|t| t.primed_for_next())
     {
-        text.push_str(app.docs.library_view().prompt_text);
-        text.push_str("\n\n");
+        first_words(app, &mut text);
     }
     let mut file = (None, None);
     if let Some(p) = doc {
@@ -53,6 +52,15 @@ pub(super) fn prompt_text(
     }
     text.push_str(&format!("Question: {question}"));
     (text, file)
+}
+
+/// The prompt file of the repository, which starts a new thread; with no file nothing: zendo has no
+/// words of its own for it (CLAUDE-9).
+pub(in crate::core) fn first_words(app: &App, text: &mut String) {
+    if let Some(words) = app.docs.library_view().prompt_text {
+        text.push_str(words);
+        text.push_str("\n\n");
+    }
 }
 
 /// The lines of a question for the document of the note pane: its file, its rules and the current

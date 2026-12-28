@@ -12,8 +12,9 @@ use zendo::core::app::{
 };
 use zendo::core::docs;
 use zendo::core::shared::read_place;
-use zendo::core::{agent, app as core_app};
-use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
+use zendo::core::{agent, app as core_app, ui};
+use zendo::docs::delta;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, Pane};
 use zendo::runtime::Driver as App;
 use zendo::setup::state::load as load_state;
 use zendo::text::terminal;
@@ -361,10 +362,11 @@ fn the_chip_of_the_chat_has_its_own_color(a: &mut App) {
     );
 }
 
-// NOTE-25, NOTE-33: say here puts a chip with the line of the mark in the input; sent alone, it
-// asks the default question.
+// NOTE-25, NOTE-33, CLAUDE-86, CLAUDE-87: say here puts a chip with the line and the column of the
+// mark in the input, and after it the default question as selected text; enter sends them as the
+// input shows them.
 #[tokio::test]
-async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
+async fn say_here_is_a_chip_with_the_line_and_a_selected_default_question() {
     let root = repo("chat-say", &files());
     let mut a = app(&root);
     a.open_file(root.join(A));
@@ -376,7 +378,14 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
         .unwrap();
     a.reader(docs::Msg::read_place(at, 0));
     a.on_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::ALT));
-    assert_eq!(common::input::text(&a), "⟦write here :3⟧ ");
+    assert_eq!(
+        (common::input::text(&a), common::input::selection(&a)),
+        (
+            format!("⟦write here :3:3⟧ {SAY_HERE}"),
+            Some(SAY_HERE.into())
+        ),
+        "the question shows selected after the chip"
+    );
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the question in the chat", |a| {
         query::agent(a)
@@ -398,9 +407,84 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
         .unwrap();
     // The transcript keeps the label of the chip and its text (CLAUDE-62).
     assert!(
-        asked.starts_with("⟦write here :3\u{2063}") && asked.ends_with(&format!("⟧ {}", SAY_HERE)),
+        asked.starts_with("⟦write here :3:3\u{2063}")
+            && asked.ends_with(&format!("⟧ {}", SAY_HERE)),
         "{asked}"
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// NOTE-5, CLAUDE-86: the ask about the selection puts its default question into the input as
+// selected text; the first typed char takes its place, and only the typed text goes.
+#[tokio::test]
+async fn the_ask_about_the_selection_shows_its_question_selected() {
+    let root = repo("chat-ask-selection", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    draw(&mut a, 140, 30);
+    let ask_key = common::key_of(&a, Pane::Read, "ask");
+    a.on_key(ask_key);
+    let question = common::input::text(&a);
+    assert!(
+        !question.is_empty() && common::input::selection(&a) == Some(question.clone()),
+        "the question shows selected: {question:?}"
+    );
+    let answer = ask(&mut a, "why").await;
+    assert!(
+        answer.contains("You asked: \"why\"") && !answer.contains(&question),
+        "{answer}"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// CLAUDE-86: the default question in the input shows in the selection color of the text, as a
+// selection of the note does: the user sees that a typed char takes its place.
+#[tokio::test]
+async fn the_default_question_shows_in_the_selection_color() {
+    let root = repo("chat-ask-colored", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    draw(&mut a, 160, 30);
+    a.on_key(common::key_of(&a, Pane::Read, "ask"));
+    let question = common::input::text(&a);
+    let mut term = ratatui::Terminal::new(TestBackend::new(160, 30)).unwrap();
+    term.draw(|f| a.draw(f)).unwrap();
+    let buf = term.backend().buffer().clone();
+    let t = info::theme(&a);
+    let sel = delta::mix(t.bg, t.acc2, ui::SELECTION);
+    let lit: String = (0..30u16)
+        .flat_map(|y| (0..160u16).map(move |x| (x, y)))
+        .filter(|p| buf[*p].bg == sel)
+        .map(|p| buf[p].symbol().to_string())
+        .collect();
+    let bare = |s: &str| s.split_whitespace().collect::<String>();
+    assert_eq!(bare(&lit), bare(&question), "the question is lit");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// CLAUDE-71, PANES-28: with the default question deleted, the hint of the empty input names no
+// send key, and the send key asks nothing: no hidden question goes in its place.
+#[tokio::test]
+async fn a_deleted_default_question_leaves_no_send_in_the_hint() {
+    let root = repo("chat-ask-deleted", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    draw(&mut a, 140, 30);
+    a.on_key(common::key_of(&a, Pane::Read, "ask"));
+    a.focus_on(Focus::Claude);
+    a.on_key(common::key_of(&a, Pane::Chat, "delete"));
+    assert_eq!(common::input::text(&a), "", "the question is deleted");
+    let s = draw(&mut a, 400, 30).join("\n");
+    assert!(
+        s.contains("ask about the selection") && !s.contains("or press"),
+        "{s}"
+    );
+    a.on_key(common::key_of(&a, Pane::Chat, "send"));
+    let asked = query::agent(&a)
+        .threads()
+        .get(CHAT_KEY)
+        .is_some_and(|t| t.items().iter().any(|i| matches!(i, Item::User(_))));
+    assert!(!asked, "the send asks nothing");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -740,7 +824,7 @@ async fn a_text_chip_goes_at_its_place_in_brackets() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// CLAUDE-68: a pasted text sent alone goes as its chip, with no question of zendo after it
+// CLAUDE-71: a pasted text sent alone goes as its chip, with no question of zendo after it
 // (issue #78).
 #[tokio::test]
 async fn a_pasted_text_sent_alone_goes_without_a_question_of_zendo() {

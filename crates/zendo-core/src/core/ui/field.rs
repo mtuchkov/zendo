@@ -3,7 +3,7 @@ use crate::core::shared::theme::Theme;
 use crate::text::field::Field;
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use ratatui::style::Style;
+use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use std::ops::Range;
@@ -34,6 +34,36 @@ pub(in crate::core) fn text_spans(
     .filter(|(t, _)| !t.is_empty())
     .map(|(t, s)| Span::styled(t, s))
     .collect()
+}
+
+/// `spans` with the chars `a..b` of their text on the background `bg`, as a selection shows
+/// (TEXT-2, CLAUDE-86).
+pub(in crate::core) fn lit(
+    spans: Vec<Span<'static>>,
+    (a, b): (usize, usize),
+    bg: Color,
+) -> Vec<Span<'static>> {
+    let mut at = 0;
+    spans
+        .into_iter()
+        .flat_map(|s| {
+            let chars: Vec<char> = s.content.chars().collect();
+            let (from, n) = (at, chars.len());
+            at += n;
+            let cut = |x: usize| x.clamp(from, from + n) - from;
+            let (i, j) = (cut(a), cut(b));
+            let part = |r: Range<usize>| chars[r].iter().collect::<String>();
+            [
+                (part(0..i), s.style),
+                (part(i..j), s.style.bg(bg)),
+                (part(j..n), s.style),
+            ]
+            .into_iter()
+            .filter(|(t, _)| !t.is_empty())
+            .map(|(t, st)| Span::styled(t, st))
+            .collect::<Vec<_>>()
+        })
+        .collect()
 }
 
 /// The query line of a search box of width `w` in `boxr`: `/`, the field and its cursor, and `note`

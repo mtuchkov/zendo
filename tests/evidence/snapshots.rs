@@ -20,8 +20,8 @@ use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::lsp::client::{self, Answer, Event, Place, Progress, Symbol};
 use zendo::core::shared::lsp::position::Encoding;
 use zendo::core::shared::state;
-use zendo::core::{agent as core_agent, app, codenav};
-use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use zendo::core::{agent as core_agent, app, codenav, docs};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind, Pane};
 use zendo::runtime::Driver as App;
 use zendo::text::editor::DateFormat;
 use zendo::text::fnv;
@@ -90,7 +90,7 @@ fn snap(scenario: &str, root: PathBuf, app: &mut App, w: u16, h: u16) {
 }
 
 /// The scenarios of EVID-30, by the name of their snapshot.
-const SCENARIOS: [&str; 20] = [
+const SCENARIOS: [&str; 21] = [
     "note",
     "tree",
     "chat",
@@ -111,6 +111,7 @@ const SCENARIOS: [&str; 20] = [
     "code-occurrences",
     "fork-blink",
     "fork-question-blink",
+    "say-chip",
 ];
 
 // EVID-27, EVID-28, EVID-30: the note.
@@ -162,6 +163,23 @@ async fn chat() {
     );
     a.send_at(Msg::Tick, at);
     snap("chat", root, &mut a, 120, 30);
+}
+
+// EVID-27, EVID-28, EVID-30, NOTE-26, CLAUDE-86, CLAUDE-87: say here with a selection in write mode:
+// the chip of the chat input names its task, the line and the column, and the first 15 chars of
+// the selection; the default question follows it, selected.
+#[tokio::test]
+async fn say_chip() {
+    let (root, mut a) = scene("say-chip", &[(NOTE, TEXT)], 120, 30);
+    a.open_file(root.join(NOTE));
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(docs::Msg::editor_cursor(2, 4));
+    let right = common::key_of(&a, Pane::Write, "select_right");
+    (0..20).for_each(|_| a.on_key(right));
+    a.on_key(common::key_of(&a, Pane::Write, "say"));
+    agent_started(&mut a).await;
+    snap("say-chip", root, &mut a, 120, 30);
 }
 
 /// The mock agent starts in its own process: the scenario waits for the end of its start, so that

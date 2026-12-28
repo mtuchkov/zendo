@@ -104,7 +104,8 @@ impl Msg {
         Msg::input(n, ComposerMsg::DropContext)
     }
 
-    /// The default question of the input of slot `n`, about `about`.
+    /// The default question of an action into the input of slot `n`, as selected text; the context
+    /// is about `about` (CLAUDE-86).
     pub fn input_default(n: usize, question: String, about: &'static str) -> Msg {
         Msg::input(n, ComposerMsg::Default { question, about })
     }

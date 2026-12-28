@@ -85,8 +85,6 @@ pub struct InputDraft {
     pub chips: Vec<DraftChip>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub default: Option<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub about: String,
 }
@@ -214,11 +212,6 @@ impl State {
         serde_json::to_string_pretty(self).unwrap_or_default()
     }
 }
-
-pub const DEFAULT_PROMPT: &str = "\
-You are helping me think through architecture notes in this repository.
-I am working with the specifications and want a sharp second opinion.
-Keep answers short and concrete. Ask one question when something is unclear.";
 
 #[cfg(test)]
 #[path = "state_tests.rs"]

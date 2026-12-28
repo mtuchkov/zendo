@@ -22,7 +22,7 @@ pub const IMAGE_PREFIX: &str = "(image) ";
 /// a large document put the line of a jump so.
 pub const JUMP_LEAD: usize = 3;
 
-/// The question about the changes of the work, when the user asks none.
+/// The default question of `delta.ask`, which the chat input shows selected (WORK-8).
 pub const DELTA_QUESTION: &str = "What do these changes break or leave open?";
 
 pub mod backup;

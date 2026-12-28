@@ -1,13 +1,13 @@
 ---
-status: "approved"
+status: "draft"
 approved: "2026-12-11"
-revision: "2"
-date: "2026-12-11"
+revision: "3"
+date: "2026-12-27"
 parent: "zendo.md"
 prev: "language-server-choice.md"
 next: "claude.md"
 level: "visits that count as work, the delta pane, recaps"
-note: "WORK-20 added on 2026-12-21 (#316), auto-approved for the final review of the user (2026-12-21). Rewrite of the reference of zendo 0.9.1. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of WORK-11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-10 the text of WORK-6 changed to add the branch `main` as a third base (issue #104). On 2026-12-10 WORK-6 changed again and WORK-14 to WORK-17 came, from the request of the user: the worktree base is the default, and `origin/main` is a base too (issue #104). The user approved the new text of WORK-6 and WORK-14 to WORK-17 on 2026-12-10. WORK-18 (`auto_recap`) and the condition of WORK-2 were approved by the user on 2026-12-11 in chat. Revision 2 (2026-12-11): WORK-18 splits off WORK-19, the error case (the user, 2026-12-11). The user approved the text of WORK-19 on 2026-12-11 in chat. The user approved this document on 2026-12-11 in chat."
+note: "WORK-20 added on 2026-12-21 (#316), auto-approved for the final review of the user (2026-12-21). Rewrite of the reference of zendo 0.9.1. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of WORK-11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-10 the text of WORK-6 changed to add the branch `main` as a third base (issue #104). On 2026-12-10 WORK-6 changed again and WORK-14 to WORK-17 came, from the request of the user: the worktree base is the default, and `origin/main` is a base too (issue #104). The user approved the new text of WORK-6 and WORK-14 to WORK-17 on 2026-12-10. WORK-18 (`auto_recap`) and the condition of WORK-2 were approved by the user on 2026-12-11 in chat. Revision 2 (2026-12-11): WORK-18 splits off WORK-19, the error case (the user, 2026-12-11). The user approved the text of WORK-19 on 2026-12-11 in chat. The user approved this document on 2026-12-11 in chat. Revision 3, a draft for issue #78: WORK-8, the default question about the changes shows in the chat input as selected text, in place of a question that goes when the user sends an empty question (CLAUDE-71). The user approved the text of WORK-8 on 2026-12-27 (\"78 ok\", relayed in the words of the user)."
 ---
 
 # Work, delta and recaps
@@ -21,11 +21,11 @@ counted, the git `HEAD`, or the last commit of `main` or `origin/main`. The defa
 base: the merge base of `HEAD` and the base of the
 [worktree changed view](files/files-worktree-base.md).
 
-A recap is a short summary of a file by Claude. The user asks for one, or zendo writes recaps itself
+A recap is a short summary of a file by Claude. The user asks for one, or zendo writes recaps
 while Claude and the user are idle; `auto_recap = false` in the settings turns that off. Recaps
 never go into the chat. What a recap says is in WORK-12.
 
-A review is on request: Claude finds the lines that a reader finds confusing, as WORK-13 says.
+A review is on request: Claude finds the lines that confuse a reader (WORK-13).
 
 Keys: `d` or `ctrl-d` opens the delta, `b` switches its base, `a` asks about it; `r` asks for a
 recap, `R` shows or hides it; `ctrl-r` twice asks for a review.
@@ -66,7 +66,7 @@ recap, `R` shows or hides it; `ctrl-r` twice asks for a review.
 | WORK-5  | Ubiquitous | The system shall show the delta with line numbers, and mark the changed words in the changed lines.                               | User, 2026-11-11 |
 | WORK-6  | Event      | When the user runs the action `delta.base`, the system shall switch the base in turn to the worktree base, the last visit that counted, the git `HEAD`, the last commit of `main`, and the last commit of `origin/main`. | Issue #104; User, 2026-12-10 |
 | WORK-7  | Event      | When a file changes outside zendo, the system shall show the change in the note and the delta without a restart.                   | Design           |
-| WORK-8  | Event      | When the user runs the action `delta.ask` and sends an empty question, the system shall ask Claude a default question about the changes. | Design      |
+| WORK-8  | Event      | When the user runs the action `delta.ask`, the system shall put a default question about the changes into the chat input as selected text (CLAUDE-86). | Design; Issue #78 |
 | WORK-9  | Event      | When the user runs the action `read.recap` or `delta.recap`, the system shall ask Claude for a recap of the open file.                          | User, 2026-11-11 |
 | WORK-10 | Ubiquitous | The system shall write the recaps of the most recently worked files first, and only a set number of recaps in each hour.          | Design           |
 | WORK-11 | Event      | When the user runs the action `read.recap_toggle`, the system shall show or hide the recap above the note.                                                | Design           |

@@ -37,9 +37,11 @@ pub enum Msg {
         label: String,
         context: String,
     },
-    /// The context of the next question, and the default question about it.
+    /// The context of the next question; it goes.
     Context(String),
     DropContext,
+    /// The default question of an action, as selected text of the input, and what the context is
+    /// about (CLAUDE-86).
     Default {
         question: String,
         about: &'static str,

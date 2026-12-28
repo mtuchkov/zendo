@@ -19,7 +19,6 @@ impl Composer {
             text: self.input.text(),
             chips: chips.collect(),
             context: self.context.clone(),
-            default: self.default.clone(),
             about: self.about.to_string(),
         }
     }
@@ -55,7 +54,6 @@ impl Composer {
             input,
             chips,
             context: d.context.clone(),
-            default: d.default.clone(),
             about,
             ..Self::default()
         }

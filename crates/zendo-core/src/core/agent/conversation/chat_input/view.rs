@@ -8,8 +8,8 @@ use std::path::PathBuf;
 
 impl Composer {
     /// The box of the input, `width` chars wide and `height` rows high: the rows around the
-    /// cursor with their whole lines, the place of the cursor in the box, the chip in focus, and
-    /// the chips whose files are in `absent` (TEXT-1, CLAUDE-57).
+    /// cursor with their whole lines, the place of the cursor in the box, the chip in focus, the
+    /// selection, and the chips whose files are in `absent` (TEXT-1, CLAUDE-57, CLAUDE-86).
     pub fn view(&self, width: usize, height: usize, absent: &BTreeSet<PathBuf>) -> InputView {
         let text = self.input();
         let segs = text.segments(width);
@@ -30,6 +30,7 @@ impl Composer {
             rows,
             cursor: (vrow - top, vx),
             hot: self.chip_in_focus(),
+            selection: text.selection(),
             gone: self.gone(absent),
         }
     }

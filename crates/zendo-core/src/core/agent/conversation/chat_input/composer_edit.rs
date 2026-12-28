@@ -7,6 +7,7 @@ use crate::core::shared::history::Sent;
 use crate::keys::ChatAct;
 use crate::text::edit;
 use crate::text::editor::{DateFormat, Editor};
+use std::mem;
 
 /// A message of the edits of a chat input.
 #[derive(Clone, Debug)]
@@ -49,10 +50,16 @@ pub fn update(composer: &mut Composer, msg: EditMsg, at: At) -> Vec<EditOut> {
 
 impl Composer {
     fn edit(&mut self, msg: EditMsg, at: At) -> Vec<EditOut> {
+        // The first char over the default question of an action takes its place (CLAUDE-86).
+        let offer = mem::take(&mut self.offer);
         let (act, w, history) = match msg {
             EditMsg::Type { c, dates } => {
                 let e = self.input_mut();
-                e.type_over(c);
+                if offer {
+                    e.type_char(c)
+                } else {
+                    e.type_over(c)
+                }
                 if c == '/' {
                     e.slashes_to_date(at.today(), dates);
                 }
@@ -93,7 +100,7 @@ impl Composer {
             ChatAct::Down if self.input().on_edge(1, w) && self.recall_forward(&history) => {}
             ChatAct::Down if self.input().on_edge(1, w) => return vec![EditOut::Below],
             ChatAct::Backspace => self.input_mut().delete_selection_or(Editor::backspace),
-            ChatAct::Delete => self.input_mut().delete(),
+            ChatAct::Delete => self.input_mut().delete_selection_or(Editor::delete),
             ChatAct::Left => self.input_mut().left(),
             ChatAct::Right => self.input_mut().right(),
             ChatAct::Up => self.input_mut().vertical(-1, w),
