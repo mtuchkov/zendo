@@ -1,6 +1,6 @@
 //! Git for the base of the worktree changed view and of the delta, in real git repositories
-//! (FILES-91 to FILES-97, WORK-14; ADR 0049, Tests: a test that starts a program is in the root
-//! `tests/`).
+//! (FILES-91 to FILES-97, FILES-128, WORK-14; ADR 0049, Tests: a test that starts a program is in
+//! the root `tests/`).
 use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -10,7 +10,7 @@ use zendo::core::docs;
 use zendo::core::shared::base_git::{Found, Unfetched};
 use zendo::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use zendo::core::shared::tree::worktree;
-use zendo::runtime::docs::tree_git;
+use zendo::runtime::docs::tree_git::{self, DefaultBase};
 use zendo::runtime::docs::tree_git_base::{self, branches, check, fetch};
 use zendo::runtime::docs::tree_git_read::{read_at, read_head};
 use zendo::runtime::perform;
@@ -129,13 +129,15 @@ fn no_choice_counts_from_main_or_origin_main() {
             "topic",
         ],
     );
-    assert_eq!(tree_git::default_base(&d.join(".worktrees/1")), "main");
-    assert_eq!(tree_git::default_base(&d), "main", "no origin/main");
+    let is = |name| Ok(DefaultBase::Is(name));
+    let main = "refs/heads/main";
+    assert_eq!(tree_git::default_base(&d.join(".worktrees/1")), is(main));
+    assert_eq!(tree_git::default_base(&d), is(main), "no origin/main");
     git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
-    assert_eq!(tree_git::default_base(&d), "origin/main");
+    assert_eq!(tree_git::default_base(&d), is("refs/remotes/origin/main"));
     assert_eq!(
         tree_git::default_base(&d.join(".worktrees/1")),
-        "main",
+        is(main),
         "a worktree keeps main"
     );
     let names = |c: Vec<worktree::Change>| {
@@ -147,6 +149,23 @@ fn no_choice_counts_from_main_or_origin_main() {
         names(tree_git::changes(&d.join(".worktrees/1"), None).unwrap()),
         ["a.md"]
     );
+    let _ = std_fs::remove_dir_all(&d);
+}
+
+// FILES-128, FAIL-6: a folder of no repository and a folder that is gone give the error of git, not
+// the text of a repository without `main` and `origin/main`.
+#[test]
+fn a_failure_of_git_is_no_missing_default_base() {
+    let d = folder("no-repo");
+    let gone = d.join("gone");
+    for dir in [&d, &gone] {
+        let e = tree_git::changes(dir, None).unwrap_err();
+        assert!(
+            !e.is_empty() && !e.contains("no main and no origin/main"),
+            "{e}"
+        );
+        assert!(tree_git::default_base(dir).is_err(), "{}", dir.display());
+    }
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -258,7 +277,8 @@ fn the_text_at_the_base_is_read() {
         BaseSaid {
             base: Some("main".into()),
             missing: None,
-            unread: None
+            unread: None,
+            main_from_origin: None
         },
         "the default base: main"
     );
@@ -271,7 +291,8 @@ fn the_text_at_the_base_is_read() {
             said: BaseSaid {
                 base: Some("main".into()),
                 missing: None,
-                unread: None
+                unread: None,
+                main_from_origin: None
             }
         },
         "no file at the base"
@@ -302,8 +323,8 @@ fn a_base_branch_that_is_not_there_is_not_read() {
 #[test]
 fn a_missing_base_gives_the_text_of_head() {
     let d = repo("missing");
-    git(&d, &["branch", "-m", "main", "trunk"]);
-    let read = read_at(&d, "a.md", &Rev::MergeBase(None));
+    // A chosen base that is gone: git fails for it, and its reason comes without `fatal: `.
+    let read = read_at(&d, "a.md", &Rev::MergeBase(Some("gone".into())));
     assert_eq!(
         read.text.as_deref(),
         Some("# a\n\ntopic\n"),
@@ -313,7 +334,7 @@ fn a_missing_base_gives_the_text_of_head() {
         read.said
             .missing
             .as_deref()
-            .is_some_and(|m| m.contains("main") && !m.starts_with("fatal")),
+            .is_some_and(|m| m.contains("gone") && !m.starts_with("fatal")),
         "{read:?}"
     );
     let _ = std_fs::remove_dir_all(&d);

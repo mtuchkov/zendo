@@ -200,7 +200,7 @@ impl Work {
             News::DiffFailed(key) => self.diff_failed(key),
             News::Told { diff, .. } if diff.trim().is_empty() => return Some(Out::NoChanges),
             News::Told { label, diff } => return Some(Out::Changes { label, diff }),
-            News::Read { rel, ticket, read } => self.head_read(ticket, rel, *read),
+            News::Read { rel, ticket, read } => return self.head_read(ticket, rel, *read),
         }
         None
     }

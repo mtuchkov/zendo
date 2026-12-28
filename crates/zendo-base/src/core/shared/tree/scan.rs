@@ -49,6 +49,9 @@ pub struct Scanned {
     pub made: Made,
     /// The base that the changes count from: the chosen one, or the default (FILES-96).
     pub against: Option<String>,
+    /// The default base `main` of the worktree is missing, and `origin/main` is there to make it
+    /// from (FILES-147).
+    pub main_from_origin: bool,
 }
 
 impl Tree {
@@ -132,13 +135,13 @@ impl Tree {
     /// The answer to a scan, at the time `now`. False for the answer to a scan that the tree
     /// does not wait for any more: the view or the session changed since (TICKET-1).
     pub fn scanned(&mut self, answer: Scanned, now: Instant) -> bool {
-        // The answer to the scan that the tree waits for, or a later result of the same scan
-        // from the source that watches the files.
-        let waited = self.pending.as_ref() == Some(&answer.scan);
-        if !waited && (self.pending.is_some() || self.watched.as_ref() != Some(&answer.scan)) {
+        let takes = self.takes(&answer.scan);
+        if self.pending.as_ref() == Some(&answer.scan) {
+            self.pending = None;
+        }
+        if !takes {
             return false;
         }
-        self.pending = None;
         let Scanned {
             scan,
             files,
@@ -148,6 +151,7 @@ impl Tree {
             changes,
             made,
             against,
+            ..
         } = answer;
         self.named_files = named_files.into_iter().collect();
         match scan.want {
@@ -161,7 +165,6 @@ impl Tree {
                 self.drop_changes();
                 self.notes_files = notes_files;
             }
-            Want::Text { .. } if self.want(&scan.root) != scan.want => return false,
             Want::Text { .. } => {
                 self.listing.set_made(files, dirs, made);
                 self.shown_text = Some(scan.want);
@@ -174,14 +177,7 @@ impl Tree {
                 let dirs = mem::take(self.listing.dirs_mut());
                 self.listing.set_made(files, dirs, made);
             }
-            Want::Changes { worktree, base } => {
-                // An answer for another base than the chosen one is old (FILES-93).
-                if self.view != View::WorktreeChanged
-                    || self.changes_dir().as_ref() != Some(&worktree)
-                    || self.base_of(&worktree) != base.as_deref()
-                {
-                    return false;
-                }
+            Want::Changes { worktree, .. } => {
                 if let Some(against) = against {
                     self.git.known.insert(worktree.clone(), against);
                 }
@@ -196,6 +192,35 @@ impl Tree {
             self.reveal(&rel);
         }
         true
+    }
+
+    /// The scan of the worktree changed view again, from the root of the last scan, also while the
+    /// same scan runs: the tree held its answer while it made the base `main` (FILES-147). None in
+    /// another view, or before a scan.
+    pub fn scan_anew(&mut self) -> Option<Scan> {
+        if self.view != View::WorktreeChanged || self.root.as_os_str().is_empty() {
+            return None;
+        }
+        if self.scanning() {
+            self.pending = None;
+        }
+        let root = self.root.clone();
+        self.scan(&root)
+    }
+
+    /// Whether the tree takes the answer of `scan` now: the answer of the scan that it waits for,
+    /// or a later result of the same scan from the source that watches the files; for the text
+    /// views and the worktree changed view, only while the view still wants that scan, so an
+    /// answer for another view or another base than the chosen one is old (TICKET-1, FILES-93).
+    pub fn takes(&self, scan: &Scan) -> bool {
+        let waited = self.pending.as_ref() == Some(scan);
+        if !waited && (self.pending.is_some() || self.watched.as_ref() != Some(scan)) {
+            return false;
+        }
+        match scan.want {
+            Want::Text { .. } | Want::Changes { .. } => self.want(&scan.root) == scan.want,
+            Want::Under { .. } | Want::Worktree { .. } => true,
+        }
     }
 
     /// The walk of the text files runs now.
@@ -274,3 +299,7 @@ impl Tree {
             .collect()
     }
 }
+
+#[cfg(test)]
+#[path = "scan_tests.rs"]
+mod tests;

@@ -64,6 +64,7 @@ fn scan_wait(f: &mut FileTree, root: &Path) {
         changes: None,
         made,
         against: None,
+        main_from_origin: false,
     };
     f.tree.scanned(answer, testing::now());
 }

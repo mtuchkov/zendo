@@ -1,6 +1,6 @@
 //! Git for the base of the worktree changed view (FILES-91 to FILES-99), away from the UI loop
-//! (CORE-1): the local branches to choose from, whether a name names a commit, and the fetch of a
-//! branch that only `origin` has.
+//! (CORE-1): the local branches to choose from, whether a name names a commit, the fetch of a
+//! branch that only `origin` has, and the local `main` made from `origin/main` (FILES-147).
 use crate::core::shared::base_git::{Answer, Cmd, Found, Unfetched};
 use crate::setup::sync::git;
 use crate::text::git_ref;
@@ -118,6 +118,48 @@ pub fn fetch(dir: &Path, name: &str) -> Result<(), Unfetched> {
     )
     .map(drop)
     .map_err(Unfetched::Error)
+}
+
+/// Why zendo makes no `main` while a checkout is on the unborn branch `main` (FILES-148).
+const UNBORN: &str = "a checkout is on the unborn branch main";
+
+/// Make the local branch `main` at `origin/main`, with `origin/main` as its upstream, in the
+/// repository of `dir` (FILES-147): no fetch, no checkout, and no force, so a `main` that is there
+/// stays where it is. True when it made `main`; false when `main` was there, as another run made it
+/// meanwhile; else the error of git, or why it made none (FILES-148).
+pub fn make_main(dir: &Path) -> Result<bool, String> {
+    let made = git(dir, &["worktree", "list", "--porcelain"], LIMIT).and_then(|checkouts| {
+        // A checkout on the unborn branch `main` would get a `HEAD` from the new `main` with an
+        // empty index: `git status` would show each file as a staged deletion.
+        if checkouts.lines().any(|l| l == "branch refs/heads/main") {
+            return Err(UNBORN.to_string());
+        }
+        // A run that makes `main` at the same time holds the lock of the ref for a moment: git
+        // waits for it, and then finds its `main`.
+        git(
+            dir,
+            &[
+                "-c",
+                "core.filesRefLockTimeout=4000",
+                "branch",
+                "--track",
+                "main",
+                "refs/remotes/origin/main",
+            ],
+            LIMIT,
+        )
+    });
+    // Whatever failed, a `main` that is there now, as another run made it, is the base.
+    match made {
+        Ok(_) => Ok(true),
+        Err(_) if main_there(dir) => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// The repository of `dir` has the local branch `main` with a commit.
+fn main_there(dir: &Path) -> bool {
+    asks(dir, &["rev-parse", "--verify", "-q", "refs/heads/main"]) == Ok(true)
 }
 
 #[cfg(test)]

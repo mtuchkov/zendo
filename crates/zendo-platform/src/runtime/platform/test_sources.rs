@@ -155,6 +155,7 @@ fn scan(scan: Scan, _: bool) -> (Scanned, Option<(Walk, Walked)>) {
         changes: None,
         made: Made::default(),
         against: None,
+        main_from_origin: false,
         scan,
     };
     (found, walk.zip(walked))

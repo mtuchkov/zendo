@@ -2,7 +2,7 @@
 //! the commands of the docs group, and the jobs and the chat inputs of the agent group. Each
 //! function answers with the message of its owner only (COMP-6, ADR 0043); `perform` wraps it.
 use super::perform_files as files;
-use super::tree_git;
+use super::{tree_git, tree_git_base};
 use crate::core::docs;
 use crate::core::shared::editor_io;
 use crate::core::shared::find_io;
@@ -47,7 +47,7 @@ pub(in crate::runtime) fn docs_group(command: docs::Cmd, context: &Context) -> V
         docs::Cmd::Large(command) => {
             vec![super::range_read::perform(command, &context.locks).into()]
         }
-        docs::Cmd::Base(command) => vec![super::tree_git_base::perform(command).into()],
+        docs::Cmd::Base(command) => vec![tree_git_base::perform(command).into()],
         docs::Cmd::Link(ask) => vec![super::perform_link::link_open(ask, context).into()],
     }
 }
@@ -119,7 +119,8 @@ fn library(ask: library_io::Cmd, context: &Context) -> library_io::News {
     }
 }
 
-/// A command of the file tree: the read of `project-structure.toml`, or a scan. The program gives a
+/// A command of the file tree: the read of `project-structure.toml`, a scan, or the make of the
+/// local branch `main` (FILES-147). The program gives a
 /// scan to the source of the tree (`Executor::run`); the driver of the tests, which has no source
 /// thread, does it here.
 fn tree(ask: tree_io::Cmd) -> tree_io::News {
@@ -128,6 +129,7 @@ fn tree(ask: tree_io::Cmd) -> tree_io::News {
             tree_io::News::Structure(Box::new(docs_disk::load_structure(&root)))
         }
         tree_io::Cmd::ScanTree(scan) => tree_io::News::Scanned(Box::new(tree_git::perform(scan))),
+        tree_io::Cmd::MakeMain { dir } => tree_io::News::MadeMain(tree_git_base::make_main(&dir)),
     }
 }
 

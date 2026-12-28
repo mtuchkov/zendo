@@ -2,10 +2,11 @@
 //! with the document that the navigation group has open, and what it tells: the editor asks the
 //! storage group for a stored history, a save of a large document that meets a backup goes to the
 //! backups of the storage group, and the rest goes to the root as the outs of the group.
-use super::{Cmd, Docs, Out, backups, editing, editor_said, storage, work_said};
+use super::{Cmd, Docs, Out, backups, editing, editor_said, navigation, storage, work_said};
 use crate::core::shared::At;
 use crate::core::shared::editor_io::Out as EditorOut;
 use crate::core::shared::tabs_io::Out as TabsOut;
+use crate::core::shared::work_io::Out as WorkOut;
 use std::path::Path;
 
 impl Docs {
@@ -28,9 +29,13 @@ impl Docs {
     pub(super) fn editing_said(&mut self, out: editing::Out, at: At) -> Vec<Out> {
         match out {
             editing::Out::Editor(out) => self.editor_told(out, at),
-            editing::Out::Work(out) => {
-                vec![work_said(out, |p| self.body_of(p).map(str::to_string))]
+            // FILES-147: the tree makes the base `main` that the delta needs.
+            editing::Out::Work(WorkOut::NeedMain(dir)) => {
+                self.navigation_update(navigation::Msg::tree_need_main(dir), at)
             }
+            editing::Out::Work(out) => work_said(out, |p| self.body_of(p).map(str::to_string))
+                .into_iter()
+                .collect(),
             editing::Out::Tabs { session, out } => tabs_said(session, out),
             editing::Out::Large(out) => backups::large_said(self, out, at),
             editing::Out::TabAt(doc) => vec![Out::TabAt(doc)],

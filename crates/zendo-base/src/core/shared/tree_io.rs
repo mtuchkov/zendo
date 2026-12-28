@@ -14,6 +14,9 @@ pub enum Cmd {
     ScanTree(tree::Scan),
     /// Read `project-structure.toml` of the repository `root`.
     LoadStructure { root: PathBuf },
+    /// Make the local branch `main` at `origin/main`, with `origin/main` as its upstream, in the
+    /// repository of the checkout `dir` (FILES-147).
+    MakeMain { dir: PathBuf },
 }
 
 /// What the runtime tells the file tree: the answer of a scan, or `project-structure.toml` as it
@@ -22,6 +25,9 @@ pub enum Cmd {
 pub enum News {
     Scanned(Box<tree::Scanned>),
     Structure(Box<StructureNow>),
+    /// What came of `Cmd::MakeMain`: true when it made `main`, false when `main` was there
+    /// already, as another run made it meanwhile; the error of git (FILES-147, FILES-148).
+    MadeMain(Result<bool, String>),
 }
 
 /// The change of a file of the worktree changed view as its row shows it: the letter of
@@ -81,4 +87,9 @@ pub enum Out {
     Structured,
     /// What a key or a paste did in the name filter.
     Typed(Typed),
+    /// A line for the status bar (FILES-147, FILES-148).
+    Flash(String),
+    /// The local branch `main` is there now: the bases that count from it are read again
+    /// (FILES-147).
+    MainMade,
 }
