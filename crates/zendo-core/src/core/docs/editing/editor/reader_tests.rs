@@ -116,8 +116,8 @@ fn the_view_follows_the_cursor() {
 }
 
 // PANES-73 (issue #91): a press of the mouse on the first or the last rows of the view puts the
-// cursor there and keeps the view, also at the next draws; the next move of the cursor follows with
-// the margin again.
+// cursor there and keeps the view, also at the next draws; a move of the cursor away from the edge
+// does not move the view the other way.
 #[test]
 fn a_press_keeps_the_view() {
     let t: Vec<String> = (0..100).map(|i| format!("row {i}")).collect();
@@ -138,8 +138,67 @@ fn a_press_keeps_the_view() {
     r.fit(&t, 20);
     assert_eq!(
         (r.row(), r.scroll()),
-        (41, 38),
-        "a move follows with the margin"
+        (41, 40),
+        "a move down does not move the view up"
+    );
+}
+
+/// 100 rows in a view of 20 rows at row 40, after a press on row `row`.
+fn pressed(row: usize) -> (Vec<String>, Reader) {
+    let t: Vec<String> = (0..100).map(|i| format!("row {i}")).collect();
+    let mut r = Reader::default();
+    r.set_place(40, 45, 0);
+    r.fit(&t, 20);
+    r.press(row, 2);
+    r.fit(&t, 20);
+    (t, r)
+}
+
+// PANES-14, PANES-20, PANES-73 (issue #91): after a press on the first or the last row of the
+// view, each turn of the wheel moves the view by its rows, in its direction.
+#[test]
+fn the_wheel_after_a_press_moves_the_view_by_its_rows() {
+    for row in [59, 40] {
+        let (t, mut r) = pressed(row);
+        r.wheel(true, 1);
+        r.fit(&t, 20);
+        assert_eq!((r.row(), r.scroll()), (row - 1, 39), "up 1 from row {row}");
+        r.wheel(false, 3);
+        r.fit(&t, 20);
+        assert_eq!(
+            (r.row(), r.scroll()),
+            (row + 2, 42),
+            "down 3 from row {row}"
+        );
+    }
+}
+
+// PANES-73 (issue #91): after a press on an edge row, a key moves the view only in the direction
+// of the cursor, and the margin comes back when the cursor leaves the rows of the margin.
+#[test]
+fn a_key_after_a_press_never_moves_the_view_the_other_way() {
+    let (t, mut r) = pressed(59);
+    let moves = |r: &mut Reader, by: isize| {
+        r.move_rows(&t, by);
+        r.fit(&t, 20);
+        (r.row(), r.scroll())
+    };
+    assert_eq!(
+        moves(&mut r, 1),
+        (60, 41),
+        "down from the last row: one row"
+    );
+    assert_eq!(moves(&mut r, -1), (59, 41), "up: the view stays");
+    assert_eq!(moves(&mut r, -3), (56, 41), "out of the rows of the margin");
+    assert_eq!(moves(&mut r, 1), (57, 41), "inside the view: it stays");
+    assert_eq!(moves(&mut r, 1), (58, 42), "down: the margin again");
+    let (t, mut r) = pressed(40);
+    r.move_rows(&t, -1);
+    r.fit(&t, 20);
+    assert_eq!(
+        (r.row(), r.scroll()),
+        (39, 39),
+        "up from the first row: one row"
     );
 }
 
@@ -154,6 +213,13 @@ fn a_place_that_comes_back_keeps_the_view() {
     r.fit(&t, 20);
     r.fit(&t, 20);
     assert_eq!((r.cursor(), r.scroll()), ((37, 4), 18));
+    r.move_rows(&t, -1);
+    r.fit(&t, 20);
+    assert_eq!(
+        (r.row(), r.scroll()),
+        (36, 18),
+        "a move up does not move the view down"
+    );
 }
 
 // ADR 0008: after a mode change the cursor keeps its row on the screen, once.

@@ -72,6 +72,7 @@ Tests that verify detailed requirements: `the_width_keys_change_the_text_column`
 (PANES-22), the tests of `tests/ui_panes/pane_click.rs`,
 `a_click_puts_the_cursor_of_the_transcript_under_the_pointer` and
 `col_at_finds_the_char_under_the_pointer` (PANES-46), `a_press_keeps_the_view`,
+`the_wheel_after_a_press_moves_the_view_by_its_rows`, `a_key_after_a_press_never_moves_the_view_the_other_way`,
 `a_drag_from_a_cell_on_the_last_rows_of_the_view_takes_its_column` and
 `a_drag_on_the_last_row_of_the_view_copies_the_text_under_it` (PANES-73), `a_click_off_the_float_closes_it`,
 `a_click_off_the_help_closes_it` and `a_click_off_the_find_panel_closes_it` (PANES-47).
