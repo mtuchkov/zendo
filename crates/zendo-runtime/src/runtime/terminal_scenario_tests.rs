@@ -201,6 +201,16 @@ async fn recorded<T: Send + 'static>(
     (begin, flushes): (Begin, &Flushes),
     script: impl FnOnce(&mpsc::UnboundedSender<Input>) -> T + Send + 'static,
 ) -> (Vec<Did>, T) {
+    recorded_to(app, start, (begin, flushes, io::sink()), script).await
+}
+
+/// As `recorded`, with the bytes that the loop writes beside the frames going to `out`.
+async fn recorded_to<T: Send + 'static>(
+    app: &mut Engine,
+    start: &mut Start,
+    (begin, flushes, out): (Begin, &Flushes, impl io::Write + Send + 'static),
+    script: impl FnOnce(&mpsc::UnboundedSender<Input>) -> T + Send + 'static,
+) -> (Vec<Did>, T) {
     // The first commands that the test gave are of the core: they are in the record before the
     // loop starts.
     *lock(&RECORD) = Some(vec![Did::Asked(texts(&start.first))]);
@@ -220,7 +230,7 @@ async fn recorded<T: Send + 'static>(
     .expect("a terminal");
     plays_nothing(start);
     let run = run_on(
-        (terminal, io::sink(), Hold::EachFrame),
+        (terminal, out, Hold::EachFrame),
         app,
         &mut keys,
         start,
@@ -710,6 +720,102 @@ async fn an_idle_loop_does_not_wake() {
         "the idle loop waited {woke} times for a key: {:#?}",
         updates(&did[at..])
     );
+}
+
+/// The bytes that the loop of a test writes to its terminal beside the frames.
+#[derive(Clone, Default)]
+struct Bytes(Arc<Mutex<Vec<u8>>>);
+
+impl io::Write for Bytes {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        lock(&self.0).extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Sends `input`, and waits until the loop settled after it: `update` took it, the writer reported
+/// the frame of its cycle, and the loop waits with no frame on its way, no timer, and no step
+/// since the wait began. The failure names `what`.
+fn settled_after(keys: &mpsc::UnboundedSender<Input>, input: Input, what: &str) {
+    let inputs = |got: &[(&'static str, String)]| {
+        got.iter()
+            .filter(|(kind, _)| ["Key", "Pointer"].contains(kind))
+            .count()
+    };
+    let (sent, took) = (Instant::now(), inputs(&updates_now()));
+    let _ = keys.send(input);
+    wait_until_telling(
+        &format!("the loop settles after {what}"),
+        || {
+            let got = updates_now();
+            inputs(&got) > took
+                && last_of(&got, "Drawn") > last_of(&got, "Frame")
+                && waited_at_step() == steps()
+                && waits_settled(sent)
+        },
+        record_so_far,
+    );
+}
+
+// FRAME-4 (issue #152): a move of the mouse that changes nothing on the screen sends nothing to
+// the terminal: no frame and no byte. Each move comes in a cycle of its own, when the loop settled
+// after the input before it, so the writer reported the frame of each move before the next one
+// comes. A key after the moves still draws its frame.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn a_move_of_the_mouse_that_changes_nothing_sends_nothing() {
+    forget_the_waits();
+    let (mut app, mut start) = (two_notes("zendo-loop-still-mouse"), Start::default());
+    let (flushes, bytes, began) = (Flushes::default(), Bytes::default(), Instant::now());
+    let (shown, wrote) = (Arc::clone(&flushes), bytes.clone());
+    let terminal: (Begin, _, _) = (begin_never, &flushes, bytes);
+    let (did, (before, after, last)) = recorded_to(&mut app, &mut start, terminal, move |keys| {
+        let seen = || (lock(&shown).len(), lock(&wrote.0).len());
+        let first = || lock(&shown).last().map_or(began, |(at, ..)| *at);
+        // The disk of `begin_never` answers none of the other commands of the start.
+        let silent = [
+            "Tips {",
+            "Sound(Music(Play(",
+            "Write { file: State",
+            "Highlight(",
+        ];
+        wait_until_telling(
+            "the start settles",
+            || start_settled(first(), (&STARTS, &silent)),
+            record_so_far,
+        );
+        // The frame of a key, after the bytes of the start: the writer knows what the terminal
+        // shows.
+        let key = |code| key_of(code, KeyModifiers::NONE);
+        settled_after(keys, key(KeyCode::Char('j')), "the key j");
+        let before = seen();
+        for n in 0..8 {
+            let moved = MouseEvent {
+                kind: MouseEventKind::Moved,
+                column: 5 + 9 * n,
+                row: 2 + 2 * n,
+                modifiers: KeyModifiers::NONE,
+            };
+            settled_after(keys, input(Event::Mouse(moved)), &format!("move {n}"));
+        }
+        let after = seen();
+        settled_after(keys, key(KeyCode::Char('k')), "the key k");
+        (before, after, seen())
+    })
+    .await;
+    let moves = updates(&did)
+        .iter()
+        .filter(|(kind, msg)| *kind == "Pointer" && msg.contains("Moved"))
+        .count();
+    assert_eq!(moves, 8, "the core took each move: {:#?}", updates(&did));
+    assert_eq!(
+        after, before,
+        "the frames and the bytes of the terminal before and after the moves"
+    );
+    assert!(last.0 > after.0, "the key after the moves draws its frame");
 }
 
 /// The hold on the looks of the core of the loop of `begin_held_looks`, for its script.

@@ -25,14 +25,18 @@ pub struct Frame {
     pub shows: u64,
 }
 
-/// A frame that the writer wrote: its number, what it shows, and how long the write took
-/// (FRAME-5, FRAME-6).
+/// A frame that the writer wrote: its number, what it shows, and how long the write took; no time
+/// when the terminal got nothing, as for a frame equal to the one that it shows (FRAME-4, FRAME-5,
+/// FRAME-6).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Written {
     pub number: u64,
     pub shows: u64,
-    pub took: Duration,
+    pub took: Option<Duration>,
 }
+
+/// The cells and the cursor that the terminal shows.
+type OnScreen = (Buffer, Option<Position>);
 
 /// The frame that waits for the writer, the bytes that wait, and the end.
 #[derive(Default)]
@@ -225,19 +229,23 @@ fn serve<B>(
     B: Backend,
     B::Error: 'static,
 {
+    // What the terminal shows after the last frame; none after bytes of the loop, which can move
+    // the cursor (FRAME-4).
+    let mut on_screen = None;
     while let Some((frame, bytes)) = from.take() {
         let held = match hold {
             Hold::EachFrame => given.hold().map(Some),
             Hold::EachWrite => (!given.is_back()).then_some(None),
         };
         let Some(_held) = held else { return };
-        match frame.map(|frame| from.write(terminal, &frame)) {
+        match frame.map(|frame| from.write(terminal, frame, &mut on_screen)) {
             Some(Drew::Wrote(frame)) => written(frame),
             // A terminal that fails shows no frame more: the loop finds the writer gone.
             Some(Drew::Failed) => return,
             Some(Drew::Skipped) | None => {}
         }
         if !bytes.is_empty() {
+            on_screen = None;
             // A failed write of a sequence changes only the look of the terminal.
             let _ = out.write_all(&bytes).and_then(|()| out.flush());
         }
@@ -254,10 +262,17 @@ enum Drew {
 }
 
 impl Slot {
-    /// The terminal keeps the last frame and sends only the difference (FRAME-4). A frame of an
+    /// The terminal keeps the last frame and sends only the difference (FRAME-4): a frame with
+    /// the cells and the cursor that `on_screen` holds, as a move of the mouse that changes
+    /// nothing builds, sends nothing, no cursor and no flush either (issue #152). A frame of an
     /// old size is skipped: the frame of the new size is on its way, and it shows all that this
     /// one showed (FRAME-7).
-    fn write<B: Backend>(&self, terminal: &mut Terminal<B>, frame: &Frame) -> Drew
+    fn write<B: Backend>(
+        &self,
+        terminal: &mut Terminal<B>,
+        frame: Frame,
+        on_screen: &mut Option<OnScreen>,
+    ) -> Drew
     where
         B::Error: 'static,
     {
@@ -267,21 +282,35 @@ impl Slot {
         {
             return Drew::Skipped;
         }
+        let (number, shows) = (frame.number, frame.shows);
+        let seen = (frame.buffer, frame.cursor);
+        if on_screen.as_ref() == Some(&seen) {
+            return Drew::Wrote(Written {
+                number,
+                shows,
+                took: None,
+            });
+        }
+        *on_screen = None;
         let started = Instant::now();
-        *self.writing.lock().unwrap() = Some((frame.number, started));
+        *self.writing.lock().unwrap() = Some((number, started));
         let drawn = terminal.draw(|f| {
-            f.buffer_mut().clone_from(&frame.buffer);
-            if let Some(cursor) = frame.cursor {
+            f.buffer_mut().clone_from(&seen.0);
+            if let Some(cursor) = seen.1 {
                 f.set_cursor_position(cursor);
             }
         });
         *self.writing.lock().unwrap() = None;
         match drawn {
-            Ok(_) => Drew::Wrote(Written {
-                number: frame.number,
-                shows: frame.shows,
-                took: started.elapsed(),
-            }),
+            Ok(_) => {
+                let took = Some(started.elapsed());
+                *on_screen = Some(seen);
+                Drew::Wrote(Written {
+                    number,
+                    shows,
+                    took,
+                })
+            }
             Err(error) if passes(&error) => Drew::Skipped,
             Err(_) => Drew::Failed,
         }

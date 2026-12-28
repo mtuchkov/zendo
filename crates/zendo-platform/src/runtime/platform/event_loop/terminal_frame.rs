@@ -250,9 +250,12 @@ pub(super) fn written<P: Program>(
         send(app, executor, msg);
     }
     // Each write is in the digest of its minute; the digest of the minute before goes to the
-    // telemetry (FRAME-5, FRAME-9).
-    executor.wrote(digest::minute_of(utc), written.took);
-    slow(executor, writes, (written.number, written.took), true);
+    // telemetry (FRAME-5, FRAME-9). A frame that sent nothing to the terminal is no write
+    // (FRAME-4).
+    if let Some(took) = written.took {
+        executor.wrote(digest::minute_of(utc), took);
+        slow(executor, writes, (written.number, took), true);
+    }
 }
 
 /// A write of frame `number` that took `took`, `ended` or still running at the exit: a record
