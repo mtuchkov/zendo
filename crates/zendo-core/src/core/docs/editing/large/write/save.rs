@@ -136,6 +136,14 @@ impl Writing {
         self.late
     }
 
+    /// The scan of the file failed, and no scan runs any more: the words of keys that waited for
+    /// it at the time limit of the exit end, as at the end of a scan (A6W-180, DOC-36).
+    pub(in crate::core::docs::editing::large) fn scan_failed(&mut self) {
+        if self.saving == Saving::Written {
+            self.warned &= !mem::take(&mut self.late);
+        }
+    }
+
     /// The edits go: the draft starts over `scan`, with no undo.
     pub(in crate::core::docs::editing::large) fn drop_edits(&mut self, scan: &Scan) {
         *self = Self {

@@ -95,7 +95,7 @@ document, the save applies the edits and writes the file with the rules of the
 | DOC-30 | Ubiquitous | Each document shall keep its buffers in a ring of its own, so that the buffers of one document never push out those of another. | User, 2026-12-09 |
 | DOC-34 | Ubiquitous | The system shall show no line numbers for a document that is larger than the budget of its windows. | User, 2026-12-09 |
 | DOC-35 | State | While an open note is larger than the budget of the windows of a document, the system shall show it as plain rows without markdown formatting, and shall keep it whole, at its place in the view, with its write mode and its unsaved edits. | User, 2026-12-09 |
-| DOC-36 | Unwanted | If the time limit of the exit ends while edits of a large document wait for their save, then the system shall stay open once, name the file in the status bar and let the save run, and shall leave at the next quit with no key typed since, without those edits, the file holding its old content, or after a write stopped halfway its backup `name~~` (FAIL-7). | Issue #73 |
+| DOC-36 | Unwanted | If the exit's time limit ends while edits of a large document wait for their save, then the system shall stay open once, name the file in the status bar and let the save run, and, while those edits still wait, shall leave at the next quit with no key typed since, without them, the file holding its old content, or after a write stopped halfway its backup `name~~` (FAIL-7). | Issue #73 |
 
 Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/windows/ring_tests.rs` (DOC-30);
 `a_large_document_shows_no_line_numbers` (DOC-34);

@@ -1276,8 +1276,8 @@ fn a_late_save_that_meets_a_backup_keeps_the_next_quit() {
 }
 
 // DOC-36, A6W-180: the time limit of the exit ends while keys typed during a save that wrote wait
-// for the scan of the saved file: zendo stays and says so; when that scan fails, the words say
-// that zendo could not read the saved file.
+// for the scan of the saved file: zendo stays and says so; when that scan fails, those words go,
+// and the next quit names the failure (`keys_after_a_late_scan_that_fails_keep_the_next_quit`).
 #[test]
 fn keys_that_wait_for_the_scan_after_a_save_keep_zendo_open() {
     let text = text(20_000);
@@ -1299,7 +1299,7 @@ fn keys_that_wait_for_the_scan_after_a_save_keep_zendo_open() {
     );
     fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
     assert!(
-        warning(&app).contains("could not read the saved file again"),
+        !warning(&app).contains("wait for the scan of the saved file"),
         "{}",
         warning(&app)
     );
@@ -1387,4 +1387,24 @@ fn keys_after_a_late_scan_that_meets_a_change_keep_the_next_quit() {
         "{}",
         flash(&app)
     );
+}
+
+// DOC-36, A6W-180, WRITE-34: the time limit kept zendo open for keys that waited for the scan
+// after a save; that scan fails after its tries: the keys are in no file for a new cause, and the
+// next quit stays once and names the file, as it does with no time limit.
+#[test]
+fn keys_after_a_late_scan_that_fails_keep_the_next_quit() {
+    let text = text(20_000);
+    let (mut app, doc, _, written) = quit_during_a_save(&text);
+    let scan = asks(&step(&mut app, to_docs(written)));
+    settle(&mut app);
+    fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
+    run(&mut app, conflict::quit);
+    assert!(
+        !app.quit && flash(&app).contains("could not read the saved file again"),
+        "{}",
+        flash(&app)
+    );
+    run(&mut app, conflict::quit);
+    assert!(app.quit, "the quit after the warning leaves");
 }
