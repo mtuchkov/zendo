@@ -45,7 +45,8 @@ pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
 
 /// The document in front has a file and no edit since zendo read it or saved it: a save has
 /// nothing to write, so its file keeps its text and its modified time (NOTE-53). A failed write
-/// marks its text as edited again (WRITE-3), and a new note has no file yet.
+/// marks its text as edited again (WRITE-3), also one that failed after write mode ended, when
+/// write mode starts again (`Wish::WriteStarted`); a new note has no file yet.
 fn unchanged(writer: &Writer) -> bool {
     let save = writer.save_in(Pass::Front);
     save.file && !save.dirty

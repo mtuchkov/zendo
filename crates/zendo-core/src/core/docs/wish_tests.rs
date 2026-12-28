@@ -3,10 +3,11 @@
 use super::Wish;
 use crate::core::docs::navigation::{self, library};
 use crate::core::docs::storage::logs;
-use crate::core::docs::{Docs, Msg, Out};
+use crate::core::docs::{Docs, Msg, News, Out};
 use crate::core::shared::disk::Seen;
 use crate::core::shared::edit_mode::Mode;
 use crate::core::shared::library_io::Out as LibraryOut;
+use crate::core::shared::writes_io;
 use crate::core::shared::{AfterWrite, Place};
 use crate::core::times;
 use crate::text::{loglet::Loglet, ot};
@@ -404,4 +405,49 @@ fn write_mode_waits_while_a_key_shows_another_version() {
         !outs.iter().any(|o| matches!(o, Out::LargeWrites)),
         "{outs:?}"
     );
+}
+
+/// The write of `path` failed, and the runtime ended its first request (WRITE-3, S76-21).
+fn write_failed(d: &mut Docs, path: &str) {
+    let path = PathBuf::from(path);
+    let at = times::now();
+    let failed = writes_io::News::Written {
+        path: path.clone(),
+        result: Err("no room".into()),
+    };
+    d.update(Msg::News(News::Writes(failed)), at);
+    let ended = writes_io::News::Ended { path, done: 1 };
+    d.update(Msg::News(News::Writes(ended)), at);
+}
+
+// WRITE-3, NOTE-53: a write that failed after write mode ended is no save: write mode that starts
+// on that document marks its text as not saved, so that a save with no edit writes it again. A
+// document whose last write did not fail stays saved.
+#[test]
+fn write_mode_on_a_failed_write_marks_the_text_as_not_saved() {
+    let mut d = editing("/r/docs/a.md", "one", true);
+    let at = times::now();
+    let write = Msg::Write {
+        path: "/r/docs/a.md".into(),
+        body: "one\n".into(),
+        new: false,
+    };
+    d.update(write, at);
+    d.update(Msg::editor_saved("/r/docs/a.md".into()), at);
+    d.update(Msg::editor_mode(Mode::Read), at);
+    write_failed(&mut d, "/r/docs/a.md");
+    d.update(Msg::editor_start_held(), at);
+    d.update(Msg::editor_mode(Mode::Write), at);
+    assert!(
+        !d.edit_dirty(),
+        "write mode starts on the text of read mode"
+    );
+    wish(&mut d, Wish::WriteStarted);
+    assert!(
+        d.edit_dirty(),
+        "the last write failed: the text is not saved"
+    );
+    let mut clean = editing("/r/docs/b.md", "two", true);
+    wish(&mut clean, Wish::WriteStarted);
+    assert!(!clean.edit_dirty(), "no failed write");
 }

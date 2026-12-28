@@ -91,6 +91,7 @@ pub(in crate::core) fn start_write(app: &mut App, cmds: &mut Commands, new: bool
     }
     files_apply::docs_msg(app, cmds, docs::Msg::editor_not_saved());
     files_apply::docs_msg(app, cmds, docs::Msg::editor_mode(Mode::Write));
+    files_apply::docs_msg(app, cmds, docs::Msg::Wish(docs::Wish::WriteStarted));
     app.focus = Focus::Note;
 }
 

@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "notes-syntaxes.md"
 next: "say.md"
 level: "write mode: the live view, hard wrap, the cursor between modes, edit keys"
-note: "Draft, split from notes.md. Not reviewed by the user. On 2026-12-01 the text of NOTE-19 and 20 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 adds NOTE-53: write mode that ends with no edit writes nothing; it waits for the review of the user."
+note: "Draft, split from notes.md. Not reviewed by the user. On 2026-12-01 the text of NOTE-19 and 20 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 adds NOTE-53: a save of a document with no edit since its read or its last save writes nothing; it waits for the review of the user."
 ---
 
 # Write mode
@@ -50,7 +50,7 @@ nothing else. The note pane and read mode are in [Notes](notes.md).
 | NOTE-30 | State      | While write mode is on, the system shall show the note as read mode does, and show only the row with the cursor as source; in a table, only that row. | User, 2026-11-12 |
 | NOTE-31 | State      | While write mode is on, the system shall wrap the text and show the head of the note (title, date, recap) as read mode does; only the cursor row differs. | User, 2026-11-12 |
 | NOTE-32 | Event      | When the cursor moves to a row in write mode, the system shall keep the wrap of the paragraph: the row shows the source of its own words, and up and down go by the rows on the screen. | User, 2026-11-12 |
-| NOTE-53 | Event      | When the user leaves write mode, and the text has no edit since zendo read the file or last saved it, the system shall not write the file: its text and its modified time stay. | Design |
+| NOTE-53 | Event      | When the system saves a document whose text has no edit since zendo read its file or last saved it, the system shall not write the file: its text and its modified time stay. | Design |
 
 NOTE-9 (focus dimming) is retired: write mode now has the colors of read mode.
 
@@ -64,5 +64,6 @@ NOTE-23), `the_same_char_in_both_views`, `hidden_lines_do_not_shift_the_cursor`,
 `write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source` (NOTE-28, NOTE-30),
 `write_mode_wraps_as_read_mode_and_keeps_the_head` (NOTE-31), `rows_know_their_start_in_the_source`,
 `a_row_spans_two_source_lines`, `the_cursor_row_keeps_its_words` (NOTE-32),
-`a_document_with_no_edit_gives_no_text_to_save`, `write_mode_with_no_edit_leaves_the_file_as_it_was`
-(NOTE-53).
+`a_document_with_no_edit_gives_no_text_to_save`, `write_mode_with_no_edit_leaves_the_file_as_it_was`,
+`write_mode_on_a_failed_write_marks_the_text_as_not_saved`,
+`a_failed_write_is_written_at_the_next_leave_with_no_edit` (NOTE-53).
