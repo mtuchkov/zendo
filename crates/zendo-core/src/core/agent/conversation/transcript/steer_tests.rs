@@ -696,3 +696,75 @@ fn a_message_that_the_history_leaves_comes_back_to_its_place() {
     assert_eq!(waiting(&th), [("a".into(), false), ("b".into(), false)]);
     assert_eq!(next(&end(&mut th, "end_turn", false)).as_deref(), Some("a"));
 }
+
+/// The ids of the sequence of the first urgent request among `outs`.
+fn sequence_ids(outs: &[Out]) -> Vec<String> {
+    steers(outs)
+        .into_iter()
+        .find_map(|(_, z, _)| match z {
+            Some(ZendoMeta::Sequence(s)) => Some(s.into_iter().map(|(id, _)| id).collect()),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+// CLAUDE-34 (C-13, M1 of #132): a stop puts back in the order sent, also a message of the queue
+// that came before a message of `chat.send`.
+#[test]
+fn a_stop_puts_back_in_the_order_sent_also_before_a_steer() {
+    let mut th = running(Steering::Cannot);
+    ask(&mut th, "x", Way::Later);
+    ask(&mut th, "y", Way::Send);
+    update(&mut th, Msg::Stopping(K.into()), times::now());
+    assert_eq!(put_back(&end(&mut th, "end_turn", false)), ["x", "y"]);
+}
+
+// INTER-7 (C-13, M2 of #132): `chat.steer_now` keeps the order sent of the queue and of the
+// messages that the adapter of zendo holds.
+#[test]
+fn a_steer_now_keeps_the_order_sent_of_the_queue_and_the_held_messages() {
+    let mut th = running(Steering::Hold);
+    ask(&mut th, "b", Way::Later);
+    let b = id_of(&th, "b");
+    let a = held_a(&mut th);
+    let outs = ask(&mut th, "c", Way::SteerNow);
+    let c = id_of(&th, "c");
+    assert_eq!(sequence_ids(&outs), [b, a, c]);
+}
+
+// CLAUDE-82, CLAUDE-75 (C-13, M12 of #132): at a normal end, a message that the adapter of zendo
+// dropped goes as the next question, before the queue.
+#[test]
+fn a_dropped_message_at_a_normal_end_goes_as_the_next_question() {
+    let mut th = running(Steering::Hold);
+    let a = held_a(&mut th);
+    ask(&mut th, "x", Way::Later);
+    let dropped = Msg::Dropped {
+        key: K.into(),
+        ids: vec![a],
+    };
+    update(&mut th, dropped, times::now());
+    assert_eq!(next(&end(&mut th, "end_turn", false)).as_deref(), Some("a"));
+}
+
+// HANDOFF-6, CLAUDE-75 (C-13, M14 of #132): a stopped turn that did not end in its time puts back
+// what the agent held, with no report.
+#[test]
+fn a_late_turn_puts_back_what_the_agent_held() {
+    let mut th = running(Steering::Hold);
+    held_a(&mut th);
+    let outs = update(&mut th, Msg::Late { key: K.into() }, times::now());
+    assert_eq!(put_back(&outs), ["a"]);
+}
+
+// CLAUDE-74 (C-13, M16 of #132): an urgent request with no answer in its time leaves with the
+// agent a message that the agent held before, and gives zendo the new one.
+#[test]
+fn an_overdue_steer_now_leaves_a_held_message_with_the_agent() {
+    let mut th = running(Steering::Hold);
+    held_a(&mut th);
+    ask(&mut th, "c", Way::SteerNow);
+    let due = th.steer_due_at().expect("the request has its time");
+    update(&mut th, Msg::SteerTick(due), times::now());
+    assert_eq!(waiting(&th), [("a".into(), true), ("c".into(), false)]);
+}
