@@ -510,3 +510,36 @@ async fn a_fork_whose_agent_names_another_parent_does_not_open() {
 async fn a_fork_whose_copy_ends_with_another_message_does_not_open() {
     a_fork_named_wrong("fork-parents-named-message", "message").await;
 }
+
+// FORK-25, FORK-5: after a restart, before the thread sends a text again, a fork whose agent names
+// the parent and the last user message of the replayed thread opens: the thread offers the user
+// messages that the agent replayed.
+#[tokio::test]
+async fn a_fork_after_a_restart_whose_agent_names_its_parent_opens() {
+    let vars = [THREADS[0], ("ZENDO_MOCK_FORK_META", "match")];
+    let (root, dir, mut a) = fork_app_with("fork-parents-named-again", &vars);
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    drop(a);
+    let mut b = app_with(&root, &dir, &vars);
+    b.open_panel();
+    b.switch_session(0);
+    until(&mut b, "the replayed thread of session 0", |b| {
+        answers(b, CHAT_KEY)
+            .iter()
+            .any(|s| s.contains("(replayed answer to: first)"))
+    })
+    .await;
+    send(&mut b, "/fork go");
+    until(&mut b, "the answer of the fork", |b| {
+        answered_to(b, "(fork 0-0)", "go")
+    })
+    .await;
+    let fork = Fork {
+        key: "(fork 0-0)",
+        parent: CHAT_KEY,
+        holds: &["first", "go"],
+    };
+    continues(&b, &root, &fork);
+    remove(&[&root, &dir]);
+}

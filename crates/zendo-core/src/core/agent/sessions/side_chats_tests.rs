@@ -561,8 +561,10 @@ fn the_copies_of_two_tabs_open_each_in_its_own_tab() {
 }
 
 // FORK-25: where the agent tells the parent of a copy and the start of its last user message, the
-// copy opens only when they are the session that the tab asked to copy and one of the texts that
-// its thread sent last; a last message that the agent could not read checks only the parent.
+// copy opens only when they are the session that the tab asked to copy and a message that starts
+// as one of the texts that its thread sent last: cut at 200 code points, or longer by the link of
+// a file or a text joined to it; a last message that the agent could not read checks only the
+// parent.
 #[test]
 fn a_tab_opens_no_copy_whose_told_parent_or_last_message_differs() {
     let mut s = SideChats::default();
@@ -598,5 +600,15 @@ fn a_tab_opens_no_copy_whose_told_parent_or_last_message_differs() {
     assert!(
         came(&forked_told(&mut s, &key, (t, "p"), None)),
         "an agent that tells nothing"
+    );
+    let link = Some("Question: first[@a.md](file:///r/a.md)");
+    assert!(
+        came(&told(&mut s, "p", link)),
+        "a short text with the link of its file"
+    );
+    let joined = Some("Question: firstAlso say LEMON.");
+    assert!(
+        came(&told(&mut s, "p", joined)),
+        "a text joined with the next one"
     );
 }

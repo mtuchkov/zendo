@@ -66,6 +66,7 @@ pub(super) fn busy_ask(
     let ticket = out.n;
     let zendo = (kind == Steering::Hold).then(|| ZendoMeta::Id(wire_id(ticket)));
     let prompt = vec![text_of(&out)];
+    t.said(out.text.clone());
     t.steers.push(Steer {
         out,
         at: sent_at(ticket, now, false, false),
@@ -114,12 +115,15 @@ fn hold_now(t: &mut Thread, key: &str, now: Instant) -> Vec<Out> {
     let Some(ticket) = t.steers.iter_mut().filter(waiting).map(|s| s.out.n).max() else {
         return Vec::new();
     };
-    let mut sequence = Vec::new();
+    let (mut sequence, mut joined) = (Vec::new(), String::new());
     for s in t.steers.iter_mut().filter(waiting) {
         let agent = !matches!(s.at, Held::Zendo);
         sequence.push((wire_id(s.out.n), (!agent).then(|| text_of(&s.out))));
+        joined.push_str(&s.out.text);
         s.at = sent_at(ticket, now, agent, true);
     }
+    // The adapter writes the sequence as one user message, its texts joined (FORK-25).
+    t.said(joined);
     let zendo = Some(ZendoMeta::Sequence(sequence));
     vec![steer_out(key, ticket, Priority::Now, zendo, Vec::new())]
 }

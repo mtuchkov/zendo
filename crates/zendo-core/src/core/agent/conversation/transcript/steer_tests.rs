@@ -508,3 +508,26 @@ fn a_stop_that_the_agent_ends_as_a_normal_end_still_puts_back() {
     assert_eq!(put_back(&outs), ["a", "b"]);
     assert_eq!(next(&outs), None);
 }
+
+// FORK-25: the texts that went to the agent as user messages stay the texts that a copy of the
+// session may end with, also after the end of their turn: a question, a message of `chat.send`
+// that the agent got, and an urgent send, which the adapter writes as one message of its texts
+// joined.
+#[test]
+fn the_texts_that_reached_the_agent_stay_after_the_turn() {
+    let mut th = running(Steering::Hold);
+    let a = held_a(&mut th);
+    ask(&mut th, "b", Way::Later);
+    let outs = ask(&mut th, "c", Way::SteerNow);
+    assert!(!steers(&outs).is_empty(), "the urgent send goes");
+    let c = id_of(&th, "c");
+    answer(&mut th, &c, SteerOutcome::Injected);
+    end(&mut th, "end_turn", false);
+    assert!(waiting(&th).is_empty(), "no message waits: {a}");
+    let sent = th[K].sent_last();
+    assert_eq!(
+        sent,
+        ["first", "a", "abc"],
+        "the question, the message, the urgent send"
+    );
+}

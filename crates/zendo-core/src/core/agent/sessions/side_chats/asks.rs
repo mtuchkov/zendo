@@ -68,13 +68,19 @@ impl SideChats {
     }
 }
 
-/// The last user message that the agent told of a copy starts one of the texts `sent` that the
-/// thread sent last, cut as the agent cuts it; a message that the agent could not read, or a thread
-/// that knows no text, checks nothing (FORK-25).
+/// The last user message that the agent told of a copy and one of the texts `sent` that the
+/// thread sent last start the same, with the whitespace collapsed: one is the start of the other.
+/// The agent cuts the message to 200 code points, and adds to the text of the thread the links of
+/// its files and the texts that went with it in one message. A message that the agent could not
+/// read, or a thread that knows no text, checks nothing (FORK-25).
 fn ends_with_sent(told: &ForkParent, sent: &[String]) -> bool {
     let words = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
     let Some(last) = told.last_user.as_deref().map(words) else {
         return true;
     };
-    sent.is_empty() || sent.iter().any(|t| words(t).starts_with(&last))
+    let same = |t: &String| {
+        let t = words(t);
+        !t.is_empty() && (t.starts_with(&last) || last.starts_with(&t))
+    };
+    sent.is_empty() || sent.iter().any(same)
 }

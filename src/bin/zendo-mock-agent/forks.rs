@@ -34,7 +34,8 @@ pub(crate) fn last_prompt(id: &str, text: &str) {
 /// first 200 code points of the last prompt of the copy, or another of either.
 fn fork_meta(parent: &str) -> Option<serde_json::Map<String, Value>> {
     let how = env::var("ZENDO_MOCK_FORK_META").ok()?;
-    let last = LAST.lock().unwrap().get(parent).cloned();
+    let kept = super::threads::last(parent);
+    let last = kept.or_else(|| LAST.lock().unwrap().get(parent).cloned());
     let last: Option<String> = last.map(|t| t.chars().take(200).collect());
     let (parent, last) = match how.as_str() {
         "parent" => ("mock-another-session".to_string(), last),
@@ -111,6 +112,10 @@ pub(crate) fn fork(req: ForkSessionRequest) -> Result<ForkSessionResponse> {
     super::threads::copy(&req.session_id.0, &id);
     let servers = serde_json::to_value(&req.mcp_servers).unwrap_or_default();
     let parent = req.session_id.0.as_ref();
+    // The parent lives in the folder of the fork, also when it was not loaded since a restart.
+    if dir_of(parent).is_none() {
+        remember(parent, &req.cwd);
+    }
     let meta = fork_meta(parent);
     let last = LAST.lock().unwrap().get(parent).cloned();
     if let Some(last) = last {

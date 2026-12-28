@@ -59,6 +59,7 @@ children:
   - "back-to-the-agent.md"
   - "side-chats.md"
   - "forks.md"
+  - "forks-parent.md"
   - "forks-close.md"
   - "forks-talk.md"
   - "side-chats-tabs.md"

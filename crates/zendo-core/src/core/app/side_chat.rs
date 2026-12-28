@@ -142,6 +142,15 @@ pub(super) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
             AgentOut::SideRefork(from) => Some(from),
             _ => None,
         });
+    // A side chat whose agent stopped forks its own session again: its copy ends with a text of
+    // its own thread (ASIDE-24, FORK-25).
+    let copied = if refork.is_some() {
+        key
+    } else {
+        parent.as_str()
+    };
+    let thread = app.agent.threads().get(copied);
+    let last = thread.map(|t| t.sent_last()).unwrap_or_default();
     let from = refork
         .or_else(|| {
             app.agent
@@ -160,8 +169,6 @@ pub(super) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     }
     // The side chats keep the ticket of the ask, the session that it copies and the texts that the
     // thread sent last: only that copy opens (TICKET-1, FORK-25).
-    let thread = app.agent.threads().get(&parent);
-    let last = thread.map(|t| t.sent_last()).unwrap_or_default();
     let servers_of = if fork { key.to_string() } else { parent };
     let ask = AgentMsg::side_ask_fork(key.to_string(), from, servers_of, !fork, last);
     events::agent_msg(app, cmds, ask);
@@ -187,6 +194,12 @@ pub(super) fn side_forked(app: &mut App, cmds: &mut Commands, key: &str) {
         );
     }
     let text = bounded(app, cmds, key, out.text);
+    // The question goes with its boundary: a copy of the session of the tab ends with it (FORK-25).
+    events::agent_msg(
+        app,
+        cmds,
+        AgentMsg::thread_said(key.to_string(), text.clone()),
+    );
     let cmd = agent::Cmd::Prompt {
         key: key.to_string(),
         known: None,

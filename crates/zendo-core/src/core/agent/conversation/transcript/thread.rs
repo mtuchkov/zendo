@@ -7,6 +7,11 @@ use std::time::Instant;
 
 /// A file goes with a question when it did not go with one of the last this many questions.
 pub const ATTACH_EVERY: usize = 20;
+/// A thread keeps this many of the last texts that went to the agent as user messages (FORK-25).
+const SAID: usize = 4;
+/// After a restart, a thread offers this many of its last user messages, as the agent replayed
+/// them (FORK-25).
+const REPLAYED: usize = 3;
 
 #[derive(Default)]
 pub struct Thread {
@@ -45,9 +50,9 @@ pub struct Thread {
     /// The first items that are the shared history of the thread of the parent of a fork
     /// (FORK-24).
     shared: usize,
-    /// The texts that went to the agent with the last two questions of this run, the last one
-    /// last: a copy of the session ends with one of them (FORK-25).
-    pub(in crate::core::agent) prompts: Vec<String>,
+    /// The last texts that went to the agent as user messages in this run, the last one last, also
+    /// after the end of their turn: a copy of the session ends with one of them (FORK-25).
+    said: Vec<String>,
     /// The rows of the items at the width of the chat pane (MODEL-7): `update` keeps them.
     pub(super) laid: Laid,
 }
@@ -219,20 +224,28 @@ impl Thread {
         self.dropped
     }
 
-    /// The texts that the thread sent last, one of which a copy of its session ends with: the
-    /// texts of its last two questions of this run and of the messages of its turn. With none sent
-    /// in this run, its last user message, as the agent replayed it (FORK-25).
+    /// The text `text` went to the agent as a user message (FORK-25).
+    pub(in crate::core::agent) fn said(&mut self, text: String) {
+        self.said.push(text);
+        if self.said.len() > SAID {
+            self.said.remove(0);
+        }
+    }
+
+    /// The texts that the thread sent last, one of which a copy of its session ends with: the last
+    /// texts that went to the agent as user messages in this run, and the messages of its turn.
+    /// With none sent in this run, its last user messages, as the agent replayed them (FORK-25).
     pub fn sent_last(&self) -> Vec<String> {
         let steers = self.steers.iter().map(|s| s.out.text.clone());
-        let sent: Vec<String> = self.prompts.iter().cloned().chain(steers).collect();
+        let sent: Vec<String> = self.said.iter().cloned().chain(steers).collect();
         if !sent.is_empty() {
             return sent;
         }
-        let user = self.items.iter().rev().find_map(|i| match i {
+        let users = self.items.iter().rev().filter_map(|i| match i {
             Item::User(text) => Some(text.clone()),
             _ => None,
         });
-        user.into_iter().collect()
+        users.take(REPLAYED).collect()
     }
 }
 

@@ -72,6 +72,12 @@ fn prompts(id: &str) -> Option<Vec<String>> {
     )
 }
 
+/// The last prompt of the thread of session `id`, when the mock agent keeps it: also after a
+/// restart of the mock agent.
+pub(crate) fn last(id: &str) -> Option<String> {
+    prompts(id)?.pop()
+}
+
 /// Replay the thread of session `sid`: each prompt, and an answer that names its question. False
 /// when the mock agent keeps no thread of it.
 pub(crate) fn replay(cx: &Cx, sid: &SessionId) -> Result<bool> {

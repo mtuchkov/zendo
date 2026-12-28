@@ -96,6 +96,9 @@ pub enum Msg {
     /// `out` shows in the thread of a tab and its turn runs, but its prompt waits for the fork of
     /// the thread (ASIDE-1, FORK-13).
     Hold { key: String, out: Outgoing },
+    /// The question that the thread of a tab held went to the agent as `text`, with its boundary
+    /// (FORK-25).
+    Said { key: String, text: String },
     /// The thread forgets its session: its next question makes a new one (ASIDE-24).
     Unsession(String),
     /// The thread `to` shows the history of the thread `from` as it is now before its own items,
@@ -292,6 +295,7 @@ fn event(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
         Msg::Send { key, out, known } => return send(threads, key, out, known, now),
         // The session of the fork is kept when it comes (CLAUDE-40).
         Msg::Hold { key, out } => drop(send(threads, key, out, None, now)),
+        Msg::Said { key, text } => threads.entry(&key).said(text),
         Msg::Unsend { key, question } => return life::unsend(threads, key, question),
         Msg::Cli { key, message } => {
             return cli::cli_message(threads, key, message, now)
@@ -328,11 +332,7 @@ fn send(
     let out = numbered(threads, out);
     let t = threads.entry(&key);
     t.push(Item::User(out.question), now);
-    // A copy of the session ends with one of the last texts sent (FORK-25).
-    t.prompts.push(out.text.clone());
-    if t.prompts.len() > 2 {
-        t.prompts.remove(0);
-    }
+    t.said(out.text.clone());
     (t.busy, t.turn, t.news, t.dropped) = (Some(now), Some(out.n), Some(now), false);
     (t.outside, t.stopping) = (None, false);
     t.asked = Some(t.items.last_change());
