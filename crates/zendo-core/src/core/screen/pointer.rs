@@ -49,6 +49,9 @@ struct Gesture {
     /// The pointer left the char of the press by more than one char or its row, or the view
     /// scrolled under it: a drag, not a shaky click (LINK-9, PANES-52).
     moved: bool,
+    /// The selection that the last clear ended, until the next clear or press: a key ends a mouse
+    /// selection first, and a key of read mode that acts on the selection takes it (NOTE-18).
+    ended: Option<Selection>,
 }
 
 impl Pointer {
@@ -75,6 +78,13 @@ impl Pointer {
         outs
     }
 
+    /// The final selection of the screen that the last clear ended, as a key ends it: none for a
+    /// selection of the rows of the transcript, which holds its own (NOTE-18, PANES-50).
+    pub fn ended(&self) -> Option<Selection> {
+        let g = &self.gesture;
+        g.ended.filter(|s| s.done && !g.rows && !s.is_empty())
+    }
+
     /// What the pointer shows, with what the parent knows of the selection (VIEW-1).
     pub fn view(&self, ctx: Context) -> Shown {
         let g = &self.gesture;
@@ -93,7 +103,7 @@ impl Gesture {
         match msg {
             Msg::Press(sel) => self.press(sel),
             Msg::InRows => self.rows = true,
-            Msg::Clear => (self.sel, self.ctrl) = (None, false),
+            Msg::Clear => (self.ended, self.ctrl) = (self.sel.take(), false),
             Msg::Hold(mods) => self.hold(mods),
             Msg::Drag { moved, mods } => return self.drag_by(moved, mods),
             Msg::ViewScrolled => return self.rows_drag().into_iter().collect(),
@@ -124,6 +134,7 @@ impl Gesture {
     /// A press starts a selection, or with `None` ends the one before.
     fn press(&mut self, sel: Option<Selection>) {
         (self.sel, self.rows, self.ctrl, self.moved) = (sel, false, false, false);
+        self.ended = None;
         // The pointer of the press: the edge scroll must not read the one of an old drag.
         if let Some(s) = sel {
             self.at = (i32::from(s.anchor.0), i32::from(s.anchor.1));
