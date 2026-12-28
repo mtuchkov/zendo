@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "side-chats.md"
 next: "forks.md"
 level: "side chats: how the agent of a side chat answers a request for a change, and how the side chat shows a request that zendo refused"
-note: "Split by topic from side-chats.md for issue #99 (finding AT-27 of the manual acceptance test): a request for an edit in a side chat went through questions and a plan before zendo refused it, and the side chat called the refused plan a shell command. Decision of the user on 2026-12-27 (relayed): a side chat of Claude Code keeps the plan mode with the boundary of ASIDE-25, and does not take a read-only mode with no plan step such as `dontAsk`; this closed the open point. The texts of ASIDE-25 and ASIDE-26 wait for the review of the user."
+note: "Split by topic from side-chats.md for issue #99 (finding AT-27 of the manual acceptance test): a request for an edit in a side chat went through questions and a plan before zendo refused it, and the side chat called the refused plan a shell command. Decision of the user on 2026-12-27 (relayed): a side chat of Claude Code keeps the plan mode with the boundary of ASIDE-25, and does not take a read-only mode with no plan step such as `dontAsk`; this closed the open point. ASIDE-25 and ASIDE-26 accepted by the user on 2026-12-27 (\"yes\", relayed by the main session)."
 ---
 
 # Side chats: a request for a change
