@@ -110,8 +110,9 @@ impl Cmd {
 }
 
 /// A folder of a delete that did not finish, as the runtime found it (FILES-151): `aside`, its
-/// hidden name `.<name>.zendo-delete-<pid>-<n>` beside `path`, its own name; `running`: a process
-/// `<pid>` runs, so that the delete may still run; `free`: no file or folder has the name `path`.
+/// hidden name `.<name>.zendo-delete-<pid>-<n>` beside `path`, its own name; `running`: a zendo
+/// of the number `<pid>` runs, or a process of another user, so that the delete may still run;
+/// `free`: no file or folder has the name `path`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeftDelete {
     pub aside: PathBuf,

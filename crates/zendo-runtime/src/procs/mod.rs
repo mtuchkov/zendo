@@ -54,6 +54,23 @@ pub fn runs(_pid: u32) -> bool {
     false
 }
 
+/// The name of the program of the process `pid`, from `/proc/<pid>/comm` or libproc, with no
+/// program started; none where zendo cannot read it.
+#[cfg(target_os = "linux")]
+pub fn name(pid: u32) -> Option<String> {
+    linux::name(Path::new("/proc"), pid)
+}
+
+#[cfg(target_os = "macos")]
+pub fn name(pid: u32) -> Option<String> {
+    macos::name(pid)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+pub fn name(_pid: u32) -> Option<String> {
+    None
+}
+
 /// The start time of the process `pid`, so that another process with the same id does not count
 /// (BOARD-30): the clock ticks after boot of `/proc/<pid>/stat` on Linux, the microseconds since
 /// the Unix epoch of libproc on macOS. None where zendo cannot read it.

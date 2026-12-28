@@ -51,6 +51,19 @@ pub fn runs(pid: u32) -> bool {
     info(pid).is_some_and(|i| i.pbi_status != libc::SZOMB)
 }
 
+/// The name of the program of the process `pid`, its `pbi_comm` (at most 16 bytes).
+pub fn name(pid: u32) -> Option<String> {
+    info(pid).map(|i| {
+        let bytes: Vec<u8> = i
+            .pbi_comm
+            .iter()
+            .take_while(|c| **c != 0)
+            .map(|c| c.to_ne_bytes()[0])
+            .collect();
+        String::from_utf8_lossy(&bytes).into_owned()
+    })
+}
+
 /// The start of the process `pid` in microseconds since the Unix epoch.
 pub fn start(pid: u32) -> Option<u64> {
     info(pid).map(|i| {

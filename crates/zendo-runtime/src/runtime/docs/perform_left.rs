@@ -3,6 +3,7 @@
 //! Here the disk is read for them; the core decides, and `perform_files` moves one back.
 use crate::board;
 use crate::core::shared::library_io::{Left, LeftDelete, News};
+use crate::procs;
 use std::path::{Path, PathBuf};
 use std::{fs, process};
 
@@ -42,13 +43,26 @@ fn left_of(aside: &Path) -> Option<LeftDelete> {
     let pid: u32 = pid.parse().ok()?;
     n.parse::<u32>().ok()?;
     let path = aside.with_file_name(name);
-    let running = pid == process::id() || board::proc_alive(pid, None);
+    let running =
+        pid == process::id() || runs_as_zendo(board::proc_there(pid), || procs::name(pid));
     Some(LeftDelete {
         aside: aside.to_path_buf(),
         free: fs::symlink_metadata(&path).is_err(),
         path,
         running,
     })
+}
+
+/// A process that may still delete its folder, from whether it is `there` and its `name`: a
+/// process of the number whose program is zendo, or whose name zendo cannot read, or a process of
+/// another user (`there` none), whom zendo may not see. Another program that has the number now
+/// does not count.
+fn runs_as_zendo(there: Option<bool>, name: impl FnOnce() -> Option<String>) -> bool {
+    match there {
+        None => true,
+        Some(false) => false,
+        Some(true) => name().is_none_or(|name| name.contains("zendo")),
+    }
 }
 
 #[cfg(test)]

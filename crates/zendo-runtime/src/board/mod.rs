@@ -19,7 +19,7 @@ use rustix::process::{Pid, test_kill_process};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
-use std::{env, fs, process as std_process};
+use std::{env, fs, io, process as std_process};
 
 /// The time now, in milliseconds since the Unix epoch.
 pub fn now_ms() -> u64 {
@@ -78,6 +78,22 @@ pub fn repo_of(dir: &Path) -> String {
 /// (BOARD-30): from `/proc` on Linux and from libproc on macOS. None where zendo cannot read it.
 pub fn proc_start(pid: u32) -> Option<u64> {
     procs::start(pid)
+}
+
+/// The error number of a signal to a process of another user, on Linux and on macOS.
+const EPERM: i32 = 1;
+
+/// Whether a process of the number `pid` is there, by the signal 0, which reaches no process: it
+/// is, it is not, or none: a process of another user is there, whom zendo may not signal.
+pub fn proc_there(pid: u32) -> Option<bool> {
+    let Some(p) = i32::try_from(pid).ok().and_then(Pid::from_raw) else {
+        return Some(false);
+    };
+    match test_kill_process(p).map_err(io::Error::from) {
+        Ok(()) => Some(true),
+        Err(error) if error.raw_os_error() == Some(EPERM) => None,
+        Err(_) => Some(false),
+    }
 }
 
 /// The process `pid` runs, and started at `start` when that is known.

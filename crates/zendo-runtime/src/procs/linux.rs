@@ -33,6 +33,12 @@ pub fn leader_runs(base: &Path, pid: u32) -> bool {
     fs::read_to_string(base.join(format!("{pid}/stat"))).is_ok_and(|stat| !zombie(&stat))
 }
 
+/// The name of the program of the process `pid`, its `comm` (at most 15 bytes).
+pub fn name(base: &Path, pid: u32) -> Option<String> {
+    let comm = fs::read_to_string(base.join(format!("{pid}/comm"))).ok()?;
+    Some(comm.trim_end().to_string())
+}
+
 /// The start of the process `pid` in clock ticks after boot, the field 22 of its `stat`.
 pub fn start(base: &Path, pid: u32) -> Option<u64> {
     let stat = fs::read_to_string(base.join(format!("{pid}/stat"))).ok()?;

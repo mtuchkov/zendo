@@ -1,5 +1,5 @@
 //! The folders of deletes that did not finish, on the disk.
-use super::found;
+use super::{found, runs_as_zendo};
 use crate::core::shared::library_io::{Left, LeftDelete, News};
 use crate::runtime::docs::perform_files::put_back_left;
 use std::fs;
@@ -83,4 +83,24 @@ fn a_left_folder_goes_back_only_to_a_free_name() {
     ));
     assert_eq!(fs::read_to_string(path.join("sub/a.md")).unwrap(), "# A\n");
     assert!(!away.exists());
+}
+
+// FILES-151: a process of the number whose program is not zendo does not run the delete: its
+// number was taken again after the crash.
+#[test]
+fn another_program_with_the_number_is_no_running_zendo() {
+    assert!(!runs_as_zendo(Some(true), || Some("bash".into())));
+    assert!(runs_as_zendo(Some(true), || Some("zendo".into())));
+    assert!(
+        runs_as_zendo(Some(true), || None),
+        "a name that zendo cannot read"
+    );
+    assert!(!runs_as_zendo(Some(false), || Some("zendo".into())));
+}
+
+// FILES-151: a process of another user, whom zendo may not signal (EPERM), counts as running: it
+// may be a zendo that still deletes the folder.
+#[test]
+fn a_process_of_another_user_counts_as_running() {
+    assert!(runs_as_zendo(None, || None));
 }
