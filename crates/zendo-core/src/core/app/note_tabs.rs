@@ -132,9 +132,11 @@ fn missing_here(app: &App, path: &str) -> bool {
     here != main && !app.docs.is_there(&here) && app.docs.is_there(&main)
 }
 
-/// The key of the document that the note pane shows for the active tab (TABS-4). A document that
-/// opens is not on the screen yet: the tab takes it when it shows (DOC-12). The document is the
-/// one that the model holds as open, with its text: no fact of a look decides (TABS-4).
+/// The key of the document that the note pane shows for the active tab (TABS-4, TABS-5). A
+/// document that opens is not on the screen yet: the tab takes it when it shows (DOC-12). The
+/// document is the one that the model holds as open, with its text, or a large file or one that
+/// cannot be read, whose reason shows (S71-21); a document with no file holds no tab. No fact of a
+/// look decides (TABS-4).
 pub fn shown_tab(app: &App, pass: Pass) -> Option<String> {
     let files = app.docs.library_view();
     let shows = !app.look.open()
@@ -142,9 +144,8 @@ pub fn shown_tab(app: &App, pass: Pass) -> Option<String> {
         && app.agent.full_screen().is_none()
         && files.peek.is_none()
         && files.opening.is_none();
-    let p = files
-        .current
-        .filter(|p| shows && app.docs.body_of(p).is_some())?;
+    let held = |p: &&PathBuf| app.docs.body_of(p).is_some() || files.refused.is_some();
+    let p = files.current.filter(|p| shows && held(p))?;
     Some(version::doc_key(app, p))
 }
 
