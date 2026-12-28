@@ -15,7 +15,7 @@ use crate::core::app::new::tests::agent_in;
 use crate::core::app::query;
 use crate::core::app::{At, Outgoing, ToolUse, after, events, info, step};
 use crate::core::shared::agent as crate_agent;
-use crate::core::shared::agent::ToolState;
+use crate::core::shared::agent::{Block, ToolState};
 use crate::core::shared::ink::Rows;
 use crate::core::shared::items::CHANGES;
 use crate::core::shared::read_place;
@@ -78,8 +78,8 @@ pub(super) fn reference_from(app: &App, t: &Theme, w: usize, now: At, from: usiz
                 out.lines
                     .extend(rows.into_iter().map(|row| row.with_clock(&time).line(t)));
             }
-            Item::Blocked(s) => out.lines.extend(markdown::wrap(
-                vec![Span::styled(format!("blocked a shell command: {s}"), dim)],
+            Item::Blocked(why, s) => out.lines.extend(markdown::wrap(
+                vec![Span::styled(blocked_text(*why, s), dim)],
                 w,
                 "",
                 "",
@@ -657,7 +657,7 @@ pub(super) fn op() -> impl Strategy<Value = Op> {
         1 => text.clone().prop_map(Op::User),
         1 => text.clone().prop_map(Op::Send),
         3 => (0u8..6, any::<bool>()).prop_map(|(id, done)| Op::Tool(id, done)),
-        1 => (0u8..3).prop_map(Op::Note),
+        1 => (0u8..4).prop_map(Op::Note),
         1 => Just(Op::Question),
         1 => Just(Op::Choose),
         1 => (any::<bool>(), text).prop_map(|(user, k)| Op::Replay(user, k)),
@@ -763,10 +763,20 @@ fn ask() -> app::Ask {
     )
 }
 
-/// The note `n` of the thread: a blocked command, a stop, or a failure.
+/// The line of a request that zendo answered no at once (ASIDE-26).
+fn blocked_text(why: Block, s: &str) -> String {
+    match why {
+        Block::Shell => format!("blocked a shell command: {s}"),
+        Block::ReadOnly => format!("a side chat only reads: refused {s}"),
+    }
+}
+
+/// The note `n` of the thread: a blocked command, a refused request of a side chat, a stop, or a
+/// failure.
 fn note(n: u8) -> Item {
     [
-        Item::Blocked("rm -rf /".into()),
+        Item::Blocked(Block::Shell, "rm -rf /".into()),
+        Item::Blocked(Block::ReadOnly, "Approve Plan".into()),
         Item::Info("stopped".into()),
         Item::Error("the agent failed".into()),
     ][n as usize]
