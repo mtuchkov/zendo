@@ -1,19 +1,20 @@
-//! The words of "say it here" (NOTE-25, NOTE-26, NOTE-33, NOTE-44): the question of the chip, its
-//! label, and the context that the agent gets with the idea of the user: the place, the paragraphs
-//! or the code around it, and the task. The docs group builds them from its own text (seam 1).
+//! The words of "say it here" (NOTE-25, NOTE-26, NOTE-33, NOTE-44): the label of the chip, the
+//! default question, and the context that the agent gets with the idea of the user: the place, the
+//! paragraphs or the code around it, and the task. The docs group builds them from its own text
+//! (seam 1).
 
-/// The question when the user sends the chip of say here alone.
+/// The default question that say here puts into the chat input after its chip, selected.
 pub const SAY_HERE: &str =
     "Write here what fits between the paragraph above and the paragraph below.";
 pub(in crate::core) const SAY_DIFFERENTLY: &str =
     "Write the selected text again, clearer and shorter.";
 
-/// The question of the chip sent alone in a code file.
+/// The default question of say here in a code file.
 const SAY_HERE_CODE: &str =
     "Write here the code that fits between the code above and the code below.";
 const SAY_DIFFERENTLY_CODE: &str = "Write the selected code again, clearer and simpler.";
 
-/// The question of the chip sent alone: about text in a note, about code in a code file (NOTE-33,
+/// The default question of say here: about text in a note, about code in a code file (NOTE-33,
 /// NOTE-44).
 pub(super) fn default_question(rewrite: bool, code: bool) -> &'static str {
     match (rewrite, code) {

@@ -80,7 +80,7 @@ async fn esc_stops_and_puts_the_queue_back_in_the_input() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// CLAUDE-34, CLAUDE-68: a pasted text sent alone while the agent answers waits in the queue; esc
+// CLAUDE-34, CLAUDE-71: a pasted text sent alone while the agent answers waits in the queue; esc
 // puts it back into the input as the chip only, with no question of zendo after it (issue #78).
 #[tokio::test]
 async fn a_queued_paste_comes_back_into_the_input_as_its_chip_only() {

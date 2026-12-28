@@ -104,10 +104,10 @@ fn the_line_of_the_idea_follows_the_context() {
     }
 }
 
-// NOTE-33, NOTE-44: the question of a chip sent alone is about code in a code file, and about text
-// in a note.
+// NOTE-33, NOTE-44: the default question that say here puts into the input is about code in a
+// code file, and about text in a note.
 #[test]
-fn the_question_of_a_chip_alone_fits_the_file() {
+fn the_default_question_fits_the_file() {
     assert_eq!(default_question(false, false), SAY_HERE);
     assert_eq!(default_question(true, false), SAY_DIFFERENTLY);
     assert_eq!(

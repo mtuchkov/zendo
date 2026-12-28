@@ -361,7 +361,7 @@ fn the_chip_of_the_chat_has_its_own_color(a: &mut App) {
     );
 }
 
-// NOTE-25, NOTE-33, CLAUDE-71: say here puts a chip with the line of the mark in the input, and
+// NOTE-25, NOTE-33, CLAUDE-86: say here puts a chip with the line of the mark in the input, and
 // after it the default question as selected text; enter sends them as the input shows them.
 #[tokio::test]
 async fn say_here_is_a_chip_with_the_line_and_a_selected_default_question() {
@@ -408,7 +408,7 @@ async fn say_here_is_a_chip_with_the_line_and_a_selected_default_question() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// NOTE-5, CLAUDE-71: the ask about the selection puts its default question into the input as
+// NOTE-5, CLAUDE-86: the ask about the selection puts its default question into the input as
 // selected text; the first typed char takes its place, and only the typed text goes.
 #[tokio::test]
 async fn the_ask_about_the_selection_shows_its_question_selected() {
@@ -428,6 +428,32 @@ async fn the_ask_about_the_selection_shows_its_question_selected() {
         answer.contains("You asked: \"why\"") && !answer.contains(&question),
         "{answer}"
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// CLAUDE-71, PANES-28: with the default question deleted, the hint of the empty input names no
+// send key, and the send key asks nothing: no hidden question goes in its place.
+#[tokio::test]
+async fn a_deleted_default_question_leaves_no_send_in_the_hint() {
+    let root = repo("chat-ask-deleted", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    draw(&mut a, 140, 30);
+    a.on_key(common::key_of(&a, Pane::Read, "ask"));
+    a.focus_on(Focus::Claude);
+    a.on_key(common::key_of(&a, Pane::Chat, "delete"));
+    assert_eq!(common::input::text(&a), "", "the question is deleted");
+    let s = draw(&mut a, 400, 30).join("\n");
+    assert!(
+        s.contains("ask about the selection") && !s.contains("or press"),
+        "{s}"
+    );
+    a.on_key(common::key_of(&a, Pane::Chat, "send"));
+    let asked = query::agent(&a)
+        .threads()
+        .get(CHAT_KEY)
+        .is_some_and(|t| t.items().iter().any(|i| matches!(i, Item::User(_))));
+    assert!(!asked, "the send asks nothing");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -767,7 +793,7 @@ async fn a_text_chip_goes_at_its_place_in_brackets() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// CLAUDE-68: a pasted text sent alone goes as its chip, with no question of zendo after it
+// CLAUDE-71: a pasted text sent alone goes as its chip, with no question of zendo after it
 // (issue #78).
 #[tokio::test]
 async fn a_pasted_text_sent_alone_goes_without_a_question_of_zendo() {

@@ -66,7 +66,7 @@ fn the_chat_input_types_the_date_of_the_update() {
     );
 }
 
-// COMP-4, CLAUDE-71: the first char typed over the default question of an action takes its place,
+// COMP-4, CLAUDE-86: the first char typed over the default question of an action takes its place,
 // also a char that puts marks around a selection; `delete` takes the question away.
 #[test]
 fn a_typed_char_or_delete_takes_the_place_of_the_default_question() {

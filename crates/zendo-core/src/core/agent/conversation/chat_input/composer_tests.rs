@@ -65,7 +65,7 @@ fn the_question_takes_the_context_and_the_files_of_its_chips() {
     assert!(c.input().is_empty() && c.chips().is_empty() && !c.has_context());
 }
 
-// ADR 0008, CLAUDE-71: the default question of an action shows in the input as selected text,
+// ADR 0008, CLAUDE-86: the default question of an action shows in the input as selected text,
 // after the chips; it goes as the input shows it, and nothing is added at the send. Words of the
 // user stay, and no default question comes then.
 #[test]
@@ -112,7 +112,22 @@ fn an_action_puts_its_default_question_selected_into_the_input() {
     );
 }
 
-// CLAUDE-68: text chips sent alone go with no question of zendo, also while a context waits
+// CLAUDE-86: a chip that comes over the default question takes its place with no space before it:
+// the input shows what goes.
+#[test]
+fn a_chip_over_the_default_question_takes_its_place() {
+    let mut c = Composer::default();
+    c.set_default("Why?".into(), "the selection");
+    c.add_chip("paste".into(), Some("pasted".into()), None, true);
+    assert_eq!(c.input().text(), "⟦paste⟧ ", "alone in the input");
+    let mut c = Composer::default();
+    c.add_chip("sel".into(), Some("text".into()), None, false);
+    c.set_default("Why?".into(), "the selection");
+    c.add_chip("paste".into(), Some("pasted".into()), None, true);
+    assert_eq!(c.input().text(), "⟦sel⟧ ⟦paste⟧ ", "after the chip");
+}
+
+// CLAUDE-71: text chips sent alone go with no question of zendo, also while a context waits
 // (issue #78).
 #[test]
 fn a_chip_alone_without_a_default_question_sends_only_its_text() {

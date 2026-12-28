@@ -45,7 +45,7 @@ fn started(app: &mut App, cmds: &mut Commands, start: SayStart) {
         agent::Msg::input_clear(side_info::input_slot(app)),
     );
     // The chip brings the place and the task; the default question follows it as selected text,
-    // and the idea of the user takes its place (NOTE-33, CLAUDE-71).
+    // and the idea of the user takes its place (NOTE-33, CLAUDE-86).
     super::chat::label_of(super::chat::input(app, cmds, |n| {
         agent::Msg::input_chip(n, start.label, Some(start.context), None, false)
     }));
