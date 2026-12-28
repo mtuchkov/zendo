@@ -89,9 +89,13 @@ impl LargeDocs {
     /// Esc: the edits go to the save and write mode ends. Edits that cannot be saved over the file
     /// stay, and the words say so; a second esc drops them (A6W-102).
     fn done(&mut self, height: usize) -> Vec<Out> {
-        // A conflict whose save may go again goes to the save (DOC-40, WRITE-26).
+        // A conflict whose save may go again, or runs, goes to the save: its answer decides
+        // (DOC-40, DOC-44, WRITE-26).
         let stuck = self.writing().is_some_and(|writing| {
-            writing.conflict() && !writing.recovers() && writing.draft().edits().edited()
+            writing.conflict()
+                && !writing.recovers()
+                && !writing.saving()
+                && writing.draft().edits().edited()
         });
         if stuck && !self.writing().is_some_and(Writing::warned) {
             let mut outs = self.write(Step::Warn, height);

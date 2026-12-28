@@ -1373,3 +1373,23 @@ fn the_choice_of_the_backup_starts_the_retry() {
     let cmds = step(&mut app, Msg::docs(chosen));
     assert!(saves(&cmds), "the retry goes: {cmds:?}");
 }
+
+// DOC-40, DOC-44, A6W-102 (issue #72): while the save that the scan of a change started runs, esc
+// does not say that the edits cannot be saved, nor drop them at a second esc: it goes to the save,
+// and the answer of the running save decides; a key says that the save runs.
+#[test]
+fn esc_during_the_recovery_save_waits_for_its_answer() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "mine ");
+    let grown = text.clone() + "OUTSIDE-APPEND\n";
+    let scan = asks(&run(&mut app, tests::touched));
+    let cmds = answer_all(&mut app, &grown, scan);
+    assert!(saves(&cmds), "the scan starts the save");
+    typed(&mut app, "x");
+    assert!(!flash(&app).contains("esc twice"), "{}", flash(&app));
+    key(&mut app, KeyCode::Esc);
+    assert!(!flash(&app).contains("esc twice"), "{}", flash(&app));
+    key(&mut app, KeyCode::Esc);
+    assert!(app.docs.large_unsaved().unwrap(), "no esc drops the edits");
+}
