@@ -7,7 +7,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{fs, thread};
 use zendo::core::app::query;
-use zendo::core::app::{CHAT_KEY, Cmd, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, info};
+use zendo::core::app::{
+    CHAT_KEY, Cmd, DELTA_QUESTION, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, info,
+};
 use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::core::{agent, app as core_app};
@@ -735,6 +737,33 @@ async fn a_text_chip_goes_at_its_place_in_brackets() {
         answer.contains("before ⟦Text that the user pasted:\n> one \\⟦x\\⟧\n> two⟧ after"),
         "{answer}"
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// CLAUDE-68: a pasted text sent alone goes as its chip, with no question of zendo after it
+// (issue #78).
+#[tokio::test]
+async fn a_pasted_text_sent_alone_goes_without_a_question_of_zendo() {
+    let root = repo("chat-chip-alone", &files());
+    let mut a = app(&root);
+    a.open_panel();
+    a.focus_on(Focus::Claude);
+    a.on_paste("one\ntwo\n".into());
+    let answer = ask(&mut a, "").await;
+    assert!(
+        answer.contains("⟦Text that the user pasted:\n> one\n> two⟧")
+            && !answer.contains(DELTA_QUESTION),
+        "{answer}"
+    );
+    let asked = query::agent(&a).threads()[CHAT_KEY]
+        .items()
+        .iter()
+        .find_map(|i| match i {
+            Item::User(s) => Some(s.clone()),
+            _ => None,
+        })
+        .unwrap();
+    assert!(asked.ends_with('⟧'), "only the chip in the chat: {asked}");
     let _ = fs::remove_dir_all(&root);
 }
 
