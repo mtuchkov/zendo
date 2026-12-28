@@ -2,6 +2,8 @@
 //! read mode and the mouse.
 use crate::common;
 use common::{app, draw, key, repo};
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
 use std::fs;
 use std::time::Duration;
 use zendo::core::app::Focus;
@@ -266,4 +268,53 @@ async fn the_chip_window_of_a_table_shows_its_rows_and_cells() {
     );
     assert!(rows.iter().any(|r| r.contains("Branch  main")), "{rows:#?}");
     let _ = fs::remove_dir_all(&root);
+}
+
+/// The cell `text` on the screen: its column and its row.
+fn cell_at(screen: &[String], text: &str) -> (usize, usize) {
+    let y = screen
+        .iter()
+        .position(|r| r.contains(text))
+        .unwrap_or_else(|| panic!("{text} on the screen: {screen:#?}"));
+    (
+        screen[y][..screen[y].find(text).unwrap()].chars().count(),
+        y,
+    )
+}
+
+// PANES-34, PANES-41 (issue #91): a drag from a cell down past the table, to a row below it, onto
+// the status bar, left of the panel or right of the table, selects and copies the column of the
+// start to the end of the table, without the borders.
+#[test]
+fn a_drag_from_a_cell_down_past_the_table_takes_its_column() {
+    let note = "# Small\n\n| a | b |\n|---|---|\n| a1 | b1 |\n| a2 | b2 |\n";
+    type To = fn(usize, usize) -> (usize, usize);
+    let ways: [(&str, To); 4] = [
+        ("below", |x, y| (x, y + 3)),
+        ("status bar", |x, _| (x, 29)),
+        ("left of the panel", |_, y| (0, y + 4)),
+        ("right of the table", |_, y| (119, y + 4)),
+    ];
+    for (way, to) in ways {
+        let root = repo("table-past", &[(NOTE, note)]);
+        let mut a = app(&root);
+        let screen = draw(&mut a, 120, 30);
+        let ((x, y), (ax, ay)) = (cell_at(&screen, "b1"), cell_at(&screen, "a2"));
+        mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+        for step in 1..=3 {
+            mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x, y + step);
+        }
+        let (tx, ty) = to(x, y);
+        mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), tx, ty);
+        let mut term = Terminal::new(TestBackend::new(120, 30)).unwrap();
+        term.draw(|f| a.draw(f)).unwrap();
+        let buf = term.backend().buffer();
+        let bg = |x: usize, y: usize| buf[(x as u16, y as u16)].bg;
+        assert_eq!(bg(x, y + 1), bg(x, y), "{way}: b2 is lit as b1 is");
+        assert_ne!(bg(ax, ay), bg(x, y), "{way}: a2 is not lit");
+        mouse(&mut a, MouseEventKind::Up(MouseButton::Left), tx, ty);
+        draw(&mut a, 120, 30);
+        assert_eq!(a.clip(), Some("b1\nb2"), "{way}");
+        let _ = fs::remove_dir_all(&root);
+    }
 }
