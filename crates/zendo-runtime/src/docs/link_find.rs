@@ -1,6 +1,7 @@
 //! The target of a link (docs/zendo/panes/links.md, ADR 0031): where its targets are, and the
 //! headings of a markdown text. The parser gives the candidates at the cursor, and the runtime
 //! opens the first whose target exists (`runtime::docs::link_resolve`); the core reads no file.
+use crate::text::markdown::Opener;
 use std::path::{Path, PathBuf};
 
 /// Where the targets of a text are: the folders of a relative path in order, the notes, the home
@@ -23,20 +24,21 @@ pub fn headings(text: &str) -> impl Iterator<Item = (usize, &str)> {
     } else {
         0
     };
-    let mut fence: Option<&str> = None;
+    // The code blocks open and close by the rule of read mode (NOTE-54).
+    let mut open: Option<Opener> = None;
     text.lines()
         .enumerate()
         .skip(front)
         .filter_map(move |(i, l)| {
+            let code = open.is_some();
+            open = Opener::after(open, l);
             let t = l.trim_start();
-            let mark = ["```", "~~~"].into_iter().find(|m| t.starts_with(m));
-            match (fence, mark) {
-                (None, Some(m)) => fence = Some(m),
-                (Some(f), Some(m)) if f == m => fence = None,
-                _ => {}
-            }
             let h = t.trim_start_matches('#');
-            (fence.is_none() && mark.is_none() && h.len() < t.len() && h.starts_with(' '))
+            (!code && open.is_none() && h.len() < t.len() && h.starts_with(' '))
                 .then(|| (i, h.trim().trim_end_matches('#')))
         })
 }
+
+#[cfg(test)]
+#[path = "link_find_tests.rs"]
+mod tests;

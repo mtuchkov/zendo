@@ -5,7 +5,8 @@
 //! change, so the runtime parses only the chunk that a new line changed.
 use super::{Arc, Ask, BTreeMap, CHUNK, Chunks, Decor, Lit, Mark, Range, Text};
 use crate::text::ink::Row;
-use crate::text::markdown::{Inked, fence_info};
+use crate::text::markdown::{Inked, Opener, fence_info};
+use std::mem;
 
 /// A fence with a language of a message: its first line in the message, its lines, and their text.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,14 +32,22 @@ pub struct Code {
 
 /// The fences with a language of the lines `src`: the line after the head of each and its lines.
 /// A fence that no line closes, as one that the agent still writes, goes to the end.
+/// The fences open and close by the rule of the render (NOTE-54).
 fn fences(src: &[(String, Mark)]) -> Vec<(String, bool, Range<usize>)> {
-    let heads: Vec<usize> = (0..src.len())
-        .filter(|&i| src[i].0.trim_start().starts_with("```"))
+    let mut open = None;
+    // Each line that opens or closes a fence, and the fence that is open after it.
+    let marks: Vec<(usize, Option<Opener>)> = src
+        .iter()
+        .enumerate()
+        .filter_map(|(i, (line, _))| {
+            let after = Opener::after(open, line);
+            (after != mem::replace(&mut open, after)).then_some((i, after))
+        })
         .collect();
+    let heads = marks.iter().enumerate().filter(|(_, m)| m.1.is_some());
     heads
-        .chunks(2)
-        .map(|pair| (pair[0], pair.get(1).copied().unwrap_or(src.len())))
-        .filter_map(|(head, end)| {
+        .filter_map(|(k, &(head, _))| {
+            let end = marks.get(k + 1).map_or(src.len(), |m| m.0);
             let (lang, every) = fence_info(&src[head].0);
             (!lang.is_empty()).then_some((lang, every, head + 1..end))
         })

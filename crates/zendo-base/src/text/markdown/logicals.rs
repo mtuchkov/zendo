@@ -1,15 +1,16 @@
 //! The rows of the logical lines of a block (DOC-15, DOC-17): the render that lays them out with
 //! `Renderer`, a table that fits as a table, and the words, the starts and the code of each row.
+use super::fence::is_fence;
 use super::split::Parse;
 use super::{
-    Inked, Logical, Mark, Pieces, Rendered, Renderer, count_words, is_rule, lines_of, starts,
-    table_at,
+    Inked, Logical, Mark, Opener, Pieces, Rendered, Renderer, count_words, is_rule, lines_of,
+    starts, table_at,
 };
 use std::{iter, mem};
 
 /// The rows of the logical lines `logicals` of `src` at `width`, which the callers keep at 10 at
 /// least but the cells of a table, from the state `at`, with the colors `code` of their code; the
-/// state at their end with no fence, and whether a fence is open there.
+/// state at their end with no fence, and the fence that is open there.
 pub(super) fn render_logicals(
     logicals: &[Logical],
     src: &[(String, Mark)],
@@ -17,7 +18,7 @@ pub(super) fn render_logicals(
     at: &Parse,
     (raw_line, live): (Option<usize>, bool),
     code: Pieces,
-) -> (Inked, Parse, bool) {
+) -> (Inked, Parse, Option<Opener>) {
     let firsts: Vec<usize> = logicals
         .iter()
         .scan(0, |n, l| Some(mem::replace(n, *n + l.n)))
@@ -33,7 +34,7 @@ pub(super) fn render_logicals(
         width,
         skip_title: at.skip_title,
         out: Vec::new(),
-        fence: at.fence.is_some(),
+        fence: at.fence.as_ref().map(|f| f.opener()),
         title_skipped: at.title_skipped,
         skip_blank: at.skip_blank,
         code,
@@ -97,7 +98,7 @@ impl Pass<'_> {
         let Some(table) = logical.table.filter(|n| *n > 0).and_then(|n| {
             table_at(
                 &lines_of(self.logicals, i..i + n),
-                self.r.fence,
+                self.r.fence.is_some(),
                 self.r.width,
                 raw,
                 false,
@@ -122,8 +123,8 @@ impl Pass<'_> {
         let raw = &logical.text;
         let prose = logical.table.is_none()
             && !logical.verbatim
-            && !self.r.fence
-            && !raw.trim_start().starts_with("```")
+            && self.r.fence.is_none()
+            && !is_fence(raw)
             && !is_rule(raw.trim());
         if let Some(n) = logical.table {
             let first = if n > 0 {
@@ -153,8 +154,8 @@ impl Pass<'_> {
     }
 
     /// The render: the words of each row of prose, with the words of each table on its first row;
-    /// the state at the end with no fence, and whether a fence is open there.
-    fn end(mut self, at: &Parse) -> (Inked, Parse, bool) {
+    /// the state at the end with no fence, and the fence that is open there.
+    fn end(mut self, at: &Parse) -> (Inked, Parse, Option<Opener>) {
         let out = self.r.out;
         self.prose.resize(out.len(), false);
         let mut words: Vec<usize> = out

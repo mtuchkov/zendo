@@ -64,3 +64,16 @@ fn without_bracketed_paste_the_lines_join() {
         "cargo test --all && ls"
     );
 }
+
+// TERM-7, NOTE-54: a block of tildes is a shell block; a fence of three backticks in a block of four
+// is code of the outer block and opens no shell block.
+#[test]
+fn shell_blocks_follow_the_rule_of_the_fences() {
+    assert_eq!(cmds("~~~sh\nls -la\n~~~\n"), vec!["ls -la"]);
+    assert!(cmds("````md\n```sh\nls\n```\n````\n").is_empty());
+    let b = &blocks("~~~~bash\necho a\n~~~\necho b\n~~~~\nafter")[0];
+    assert_eq!(
+        (b.fence, b.close, b.command.as_str()),
+        (0, 4, "echo a\n~~~\necho b")
+    );
+}

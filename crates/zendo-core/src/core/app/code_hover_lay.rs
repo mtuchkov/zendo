@@ -2,30 +2,33 @@
 //! in the colors of the language of the file (NAV-11, NAV-17). The view styles them.
 use crate::text::ink::Row;
 use crate::text::markdown;
-use crate::text::markdown::FILE_FENCE;
+use crate::text::markdown::{FILE_FENCE, Opener, fence_info};
 use std::collections::HashSet;
+use std::mem;
 use unicode_width::UnicodeWidthStr;
 
 /// The markdown of a hover for the renderer: each fence that names no language gets the language
-/// of the file, `lang`, and every fence the colors of a whole file, where every language is on.
+/// of the file, `lang`, and every fence the colors of a whole file, where every language is on. The
+/// fences open and close by the rule of read mode (NOTE-54).
 pub(in crate::core) fn fenced(text: &str, lang: &str) -> String {
-    let mut open: Option<usize> = None;
-    let line = |l: &str, open: &mut Option<usize>| {
-        let ticks = l.trim_start().chars().take_while(|c| *c == '`').count();
-        let info = l.trim_start()[ticks..].trim();
-        match *open {
-            Some(n) if ticks >= n && info.is_empty() => *open = None,
-            None if ticks >= 3 => {
-                *open = Some(ticks);
-                let lang = info.split_whitespace().next().unwrap_or(lang);
-                return format!("{}{lang} {}", "`".repeat(ticks), FILE_FENCE);
-            }
-            _ => {}
-        }
-        l.to_string()
-    };
+    let mut open = None;
     text.lines()
-        .map(|l| line(l, &mut open))
+        .map(|l| match (open, Opener::after(open, l)) {
+            (None, Some(o)) => {
+                open = Some(o);
+                let named = fence_info(l).0;
+                let lang = if named.is_empty() {
+                    lang
+                } else {
+                    named.as_str()
+                };
+                format!("{}{lang} {FILE_FENCE}", o.marks())
+            }
+            (_, after) => {
+                open = after;
+                l.to_string()
+            }
+        })
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -35,10 +38,15 @@ pub(in crate::core) fn fenced(text: &str, lang: &str) -> String {
 fn rows_at(text: &str, lang: &str, width: usize) -> Vec<Row> {
     let src = markdown::plain(&fenced(text, lang));
     let r = markdown::inked(&src, width.max(1), false);
+    let mut open = None;
     let fences: HashSet<usize> = src
         .iter()
         .zip(&r.rows)
-        .filter(|((l, _), _)| l.trim_start().starts_with("```"))
+        // A line that opens or closes a fence changes the open fence.
+        .filter(|((l, _), _)| {
+            let after = Opener::after(open, l);
+            after != mem::replace(&mut open, after)
+        })
         .map(|(_, row)| *row)
         .collect();
     r.lines

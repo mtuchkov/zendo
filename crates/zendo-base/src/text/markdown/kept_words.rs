@@ -2,7 +2,7 @@
 //! with no colors of code, split as a new parse splits it, and each block counts the words of the
 //! parts that start in it, as their render would. A block keeps its count while the state before
 //! it, the split and the width stay. A fence opened above makes them code, with no words.
-use super::{Block, Kept, Mark, Parse, work};
+use super::{Block, Kept, Mark, Opener, Parse, work};
 use crate::text::markdown::split::words_from;
 use std::{iter, mem};
 
@@ -12,17 +12,17 @@ use std::{iter, mem};
 #[derive(Clone, Debug)]
 pub(super) struct Light {
     pub(super) at: Parse,
-    pub(super) fenced: bool,
+    pub(super) fenced: Option<Opener>,
     words: usize,
     end: Parse,
-    fenced_end: bool,
+    fenced_end: Option<Opener>,
     pub(super) aligned: bool,
 }
 
 impl Block {
     /// Its words, and the state with no colors at its end, under the state `at` and the split
     /// state `fenced` at its start, when it counted them under the same state (D16-8).
-    pub(super) fn words_under(&self, at: &Parse, fenced: bool) -> Option<(usize, Parse)> {
+    pub(super) fn words_under(&self, at: &Parse, fenced: Option<Opener>) -> Option<(usize, Parse)> {
         let at = at.light();
         if let Some(l) = self
             .light
@@ -55,7 +55,7 @@ impl Block {
 struct Place {
     next: usize,
     at: Parse,
-    fenced: bool,
+    fenced: Option<Opener>,
 }
 
 impl Kept {
@@ -67,7 +67,7 @@ impl Kept {
         let Some(s) = self.stale.filter(|_| !self.is_code()) else {
             return;
         };
-        let (at, fenced) = s.checked_sub(1).map_or((self.first.light(), false), |k| {
+        let (at, fenced) = s.checked_sub(1).map_or((self.first.light(), None), |k| {
             (out[k].end.light(), out[k].fenced_end)
         });
         let mut line = self.prefix(out, s).0;

@@ -242,9 +242,10 @@ fn a_save_keeps_the_settings_of_a_config_written_halfway() {
 }
 
 // CMD-19, WRITE-17, A3R-1, A3R-75: two saves of the config at one time: both settings stay. The
-// save that comes while the other writes is not refused for the lock that it meets, however long
-// the other holds it within the wait: it waits for the lock and changes the whole new text. The
-// order comes from signals: the other save ends its write when this save has started.
+// save that comes while the other writes is not refused for the lock that it meets: it waits for
+// the lock and changes the whole new text. The order comes from signals, not from the time of the
+// tries of the lock: the first pause of this save between two tries tells the other save to end
+// its write, and waits until it let the lock go.
 #[test]
 fn two_saves_of_the_config_at_one_time_keep_both() {
     let (locks, path) = config_with("both", "# mine\nsound = true\n");
@@ -260,17 +261,25 @@ fn two_saves_of_the_config_at_one_time_keep_both() {
         Ok(()),
         "a lock that the save meets is no refusal"
     );
-    let (started, go) = mpsc::channel();
+    let ((met, meets), (free, freed)) = (mpsc::channel::<()>(), mpsc::channel::<()>());
     let saved = thread::scope(|s| {
         let path = &path;
         s.spawn(move || {
-            go.recv().unwrap();
+            // A save that ends with no pause drops `met`: the wait ends then too.
+            let _ = meets.recv();
             std_fs::write(path, "# mine\nsound = false\n").unwrap();
             std_fs::remove_file(path.with_file_name("config.toml~~")).unwrap();
             drop(held);
+            drop(free);
         });
-        started.send(()).unwrap();
-        UserConfig::update(&locks, path, |u| u.music = Some(false))
+        atomic::on_first_pause(move || {
+            let _ = met.send(());
+            let _ = freed.recv();
+        });
+        let saved = UserConfig::update(&locks, path, |u| u.music = Some(false));
+        // A hook that no pause took drops its sender here, so the other save does not wait.
+        atomic::on_first_pause(|| {});
+        saved
     });
     assert_eq!(saved, Ok(()));
     assert_eq!(

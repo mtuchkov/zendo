@@ -725,6 +725,12 @@ fn line() -> impl Strategy<Value = String> {
         "--- ---",
         "a  b",
         "Table: x",
+        "~~~",
+        "~~~~rust",
+        "````",
+        "``` no close",
+        "```a`b",
+        "~~~ a`b",
     ])
     .prop_map(str::to_string)
 }
@@ -973,4 +979,22 @@ fn the_live_part_of_a_raw_block_is_its_line_alone() {
         "the words of the line"
     );
     assert_eq!(live.block.lines.len(), 1, "one row of source");
+}
+
+// NOTE-54, NOTE-13: the tags of the model skip the tags in each form of fence, as a scan of the
+// whole text does, also after an edit that makes a fence longer.
+#[test]
+fn the_tags_of_the_model_skip_each_form_of_fence() {
+    let text = "#one\n\n~~~c\n#include x\n~~~\n\n````\n```\n#inner\n```\n````\n\n#two";
+    let mut k = Kept::new(true);
+    k.update(&src(text), 40, None);
+    assert_eq!(k.tags(), ["one", "two"]);
+    let longer = text.replacen("~~~c", "~~~~c", 1);
+    k.update(&src(&longer), 40, None);
+    assert_eq!(
+        k.tags(),
+        ["one"],
+        "the block of four tildes runs to the end"
+    );
+    assert_eq!(k.tags(), &note_names::tags_in(&longer)[..]);
 }

@@ -1,6 +1,6 @@
 //! The lines of a table that write mode does not break when they get longer than the text column
 //! (NOTE-29): the lines of each form of table, and the lines that start one before it is whole.
-use super::fence::is_fence;
+use super::Opener;
 use super::table_dash::{columns, rule};
 use super::table_find::{Finder, Part};
 
@@ -11,10 +11,10 @@ pub(crate) fn table_line(lines: &[String], row: usize) -> bool {
     if columns(lines.get(row).map(String::as_str)).is_some() || under_rule(lines, row) {
         return true;
     }
-    let (mut finder, mut fence, mut i) = (Finder::default(), false, 0);
+    let (mut finder, mut fence, mut i) = (Finder::default(), None, 0);
     while i <= row {
-        let Some(m) = finder.find(lines, i, fence) else {
-            fence ^= is_fence(&lines[i]);
+        let Some(m) = finder.find(lines, i, fence.is_some()) else {
+            fence = Opener::after(fence, &lines[i]);
             i += 1;
             continue;
         };

@@ -2,6 +2,7 @@
 //! indent of a list item or the `>` of a quote, so read mode joins it again.
 use super::{Editor, UnicodeWidthChar};
 use crate::text::markdown;
+use crate::text::markdown::Opener;
 
 /// What a wrapped line goes on with: the indent, the `>` of a quote, or spaces under a list marker.
 fn continuation(line: &str) -> String {
@@ -23,27 +24,27 @@ fn continuation(line: &str) -> String {
 fn starts_block(rest: &[char]) -> bool {
     let s: String = rest.iter().take(4).collect();
     let digits = s.chars().take_while(char::is_ascii_digit).count();
-    ["- ", "* ", "+ ", "#", ">", "|", "```"]
+    ["- ", "* ", "+ ", "#", ">", "|", "```", "~~~"]
         .iter()
         .any(|m| s.starts_with(m))
         || (digits > 0 && s[digits..].starts_with(". "))
 }
 
-/// Lines that keep their length: headings, the lines of each form of table, code, front matter,
-/// HTML (NOTE-29, NOTE-47).
+/// Lines that keep their length: headings, the lines of each form of table, code and its fences,
+/// front matter, HTML (NOTE-29, NOTE-47); code by the rule of the fences of read mode (NOTE-54).
 fn keeps_length(lines: &[String], row: usize) -> bool {
     let t = lines[row].trim_start();
-    let fences = lines[..row]
+    let code = lines[..row]
         .iter()
-        .filter(|l| l.trim_start().starts_with("```"))
-        .count();
+        .fold(None, |open, l| Opener::after(open, l))
+        .is_some();
     let front = lines.first().is_some_and(|l| l.trim() == "---")
         && !lines[1..row.max(1)].iter().any(|l| l.trim() == "---");
     t.starts_with('#')
         || t.starts_with('|')
-        || t.starts_with("```")
+        || Opener::of(t).is_some()
         || t.starts_with('<')
-        || fences % 2 == 1
+        || code
         || (front && row > 0)
         || markdown::table_line(lines, row)
 }

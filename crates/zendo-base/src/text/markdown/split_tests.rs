@@ -66,6 +66,14 @@ fn line() -> impl Strategy<Value = String> {
         "the end of it */",
         "```py",
         "\"\"\"",
+        "~~~~",
+        "~~~rust",
+        "````",
+        "````rust",
+        "``` not a close",
+        "```a`b",
+        "~~~ a`b",
+        "  ~~~",
     ])
     .prop_map(str::to_string)
 }
@@ -419,6 +427,11 @@ fn fence_line() -> impl Strategy<Value = String> {
         "---",
         "key: value",
         "| grep x",
+        "~~~",
+        "~~~~",
+        "~~~rust",
+        "````rust",
+        "``` not a close",
     ])
     .prop_map(str::to_string)
 }

@@ -2,9 +2,12 @@ use super::{
     Answers, CODEX_TRUST, FONT_RECIPE, PathBuf, fingerprint, mark_upgrade, take_upgrade_mark,
 };
 use std::io::ErrorKind;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Instant;
 use std::{env, fs, thread};
 use zendo_test_support::test_folder;
-use zendo_test_support::testing::waits;
+use zendo_test_support::testing::waits::WITHIN;
 
 fn dir(name: &str) -> PathBuf {
     let d = test_folder::own(
@@ -94,6 +97,9 @@ fn a_yes_that_did_not_persist_leaves_a_mark() {
     assert!(answers.said_no(FONT_RECIPE, "t"));
 }
 
+/// The changes of each writer of `two_writers_keep_both_changes`.
+const CHANGES: usize = 20;
+
 // CMD-32, CMD-33: two writers of the answers at the same time, as doctor and the app, or a check
 // and a recipe: each change of each one stays. A writer that finds the lock held for longer than
 // its tries (WRITE-17), as under a heavy load of the machine, gets `WouldBlock` and asks again, as
@@ -102,28 +108,53 @@ fn a_yes_that_did_not_persist_leaves_a_mark() {
 fn two_writers_keep_both_changes() {
     let d = dir("two-writers");
     let path = d.join("answers.json");
-    let writer = |name: &'static str| {
+    // The changes that each writer made so far: a writer is done at `CHANGES`.
+    let made = [Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0))];
+    let writer = |name: &'static str, me: usize| {
         let answers = Answers::at(path.clone(), d.join("locks"));
-        // Under load the other writer can hold the lock past the tries of one change: the change
-        // goes again, so the test counts lost changes, not the time of a lock (AGENTS.md, Tests).
+        let (mine, other) = (Arc::clone(&made[me]), Arc::clone(&made[1 - me]));
+        // A `WouldBlock` comes only while the other writer holds the lock for a change of its own,
+        // which ends: the change goes again while the other writer makes changes, and once more
+        // when it is done, with no lock held. The test counts lost changes, not the time of a
+        // lock, which the other writer can hold past the tries of one change on a loaded machine;
+        // a writer that makes no change within `WITHIN` while the lock stays held fails the test
+        // (AGENTS.md, Tests).
         let remember = move |i: usize| {
-            waits::wait_until("a change of the answers takes the lock", || {
-                match answers.remember(&format!("{name}-{i}"), "s", false) {
-                    Ok(()) => true,
-                    Err(e) if e.kind() == ErrorKind::WouldBlock => false,
-                    Err(e) => panic!("{name}-{i}: {e}"),
+            let change = || answers.remember(&format!("{name}-{i}"), "s", false);
+            let (mut seen, mut since) = (other.load(Ordering::SeqCst), Instant::now());
+            loop {
+                match change() {
+                    Ok(()) => return mine.fetch_add(1, Ordering::SeqCst),
+                    Err(e) if e.kind() != ErrorKind::WouldBlock => panic!("{name}-{i}: {e}"),
+                    Err(_) => {}
                 }
-            })
+                let now = other.load(Ordering::SeqCst);
+                if now == CHANGES {
+                    change().unwrap_or_else(|e| panic!("{name}-{i}, alone: {e}"));
+                    return mine.fetch_add(1, Ordering::SeqCst);
+                }
+                if now != seen {
+                    (seen, since) = (now, Instant::now());
+                }
+                assert!(
+                    since.elapsed() < WITHIN,
+                    "{name}-{i}: the other writer made no change within {WITHIN:?} while it held the lock of the answers"
+                );
+            }
         };
-        thread::spawn(move || (0..20).for_each(remember))
+        thread::spawn(move || {
+            (0..CHANGES).for_each(|i| {
+                remember(i);
+            });
+        })
     };
-    let (a, b) = (writer("a"), writer("b"));
+    let (a, b) = (writer("a", 0), writer("b", 1));
     a.join().unwrap();
     b.join().unwrap();
     let answers = Answers::at(path.clone(), d.join("locks"));
     let lost: Vec<String> = ["a", "b"]
         .iter()
-        .flat_map(|n| (0..20).map(move |i| format!("{n}-{i}")))
+        .flat_map(|n| (0..CHANGES).map(move |i| format!("{n}-{i}")))
         .filter(|q| !answers.said_no(q, "s"))
         .collect();
     assert!(lost.is_empty(), "lost: {lost:?}");

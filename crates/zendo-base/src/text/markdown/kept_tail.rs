@@ -1,6 +1,6 @@
 //! The stop of a walk at the limit of rows (DOC-10, DOC-17): the old blocks after it stay where the
 //! text of before is at their places, and the other lines are blocks that are not rendered.
-use super::{Block, Change, Kept, Mark, Old, Parse, Splits, Stop, Walk};
+use super::{Block, Change, Kept, Mark, Old, Opener, Parse, Splits, Stop, Walk};
 use std::ops::Range;
 
 impl Kept {
@@ -86,7 +86,7 @@ impl Kept {
         &mut self,
         src: &[(String, Mark)],
         lines: Range<usize>,
-        (at, fenced): (&Parse, bool),
+        (at, fenced): (&Parse, Option<Opener>),
         out: &mut Vec<Block>,
     ) {
         let mut splits = Splits::new(src, lines.start, fenced);

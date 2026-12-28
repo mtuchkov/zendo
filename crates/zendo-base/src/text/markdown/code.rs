@@ -1,6 +1,6 @@
 //! Code blocks and front matter: their highlighted pieces.
 use super::split::Parse;
-use super::{Fence, HashMap, Inked, Kind, Logical, Mark};
+use super::{Fence, HashMap, Inked, Kind, Logical, Mark, Opener};
 use crate::text::highlight::Rows;
 use crate::text::{code, highlight};
 use std::sync::Arc;
@@ -22,19 +22,24 @@ pub(super) fn code_pieces(
         out.extend(idx.zip(rows.into_iter().flatten()))
     };
     let n = logicals.len();
-    let is_fence = |k: &usize| !logicals[*k].verbatim && super::fence::is_fence(&logicals[*k].text);
+    let text = |k: usize| {
+        Some(&logicals[k])
+            .filter(|l| !l.verbatim)
+            .map(|l| l.text.as_str())
+    };
     let mut first = open.cloned();
     let mut at = 0;
     loop {
         // The fence and the first line of its body: open at the start, or opened by a line.
         let (f, body) = match first.take() {
             Some(f) => (f, at),
-            None => match (at..n).find(is_fence) {
+            None => match (at..n).find(|k| text(*k).is_some_and(|t| Opener::of(t).is_some())) {
                 Some(k) => (Fence::opened(&logicals[k].text), k + 1),
                 None => return (out, None),
             },
         };
-        let end = (body..n).find(is_fence).unwrap_or(n);
+        let closes = |k: &usize| text(*k).is_some_and(|t| f.opener().closes(t));
+        let end = (body..n).find(closes).unwrap_or(n);
         let lines: Vec<String> = logicals[body..end].iter().map(|l| l.text.clone()).collect();
         let (rows, next) = f.go_on(&lines);
         put(&mut (body..end), rows);

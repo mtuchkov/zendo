@@ -113,3 +113,31 @@ fn a_row_of_dashes_and_the_head_under_a_rule_keep_their_length() {
         "prose after a blank line breaks"
     );
 }
+
+// NOTE-29, NOTE-54: a line of code keeps its length in a block of tildes, and after a fence of three
+// backticks in a block of four, as read mode shows it as code.
+#[test]
+fn code_in_each_form_of_fence_keeps_its_length() {
+    assert_eq!(typed("~~~\nlet a_long_line = of code;", 10).lines.len(), 2);
+    assert_eq!(
+        typed("````\n```\nlet a_long_line = of code;", 10)
+            .lines
+            .len(),
+        3
+    );
+}
+
+// NOTE-29, NOTE-54: a break makes no line that starts with a fence of tildes, which would open a
+// code block to the end of the note.
+#[test]
+fn a_break_makes_no_fence_of_tildes() {
+    let e = typed("use the mark ~~~ for a fence", 13);
+    assert!(e.lines.len() > 1, "{:?}", e.lines);
+    assert!(
+        e.lines[1..]
+            .iter()
+            .all(|l| !l.trim_start().starts_with("~~~")),
+        "{:?}",
+        e.lines
+    );
+}

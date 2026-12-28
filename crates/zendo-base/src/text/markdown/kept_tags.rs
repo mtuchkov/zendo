@@ -1,37 +1,36 @@
-//! The tags of a document from its blocks (BUDGET-1): each block keeps the tags of its lines, for
-//! a start outside a code fence and inside one, so that a key scans only the lines that it
-//! changed; the tags of the document are put together again only when a block with tags or with a
-//! fence comes or goes.
-use super::{Block, Kept, Mark};
+//! The tags of a document from its blocks (BUDGET-1): each block keeps the tags of its lines and its
+//! fence lines, so that a key scans only the lines that it changed; the tags of the document are put
+//! together again, by the rule of the fences of read mode (NOTE-54), only when a block with tags or
+//! with a fence comes or goes.
+use super::{Block, Kept, Mark, Opener};
 use crate::text::note_names::{add_tag, line_tags};
 use std::mem;
 
-/// The tags of the lines of a block, as `tags_in` finds them.
+/// A line of a block that the tags of the document see: a line that can open or close a code
+/// fence, with its text, or the tags of a line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum TagLine {
+    Fence(String),
+    Tags(Vec<String>),
+}
+
+/// The tags and the fence lines of the lines of a block, in order, as `tags_in` reads them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct BlockTags {
-    /// The tags of the block when it starts outside a code fence, and when it starts inside one.
-    lists: [Vec<String>; 2],
-    /// Whether the block opens or closes a fence: an odd number of fence lines.
-    flip: bool,
+    lines: Vec<TagLine>,
 }
 
 impl BlockTags {
-    /// The tags of the lines `src`; none when they have no tag and no fence that the lines after
-    /// them see.
+    /// The tags and the fence lines of the lines `src`; none when they have neither.
     pub(super) fn of(src: &[(String, Mark)]) -> Option<Box<BlockTags>> {
-        let mut t = BlockTags {
-            lists: [Vec::new(), Vec::new()],
-            flip: false,
-        };
-        for (line, _) in src {
-            match line_tags(line) {
-                None => t.flip = !t.flip,
-                Some(found) => found
-                    .into_iter()
-                    .for_each(|tag| add_tag(&mut t.lists[usize::from(t.flip)], tag)),
-            }
-        }
-        (t.flip || t.lists.iter().any(|l| !l.is_empty())).then(|| Box::new(t))
+        let lines: Vec<TagLine> = src
+            .iter()
+            .filter_map(|(line, _)| match line_tags(line) {
+                None => Some(TagLine::Fence(line.clone())),
+                Some(found) => (!found.is_empty()).then_some(TagLine::Tags(found)),
+            })
+            .collect();
+        (!lines.is_empty()).then(|| Box::new(BlockTags { lines }))
     }
 }
 
@@ -62,13 +61,20 @@ impl Kept {
         if !mem::take(&mut self.tags_stale) {
             return;
         }
-        let mut fence = false;
+        let mut open = None;
         let mut tags = Vec::new();
-        for t in blocks.iter().filter_map(|b| b.tags.as_deref()) {
-            t.lists[usize::from(fence)]
-                .iter()
-                .for_each(|tag| add_tag(&mut tags, tag.clone()));
-            fence ^= t.flip;
+        let lines = blocks
+            .iter()
+            .filter_map(|b| b.tags.as_deref())
+            .flat_map(|t| &t.lines);
+        for line in lines {
+            match line {
+                TagLine::Fence(text) => open = Opener::after(open, text),
+                TagLine::Tags(found) if open.is_none() => {
+                    found.iter().for_each(|tag| add_tag(&mut tags, tag.clone()))
+                }
+                TagLine::Tags(_) => {}
+            }
         }
         self.tags = tags;
     }

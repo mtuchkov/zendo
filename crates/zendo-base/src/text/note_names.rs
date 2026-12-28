@@ -1,5 +1,6 @@
 //! The names that a note takes from its text and its file name: the title, the date, the slug, and
 //! the tags. No function here reads a file.
+use crate::text::markdown::Opener;
 use chrono::NaiveDate;
 use std::path::Path;
 
@@ -63,15 +64,16 @@ pub fn strip_date(stem: &str) -> &str {
     if is_date { &stem[11..] } else { stem }
 }
 
-/// Tags are `#word` tokens outside headings and code fences.
+/// Tags are `#word` tokens outside headings and code fences, by the rule of the fences of read mode
+/// (NOTE-54).
 pub fn tags_in(body: &str) -> Vec<String> {
     let mut tags: Vec<String> = Vec::new();
-    let mut fence = false;
+    let mut open = None;
     for line in body.lines() {
-        match line_tags(line) {
-            None => fence = !fence,
-            Some(found) if !fence => found.into_iter().for_each(|tag| add_tag(&mut tags, tag)),
-            Some(_) => {}
+        let code = open.is_some();
+        open = Opener::after(open, line);
+        if let Some(found) = line_tags(line).filter(|_| !code && open.is_none()) {
+            found.into_iter().for_each(|tag| add_tag(&mut tags, tag));
         }
     }
     tags
@@ -81,7 +83,7 @@ pub fn tags_in(body: &str) -> Vec<String> {
 /// closes a code fence.
 pub fn line_tags(line: &str) -> Option<Vec<String>> {
     let t = line.trim_start();
-    if t.starts_with("```") {
+    if Opener::of(t).is_some() {
         return None;
     }
     let mut tags = Vec::new();

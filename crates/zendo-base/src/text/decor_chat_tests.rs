@@ -110,3 +110,35 @@ fn a_growing_message_parses_the_chunk_of_its_new_line() {
         "the last chunk only"
     );
 }
+
+// NOTE-54, DOC-3: the fences of a message follow the rule of the render: a block of tildes, and a
+// block of four backticks that holds a fence of three, are each one fence with a language, painted
+// as the whole render paints them.
+#[test]
+fn the_fences_of_a_message_follow_the_rule_of_the_render() {
+    let (src, w) = (
+        plain(
+            "~~~rust\nlet a = 1;\n```\nlet b = 2;\n~~~\n\n````python\n```\nx = 1\n````\n\n```\nend\n```",
+        ),
+        40,
+    );
+    let inked = markdown::inked_light(&src, w);
+    let code = Code::of(&src, &inked);
+    let asks = code.asks(7, 0..inked.lines.len());
+    assert_eq!(
+        asks.iter()
+            .map(|a| (a.lang.as_str(), a.first))
+            .collect::<Vec<_>>(),
+        [("rust", 1), ("python", 7)],
+        "an ask for each fence with a language, from its first line"
+    );
+    let decor = Mutex::new(Decor::default());
+    asks.iter().for_each(|a| {
+        let _ = fill(&decor, a);
+    });
+    assert_eq!(
+        cells(&painted(&src, w, &decor.lock().unwrap())),
+        cells(&markdown::inked(&src, w, false).lines),
+        "the rows of the whole render"
+    );
+}

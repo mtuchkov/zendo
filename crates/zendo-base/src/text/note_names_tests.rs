@@ -22,3 +22,12 @@ fn title_and_tags() {
     assert_eq!(title_of(body).as_deref(), Some("Event log"));
     assert_eq!(tags_in(body), vec!["orders", "consistency"]);
 }
+
+// NOTE-54, NOTE-13: a `#word` in a block of tildes, or after a fence of three backticks in a block of
+// four, is code and no tag.
+#[test]
+fn no_tags_in_each_form_of_fence() {
+    assert_eq!(tags_in("~~~c\n#include x\n~~~\n#real"), vec!["real"]);
+    assert_eq!(tags_in("````\n```\n#x\n```\n````\n#y"), vec!["y"]);
+    assert_eq!(tags_in("```\n#a\n```rust\n#b\n```\n#c"), vec!["c"]);
+}
