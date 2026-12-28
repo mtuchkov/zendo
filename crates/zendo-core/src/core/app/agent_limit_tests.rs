@@ -75,8 +75,8 @@ fn a_command_that_starts_at_once_has_10_s() {
 }
 
 // CLAUDE-69: `env` runs the program after its options and their operands, so a downloader after
-// `env -i`, `env -u NAME`, `env -C DIR` or `env --` has 180 s, and the operand of an option is no
-// program.
+// `env -i`, `env -u NAME`, `env -a NAME`, `env -C DIR` or `env --` has 180 s, and the operand of an
+// option is no program. `env` reads the words of the value of `-S` as its own options and program.
 #[test]
 fn a_downloader_after_the_options_of_env_has_180_s() {
     let wrong: Vec<_> = [
@@ -91,8 +91,20 @@ fn a_downloader_after_the_options_of_env_has_180_s() {
         ("env -C /srv npx some-acp", 180),
         ("env -i FOO=1 npx some-acp", 180),
         ("env -u X env -i pnpm dlx some-acp", 180),
+        ("env -a agent npx some-acp", 180),
+        ("env --argv0 agent npx some-acp", 180),
+        ("env -ia agent npx some-acp", 180),
+        ("env -S 'npx some-acp'", 180),
+        ("/usr/bin/env -S 'npx some-acp'", 180),
+        ("env -S '-i npx some-acp'", 180),
+        ("env -iS 'FOO=1 npx some-acp'", 180),
+        ("env -S'npx some-acp'", 180),
+        ("env '--split-string=npx some-acp'", 180),
+        ("env --split-string 'npx some-acp'", 180),
         ("env -u npx some-acp", 10),
+        ("env -a npx some-acp", 10),
         ("env -i codex-acp", 10),
+        ("env -S codex-acp npx", 10),
     ]
     .into_iter()
     .filter(|(command, secs)| limit(command) != Duration::from_secs(*secs))
