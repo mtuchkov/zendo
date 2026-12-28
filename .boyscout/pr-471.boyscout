@@ -1,0 +1,103 @@
+pr = 471
+reviewed = "f0daab743fd1a4194e4f6543f067843f9f228a44"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main ef59f4c5b -> f0daab743fd1a4194e4f6543f067843f9f228a44 f0daab743"
+table = """
+| test | step | reference | gate | origin/main | f0daab743fd1a4194e4f6543f067843f9f228a44 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.922 ms | 0.835 ms | -9.4 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.610 ms | 0.766 ms | +25.6 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.723 ms | 0.851 ms | +17.7 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.815 ms | 0.773 ms | -5.2 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.531 ms | 0.477 ms | -10.2 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.631 ms | 0.791 ms | +25.4 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.976 ms | 0.695 ms | -28.8 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.504 ms | 0.486 ms | -3.6 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.513 ms | 0.497 ms | -3.1 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.549 ms | 0.559 ms | +1.8 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.894 ms | 0.918 ms | +2.7 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.901 ms | 0.611 ms | -32.2 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.770 ms | 0.870 ms | +13.0 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.902 ms | 0.828 ms | -8.2 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.528 ms | 0.477 ms | -9.7 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.832 ms | 0.610 ms | -26.7 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 1.049 ms | 0.889 ms | -15.3 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.534 ms | 0.488 ms | -8.6 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.561 ms | 0.497 ms | -11.4 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.710 ms | 0.693 ms | -2.4 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 7.989 ms | 8.387 ms | +5.0 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.355 ms | 4.066 ms | -6.6 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.758 ms | 3.884 ms | +3.4 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.260 ms | 3.746 ms | -12.1 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.915 ms | 4.271 ms | +9.1 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.836 ms | 4.891 ms | +1.1 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.998 ms | 3.463 ms | -13.4 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.135 ms | 6.272 ms | +2.2 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.677 ms | 0.729 ms | +7.7 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.656 ms | 0.748 ms | +14.0 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.584 ms | 9.964 ms | -5.9 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.607 ms | 0.627 ms | +3.3 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.577 ms | 0.765 ms | +32.6 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "high"
+rule = "PANES-34, PANES-41"
+where = "crates/zendo-core/src/core/app/mouse.rs (press, place_reader); crates/zendo-core/src/core/docs/editing/editor/reader.rs (follow)"
+summary = "Root cause of the issue: a press in read mode fixed the selection anchor in screen cells, then placing the read cursor on a row of the 3-row margin scrolled the view, so the text moved under the anchor and the drag stayed in the pressed cell or copied border characters."
+fix = "A press places the cursor and holds the view (read press message, Reader::press; fit follows with margin 0 while held); a head past the view resolves to the edge of the table (Selection.past, boxtable::resolve); tests of a drag from a cell on the last rows of the view (PANES-73)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "PANES-41; AGENTS.md: Tests"
+where = "tests/editor/table_selection.rs"
+summary = "Each drag way first moved below the table in steps, so the final event of each way was not checked on its own."
+fix = "drag_from_b1 runs each way with steps and with one direct move."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Tests"
+where = "tests/editor/table_selection.rs"
+summary = "The test assumed that b2 is the row right under b1."
+fix = "Find b2 and a2 with cell_at."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "medium"
+rule = "PANES-14, PANES-20"
+where = "crates/zendo-core/src/core/docs/editing/editor/reader.rs (wheel, fit)"
+summary = "After a press on an edge row, the first wheel turn or key restored the 3-row margin in one jump, against the direction of the move."
+fix = "The hold is a flag: press and set_place set it, place, jump and go_top clear it; fit follows with margin 0 while held and ends the hold once the full margin would not move the view; the wheel moves the row and the scroll together. Tests for wheel and keys after a press."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Commits (.skills/git-commit)"
+where = "commit 2ee01e925 message"
+summary = "The first commit says that the issue does not reproduce on main, which B-1 proved wrong."
+fix = "Needs the user: squash at merge. The commit is not rewritten (no force-push); the description of the pull request recommends a squash merge."
+outcome = "skipped"
