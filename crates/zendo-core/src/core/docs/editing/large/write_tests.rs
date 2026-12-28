@@ -353,3 +353,24 @@ fn a_scan_of_the_base_forgets_the_merged_edits() {
         "the file holds the base again"
     );
 }
+
+// DOC-38, DOC-32 (issue #72): after a merge, the lines of the old windows and the undo count other
+// lines than the merged file: no key is taken until the scan of the merge, and the undo goes.
+#[test]
+fn a_merged_save_takes_no_key_and_keeps_no_undo_until_its_scan() {
+    let text: String = (0..20).map(|n| format!("line {n}\n")).collect();
+    let (mut writing, _) = with_copy(&text);
+    let (ticket, _) = writing.start_save().expect("a save");
+    writing.copy().for_save();
+    let merged = "theirs\nzero\n".to_string() + &text["line 0\n".len()..];
+    let mut wrote = written(&merged);
+    wrote.copied = true;
+    assert!(writing.saved(ticket, Told::Merged(wrote), (0, Vec::new())));
+    assert!(!writing.over, "no key until the scan of the merge");
+    assert!(
+        writing.undo().is_none(),
+        "the undo counts the lines before the merge"
+    );
+    writing.scanned(&scan_of(&merged));
+    assert!(writing.over && !writing.conflict() && !writing.unsaved());
+}

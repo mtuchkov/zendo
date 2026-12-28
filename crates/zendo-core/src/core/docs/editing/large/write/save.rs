@@ -83,8 +83,12 @@ impl Writing {
                     .map(|line| line.chars().take(SNAPSHOT_CHARS).collect())
                     .collect(),
             ));
-            // The old windows count other lines than the merged file: no key until its scan.
+            // The old windows and the undo count other lines than the merged file: no key until
+            // its scan, and no undo of the edits before it (DOC-32).
             self.over &= !merge;
+            if merge {
+                (self.undo, self.redo) = (Vec::new(), Vec::new());
+            }
             return true;
         }
         (self.saving, self.conflict, self.refused) =
