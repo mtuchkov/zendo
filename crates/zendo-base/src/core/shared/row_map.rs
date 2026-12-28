@@ -36,11 +36,11 @@ fn group<R: LineRows + ?Sized, G: Flags + ?Sized>(
     (v, end, first, last)
 }
 
-/// A source line that read mode does not show: a blank, the title, a line of only tags.
+/// A source line that read mode does not show: a blank, a line of only tags. Each heading shows
+/// (NOTE-52).
 fn unseen<S: AsRef<str>>(src: &[S], k: usize) -> bool {
     let t = src[k].as_ref().trim();
     t.is_empty()
-        || (k == 0 && t.starts_with("# "))
         || t.split_whitespace()
             .all(|w| w.len() > 1 && w.starts_with('#') && !w.starts_with("##"))
 }

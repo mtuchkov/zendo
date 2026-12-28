@@ -60,3 +60,5 @@ zendo counts the words of prose: not the title, the front matter, code or table 
 | LENGTH-4 | Ubiquitous | The system shall count the words of prose only: not the title, the front matter, code or table borders.            | Design           |
 | LENGTH-5 | Ubiquitous | The system shall show the red area and the hint in write mode too.                                                   | Design           |
 | LENGTH-6 | Unwanted   | If the left margin is too narrow for the hint, then the system shall show the hint in the status bar only.         | Design           |
+
+Tests that verify detailed requirements: `the_title_shows_and_counts_no_words` (LENGTH-4).

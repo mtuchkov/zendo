@@ -415,6 +415,53 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// NOTE-30, NOTE-32, NOTE-52 (#74): in a document with front matter, up from the text walks the rows
+// of the source in order, through the title, to the blank line above it; a new heading typed there
+// shows in its place above the old one, only the cursor row as source, and the file keeps
+// `# zendo` on one line.
+#[test]
+fn a_new_heading_above_the_title_after_front_matter() {
+    const DOC: &str = "docs/zendo/zendo.md";
+    let text = "---\nstatus: \"draft\"\n---\n\n# zendo\n\nThe first paragraph.\n";
+    let root = repo("flow-new-heading", &[(NOTE, "# Idea\n"), (DOC, text)]);
+    let mut a = app(&root);
+    a.open_file(root.join(DOC));
+    draw(&mut a, 100, 24);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(docs::Msg::editor_cursor(6, 2));
+    draw(&mut a, 100, 24);
+    for line in [5, 4, 3] {
+        key(&mut a, KeyCode::Up);
+        draw(&mut a, 100, 24);
+        assert_eq!(query::docs(&a).edit_cursor().0, line, "up goes row by row");
+    }
+    assert_eq!(
+        query::docs(&a).edit_cursor(),
+        (3, 0),
+        "the blank line above the title"
+    );
+    typ(&mut a, "# this is a new title");
+    let screen = draw(&mut a, 100, 24);
+    let rows = |screen: &[String], s: &str| screen.iter().filter(|r| r.trim() == s).count();
+    assert!(
+        rows(&screen, "# this is a new title") == 1 && rows(&screen, "zendo") == 1,
+        "the cursor row as source, the old title as a heading: {screen:#?}"
+    );
+    key(&mut a, KeyCode::Down);
+    let screen = draw(&mut a, 100, 24);
+    assert!(
+        rows(&screen, "this is a new title") == 1 && rows(&screen, "# zendo") == 1,
+        "both headings in their places, the cursor row as source: {screen:#?}"
+    );
+    key(&mut a, KeyCode::Esc);
+    let saved = fs::read_to_string(root.join(DOC)).unwrap();
+    assert_eq!(
+        saved,
+        "---\nstatus: \"draft\"\n---\n# this is a new title\n# zendo\n\nThe first paragraph.\n"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
 // NOTE-29: typing past the text column breaks the line at a word, in the file.
 #[test]
 fn typing_past_the_column_breaks_the_line() {

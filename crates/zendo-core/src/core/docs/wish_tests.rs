@@ -1,6 +1,8 @@
 //! The acts that the root asks of the docs group, which the group decides with its own facts
 //! (ADR 0048, rule 2; COMP-4): a model and a message, and its model and its out-messages.
 use super::Wish;
+use crate::core::docs::editing;
+use crate::core::docs::editing::editor::{self, DocumentChange};
 use crate::core::docs::navigation::{self, library};
 use crate::core::docs::storage::logs;
 use crate::core::docs::{Docs, Msg, Out};
@@ -9,6 +11,7 @@ use crate::core::shared::edit_mode::Mode;
 use crate::core::shared::library_io::Out as LibraryOut;
 use crate::core::shared::{AfterWrite, Place};
 use crate::core::times;
+use crate::text::markdown::Mark;
 use crate::text::{loglet::Loglet, ot};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -403,5 +406,47 @@ fn write_mode_waits_while_a_key_shows_another_version() {
     assert!(
         !outs.iter().any(|o| matches!(o, Out::LargeWrites)),
         "{outs:?}"
+    );
+}
+
+/// The group in read mode on a note at `/r/a.md` whose read view of the key 1 has three rows of
+/// head, with the read cursor on the row `row` of the view, seen by a draw of 10 rows.
+fn reading(row: usize) -> Docs {
+    let text = "---\na: b\n---\n# zendo\n\none\n\ntwo";
+    let mut d = editing("/r/a.md", text, false);
+    let change = DocumentChange {
+        key: 1,
+        path: "/r/a.md".into(),
+        src: text.lines().map(|l| (l.to_string(), Mark::None)).collect(),
+        body: None,
+        width: 40,
+        head: vec!["a.md".into(), "Sun 27 Dec".into(), String::new()],
+        limit: None,
+        live: None,
+    };
+    let document = editor::Msg::Document(Box::new(change));
+    d.update(Msg::Editing(editing::Msg::Editor(document)), times::now());
+    d.update(Msg::read_place(row, 0), times::now());
+    d.update(Msg::read_follow(row, 10, 20), times::now());
+    d
+}
+
+// NOTE-28, NOTE-31, COMP-4 (#74): read → write keeps the row of the cursor on the screen when the
+// read cursor is in the text; a read cursor on the head, where a note opens, holds no char of the
+// text, and the view stays where it is.
+#[test]
+fn the_cursor_to_the_editor_keeps_its_screen_row_only_in_the_text() {
+    let mut on_head = reading(0);
+    assert_eq!(on_head.read_head_rows(Some(1)), 3, "three rows of head");
+    wish(&mut on_head, Wish::CursorToEditor { key: Some(1) });
+    on_head.update(Msg::read_follow(6, 10, 20), times::now());
+    assert_eq!(on_head.read_scroll(), 0, "the view stays: the head shows");
+    let mut in_text = reading(4);
+    wish(&mut in_text, Wish::CursorToEditor { key: Some(1) });
+    in_text.update(Msg::read_follow(6, 10, 20), times::now());
+    assert_eq!(
+        in_text.read_scroll(),
+        2,
+        "the cursor keeps its screen row 4"
     );
 }

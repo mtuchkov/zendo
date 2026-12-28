@@ -36,7 +36,7 @@ fn written(w: &mut Writer) {
         width: W.into(),
         head: vec![],
         limit: None,
-        live: Some((w.cursor_in(Pass::Front).0, true)),
+        live: Some(w.cursor_in(Pass::Front).0),
     };
     editor::update(w, Msg::Written(Box::new(change)), times::now());
 }
@@ -48,12 +48,12 @@ fn drawn(w: &Writer, head: &[&str], cursor_shows: bool) -> (Buffer, Position) {
     let head: Vec<Line<'static>> = head.iter().map(|h| Line::raw(h.to_string())).collect();
     let area = Rect::new(0, 0, W, H);
     let col = Rect::new(2, 0, W - 4, H);
-    let at = (w.cursor_in(Pass::Front).0, true);
+    let at = w.cursor_in(Pass::Front).0;
     let t = &THEMES[0];
     let buf = term
         .draw(|f| {
             let areas = (area, Rect::default(), col, false);
-            let rows = ((KEY, at), head.as_slice(), None);
+            let rows = ((KEY, at), head.as_slice());
             let style = (t, t, Decor::none());
             w.draw_write(f, Pass::Front, areas, rows, style, (cursor_shows, &[], &[]));
         })
@@ -184,18 +184,13 @@ fn before_the_model_has_the_rows_the_pane_shows_the_head_alone() {
 #[test]
 fn the_editor_tells_the_rows_and_the_words_of_write_mode() {
     let w = writing("one two\n\nthree");
-    let key = (KEY, (0, true));
-    let rows = w.written_rows_in(Pass::Front, key, (1, None), (usize::from(H), 36));
+    let key = (KEY, 0);
+    let rows = w.written_rows_in(Pass::Front, key, 1, usize::from(H));
     assert_eq!(rows.total, 4, "a head row and three rows");
     assert_eq!(rows.line_row(2), Some(3));
     assert_eq!(rows.spans[0].text(), "one two");
     assert_eq!(w.written_words_in(Pass::Front, key, (1, 2)), (3, Some(3)));
-    let other = (KEY + 1, (0, true));
+    let other = (KEY + 1, 0);
     assert_eq!(w.written_words_in(Pass::Front, other, (1, 2)), (0, None));
-    assert_eq!(
-        w.written_rows_in(Pass::Front, other, (1, None), (6, 36))
-            .total,
-        1
-    );
-    assert_eq!(w.title_line_in(Pass::Front), None);
+    assert_eq!(w.written_rows_in(Pass::Front, other, 1, 6).total, 1);
 }

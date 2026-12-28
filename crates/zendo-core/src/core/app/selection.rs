@@ -313,8 +313,8 @@ fn read_seed(app: &App) -> String {
 /// `text` from rows `a` to `b` of read mode, quoted with its file and source lines.
 fn read_context(app: &App, text: &str, a: usize, b: usize) -> String {
     // Source lines of the selection, 1-based, for Claude to find them in the file.
-    // Lines that share a row (a paragraph, or a skipped title and blank line): take the first
-    // line with text that is not the title.
+    // Lines that share a row (a paragraph, or a hidden line of only tags and the blank line
+    // after it): take the first line with text that shows.
     let src = info::note_facts(app)
         .map(|note| ui::doc_lines(app, &note).into_owned())
         .unwrap_or_default();

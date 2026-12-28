@@ -26,13 +26,13 @@ impl Inked {
 
 /// The render of `src` at `width` in the colors of the theme `t`: the rows of the layout, which
 /// reads no theme (MODEL-7), styled.
-pub fn render(src: &[(String, Mark)], width: usize, t: &Theme, skip_title: bool) -> Rendered {
-    inked(src, width, skip_title).themed(t)
+pub fn render(src: &[(String, Mark)], width: usize, t: &Theme, hide_tags: bool) -> Rendered {
+    inked(src, width, hide_tags).themed(t)
 }
 
 /// Write mode: the same look and wrap as read mode, with the start of each row in the source. The
 /// line `raw` (the cursor line) shows as source where read mode shows nothing of it, and in a
-/// table. The title is not in it: the head of the note shows it.
+/// table. The title line is a heading of the text, as in read mode (NOTE-52).
 pub fn render_live(
     src: &[(String, Mark)],
     width: usize,
@@ -48,11 +48,11 @@ pub(super) fn render_text(
     src: &[(String, Mark)],
     width: usize,
     t: &Theme,
-    skip_title: bool,
+    hide_tags: bool,
     raw_line: Option<usize>,
     live: bool,
 ) -> Rendered {
-    split::render_from(src, width, split::Parse::start(skip_title), raw_line, live)
+    split::render_from(src, width, split::Parse::start(hide_tags), raw_line, live)
         .0
         .themed(t)
 }
@@ -77,13 +77,8 @@ pub fn render_block(
 
 /// The render of `src` block by block, each from the state at its start: what `render` gives for
 /// the whole document.
-pub fn render_blocks(
-    src: &[(String, Mark)],
-    width: usize,
-    t: &Theme,
-    skip_title: bool,
-) -> Rendered {
-    inked_blocks(src, width, skip_title).themed(t)
+pub fn render_blocks(src: &[(String, Mark)], width: usize, t: &Theme, hide_tags: bool) -> Rendered {
+    inked_blocks(src, width, hide_tags).themed(t)
 }
 
 /// Word-wrap styled spans to `width` columns.

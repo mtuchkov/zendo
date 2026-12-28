@@ -41,7 +41,7 @@ impl Editing {
         &self,
         pass: Pass,
         key: u64,
-    ) -> Option<Option<(usize, bool)>> {
+    ) -> Option<Option<usize>> {
         self.writer.written_live_in(pass, key)
     }
 

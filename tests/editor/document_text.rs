@@ -2010,6 +2010,14 @@ async fn write_mode_renders_and_reads_only_the_window() {
         made <= 2,
         "the block of the cursor line, and its live render: {made}"
     );
+    let before = blocks_made(&a);
+    typ(&mut a, "y");
+    draw(&mut a, 80, 50);
+    let made = blocks_made(&a) - before;
+    assert!(
+        made <= 2,
+        "the next key: the block of the cursor line, and its live render: {made}"
+    );
     let bytes = counts::bytes_hashed() - bytes;
     assert!(
         bytes < size / 8,

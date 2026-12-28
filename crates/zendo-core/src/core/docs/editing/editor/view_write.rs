@@ -53,24 +53,24 @@ impl Shown<'_> {
 
 impl Writer {
     /// Draw write mode of the editor of the pass `pass` in the pane `area`: the rows of `(key, at)`
-    /// under the rows `head`, with the title on the source line `title`, in the text column `col`
-    /// (the row of the cursor can go on into the margin), the line numbers in `gut` when `code`.
-    /// The rows take the colors of `ink`, the marks of `t`, the code the highlight of `decor`. The
-    /// cursor shows when `cursor_shows`; the confusing source lines `review` have their rows
-    /// tinted; `occurrences` are the source line, the chars `from..to` and whether it is written
-    /// of each occurrence of the name under the cursor.
+    /// under the rows `head`, in the text column `col` (the row of the cursor can go on into the
+    /// margin), the line numbers in `gut` when `code`. The rows take the colors of `ink`, the marks
+    /// of `t`, the code the highlight of `decor`. The cursor shows when `cursor_shows`; the
+    /// confusing source lines `review` have their rows tinted; `occurrences` are the source line,
+    /// the chars `from..to` and whether it is written of each occurrence of the name under the
+    /// cursor.
     pub fn draw_write(
         &self,
         f: &mut Frame,
         pass: Pass,
         (area, gut, col, code): (Rect, Rect, Rect, bool),
-        (key, head, title): (WriteKey, &[Line<'static>], Option<usize>),
+        (key, head): (WriteKey, &[Line<'static>]),
         (t, ink, decor): (&Theme, &Theme, &Decor),
         (cursor_shows, review, occurrences): (bool, &[usize], &[Mark]),
     ) {
         let seen = self.seen(pass);
         let size = (usize::from(col.height), usize::from(col.width));
-        let written = self.written_in(pass, key, (head.len(), title), size, decor);
+        let written = self.written_in(pass, key, head.len(), size.0, decor);
         let e = seen.editor();
         let at = (e.row, e.col);
         let cur = cursor_span(&written.spans, at).unwrap_or(0);
@@ -114,7 +114,7 @@ impl Writer {
                 Some(vrow),
             );
         }
-        if let Some(row) = self.say_row_written(pass, window, (vrow, title)) {
+        if let Some(row) = self.say_row_written(pass, window, vrow) {
             say_arrow(f, t, (area, col), (row, scroll));
         }
         if cursor_shows {
@@ -126,19 +126,11 @@ impl Writer {
     }
 
     /// The row of the mark of "say it here" in the file of the pass: the cursor row `vrow` when the
-    /// mark is on the line of the cursor, the first row for the line of the title, else the row of
-    /// its line in the window.
-    fn say_row_written(
-        &self,
-        pass: Pass,
-        window: &Window,
-        (vrow, title): (usize, Option<usize>),
-    ) -> Option<usize> {
+    /// mark is on the line of the cursor, else the row of its line in the window.
+    fn say_row_written(&self, pass: Pass, window: &Window, vrow: usize) -> Option<usize> {
         let line = self.say_line_in(pass)?;
         if line == self.cursor_in(pass).0 {
             Some(vrow)
-        } else if title == Some(line) {
-            Some(0)
         } else {
             line.checked_sub(window.line0)
                 .and_then(|k| window.line_rows.get(k))

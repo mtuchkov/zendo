@@ -159,8 +159,8 @@ fn prose(part: &[Md], width: usize, lang: &str) -> Inked {
     let (code, _) = code_pieces(&heads, None);
     let note = Parse {
         front: false,
-        skip_title: false,
-        title_skipped: true,
+        hide_tags: false,
+        title_ahead: false,
         skip_blank: false,
         fence: None,
         code: false,
@@ -180,10 +180,10 @@ fn code_rows(part: &[Md], width: usize, lang: &str) -> Inked {
         .unwrap_or_default();
     let mut r = Renderer {
         width,
-        skip_title: false,
+        hide_tags: false,
+        title_ahead: false,
         out: Vec::new(),
         fence: true,
-        title_skipped: true,
         skip_blank: false,
         code,
         code_rows: Vec::new(),

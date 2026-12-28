@@ -38,7 +38,7 @@ pub enum Wish {
     /// pane (ASYNC-4, VIEW-4).
     WantDiff { key: u64, width: usize },
     /// Read → write: the editor cursor goes to the source char of the read cursor, as the rows of
-    /// `key` map it (DOC-4, #290).
+    /// `key` map it, and keeps its height on the screen off the head (DOC-4, NOTE-28, #290).
     CursorToEditor { key: Option<u64> },
     /// A click on the row `row` of the read view of `key`: on an annotation, the read view takes
     /// the click past the rows of the head; on another row, nothing (DOC-22, DOC-23).
@@ -133,10 +133,7 @@ impl Docs {
                 let path = self.library_view().current.cloned().unwrap_or_default();
                 self.route(Msg::work_want_diff(path, key, width), at)
             }
-            Wish::CursorToEditor { key } => {
-                let (line, col) = self.read_to_source(key, self.edit_lines(), self.read_cursor());
-                self.route(Msg::editor_cursor(line, col), at)
-            }
+            Wish::CursorToEditor { key } => self.cursor_to_editor(key, at),
             Wish::ClickRow { key, row } if self.read_row_is_note(key, row) => {
                 let n = row - self.read_head_rows(key);
                 self.route(Msg::read_click(n), at)
@@ -174,6 +171,18 @@ impl Docs {
                 vec![Out::Flash(format!("{act} does not work here: {why}"))]
             }
         }
+    }
+
+    /// Read → write: the editor cursor on the char of the read cursor in the rows of the key `key`,
+    /// at the same height on the screen (NOTE-28). A read cursor on the head, where a note opens,
+    /// holds no char of the text: the view stays, so the head and the text do not move (NOTE-31).
+    fn cursor_to_editor(&mut self, key: Option<u64>, at: At) -> Vec<Out> {
+        let (line, col) = self.read_to_source(key, self.edit_lines(), self.read_cursor());
+        let mut out = self.route(Msg::editor_cursor(line, col), at);
+        if self.read_cursor().0 >= self.read_head_rows(key) {
+            out.extend(self.route(Msg::read_keep_screen_row(), at));
+        }
+        out
     }
 
     /// The file of the editor in front in the repository, as the store of the history names it.

@@ -19,7 +19,7 @@ pub(in crate::core) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &
     fr.text_width = w;
     fr.regions.push((Region::Note, col));
     let ink = rows_theme(app, pass);
-    let (head, title) = write_head(app, pass, &ink, w);
+    let head = write_head(app, pass, &ink, w);
     let key = (write_key(app, pass, w), live_at(app, pass));
     let word_limit = word_limit_of(app, pass);
     let (words, over) = query::docs(app).written_words_in(pass, key, (head.len(), word_limit));
@@ -45,7 +45,7 @@ pub(in crate::core) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &
         f,
         pass,
         (area, gut, col, code),
-        (key, &head, title),
+        (key, &head),
         Styles {
             theme: t,
             ink: &ink,
@@ -135,11 +135,11 @@ pub fn write_columns(app: &App, pass: Pass, area: Rect) -> (Rect, Rect, bool) {
 pub fn write_plan(app: &App, pass: Pass, area: Rect) -> WritePlan {
     let (gut, col, code) = write_columns(app, pass, area);
     let w = usize::from(col.width);
-    let (head, title) = write_head(app, pass, &rows_theme(app, pass), w);
+    let head = write_head(app, pass, &rows_theme(app, pass), w);
     let key = (write_key(app, pass, w), live_at(app, pass));
     let word_limit = word_limit_of(app, pass);
     let docs = query::docs(app);
-    let rows = docs.written_rows_in(pass, key, (head.len(), title), (usize::from(col.height), w));
+    let rows = docs.written_rows_in(pass, key, head.len(), usize::from(col.height));
     let (word_count, over_limit) = docs.written_words_in(pass, key, (head.len(), word_limit));
     let at = docs.cursor_in(pass);
     let cur = cursor_span(&rows.spans, at).unwrap_or(0);
@@ -183,14 +183,10 @@ pub(in crate::core) fn write_key(app: &App, pass: Pass, width: usize) -> u64 {
     stamp((&path, query::docs(app).version_in(pass), width))
 }
 
-/// The cursor line of write mode of the pass, and whether it shows as source: not on the title,
-/// which the head shows; a code file has no title. The model renders its block live (DOC-7).
-pub(in crate::core) fn live_at(app: &App, pass: Pass) -> (usize, bool) {
-    let docs = query::docs(app);
-    let code = docs.path_in(pass).is_some_and(|p| code::is_code(p));
-    let title = if code { None } else { docs.title_line_in(pass) };
-    let row = docs.cursor_in(pass).0;
-    (row, title != Some(row))
+/// The cursor line of write mode of the pass, which shows as source, also on a heading: a row of
+/// the text as in read mode (NOTE-30, NOTE-52). The model renders its block live (DOC-7).
+pub(in crate::core) fn live_at(app: &App, pass: Pass) -> usize {
+    query::docs(app).cursor_in(pass).0
 }
 
 #[path = "write_shown.rs"]

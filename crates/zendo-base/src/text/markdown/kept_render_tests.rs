@@ -36,6 +36,8 @@ const NOTE_LOOK: &str = r#"|---|
     0..4 Dim Name; 4..7 Dim; 7..10 Dim String; 10..12 Dim; 12..15 Dim String; 15..16 Dim
 |---|
     0..3 Dim
+|One|
+    0..3 Fg bold
 |Two|
     0..3 Acc bold
 |A walk and run with  code , a |

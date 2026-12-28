@@ -29,18 +29,77 @@ fn wraps_at_width_with_hanging_indent() {
     );
 }
 
+// NOTE-52 (#74): the title line is a heading of the text in its place, as every other heading.
 #[test]
-fn title_is_skipped_and_code_is_padded() {
+fn the_title_shows_in_its_place_and_code_is_padded() {
     let src = plain("# Title\n\ntext\n```\nlet x = 1;\n```");
     let r = render(&src, 30, &THEMES[0], true);
     let lines: Vec<String> = r.lines.iter().map(text).collect();
-    assert!(!lines.iter().any(|l| l.contains("Title")));
+    assert_eq!(lines[0].trim(), "Title", "{lines:?}");
     assert!(
         lines
             .iter()
             .any(|l| l.contains("let x = 1;") && l.width() == 30),
         "{lines:?}"
     );
+}
+
+// NOTE-52, NOTE-2 (#74): no heading of the text is hidden: the first `# ` line after the front
+// matter, a second `# ` line and a heading of a lower level each have their row, in the order of
+// the file, under the rows of the front matter.
+#[test]
+fn every_heading_shows_in_its_place_after_front_matter() {
+    let src = plain("---\ntitle: x\n---\n# other\n\n# zendo\n\n## part\n\ntext");
+    let r = render(&src, 30, &THEMES[0], true);
+    let lines: Vec<String> = r.lines.iter().map(|l| text(l).trim().to_string()).collect();
+    let at = |s: &str| {
+        let found: Vec<usize> = (0..lines.len()).filter(|k| lines[*k] == s).collect();
+        assert_eq!(found.len(), 1, "one row `{s}`: {lines:?}");
+        found[0]
+    };
+    let rows = [
+        at("title: x"),
+        at("other"),
+        at("zendo"),
+        at("part"),
+        at("text"),
+    ];
+    assert!(rows.windows(2).all(|p| p[0] < p[1]), "in order: {lines:?}");
+}
+
+// LENGTH-4, NOTE-52 (#74): the title line, the first line with text after the front matter, shows
+// as a heading and counts no words; a second `# ` line and the prose count theirs.
+#[test]
+fn the_title_shows_and_counts_no_words() {
+    for (src, title, rest) in [
+        (
+            "---\ntitle: x\n---\n# other title\n\n# zendo\n\none two",
+            "other title",
+            3,
+        ),
+        ("# other title\n\none two three", "other title", 3),
+        ("one\n\n# zendo", "zendo", 2),
+    ] {
+        let r = super::inked(&plain(src), 30, true);
+        let rows: Vec<(String, usize)> = r
+            .lines
+            .iter()
+            .map(|l| l.text.trim().to_string())
+            .zip(r.words.iter().copied())
+            .collect();
+        let shown = rows.iter().find(|(t, _)| t == title).map(|r| r.1);
+        let first = !src.starts_with("one");
+        assert_eq!(
+            shown,
+            Some(usize::from(!first)),
+            "the row `{title}` of {src:?}: {rows:?}"
+        );
+        assert_eq!(
+            r.words.iter().sum::<usize>(),
+            rest,
+            "the words of {src:?}: {rows:?}"
+        );
+    }
 }
 
 #[test]

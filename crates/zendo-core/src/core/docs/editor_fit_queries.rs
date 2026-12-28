@@ -33,7 +33,7 @@ impl Docs {
 
     /// The live block of the document of write mode of the pass, while it is of the key `key`
     /// (DOC-7, MODEL-7).
-    pub fn written_live_in(&self, pass: Pass, key: u64) -> Option<Option<(usize, bool)>> {
+    pub fn written_live_in(&self, pass: Pass, key: u64) -> Option<Option<usize>> {
         self.editing.written_live_in(pass, key)
     }
 

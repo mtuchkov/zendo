@@ -19,8 +19,9 @@ pub fn read_cursor(app: &App) -> Option<(usize, usize)> {
     Some(app.docs.read_to_source(key, &src, app.docs.read_cursor()))
 }
 
-/// Read → write: the editor cursor on the char of the read cursor.
-/// The lines of the editor are read in place: no copy of the note (BUDGET-1).
+/// Read → write: the editor cursor on the char of the read cursor, at the same height on the
+/// screen; the docs group decides it with its rows. The lines of the editor are read in place: no
+/// copy of the note (BUDGET-1).
 pub(in crate::core) fn cursor_to_editor(app: &mut App, cmds: &mut Commands) {
     let key = fit::shown_key(app, Pass::Front);
     let to_editor = docs::Wish::CursorToEditor { key };

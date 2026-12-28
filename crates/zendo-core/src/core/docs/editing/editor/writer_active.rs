@@ -84,9 +84,9 @@ impl Writer {
     }
 
     /// Write mode: the live block of the document of the active editor follows the cursor line
-    /// `at`, with that line as source or not (DOC-7, MODEL-7).
-    pub(in crate::core::docs::editing::editor) fn live_document(&mut self, at: (usize, bool)) {
-        let moved = |d: &Document| d.live().map(|l| (l.cursor, l.raw)) != Some(at);
+    /// `at`, with that line as source (DOC-7, MODEL-7).
+    pub(in crate::core::docs::editing::editor) fn live_document(&mut self, at: usize) {
+        let moved = |d: &Document| d.live().map(|l| l.cursor) != Some(at);
         if self.written_mut().as_ref().is_some_and(moved) {
             let document = self.written_mut().take().map(|d| d.with_live(at));
             *self.written_mut() = document;

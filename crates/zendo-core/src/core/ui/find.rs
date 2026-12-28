@@ -5,7 +5,7 @@ use super::find_marks::{match_cols, path_spans, snippet_line, when_label};
 pub(in crate::core) use super::find_query::draw_regex_button;
 use super::{
     App, Block, Cache, Frame, Line, Modifier, Paragraph, Pass, Rect, Span, Style, Theme,
-    UnicodeWidthStr, blend, cursor_line, layout, note_head, paint, tint, title_rows,
+    UnicodeWidthStr, blend, cursor_line, layout, note_head, paint, tint,
 };
 use crate::core::app;
 use crate::core::app::query;
@@ -290,13 +290,7 @@ fn draw_preview(f: &mut Frame, app: &App, decor: &Decor, t: &Theme, area: Rect) 
     };
     let (inner, width) = (preview_column(app, area), kept.width());
     let height = usize::from(inner.height);
-    let head = note_head(
-        app,
-        &note.facts(),
-        width,
-        t,
-        title_rows(&note.title, width, t),
-    );
+    let head = note_head(app, &note.facts(), width, t);
     let line = find.preview.and_then(|p| p.line);
     let row = line
         .filter(|l| *l < kept.line_count())

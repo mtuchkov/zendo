@@ -1,0 +1,114 @@
+pr = 448
+reviewed = "ea1f9d48859476bf61761fd630050f7bc70891de"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "low"
+rule = "NOTE-30, NOTE-32; AGENTS.md: Tests"
+where = "tests/ui_panes/ui_flows.rs:418; the description of the pull request"
+summary = "The fault shows wherever the title is not on the first line, also after a blank line in a note without front matter; no test covered that case, and the description said such notes were not affected."
+fix = "Add view_write_rows::tests::a_blank_line_above_the_title_keeps_the_title_in_the_head (NOTE-30, NOTE-32), which failed without the fix, and correct the description; the rework keeps the case as a_blank_line_above_the_title_keeps_each_line_on_its_row."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "medium"
+rule = "LENGTH-4"
+where = "crates/zendo-core/src/core/docs/editor_view_tests.rs; the word count of the renderer"
+summary = "The title line became an ordinary heading row, so its words counted, which breaks LENGTH-4: count the words of prose only, not the title."
+fix = "The parse state keeps whether the title line can still come (Parse::title_ahead, Renderer::title_line): the first line with text after the front matter, when it is `# `, shows as a heading and counts no words; test the_title_shows_and_counts_no_words."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "medium"
+rule = "DOC-10, BUDGET-1; AGENTS.md: Tests"
+where = "tests/editor/document_text.rs:2008"
+summary = "The bound of the budget test for the first key went from 2 renders to 3, while the code renders 2; the description gave a wrong reason."
+fix = "Put back made <= 2 for the first key, keep a second-key check with the same bound, and correct the description."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "tea"
+severity = "low"
+rule = "boyscout cleanup of the removed title path"
+where = "crates/zendo-core/src/core/ui/write.rs:189; Live.raw; the write key; Kept::live"
+summary = "The flag of the live line that said whether it shows as source was always true: dead state that the removed title path left behind."
+fix = "Drop the flag: Kept::live(cursor), Live without raw, WriteKey = (u64, usize), Change::live: Option<usize>, editor::Msg::Live(usize), Fit, written_live_in and live_at take the cursor line alone."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "tea"
+severity = "low"
+rule = "COMP-4"
+where = "crates/zendo-core/src/core/docs/wish.rs; wish_tests.rs"
+summary = "The new decision of the docs group (keep the screen row only for a read cursor in the text) had no test of the group alone."
+fix = "Add wish_tests::the_cursor_to_the_editor_keeps_its_screen_row_only_in_the_text: a read cursor on the head leaves the view, one in the text keeps its screen row."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Code (width 100); the B-5 cleanup"
+where = "crates/zendo-core/src/core/docs/editing/editor/writer_active.rs:87; kept_live.rs:31; split.rs:131; mod_tests.rs:70"
+summary = "The doc comment of live_document still named the removed flag, and three comments of the rework went past 100 columns."
+fix = "Say \"with that line as source\", and rewrap those comments and five more that the rework wrote wide to 100 columns."
+outcome = "fixed"
+
+[performance]
+compared = "origin/main 6f74175d8 -> 9389cb0cd578500f2a94e0d1141b8d4bbc6f466f 9389cb0cd"
+table = """
+| test | step | reference | gate | origin/main | 9389cb0cd578500f2a94e0d1141b8d4bbc6f466f | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.841 ms | 0.860 ms | +2.3 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.831 ms | 0.753 ms | -9.4 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.739 ms | 0.948 ms | +28.3 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.646 ms | 0.687 ms | +6.3 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.479 ms | 0.514 ms | +7.3 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.647 ms | 0.801 ms | +23.8 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.983 ms | 0.870 ms | -11.5 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.469 ms | 0.510 ms | +8.7 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.478 ms | 0.519 ms | +8.6 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.499 ms | 0.538 ms | +7.8 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.917 ms | 0.927 ms | +1.1 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.638 ms | 0.789 ms | +23.7 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.897 ms | 0.867 ms | -3.3 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.751 ms | 0.679 ms | -9.6 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.477 ms | 0.515 ms | +8.0 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.674 ms | 0.637 ms | -5.5 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.861 ms | 0.839 ms | -2.6 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.474 ms | 0.515 ms | +8.6 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.486 ms | 0.525 ms | +8.0 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.636 ms | 0.587 ms | -7.7 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.083 ms | 8.281 ms | +2.4 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.514 ms | 3.977 ms | -11.9 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.985 ms | 4.062 ms | +1.9 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.246 ms | 4.392 ms | +3.4 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.773 ms | 4.338 ms | +15.0 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.781 ms | 4.416 ms | -7.6 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.584 ms | 3.342 ms | -6.8 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.957 ms | 6.259 ms | -10.0 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.689 ms | 0.685 ms | -0.6 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.678 ms | 0.649 ms | -4.3 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 9.967 ms | 9.825 ms | -1.4 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.622 ms | 0.569 ms | -8.5 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.620 ms | 0.639 ms | +3.1 % | within |
+"""
+exit 0, end Sun Dec 27 11:34:48 PM PST 2026

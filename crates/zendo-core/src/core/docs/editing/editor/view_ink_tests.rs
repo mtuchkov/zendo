@@ -110,21 +110,17 @@ fn old_rows(kept: &Kept, t: &Theme, live: Option<(usize, usize)>) -> Vec<Line<'s
         .collect()
 }
 
-/// The windows of the text `lines` in the model `kept`, with the cursor on the line `cursor`, have
-/// in each theme the cells of the old path.
+/// The windows of the text in the model `kept`, a code file when `code`, with the cursor on the
+/// line `cursor`, have in each theme the cells of the old path.
 fn check(
     kept: &mut Kept,
-    (lines, code): (&[String], bool),
+    code: bool,
     cursor: usize,
     (scroll, height): (usize, usize),
 ) -> Result<(), TestCaseError> {
-    let title = (!code)
-        .then(|| super::super::view_write_rows::title_line(lines))
-        .flatten();
-    let head = usize::from(title.is_some());
-    let live = kept
-        .live(cursor, title != Some(cursor))
-        .expect("a live block");
+    // A note has a head over its text; each line of its text, a heading too, is a row of the text.
+    let head = usize::from(!code);
+    let live = kept.live(cursor).expect("a live block");
     let kept = &*kept;
     for t in themes() {
         for (i, v) in (0..kept.block_count()).filter_map(|i| Some((i, kept.view(i)?))) {
@@ -172,8 +168,7 @@ fn check(
         })
         .expect("a window");
         let bc = kept.block_of_line(cursor).expect("a block");
-        let old_live =
-            (title != Some(cursor)).then(|| (bc, cursor - kept.view(bc).expect("a view").line));
+        let old_live = Some((bc, cursor - kept.view(bc).expect("a view").line));
         let all = old_rows(kept, &t, old_live);
         prop_assert_eq!(
             cells(&ink::lines(&write.body, &t)),
@@ -241,21 +236,11 @@ fn check_case(
     let mut kept = lang.map_or_else(|| Kept::new(true), Kept::code);
     kept.update(&src(&lines), width, None);
     let mut cursor = placed(&kept, line.index(lines.len()), at);
-    check(
-        &mut kept,
-        (&lines, lang.is_some()),
-        cursor,
-        (scroll, height),
-    )?;
+    check(&mut kept, lang.is_some(), cursor, (scroll, height))?;
     for step in 0..2 {
         cursor = typed(&mut lines, cursor, edit, step);
         kept.update(&src(&lines), width, None);
-        check(
-            &mut kept,
-            (&lines, lang.is_some()),
-            cursor,
-            (scroll, height),
-        )?;
+        check(&mut kept, lang.is_some(), cursor, (scroll, height))?;
     }
     Ok(())
 }
@@ -273,7 +258,7 @@ fn check_plain(kept: &mut Kept, (scroll, height): (usize, usize)) -> Result<(), 
     let cursor = kept
         .view(kept.blocks_in(scroll..scroll + 1).start)
         .map_or(0, |v| v.line);
-    let live = kept.live(cursor, true).expect("a live block");
+    let live = kept.live(cursor).expect("a live block");
     let kept = &*kept;
     for t in themes() {
         let read = read_window::window(

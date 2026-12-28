@@ -2,14 +2,14 @@ zendo snapshot 1
 frame 120 30 cursor -
 |  main · docs/notes/2026-11-20-a.md                                                                   [music]  [sound]  |
 | 2026-11-20-a.md                                                                                                        |
-|  A note                                                        │ 2026-11-20-a.md                                a ask  |
+|  2026-11-20-a.md                                               │ 2026-11-20-a.md                                a ask  |
 |  Fri 20 Nov · 10:30                                [ → spec ]  │ since your last visit · Fri 20 Nov 10:00 … b vs HEAD  |
 |                                                                │                                                       |
-|  The first paragraph, longer now.                              │   1   # A note                                        |
+|  A note                                                        │   1   # A note                                        |
 |                                                                │   2                                                   |
-|  A line that comes.                                            │   3 - The first paragraph.                            |
+|  The first paragraph, longer now.                              │   3 - The first paragraph.                            |
 |                                                                │   3 + The first paragraph, longer now.                |
-|                                                                │   4                                                   |
+|  A line that comes.                                            │   4                                                   |
 |                                                                │   5 - A line that goes.                               |
 |                                                                │   5 + A line that comes.                              |
 |                                                                │                                                       |
@@ -35,9 +35,7 @@ s 0 111 117 #7FB4CA #16171A - Reset
 s 0 118 119 #8B8D94 #16171A - Reset
 s 1 0 16 #16171A #E2B15B BOLD Reset
 s 1 17 119 #D6D3CB #16171A - Reset
-s 2 0 1 #D6D3CB #16171A - Reset
-s 2 2 7 #D6D3CB #16171A BOLD Reset
-s 2 8 63 #D6D3CB #16171A - Reset
+s 2 0 63 #D6D3CB #16171A - Reset
 s 2 64 64 #2A2D33 #16171A - Reset
 s 2 65 65 #D6D3CB #16171A - Reset
 s 2 66 80 #D6D3CB #16171A BOLD Reset
@@ -60,7 +58,9 @@ s 3 118 119 #D6D3CB #16171A - Reset
 s 4 0 63 #D6D3CB #16171A - Reset
 s 4 64 64 #2A2D33 #16171A - Reset
 s 4 65 119 #D6D3CB #16171A - Reset
-s 5 0 63 #D6D3CB #16171A - Reset
+s 5 0 1 #D6D3CB #16171A - Reset
+s 5 2 7 #D6D3CB #16171A BOLD Reset
+s 5 8 63 #D6D3CB #16171A - Reset
 s 5 64 64 #2A2D33 #16171A - Reset
 s 5 65 65 #D6D3CB #16171A - Reset
 s 5 66 71 #8B8D94 #16171A - Reset

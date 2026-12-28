@@ -11,8 +11,8 @@ use ratatui::layout::Rect;
 use ratatui::text::Line;
 use std::path::Path;
 
-/// The key of the rows of write mode and the live cursor line with whether it shows as source.
-type WriteKey = (u64, (usize, bool));
+/// The key of the rows of write mode and the live cursor line.
+type WriteKey = (u64, usize);
 
 impl Editing {
     /// Draw read mode of the editor of the pass `pass` (DOC-10): the rows of the key `key` under
@@ -41,7 +41,7 @@ impl Editing {
         f: &mut Frame,
         pass: Pass,
         areas: (Rect, Rect, Rect, bool),
-        rows: (WriteKey, &[Line<'static>], Option<usize>),
+        rows: (WriteKey, &[Line<'static>]),
         style: Styles<'_>,
         marks: (bool, &[usize], &[Mark]),
     ) {
@@ -49,17 +49,17 @@ impl Editing {
         self.writer.draw_write(f, pass, areas, rows, style, marks);
     }
 
-    /// The rows of write mode of the pass for `(key, at)` under `head` rows of the head with the
-    /// title on the source line `title`, on a screen of `height` rows of `width` columns: their
-    /// spans, the rows in all and the row of each source line of the window (DOC-10, NOTE-32).
+    /// The rows of write mode of the pass for `(key, at)` under `head` rows of the head, on a
+    /// screen of `height` rows: their spans, the rows in all and the row of each source line of the
+    /// window (DOC-10, NOTE-32).
     pub(in crate::core::docs) fn written_rows_in(
         &self,
         pass: Pass,
         key: WriteKey,
-        head: (usize, Option<usize>),
-        size: (usize, usize),
+        head: usize,
+        height: usize,
     ) -> WrittenRows {
-        self.writer.written_rows_in(pass, key, head, size)
+        self.writer.written_rows_in(pass, key, head, height)
     }
 
     /// The words of the text of write mode of the pass for `(key, at)`, and the row of the word
@@ -71,11 +71,6 @@ impl Editing {
         (head, limit): (usize, usize),
     ) -> (usize, Option<usize>) {
         self.writer.written_words_in(pass, key, (head, limit))
-    }
-
-    /// The source line of the title of the text of the editor of the pass.
-    pub(in crate::core::docs) fn title_line_in(&self, pass: Pass) -> Option<usize> {
-        self.writer.title_line_in(pass)
     }
 
     /// The words of the document of read mode of the key `key` under `head` rows of the head, and

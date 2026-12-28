@@ -127,15 +127,17 @@ impl Iterator for Splits<'_> {
 }
 
 /// The state of the parse at the start of a block (DOC-16): whether `---` opens the front matter
-/// here, whether the title is to skip, whether it is skipped already with the blank after it, the
-/// code fence that is open here, and whether the render highlights its code. A whole render
-/// highlights it; the blocks of the model do not: their geometry needs no highlight, which is
-/// decoration in the cache of the view (DOC-3), so a fence of a block holds no state of it.
+/// here, whether a line of only tags is to hide, whether the title line can still come, whether a
+/// blank line after a hidden line is to skip, the code fence that is open here, and whether the
+/// render highlights its code. A whole render highlights it; the blocks of the model do not: their
+/// geometry needs no highlight, which is decoration in the cache of the view (DOC-3), so a fence of
+/// a block holds no state of it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Parse {
     pub(crate) front: bool,
-    pub(super) skip_title: bool,
-    pub(super) title_skipped: bool,
+    pub(super) hide_tags: bool,
+    /// Whether the title line can still come: its words count none (LENGTH-4).
+    pub(super) title_ahead: bool,
     pub(super) skip_blank: bool,
     pub(super) fence: Option<Arc<Fence>>,
     /// A code file: its lines have no markup; a line of a comment of documentation (FILES-119).
@@ -146,11 +148,11 @@ pub struct Parse {
 
 impl Parse {
     /// The start of a document.
-    pub fn start(skip_title: bool) -> Self {
+    pub fn start(hide_tags: bool) -> Self {
         Parse {
             front: true,
-            skip_title,
-            title_skipped: !skip_title,
+            hide_tags,
+            title_ahead: hide_tags,
             skip_blank: false,
             fence: None,
             code: false,
@@ -163,8 +165,8 @@ impl Parse {
     pub fn code_file() -> Self {
         Parse {
             front: false,
-            skip_title: false,
-            title_skipped: true,
+            hide_tags: false,
+            title_ahead: false,
             skip_blank: false,
             fence: None,
             code: true,
@@ -226,7 +228,7 @@ pub fn render_live_blocks(
 
 /// The render of `src` with no theme block by block, each from the state at its start: what
 /// `inked` gives for the whole document.
-pub fn inked_blocks(src: &[(String, Mark)], width: usize, skip_title: bool) -> Inked {
+pub fn inked_blocks(src: &[(String, Mark)], width: usize, hide_tags: bool) -> Inked {
     let mut out = Inked {
         lines: Vec::new(),
         rows: Vec::new(),
@@ -234,7 +236,7 @@ pub fn inked_blocks(src: &[(String, Mark)], width: usize, skip_title: bool) -> I
         starts: Vec::new(),
         code: Vec::new(),
     };
-    let mut at = Parse::start(skip_title);
+    let mut at = Parse::start(hide_tags);
     for range in blocks(src) {
         let (r, end) = render_from(&src[range.clone()], width, at, None, false);
         at = end;

@@ -18,6 +18,7 @@ mod keymap_hints;
 mod layout;
 mod links;
 mod lofi;
+mod note_head;
 mod pane_click;
 mod pane_drag;
 mod picker_routes;

@@ -24,8 +24,14 @@ pub fn name_of(path: &Path, body: &str) -> (String, Option<NaiveDate>) {
     (title, created)
 }
 
+/// The title of a note: its first line with text after the front matter, when it is `# `
+/// (NOTE-10). A front matter with no end holds the whole text, as read mode shows it.
 pub fn title_of(body: &str) -> Option<String> {
-    body.lines()
+    let mut lines = body.lines().peekable();
+    if lines.next_if(|l| l.trim() == "---").is_some() {
+        lines.by_ref().find(|l| l.trim() == "---")?;
+    }
+    lines
         .find(|l| !l.trim().is_empty())
         .and_then(|l| l.trim().strip_prefix("# "))
         .map(|t| t.trim().to_string())

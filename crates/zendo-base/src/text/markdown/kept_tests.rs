@@ -961,7 +961,7 @@ fn the_live_part_of_a_raw_block_is_its_line_alone() {
         (v.state, v.line, v.lines)
     );
     let row = v.row + (cursor - v.line);
-    let live = k.live(cursor, true).expect("a live part");
+    let live = k.live(cursor).expect("a live part");
     assert_eq!(
         (live.line, live.row, live.rows),
         (cursor, row, 1),

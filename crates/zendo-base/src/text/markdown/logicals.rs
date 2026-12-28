@@ -31,10 +31,10 @@ pub(super) fn render_logicals(
     });
     let r = Renderer {
         width,
-        skip_title: at.skip_title,
+        hide_tags: at.hide_tags,
+        title_ahead: at.title_ahead,
         out: Vec::new(),
         fence: at.fence.is_some(),
-        title_skipped: at.title_skipped,
         skip_blank: at.skip_blank,
         code,
         code_rows: Vec::new(),
@@ -112,7 +112,7 @@ impl Pass<'_> {
             &self.logicals[i..],
             &self.firsts[i..],
         );
-        (self.r.title_skipped, self.r.skip_blank) = (true, false);
+        (self.r.title_ahead, self.r.skip_blank) = (false, false);
         true
     }
 
@@ -120,7 +120,8 @@ impl Pass<'_> {
     /// fit shows its lines as text, their words on its first row.
     fn line(&mut self, i: usize, logical: &Logical) -> bool {
         let raw = &logical.text;
-        let prose = logical.table.is_none()
+        let prose = !self.r.title_line(logical)
+            && logical.table.is_none()
             && !logical.verbatim
             && !self.r.fence
             && !raw.trim_start().starts_with("```")
@@ -178,8 +179,8 @@ impl Pass<'_> {
             .for_each(|(row, _)| code[*row] = true);
         let end = Parse {
             front: false,
-            skip_title: at.skip_title,
-            title_skipped: self.r.title_skipped,
+            hide_tags: at.hide_tags,
+            title_ahead: self.r.title_ahead,
             skip_blank: self.r.skip_blank,
             fence: None,
             code: false,

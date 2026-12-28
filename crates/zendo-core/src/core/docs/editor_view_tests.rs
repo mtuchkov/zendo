@@ -108,8 +108,8 @@ fn the_group_gives_the_words_and_the_held_text() {
     );
 }
 
-// COMP-1, COMP-5, DOC-7, DOC-10: the group draws write mode of its editor with the facts that the
-// root lends, and relays its rows, its words and the line of its title.
+// COMP-1, COMP-5, DOC-7, DOC-10, NOTE-52: the group draws write mode of its editor with the facts
+// that the root lends, and relays its rows and its words; the title line is a row of the text.
 #[test]
 fn the_group_draws_write_mode_and_tells_its_rows() {
     let mut d = Docs::default();
@@ -127,20 +127,19 @@ fn the_group_draws_write_mode_and_tells_its_rows() {
         width: 20,
         head: vec![],
         limit: None,
-        live: Some((2, true)),
+        live: Some(2),
     };
     edit(&mut d, editor::Msg::Written(Box::new(change)));
-    let key = (7, (2, true));
-    assert_eq!(d.title_line_in(Pass::Front), Some(0));
-    let rows = d.written_rows_in(Pass::Front, key, (1, Some(0)), (4, 20));
+    let key = (7, 2);
+    let rows = d.written_rows_in(Pass::Front, key, 1, 4);
     assert_eq!(rows.line_row(2), Some(rows.total - 1), "the last row");
     assert_eq!(
         d.written_words_in(Pass::Front, key, (1, 0)).0,
         2,
-        "the words of prose"
+        "the words of prose, not the title (LENGTH-4)"
     );
     let mut term = test_terminal(20, 4);
-    let head = [ratatui::text::Line::raw("Title")];
+    let head = [ratatui::text::Line::raw("w.md")];
     let buf = term
         .draw(|f| {
             let area = Rect::new(0, 0, 20, 4);
@@ -151,7 +150,7 @@ fn the_group_draws_write_mode_and_tells_its_rows() {
                 f,
                 Pass::Front,
                 areas,
-                (key, &head, Some(0)),
+                (key, &head),
                 Styles {
                     theme: t,
                     ink: t,
@@ -164,7 +163,8 @@ fn the_group_draws_write_mode_and_tells_its_rows() {
         .buffer
         .clone();
     let row = |y: u16| -> String { (0..20).map(|x| buf[(x, y)].symbol()).collect() };
-    assert_eq!(row(0).trim_end(), "Title");
+    assert_eq!(row(0).trim_end(), "w.md", "the head");
+    assert_eq!(row(1).trim_end(), "Title", "the title line in the text");
     let last = u16::try_from(rows.line_row(2).expect("the row of the text")).unwrap();
     assert_eq!(
         row(last).trim_end(),

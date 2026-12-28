@@ -22,7 +22,7 @@ fn written(n: usize, limit: Range<usize>, live: usize) -> Writer {
         width: 40,
         head: vec![],
         limit: Some(limit),
-        live: Some((live, false)),
+        live: Some(live),
     };
     editor::update(&mut w, editor::Msg::Written(Box::new(change)), times::now());
     w
@@ -84,7 +84,7 @@ fn a_stamp_names_the_text_of_before() {
 #[test]
 fn the_editor_tells_the_document_of_write_mode() {
     let w = written(100, 0..10, 2);
-    assert_eq!(w.written_live_in(Pass::Front, 7), Some(Some((2, false))));
+    assert_eq!(w.written_live_in(Pass::Front, 7), Some(Some(2)));
     assert_eq!(w.written_live_in(Pass::Front, 8), None, "another key");
     assert_eq!(w.written_current_in(Pass::Front, 7, (0, 5)), Some(true));
     assert_eq!(
@@ -165,7 +165,7 @@ fn write_mode_keeps_the_text_on_the_screen_after_rows_above_it_grew() {
         width: 40,
         head: vec![],
         limit: Some(0..40),
-        live: Some((0, false)),
+        live: Some(0),
     };
     editor::update(&mut w, editor::Msg::Written(Box::new(change)), times::now());
     let Some(ReadMsg::RowsMoved { scroll, .. }) = w.written_moved_in(Pass::Front, top) else {
