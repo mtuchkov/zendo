@@ -170,10 +170,11 @@ fn could_start<S: Source + ?Sized>(src: &S, i: usize) -> bool {
         || src.line(i + 1).is_some_and(dashes)
 }
 
-/// Whether a caption or a table starts at the line `i`.
-fn starts_table<S: Source + ?Sized>(src: &S, i: usize) -> bool {
+/// Whether a caption or a table starts at the line `i`, read by `finder`, which reads the lines in
+/// order: a grid that is no table is read once (BUDGET-1).
+fn starts_table<S: Source + ?Sized>(finder: &mut Finder, src: &S, i: usize) -> bool {
     could_start(src, i)
-        && (src.line(i).and_then(caption).is_some() || Finder::default().body(src, i).is_some())
+        && (src.line(i).and_then(caption).is_some() || finder.body(src, i).is_some())
 }
 
 /// The text of a caption line: `Table: text` or `: text` (NOTE-49).
@@ -197,10 +198,12 @@ fn after<S: Source + ?Sized>(src: &S, i: usize, mut m: Model) -> Model {
     let Some(text) = src.line(first).and_then(caption) else {
         return m;
     };
+    let mut finder = Finder::default();
     let more = (first + 1..)
         .take_while(|&k| {
-            src.line(k)
-                .is_some_and(|l| !starts_block(l.trim_start()) && !starts_table(src, k))
+            src.line(k).is_some_and(|l| {
+                !starts_block(l.trim_start()) && !starts_table(&mut finder, src, k)
+            })
         })
         .count();
     let rest = (first + 1..first + 1 + more)
