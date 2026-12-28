@@ -52,6 +52,11 @@ pub trait Route: Sized + 'static {
     }
     /// The path of the write of a document that `command` is.
     fn write_of(command: &Self::Cmd) -> Option<&PathBuf>;
+    /// The file that `command` writes, when it is held in the lane and never runs: the words of
+    /// the exit name it as not saved, with no backup (B4B-173); by default the write of a document.
+    fn unsent_of(command: &Self::Cmd) -> Option<&PathBuf> {
+        Self::write_of(command)
+    }
     /// A command of a file that the end of a way out still does, with the writes (B4B-120).
     fn of_files(command: &Self::Cmd) -> bool;
     /// A command of the gate, which waits for the writes of its step (COMMAND-7).

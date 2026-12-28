@@ -6,6 +6,7 @@ use crate::core::app::{Cmd, Msg, Own, SafeCmd};
 use crate::core::media::{self, attention};
 use crate::core::screen::look::{self, fonts};
 use crate::core::screen::{copies, rekey};
+use crate::core::shared::large_read;
 use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
 use crate::core::shared::writes_io;
@@ -163,6 +164,15 @@ pub(in crate::runtime) fn write_of(command: &Cmd) -> Option<&PathBuf> {
     match command {
         Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, .. })) => Some(path),
         _ => None,
+    }
+}
+
+/// The file that `command` writes when the lane holds it and it never runs: a write of a document
+/// or the save of a large document (B4B-173, DOC-36).
+pub(in crate::runtime) fn unsent_of(command: &Cmd) -> Option<&PathBuf> {
+    match command {
+        Cmd::Docs(docs::Cmd::Large(large_read::Cmd::Save { path, .. })) => Some(path),
+        other => write_of(other),
     }
 }
 

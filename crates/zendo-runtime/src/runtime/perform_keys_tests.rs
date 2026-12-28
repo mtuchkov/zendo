@@ -142,6 +142,29 @@ fn the_quit_waits_for_the_writes_in_order_and_not_for_the_agent() {
     }
 }
 
+// FAIL-6, B4B-173, DOC-36: a write that the lane held behind a command that did not end never ran:
+// the router names its file for the words of the exit, for a write of a document and for the
+// save of a large document, so that the words do not claim a backup for it.
+#[test]
+fn the_router_names_the_file_of_a_write_held_in_the_lane() {
+    use crate::core::shared::large_draft::Draft;
+    use crate::core::shared::large_read::{self, Scan};
+    let path = PathBuf::from("/keys/big.log");
+    let (ticket, _) = Latest::new(()).start();
+    let save = Cmd::docs(large_read::Cmd::Save {
+        doc: 1,
+        ticket,
+        path: path.clone(),
+        draft: Box::new(Draft::new(&Scan::default())),
+    });
+    assert_eq!(Router::unsent_of(&save), Some(&path));
+    let note = write(&PathBuf::from("/keys/a.md"), "one", "", false);
+    assert_eq!(Router::unsent_of(&note), Some(&PathBuf::from("/keys/a.md")));
+    for (command, _) in others() {
+        assert_eq!(Router::unsent_of(&command), None, "{command:?}");
+    }
+}
+
 // SUB-3, TICKET-1, PILLAR-18: the router gives a look at the disk and a scan of the tree that the
 // core asked for to the sources, which tell each in the sequence of their facts; each other
 // command goes on.

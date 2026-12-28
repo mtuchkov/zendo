@@ -119,7 +119,7 @@ pub(in crate::runtime) struct Lane<C> {
 
 impl<C: Send + 'static> Lane<C> {
     /// The lane whose thread does each command with `work`; `change` names what a command
-    /// changes, for the exit, `write_of` the document that a write is, and `awaited` whether the
+    /// changes, for the exit, `write_of` the file of a write that never ran, and `awaited` whether the
     /// quit waits for a command.
     pub fn start(
         work: impl Fn(C) + Send + Sync + 'static,
@@ -154,8 +154,8 @@ impl<C: Send + 'static> Lane<C> {
         self.shared.changed.notify_all();
     }
 
-    /// The documents of the writes that wait in the lane and never went to the writer: a command
-    /// before them held the lane to the end of the exit (B4B-173).
+    /// The files of the writes that wait in the lane and never ran, as the router names them
+    /// (`Route::unsent_of`): a command before them held the lane to the end of the exit (B4B-173).
     pub fn queued_writes(&self) -> Vec<PathBuf> {
         self.shared
             .lock()

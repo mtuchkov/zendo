@@ -68,6 +68,10 @@ impl Route for Router {
         keys::write_of(command)
     }
 
+    fn unsent_of(command: &Cmd) -> Option<&PathBuf> {
+        keys::unsent_of(command)
+    }
+
     fn of_files(command: &Cmd) -> bool {
         keys::write_of(command).is_some()
             || matches!(
