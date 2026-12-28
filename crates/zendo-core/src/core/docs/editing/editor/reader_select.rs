@@ -129,7 +129,7 @@ pub fn drag_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
     match boxtable::in_table(&rows, rel(lo, anchor), rel(lo, head)).filter(|_| !lines) {
         Some(t) => t.text(&rows).trim().to_string(),
         None => {
-            let ends = drag_places(text, anchor, head);
+            let ends = drag_places((text, note), anchor, head);
             let text = rows_text(text, note, |r| cont.cont(r), ends);
             select::without_margin(&text.lines().collect::<Vec<_>>())
         }
@@ -137,18 +137,35 @@ pub fn drag_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
 }
 
 /// The places of a drag of the mouse from `anchor` to `head`, start before end: a start right of
-/// the text of its row starts on the next row. The release of the drag and a key right after it
+/// the text of its row starts on the next row, and an end on the row of an annotation goes into
+/// the drag, to the text next to it (DOC-19). The release of the drag and a key right after it
 /// take their text from these places (PANES-70, NOTE-18).
-pub fn drag_places<T: Texts + ?Sized>(text: &T, anchor: Pos, head: Pos) -> (Pos, Pos) {
+pub fn drag_places<T: Texts + ?Sized, F: Flags + ?Sized>(
+    (text, note): (&T, &F),
+    anchor: Pos,
+    head: Pos,
+) -> (Pos, Pos) {
+    let len = |r: usize| text.text(r).map_or(0, |row| row.trim_end().chars().count());
+    let flagged = |r: usize| note.flag(r) == Some(true);
     let (start, end) = (anchor.min(head), anchor.max(head));
     let past = text
         .text(start.0)
         .is_some_and(|row| start.1 >= row.trim_end().chars().count());
-    if past && start.0 < end.0 {
-        ((start.0 + 1, 0), end)
+    let start = if past && start.0 < end.0 {
+        (start.0 + 1, 0)
     } else {
-        (start, end)
-    }
+        start
+    };
+    let start = (start.0..=end.0)
+        .find(|&r| !flagged(r))
+        .filter(|_| flagged(start.0))
+        .map_or(start, |r| (r, 0));
+    let end = (start.0..end.0)
+        .rev()
+        .find(|&r| !flagged(r))
+        .filter(|_| flagged(end.0))
+        .map_or(end, |r| (r, len(r)));
+    (start, end)
 }
 
 /// The text of the rows from `(r1, c1)` to `(r2, c2)`, both chars in it, with no row of an

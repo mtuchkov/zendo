@@ -1,5 +1,5 @@
 //! The reader without an app (ADR 0008).
-use super::{Reader, drag_text};
+use super::{Reader, drag_places, drag_text};
 use crate::text::boxtable;
 use crate::text::rejoin::Cont;
 use zendo_test_support::testing;
@@ -272,4 +272,25 @@ fn a_drag_copies_no_annotation() {
         drag_text((&rows, &notes, &conts), (0, 0), (2, 9), false),
         "first row\nsecond row"
     );
+}
+
+// DOC-19, NOTE-18: an end of a drag on the row of an annotation goes into the drag, to the text
+// next to the annotation, at either end and in either direction; an end on a row of text stays.
+#[test]
+fn the_places_of_a_drag_keep_out_of_annotations() {
+    let rows = ["first row", "by Ann", "second row", "by Bob", "third"].map(String::from);
+    let notes = [false, true, false, true, false];
+    let places = |a, h| drag_places((&rows, &notes), a, h);
+    assert_eq!(
+        places((0, 2), (1, 3)),
+        ((0, 2), (0, 9)),
+        "an end on an annotation"
+    );
+    assert_eq!(places((3, 1), (0, 2)), ((0, 2), (2, 10)), "upward");
+    assert_eq!(
+        places((1, 4), (2, 3)),
+        ((2, 0), (2, 3)),
+        "a start on an annotation"
+    );
+    assert_eq!(places((0, 1), (4, 2)), ((0, 1), (4, 2)), "ends on text");
 }
