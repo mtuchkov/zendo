@@ -7,6 +7,7 @@ use super::super::program::{Program, Told};
 use super::super::test_program::TestProgram;
 use super::super::test_route::{Cmd, Msg, SAVE, Services, TestRoute};
 use super::{Exit, end, exit, last_words, leaving, told_after_answers};
+use std::cell::RefCell;
 use std::sync::Arc;
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
@@ -244,25 +245,45 @@ fn the_exit_tells_the_fact_again_while_the_program_has_it_old() {
 
 // WRITE-46, WRITE-43, CORE-3, COMP-6: the lane sends the answer of a change in order before it says
 // that no change runs, so an answer can still wait when the exit reads the fact. Before a fact of
-// the changes in order the program gets each answer that waits, in its order, so that it never
-// judges the fact without the failure of that change; another message takes no answer first.
+// the changes in order the program gets each answer that waits, in its order, also an answer that
+// came while it took the others, and then a fact read after the last of them, so that it never
+// judges an old fact; another message takes no answer first.
 #[test]
 fn the_answers_that_wait_go_before_a_fact_of_the_changes_in_order() {
+    let executor = answers_now();
     let (results, mut answers) = unbounded_channel();
     results.send(Msg::Did("failed".into())).unwrap();
     let mut program = quitting(0);
-    let settle = told_after_answers(&mut program, Told::Settle, &mut answers);
+    let sent = RefCell::new(Vec::new());
+    let send = |program: &mut TestProgram, msg: Msg| {
+        // The step of the first answer starts a change whose answer comes at once.
+        if format!("{msg:?}").contains("failed") {
+            results.send(Msg::Did("moved".into())).unwrap();
+        }
+        sent.borrow_mut().push(format!("{msg:?}"));
+        drop(program.update(msg, clock::now()));
+    };
+    told_after_answers(&mut program, &executor, Told::Settle, &mut answers, send);
     assert_eq!(
-        settle.len(),
+        sent.borrow().len(),
         1,
-        "the steps of the quit take no answer: {settle:?}"
+        "the steps of the quit take no answer"
     );
-    let fact = told_after_answers(&mut program, Told::InOrder(false), &mut answers);
-    let told = program.message(Told::InOrder(false));
+    told_after_answers(
+        &mut program,
+        &executor,
+        Told::InOrder(true),
+        &mut answers,
+        send,
+    );
     assert_eq!(
-        format!("{fact:?}"),
-        format!("{:?}", [Msg::Did("failed".into()), told]),
-        "the answer first, then the fact"
+        sent.borrow()[1..],
+        [
+            "Did(\"failed\")",
+            "Did(\"moved\")",
+            "Did(\"told:InOrder(false)\")"
+        ],
+        "the answers first, then the fact as the lane has it after them"
     );
     assert!(answers.try_recv().is_err(), "no answer waits any more");
 }

@@ -316,8 +316,8 @@ fn leaves<P: Program>(
     // that wait go before a fact (WRITE-46).
     let tell = |app: &mut P, executor: &Executor<P::Route>, told: Told| {
         let fact = matches!(told, Told::InOrder(_));
-        let messages = exit::told_after_answers(app, told, results);
-        send_all(app, executor, messages);
+        let each = |app: &mut P, msg| send(app, executor, msg);
+        exit::told_after_answers(app, executor, told, results, each);
         *dirty |= fact || !app.quit();
     };
     // The program ends: the last frame is written within its limit, and its write is in the

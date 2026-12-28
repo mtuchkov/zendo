@@ -99,21 +99,31 @@ fn in_order<P: Program>(
     app.in_order().is_some()
 }
 
-/// The messages of the loop for `told`: before a fact of the changes in order, each answer that
-/// waits in `results`, in its order. The lane sends the answer of a change before it says that no
-/// change runs, so an answer can wait when the exit reads the fact; the program judges the fact
-/// only with it (WRITE-43, WRITE-46, COMP-6).
+/// The loop gives the program `told` through `send`. A fact of the changes in order goes after
+/// each answer that waits in `results`, in its order, and is read again after them: the lane sends
+/// the answer of a change before it says that no change runs, and the step of an answer can start
+/// a new change. The fact goes once a reading finds no answer after it; after a few rounds with
+/// answers it does not go, and the next round of the exit tells it (WRITE-43, WRITE-46, COMP-6).
 pub fn told_after_answers<P: Program>(
     app: &mut P,
+    executor: &Executor<P::Route>,
     told: Told,
     results: &mut UnboundedReceiver<MsgOf<P>>,
-) -> Vec<MsgOf<P>> {
-    let mut messages: Vec<MsgOf<P>> = Vec::new();
-    if matches!(told, Told::InOrder(_)) {
-        messages.extend(iter::from_fn(|| results.try_recv().ok()));
+    mut send: impl FnMut(&mut P, MsgOf<P>),
+) {
+    if !matches!(told, Told::InOrder(_)) {
+        let msg = app.message(told);
+        return send(app, msg);
     }
-    messages.push(app.message(told));
-    messages
+    for _ in 0..4 {
+        let in_order = executor.changes_wait();
+        let answers: Vec<MsgOf<P>> = iter::from_fn(|| results.try_recv().ok()).collect();
+        if answers.is_empty() {
+            let fact = app.message(Told::InOrder(in_order));
+            return send(app, fact);
+        }
+        answers.into_iter().for_each(|answer| send(app, answer));
+    }
 }
 
 /// The exit as the loop calls it after each step (WRITE-7): none while no quit is asked.
