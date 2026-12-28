@@ -1,5 +1,6 @@
 //! Application state and key handling. Drawing is in `ui`.
 pub(in crate::core) mod after;
+mod agent_limit;
 mod app_config;
 mod at_keys;
 pub mod attention;

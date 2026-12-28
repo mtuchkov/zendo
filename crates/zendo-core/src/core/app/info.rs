@@ -61,14 +61,9 @@ pub fn agent_short(app: &App) -> String {
     }
 }
 
-/// The time that the agent has to tell its name: 10 s, the limit of the attention of the user
-/// (Nielsen 1993); an adapter that `npx` downloads first has 180 s (ZENDO-2, CLAUDE-69).
+/// The time that the agent has to tell its name (ZENDO-2, CLAUDE-69).
 fn agent_limit(app: &App) -> Duration {
-    Duration::from_secs(if app.cfg.agent.starts_with("npx") {
-        180
-    } else {
-        10
-    })
+    super::agent_limit::limit(&app.cfg.agent)
 }
 
 /// The agent process does not answer: zendo asked for it, and it has not told its name

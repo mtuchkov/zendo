@@ -59,6 +59,34 @@ fn the_agent_is_late_only_past_its_limit() {
     assert_eq!(super::agent_late_at(&app), None, "the time is over");
 }
 
+// CLAUDE-69: an agent that answers after its limit is no longer late: the warning of the status bar
+// goes with the answer.
+#[test]
+fn the_warning_goes_when_the_late_agent_answers() {
+    use std::time::Duration;
+    let mut app = tests::app();
+    app.cfg.agent = "claude-code-acp".into();
+    let asked = app.now.instant;
+    let start = agent::Msg::start_agent(
+        "agent".into(),
+        Default::default(),
+        "/r".into(),
+        "/r/log".into(),
+    );
+    events::agent_msg(&mut app, &mut Commands::default(), start);
+    app.now.instant = asked + Duration::from_secs(11);
+    assert!(super::agent_late(&app), "past the limit");
+    assert!(super::warning(&app).is_some_and(|w| w.contains("does not answer")));
+    let ready = agent::Msg::agent_ready("claude".into(), false, false);
+    events::agent_msg(&mut app, &mut Commands::default(), ready);
+    assert!(!super::agent_late(&app), "the agent answered");
+    assert_eq!(
+        super::warning(&app),
+        None,
+        "the warning goes with the answer"
+    );
+}
+
 // CODEXCLI-1, CODEXCLI-2: the profile builds the command line of the hand-off; only Claude Code
 // gets the options of Claude Code.
 #[test]
