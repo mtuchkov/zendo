@@ -165,9 +165,8 @@ fn remove_aside(
     (aside, folder): (Aside<'_>, u64),
     device: Device,
 ) -> Result<(), Refusal> {
-    let failed = |error: io::Error| Refusal::Failed(error.to_string());
-    let away = aside_of(path).ok_or_else(|| failed(io::Error::other("no free name")))?;
-    aside(path, &away).map_err(failed)?;
+    let away = aside_of(path).ok_or_else(|| not_aside(path, None, "no free name beside it"))?;
+    aside(path, &away).map_err(|error| not_aside(path, Some(&away), &error.to_string()))?;
     let same = fs::symlink_metadata(&away).is_ok_and(|meta| meta.is_dir() && meta.ino() == folder);
     let held = same.then(|| entries(&away, device).ok()).flatten();
     if held.is_none_or(|entries| print(&away, &entries) != asked.print) {
@@ -175,10 +174,24 @@ fn remove_aside(
             .err()
             .unwrap_or(Refusal::Changed));
     }
-    fs::remove_dir_all(&away).map_err(|error| {
-        let at = put_back(aside, &away, path).map_or(away.as_path(), |()| path);
-        stopped(at, asked.files, device, &error)
+    fs::remove_dir_all(&away).map_err(|error| match put_back(aside, &away, path) {
+        Ok(()) => stopped(path, asked.files, device, &error),
+        // FAIL-6: how far it came, and where the folder is now.
+        Err(Refusal::Failed(back)) => {
+            let how = how_far(&away, asked.files, device, &error);
+            Refusal::Failed(format!("{how}; {back}"))
+        }
+        Err(refusal) => refusal,
     })
+}
+
+/// The refusal of a folder `path` that could not move aside to `away` before its delete, for
+/// `why`: nothing went (FAIL-6).
+fn not_aside(path: &Path, away: Option<&Path>, why: &str) -> Refusal {
+    let to = away
+        .map(|away| format!(" to {}", name(away)))
+        .unwrap_or_default();
+    Refusal::Failed(format!("could not move {}/ aside{to}: {why}", name(path)))
 }
 
 /// A free name beside the folder `path` for its delete: hidden, with the process of zendo.
@@ -216,6 +229,12 @@ fn check_files(locks: &Path, entries: &[Entry]) -> Result<(), Refusal> {
 /// The refusal of a delete of the folder `path` of `total` files that stopped on `error`: how far
 /// it came, from the files that are left on the disk (FILES-131).
 fn stopped(path: &Path, total: usize, device: Device, error: &io::Error) -> Refusal {
+    Refusal::Failed(how_far(path, total, device, error))
+}
+
+/// How far the delete of the folder `path` of `total` files came before `error`, from the files
+/// that are left on the disk (FILES-131).
+fn how_far(path: &Path, total: usize, device: Device, error: &io::Error) -> String {
     let left = match entries(path, device) {
         Ok(entries) => entries.iter().filter(|entry| !entry.dir).count().min(total),
         Err(error) if error.kind() == io::ErrorKind::NotFound => 0,
@@ -226,7 +245,7 @@ fn stopped(path: &Path, total: usize, device: Device, error: &io::Error) -> Refu
         "stopped after {done} of {total} files, {left} left in {}/",
         name(path)
     );
-    Refusal::Failed(format!("{what}: {error}"))
+    format!("{what}: {error}")
 }
 
 /// The refusal for the file `file` while a backup waits for the choice of the user: its own

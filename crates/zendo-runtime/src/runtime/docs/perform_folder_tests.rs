@@ -509,3 +509,90 @@ fn a_folder_replaced_by_a_link_after_the_checks_stays() {
     assert!(moved.join("a.md").is_file() && moved.join("sub/b.md").is_file());
     assert_eq!(names_in(&root.join("docs")), ["keep.md", "moved", "x"]);
 }
+
+/// The move of a folder, which fails on the way back from its other name.
+fn no_way_back(from: &Path, to: &Path) -> io::Result<()> {
+    let away = from.to_string_lossy().contains(".zendo-delete-");
+    if away {
+        return Err(io::Error::other("the name is taken"));
+    }
+    fs::rename(from, to)
+}
+
+/// The write right back on each `sub` folder in `docs` of `root`, also under another name.
+fn writable_again(root: &Path) {
+    let docs = fs::read_dir(root.join("docs"))
+        .into_iter()
+        .flatten()
+        .flatten();
+    docs.for_each(|entry| {
+        let _ = fs::set_permissions(entry.path().join("sub"), fs::Permissions::from_mode(0o755));
+    });
+}
+
+// FILES-131, FAIL-6: a removal that stops, of a folder that cannot go back to its name: the
+// refusal says how far it came and where the folder is now.
+#[test]
+fn a_stopped_removal_that_cannot_go_back_says_where_the_folder_is() {
+    // Setup: a folder with no write right that an interrupted run left gets it back.
+    writable_again(
+        &env::temp_dir().join(format!("folder-no-way-back-{:016x}", test_folder::tag())),
+    );
+    let (root, x) = repo("folder-no-way-back");
+    fs::set_permissions(x.join("sub"), fs::Permissions::from_mode(0o555)).unwrap();
+    let counted = count(&root, &x, true).unwrap();
+    let refused = delete_all(&x, &counted, (&locks(&root), &live, &no_way_back), None);
+    writable_again(&root);
+    let Err(Refusal::Failed(why)) = refused else {
+        panic!("a failure: {refused:?}");
+    };
+    assert!(
+        why.starts_with("stopped after ") && why.contains(" of 5 files, "),
+        "{why}"
+    );
+    let away = root.join("docs/.x.zendo-delete-");
+    let now = format!("x/ is now {}", away.display());
+    assert!(why.contains(&now), "{why}");
+    assert!(
+        why.ends_with("and could not go back: the name is taken"),
+        "{why}"
+    );
+}
+
+// FILES-130, FAIL-6: a folder that changed after the checks and cannot go back to its name: the
+// refusal says where it is now.
+#[test]
+fn a_changed_folder_that_cannot_go_back_says_where_it_is() {
+    let (root, x) = repo("folder-changed-no-way-back");
+    let counted = count(&root, &x, true).unwrap();
+    let alive = || fs::write(x.join("late.md"), "# Late\n");
+    let refused = delete_all(&x, &counted, (&locks(&root), &alive, &no_way_back), None);
+    let Err(Refusal::Failed(why)) = refused else {
+        panic!("a failure: {refused:?}");
+    };
+    let now = format!("x/ is now {}", root.join("docs/.x.zendo-delete-").display());
+    assert!(why.starts_with(&now), "{why}");
+    assert!(
+        why.ends_with("and could not go back: the name is taken"),
+        "{why}"
+    );
+}
+
+// FAIL-6: a folder that cannot move aside before its delete stays, and the refusal names it and
+// the name that it could not take.
+#[test]
+fn a_folder_that_cannot_move_aside_says_so() {
+    let (root, x) = repo("folder-no-aside");
+    let counted = count(&root, &x, true).unwrap();
+    let busy = |_: &Path, _: &Path| Err(io::Error::other("busy"));
+    let refused = delete_all(&x, &counted, (&locks(&root), &live, &busy), None);
+    let Err(Refusal::Failed(why)) = refused else {
+        panic!("a failure: {refused:?}");
+    };
+    assert!(
+        why.starts_with("could not move x/ aside to .x.zendo-delete-"),
+        "{why}"
+    );
+    assert!(why.ends_with(": busy"), "{why}");
+    assert!(x.join("a.md").is_file());
+}
