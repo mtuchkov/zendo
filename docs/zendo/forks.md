@@ -4,7 +4,7 @@ approved: "2026-12-10"
 revision: "2"
 date: "2026-12-10"
 parent: "zendo.md"
-prev: "side-chats.md"
+prev: "side-chats-changes.md"
 next: "forks-close.md"
 level: "forks: a child zendo session on a copy of a thread, in its own worktree; how it opens and where it may change code"
 note: "Draft from the requests of the user on 2026-12-03 in chat: `/fork` is a normal fork, `/side` is read only; each fork works in its own worktree, `.worktrees/0-0`, `0-1`, `0-2`. Answers of the user on 2026-12-03: no fork in a fork; a fork can go on in Claude Code or Codex in a terminal; the changes of the parent that are not committed are none of the business of zendo; closing a fork with changes that are not committed asks first. Approved by the user on 2026-12-03. Revision 2 (decision of the user on 2026-12-10): a new thread of the parent closes its forks and asks first while the worktree of a fork has changes that are not committed (FORK-21, a new identifier); FORK-14 is retired; the close of a fork, FORK-8, FORK-19 and FORK-21, moved to forks-close.md; approved by the user on 2026-12-10."
@@ -12,8 +12,8 @@ note: "Draft from the requests of the user on 2026-12-03 in chat: `/fork` is a n
 
 # Forks
 
-Parent: [zendo](zendo.md). Previous: [Side chats](side-chats.md). Next:
-[Forks: close](forks-close.md). The decision is
+Parent: [zendo](zendo.md). Previous: [Side chats: a request for a change](side-chats-changes.md).
+Next: [Forks: close](forks-close.md). The decision is
 [ADR 0033](../architecture/decisions/0033-forks-as-child-zendo-sessions.md).
 
 A *fork* is a child of a [zendo session](zendo-session.md): a copy of its thread that goes on as a

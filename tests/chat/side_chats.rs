@@ -15,7 +15,7 @@ use zendo::agent::{self, AgentHandle};
 use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, Target, info, input};
-use zendo::core::shared::agent::{Cmd, Event};
+use zendo::core::shared::agent::{Block, Cmd, Event};
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::Driver as App;
@@ -142,9 +142,10 @@ async fn a_copy_is_a_new_session_of_the_agent() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-// ASIDE-2, ASIDE-17: a read-only copy is in the read-only mode of the agent before its first
-// question, and zendo answers no to its permission request at once: the app gets no question, the
-// chat of the copy shows what was blocked, and the file does not change.
+// ASIDE-2, ASIDE-17, ASIDE-26: a read-only copy is in the read-only mode of the agent before its
+// first question, and zendo answers no to its permission request at once: the app gets no
+// question, the chat of the copy shows what was refused because a side chat only reads, and the
+// file does not change.
 #[tokio::test]
 async fn a_read_only_copy_answers_no_to_each_permission() {
     let dir = tmpdir("read-only");
@@ -181,7 +182,7 @@ async fn a_read_only_copy_answers_no_to_each_permission() {
         !seen.iter().any(|e| matches!(e, Event::Permission { .. })),
         "no question reaches the app: {seen:?}"
     );
-    assert!(seen.iter().any(|e| matches!(e, Event::Blocked { key, title } if key == "x side" && title.contains("Edit"))), "{seen:?}");
+    assert!(seen.iter().any(|e| matches!(e, Event::Blocked { key, title, why: Block::ReadOnly } if key == "x side" && title.contains("Edit"))), "{seen:?}");
     assert_eq!(fs::read_to_string(&note).unwrap(), "# X\n\n- a\n");
     let prompts = record(&dir, "mock-prompts.json");
     assert_eq!(prompts.len(), 1, "{prompts:?}");
@@ -429,7 +430,8 @@ async fn a_side_chat_copies_the_thread_and_leaves_it() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// ASIDE-2, ASIDE-17: an edit that the agent of a side chat asks for gets no; the file stays.
+// ASIDE-2, ASIDE-17, ASIDE-26: an edit that the agent of a side chat asks for gets no, and the
+// side chat says that it only reads; the file stays.
 // TOOLS-13: the open document that the user selected in the main input goes with `/side`.
 #[tokio::test]
 async fn a_side_chat_answers_no_to_each_permission() {
@@ -443,7 +445,10 @@ async fn a_side_chat_answers_no_to_each_permission() {
     let side = info::key(&a);
     common::until(&mut a, "the blocked step and the end of the turn", |a| {
         query::agent(a).threads().get(&side).is_some_and(|t| {
-            t.busy().is_none() && t.items().iter().any(|i| matches!(i, Item::Blocked(_)))
+            t.busy().is_none()
+                && t.items()
+                    .iter()
+                    .any(|i| matches!(i, Item::Blocked(Block::ReadOnly, _)))
         })
     })
     .await;

@@ -5,7 +5,7 @@ revision: "1"
 date: "2026-12-03"
 parent: "zendo.md"
 prev: "back-to-the-agent.md"
-next: "forks.md"
+next: "side-chats-changes.md"
 level: "side chats: a short side conversation on a copy of a thread, without edits; how it opens, what it copies, what it may do, how it closes"
 note: "Draft from the requests of the user on 2026-12-03 in chat: a side chat as `/side` of Codex and `/btw` of Claude Code, for both agents; a copy of the thread from its end, a boundary first, no to each permission, the session ends when the side chat closes; the copy stays in the history of the agent. Answers of the user on 2026-12-03: a side chat opens also while the thread runs in its terminal; its questions go into the history of the chat input. Approved by the user on 2026-12-03. On 2026-12-04 the user decided that a side chat closes only by hand or with its thread (ASIDE-24)."
 ---
@@ -13,7 +13,7 @@ note: "Draft from the requests of the user on 2026-12-03 in chat: a side chat as
 # Side chats
 
 Parent: [zendo](zendo.md). Previous: [Back to the agent](back-to-the-agent.md). Next:
-[Forks](forks.md). The decision is
+[Side chats: a request for a change](side-chats-changes.md). The decision is
 [ADR 0032](../architecture/decisions/0032-side-chats-through-a-fork-of-the-session.md).
 
 A *side chat* is a short conversation beside a thread ([Threads](threads.md)) that does not change
@@ -88,6 +88,7 @@ The **mock agent** can copy a session. The tests are in `tests/chat/side_chats.r
 | ASIDE-16 | State      | While the thread runs in Claude Code or Codex in its terminal (SESSIONS-4, CODEXCLI-1), the system shall open a side chat on a copy of the history that the terminal has written. | User, 2026-12-03 |
 
 ASIDE-5, ASIDE-9 to ASIDE-12 and ASIDE-19 to ASIDE-23 are in [Side chats and forks: tabs](side-chats-tabs.md).
+ASIDE-25 and ASIDE-26 are in [Side chats: a request for a change](side-chats-changes.md).
 
 ## Open points
 
