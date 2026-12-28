@@ -8,6 +8,7 @@ use crate::core::app::chip_keys::tools;
 use crate::core::app::query;
 use crate::core::app::side_info;
 use crate::core::shared::input_view::{AT_ROWS, InputView, Picks};
+use crate::core::shared::paint::selection_bg;
 use std::path::PathBuf;
 
 /// The input box: the text with its chips, or the hint `hint` while it is empty. The cursor shows
@@ -111,16 +112,26 @@ fn input_lines(t: &Theme, view: &InputView) -> Vec<Line<'static>> {
                     Style::new().fg(t.bg).bg(t.acc).add_modifier(Modifier::BOLD),
                 )
             });
-            Line::from(chip_spans_at(
-                &text,
-                start,
-                Style::new().fg(t.fg),
-                chip,
-                hot,
-                gone,
-            ))
+            let spans = chip_spans_at(&text, start, Style::new().fg(t.fg), chip, hot, gone);
+            // The selection shows in the selection color of the text (CLAUDE-86).
+            Line::from(match row_selection(view.selection, (line, start, end)) {
+                Some(range) => super::field::lit(spans, range, selection_bg(t, false)),
+                None => spans,
+            })
         })
         .collect()
+}
+
+/// The chars of the row `start..end` of the line `line` that the selection `sel` holds, counted
+/// from the start of the row.
+fn row_selection(
+    sel: Option<((usize, usize), (usize, usize))>,
+    (line, start, end): (usize, usize, usize),
+) -> Option<(usize, usize)> {
+    let ((r1, c1), (r2, c2)) = sel.filter(|((r1, _), (r2, _))| (*r1..=*r2).contains(&line))?;
+    let from = if line == r1 { c1 } else { 0 }.max(start);
+    let to = if line == r2 { c2 } else { end }.min(end);
+    (from < to).then(|| (from - start, to - start))
 }
 
 /// The suggestions of `@` or of `/`, while one of them is open.
