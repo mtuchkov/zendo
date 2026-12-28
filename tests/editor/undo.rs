@@ -348,3 +348,24 @@ async fn an_external_change_with_no_edit_stays_undoable_after_the_leave() {
     assert!(!text(&a).contains("theirs"), "{}", text(&a));
     let _ = fs::remove_dir_all(&root);
 }
+
+// UNDO-12, UNDO-15, NOTE-53: an undo with nothing to write looks at the file first: a change from
+// outside that the disk did not tell yet is one external operation, and the undo asks about it.
+#[tokio::test]
+async fn an_undo_with_nothing_to_write_looks_at_the_file_first() {
+    let root = repo("undo-look-first", &files());
+    let mut a = writing(&root);
+    typ(&mut a, "mine");
+    a.save();
+    let disk = fs::read_to_string(root.join(NOTE)).unwrap();
+    fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
+    ctrl(&mut a, 'z');
+    a.tick();
+    assert!(query::docs(&a).asks_external(), "{}", text(&a));
+    assert!(
+        text(&a).starts_with("theirs") && text(&a).ends_with("mine"),
+        "nothing is undone before the answer: {}",
+        text(&a)
+    );
+    let _ = fs::remove_dir_all(&root);
+}

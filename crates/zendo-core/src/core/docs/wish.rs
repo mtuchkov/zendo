@@ -130,7 +130,7 @@ impl Docs {
                 _ => Vec::new(),
             },
             Wish::WritesThen(step) => match self.edit_path().cloned() {
-                Some(path) => self.route(Msg::writes_then(path, step), at),
+                Some(path) => self.writes_then(path, step, at),
                 None => Vec::new(),
             },
             Wish::Anchor => self.route(Msg::editor_anchor(self.edit_anchor()), at),
@@ -199,6 +199,19 @@ impl Docs {
     }
 
     /// Write mode with changes and no edit for `pause`: the save is due.
+    /// `step` waits for the writes of `path`; when none waits, for a look at the file, so that a
+    /// change from outside that the disk did not tell yet comes into the loglet first; the group
+    /// tells `WritesWait` (UNDO-12, UNDO-15).
+    fn writes_then(&mut self, path: PathBuf, step: AfterWrite, at: At) -> Vec<Out> {
+        let mut outs = self.route(Msg::writes_then(path, step), at);
+        if !outs.iter().any(|out| matches!(out, Out::WritesWait)) {
+            self.after_look.push(step);
+            outs.extend(self.route(Msg::library_reload(), at));
+            outs.push(Out::WritesWait);
+        }
+        outs
+    }
+
     fn autosave(&self, pause: Duration, at: At) -> Vec<Out> {
         let due = self.writing() && self.edit_dirty() && self.idle(at.instant) > pause;
         if due {

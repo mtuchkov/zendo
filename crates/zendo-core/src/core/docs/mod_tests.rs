@@ -2850,3 +2850,34 @@ fn the_group_tells_write_mode_and_the_float_once_per_change() {
     let closed = told(&d.update(Msg::editor_close_float(), times::now()));
     assert_eq!(closed, [DocsShown::default()]);
 }
+
+// UNDO-12, UNDO-15, COMP-4: a step of undo with no write of its document waits for a look at the
+// file: the group asks for a load and tells `WritesWait`, and the step goes on when the load
+// comes.
+#[test]
+fn a_step_with_no_write_waits_for_a_look_at_the_file() {
+    use crate::core::shared::AfterWrite;
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    d.update(Msg::editor_start_on("one".into(), path), times::now());
+    d.update(Msg::editor_mode(Mode::Write), times::now());
+    let undo = Msg::Wish(docs::Wish::WritesThen(AfterWrite::Undo));
+    let outs = d.update(undo, times::now());
+    assert!(
+        outs.iter().any(|o| matches!(o, Out::WritesWait)),
+        "{outs:?}"
+    );
+    let ticket = d.waiting_load().expect("a look at the file");
+    let loaded = library_io::News::Loaded {
+        ticket,
+        notes: vec![],
+        gone: vec![],
+        busy: vec![],
+    };
+    let outs = d.update(Msg::News(News::Library(loaded)), times::now());
+    assert!(
+        outs.iter()
+            .any(|o| matches!(o, Out::WritesGo(steps) if steps == &[AfterWrite::Undo])),
+        "{outs:?}"
+    );
+}

@@ -30,6 +30,10 @@ pub struct Docs {
     /// The read cursor when the action of a key of read mode started: its soft stop starts there
     /// (PANES-42).
     read_mark: Option<(usize, usize)>,
+    /// The steps of undo and redo of write mode that wait for a look at the file of their
+    /// document, as no write of it waits: a change from outside that the disk did not tell yet
+    /// comes into the loglet first (UNDO-12, UNDO-15).
+    after_look: Vec<core_shared::AfterWrite>,
 }
 
 mod msg;
