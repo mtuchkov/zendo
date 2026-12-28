@@ -151,7 +151,12 @@ pub(in crate::runtime) fn file_op_when(
             let trash = trash
                 .as_ref()
                 .map(|to| (to, &into as &dyn Fn(&Trashed) -> _));
-            let gate = (locks, &atomic::alive as &dyn Fn() -> io::Result<()>);
+            let alive = &atomic::alive as &dyn Fn() -> io::Result<()>;
+            let gate = (
+                locks,
+                alive,
+                &set_aside as &dyn Fn(&Path, &Path) -> io::Result<()>,
+            );
             super::perform_folder::delete_all(path, count, gate, trash).map(|()| None)
         }
         // `remove_dir` deletes only an empty folder: what it holds stays (FILES-126); so does the
@@ -191,6 +196,12 @@ pub(in crate::runtime) fn file_op_when(
         }
         FileOp::MakeFolder { path } => fs::create_dir_all(path).map(|()| None).map_err(failed),
     }
+}
+
+/// Moves the folder `from` of a delete to the name `to` beside it, or back: a rename, which takes a
+/// link as a link and copies nothing (FILES-130, FILES-132).
+fn set_aside(from: &Path, to: &Path) -> io::Result<()> {
+    fs::rename(from, to)
 }
 
 /// Deletes the empty folder `path`: into the trash at `trash`, else for good (FILES-126,

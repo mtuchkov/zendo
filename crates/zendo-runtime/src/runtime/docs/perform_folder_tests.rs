@@ -20,6 +20,11 @@ fn locks(root: &Path) -> PathBuf {
     root.join(".zendo/locks")
 }
 
+/// The move of a folder to another name, as the runtime does it (`perform_files::set_aside`).
+fn aside(from: &Path, to: &Path) -> io::Result<()> {
+    fs::rename(from, to)
+}
+
 /// A repository of the test `name` with the folder `docs/x`: `a.md`, `sub/b.md`, a file that
 /// `.gitignore` names, a hidden file, a file that is not text, and an empty folder; beside it
 /// `docs/keep.md`, and `outside.md` at the root.
@@ -68,7 +73,7 @@ fn a_delete_takes_all_and_a_link_as_a_link() {
     symlink(root.join("docs"), x.join("up")).unwrap();
     let counted = count(&root, &x, true).unwrap();
     assert_eq!(
-        delete_all(&x, &counted, (&locks(&root), &live), None),
+        delete_all(&x, &counted, (&locks(&root), &live, &aside), None),
         Ok(())
     );
     assert!(!x.exists(), "the folder is gone");
@@ -89,7 +94,7 @@ fn a_changed_folder_deletes_nothing() {
     let counted = count(&root, &x, true).unwrap();
     fs::write(x.join("sub/new.md"), "# N\n").unwrap();
     assert_eq!(
-        delete_all(&x, &counted, (&locks(&root), &live), None),
+        delete_all(&x, &counted, (&locks(&root), &live, &aside), None),
         Err(Refusal::Changed)
     );
     for file in ["a.md", "sub/b.md", "sub/new.md", "picture.bin"] {
@@ -104,7 +109,7 @@ fn a_waiting_backup_deletes_nothing() {
     let (root, x) = repo("folder-backup");
     fs::write(x.join("a.md~~"), "# A before\n").unwrap();
     let counted = count(&root, &x, true).unwrap();
-    let refused = delete_all(&x, &counted, (&locks(&root), &live), None);
+    let refused = delete_all(&x, &counted, (&locks(&root), &live, &aside), None);
     assert!(
         matches!(&refused, Err(Refusal::Waits { path, .. }) if path.ends_with("docs/x/a.md")),
         "{refused:?}"
@@ -124,7 +129,7 @@ fn a_stopped_delete_keeps_the_rest_and_says_how_far() {
     let locked = x.join("sub");
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
     let counted = count(&root, &x, true).unwrap();
-    let refused = delete_all(&x, &counted, (&locks(&root), &live), None);
+    let refused = delete_all(&x, &counted, (&locks(&root), &live, &aside), None);
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
     let Err(Refusal::Failed(why)) = refused else {
         panic!("a failure: {refused:?}");
@@ -153,7 +158,7 @@ fn a_backup_with_no_file_deletes_nothing() {
     let (root, x) = repo("folder-orphan");
     fs::write(x.join("gone.md~~"), "# Only copy\n").unwrap();
     let counted = count(&root, &x, true).unwrap();
-    let refused = delete_all(&x, &counted, (&locks(&root), &live), None);
+    let refused = delete_all(&x, &counted, (&locks(&root), &live, &aside), None);
     assert!(
         matches!(&refused, Err(Refusal::Waits { path, .. }) if path.ends_with("docs/x/gone.md")),
         "{refused:?}"
@@ -171,7 +176,7 @@ fn a_linked_folder_keeps_its_target() {
     let counted = count(&root, &x, true).unwrap();
     let not = count(&root, &link, true);
     assert!(not.is_err_and(|why| why.contains("link/ is not a folder")));
-    assert!(delete_all(&link, &counted, (&locks(&root), &live), None).is_err());
+    assert!(delete_all(&link, &counted, (&locks(&root), &live, &aside), None).is_err());
     assert!(x.join("a.md").is_file() && x.join("sub/b.md").is_file());
 }
 
@@ -188,7 +193,7 @@ fn a_changed_text_of_the_same_size_deletes_nothing() {
         .and_then(|file| file.set_modified(later))
         .unwrap();
     assert_eq!(
-        delete_all(&x, &counted, (&locks(&root), &live), None),
+        delete_all(&x, &counted, (&locks(&root), &live, &aside), None),
         Err(Refusal::Changed)
     );
     assert_eq!(fs::read_to_string(x.join("a.md")).unwrap(), "# Z\n");
@@ -201,7 +206,7 @@ fn a_delete_stops_when_zendo_ends() {
     let (root, x) = repo("folder-panic");
     let counted = count(&root, &x, true).unwrap();
     let alive = || Err(io::Error::other("zendo ends"));
-    let refused = delete_all(&x, &counted, (&locks(&root), &alive), None);
+    let refused = delete_all(&x, &counted, (&locks(&root), &alive, &aside), None);
     assert_eq!(
         refused,
         Err(Refusal::Failed(
@@ -230,7 +235,12 @@ fn a_mounted_disk_in_the_folder_deletes_nothing() {
         Err(why.to_string())
     );
     let counted = count(&root, &x, true).unwrap();
-    let refused = delete_on(&x, &counted, (&locks(&root), &live, None), mnt_mounted);
+    let refused = delete_on(
+        &x,
+        &counted,
+        ((&locks(&root), &live, &aside), None),
+        mnt_mounted,
+    );
     assert_eq!(refused, Err(Refusal::Failed(why.into())));
     assert!(x.join("sub/mnt/disk.md").is_file() && x.join("a.md").is_file());
 }
@@ -248,7 +258,12 @@ fn a_folder_that_is_a_mounted_disk_deletes_nothing() {
         Err(why.to_string())
     );
     let counted = count(&root, &mnt, true).unwrap();
-    let refused = delete_on(&mnt, &counted, (&locks(&root), &live, None), mnt_mounted);
+    let refused = delete_on(
+        &mnt,
+        &counted,
+        ((&locks(&root), &live, &aside), None),
+        mnt_mounted,
+    );
     assert_eq!(refused, Err(Refusal::Failed(why.into())));
     assert!(mnt.join("a.md").is_file());
 }
@@ -278,7 +293,7 @@ fn a_notes_folder_outside_the_repository_counts_and_goes() {
         "{counted:?}"
     );
     assert_eq!(
-        delete_all(&old, &counted, (&locks(&root), &live), None),
+        delete_all(&old, &counted, (&locks(&root), &live, &aside), None),
         Ok(())
     );
     assert!(!old.exists() && notes.join("keep.md").is_file());
@@ -300,12 +315,12 @@ fn a_folder_goes_into_the_trash_whole() {
     let into = |to: &Trashed| super::super::perform_files::into_trash(&locks, &x, to);
     let counted = count(&root, &x, true).unwrap();
     fs::write(x.join("late.md"), "# L\n").unwrap();
-    let changed = delete_all(&x, &counted, (&locks, &live), Some((&to, &into)));
+    let changed = delete_all(&x, &counted, (&locks, &live, &aside), Some((&to, &into)));
     assert_eq!(changed, Err(Refusal::Changed));
     assert!(x.join("late.md").is_file() && !to.slot.exists());
     let counted = count(&root, &x, true).unwrap();
     assert_eq!(
-        delete_all(&x, &counted, (&locks, &live), Some((&to, &into))),
+        delete_all(&x, &counted, (&locks, &live, &aside), Some((&to, &into))),
         Ok(())
     );
     assert!(!x.exists());
@@ -323,7 +338,7 @@ fn a_file_whose_lock_another_zendo_holds_deletes_nothing() {
     let locks = locks(&root);
     let counted = count(&root, &x, true).unwrap();
     let held = atomic::lock(&locks, &x.join("a.md")).unwrap();
-    let refused = delete_all(&x, &counted, (&locks, &live), None);
+    let refused = delete_all(&x, &counted, (&locks, &live, &aside), None);
     drop(held);
     assert!(matches!(refused, Err(Refusal::Failed(_))), "{refused:?}");
     assert!(x.join("a.md").is_file() && x.join("sub/b.md").is_file());
@@ -345,7 +360,7 @@ fn a_file_replaced_with_the_same_size_and_time_deletes_nothing() {
         .and_then(|f| f.set_modified(modified))
         .unwrap();
     fs::rename(&new, &file).unwrap();
-    let refused = delete_all(&x, &counted, (&locks(&root), &live), None);
+    let refused = delete_all(&x, &counted, (&locks(&root), &live, &aside), None);
     assert_eq!(refused, Err(Refusal::Changed));
     assert_eq!(fs::read_to_string(&file).unwrap(), "# Z\n");
 }
@@ -358,7 +373,7 @@ fn a_link_to_a_file_whose_backup_waits_goes_as_a_link() {
     symlink(root.join("outside.md"), x.join("link.md")).unwrap();
     fs::write(root.join("outside.md~~"), "# O before\n").unwrap();
     let counted = count(&root, &x, true).unwrap();
-    let deleted = delete_all(&x, &counted, (&locks(&root), &live), None);
+    let deleted = delete_all(&x, &counted, (&locks(&root), &live, &aside), None);
     assert_eq!(deleted, Ok(()));
     assert!(!x.exists(), "the folder is gone");
     assert!(root.join("outside.md").is_file() && root.join("outside.md~~").is_file());
@@ -382,7 +397,7 @@ fn a_folder_replaced_by_a_link_before_the_removals_keeps_the_files_outside() {
         }
         Ok(())
     };
-    let _ = delete_all(&x, &counted, (&locks(&root), &alive), None);
+    let _ = delete_all(&x, &counted, (&locks(&root), &alive, &aside), None);
     assert!(swapped.get(), "the folder was replaced");
     assert_eq!(
         fs::read_to_string(outside.join("b.md")).unwrap(),
@@ -448,9 +463,49 @@ fn a_folder_of_many_files_goes_and_leaves_no_lock_files() {
     let locks = locks(&root);
     let counted = count(&root, &x, true).unwrap();
     assert_eq!(counted.files, 1505);
-    let deleted = delete_all(&x, &counted, (&locks, &live), None);
+    let deleted = delete_all(&x, &counted, (&locks, &live, &aside), None);
     assert_eq!(deleted, Ok(()));
     assert!(!x.exists(), "the folder is gone");
     let left = fs::read_dir(&locks).map_or(0, Iterator::count);
     assert_eq!(left, 0, "no lock file stays");
+}
+
+/// The names in the folder `dir`, sorted.
+fn names_in(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+// FILES-130, FILES-131: a file that another program makes in the folder after the checks, right
+// before the removal, is not deleted: nothing goes, the question counts again, and no other name
+// of the folder stays beside it.
+#[test]
+fn a_file_made_after_the_checks_keeps_the_folder() {
+    let (root, x) = repo("folder-late");
+    let counted = count(&root, &x, true).unwrap();
+    let alive = || fs::write(x.join("late.md"), "# Late\n");
+    let refused = delete_all(&x, &counted, (&locks(&root), &alive, &aside), None);
+    assert_eq!(refused, Err(Refusal::Changed));
+    assert_eq!(fs::read_to_string(x.join("late.md")).unwrap(), "# Late\n");
+    assert!(x.join("a.md").is_file() && x.join("sub/b.md").is_file());
+    assert_eq!(names_in(&root.join("docs")), ["keep.md", "x"]);
+}
+
+// FILES-132: a folder that another program replaces with a link after the checks is not deleted:
+// the link stays, its target keeps its files, and the refusal says why.
+#[test]
+fn a_folder_replaced_by_a_link_after_the_checks_stays() {
+    let (root, x) = repo("folder-link-late");
+    let moved = root.join("docs/moved");
+    let counted = count(&root, &x, true).unwrap();
+    let alive = || fs::rename(&x, &moved).and_then(|()| symlink(&moved, &x));
+    let refused = delete_all(&x, &counted, (&locks(&root), &alive, &aside), None);
+    assert!(refused.is_err(), "{refused:?}");
+    assert!(fs::symlink_metadata(&x).unwrap().file_type().is_symlink());
+    assert!(moved.join("a.md").is_file() && moved.join("sub/b.md").is_file());
+    assert_eq!(names_in(&root.join("docs")), ["keep.md", "moved", "x"]);
 }

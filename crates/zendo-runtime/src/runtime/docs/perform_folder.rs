@@ -10,7 +10,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
-use std::{fs, io};
+use std::{fs, io, process};
 
 /// One thing in a folder: a file, a link or a folder, with its file of the disk (`ino`) and the
 /// time of the last change of its status (`changed`, seconds and nanoseconds).
@@ -58,7 +58,7 @@ fn count_on(
         files,
         folders: entries.len() - files,
         hidden: files.saturating_sub(shown),
-        print: print(&entries),
+        print: print(path, &entries),
     })
 }
 
@@ -93,11 +93,19 @@ fn shown(root: &Path, path: &Path, text: bool) -> usize {
 pub(in crate::runtime) fn delete_all(
     path: &Path,
     asked: &FolderCount,
-    (locks, alive): (&Path, &dyn Fn() -> io::Result<()>),
+    gate: Gate<'_>,
     trash: Option<IntoTrash<'_>>,
 ) -> Result<(), Refusal> {
-    delete_on(path, asked, (locks, alive, trash), DEVICE)
+    delete_on(path, asked, (gate, trash), DEVICE)
 }
+
+/// What a delete of a folder takes from the rest of the runtime: the folder of the locks of zendo
+/// (WRITE-17), whether zendo is alive (FAIL-9), and the move of a folder to another name beside it
+/// (`perform_files::set_aside`).
+pub(in crate::runtime) type Gate<'a> = (&'a Path, &'a dyn Fn() -> io::Result<()>, Aside<'a>);
+
+/// The move of a folder from one name to another beside it.
+pub(in crate::runtime) type Aside<'a> = &'a dyn Fn(&Path, &Path) -> io::Result<()>;
 
 /// The refusal of the delete of the folder `path` while a file of `unsaved`, a file of text that no
 /// file holds yet by a name outside the folder, is a file in it through a link (FILES-129).
@@ -123,28 +131,74 @@ pub(in crate::runtime) type IntoTrash<'a> = (&'a Trashed, &'a dyn Fn(&Trashed) -
 fn delete_on(
     path: &Path,
     asked: &FolderCount,
-    (locks, alive, trash): (&Path, &dyn Fn() -> io::Result<()>, Option<IntoTrash<'_>>),
+    ((locks, alive, aside), trash): (Gate<'_>, Option<IntoTrash<'_>>),
     device: Device,
 ) -> Result<(), Refusal> {
     let failed = |error: io::Error| Refusal::Failed(error.to_string());
     let listed = entries(path, device).map_err(failed)?;
-    if print(&listed) != asked.print {
+    if print(path, &listed) != asked.print {
         return Err(Refusal::Changed);
     }
+    let folder = fs::symlink_metadata(path).map_err(failed)?.ino();
     check_files(locks, &listed)?;
-    // A change during the checks keeps the folder too.
-    let entries = entries(path, device).map_err(failed)?;
-    if print(&entries) != asked.print {
-        return Err(Refusal::Changed);
-    }
     if let Some((to, into)) = trash {
+        // A change during the checks keeps the folder too.
+        let entries = entries(path, device).map_err(failed)?;
+        if print(path, &entries) != asked.print {
+            return Err(Refusal::Changed);
+        }
         return alive().and_then(|()| into(to)).map_err(failed);
     }
-    // FILES-132: the removal goes through the handles of the folders, and does not follow a link
-    // that replaced a folder after the checks.
-    alive()
-        .and_then(|()| fs::remove_dir_all(path))
-        .map_err(|error| stopped(path, asked.files, device, &error))
+    alive().map_err(|error| stopped(path, asked.files, device, &error))?;
+    remove_aside(path, asked, (aside, folder), device)
+}
+
+/// Removes the folder `path` of the inode `folder` with all that it holds: first it goes to a
+/// name of its own beside it, by a rename that takes a link as a link, so that no program makes a
+/// file in it any more; then, while it is the checked folder and holds what was counted, it goes
+/// through the handles of its folders, which follow no link that replaced a folder (FILES-132).
+/// Else it goes back and nothing goes (FILES-130); after a failure what is left goes back and the
+/// refusal says how far it came (FILES-131).
+fn remove_aside(
+    path: &Path,
+    asked: &FolderCount,
+    (aside, folder): (Aside<'_>, u64),
+    device: Device,
+) -> Result<(), Refusal> {
+    let failed = |error: io::Error| Refusal::Failed(error.to_string());
+    let away = aside_of(path).ok_or_else(|| failed(io::Error::other("no free name")))?;
+    aside(path, &away).map_err(failed)?;
+    let same = fs::symlink_metadata(&away).is_ok_and(|meta| meta.is_dir() && meta.ino() == folder);
+    let held = same.then(|| entries(&away, device).ok()).flatten();
+    if held.is_none_or(|entries| print(&away, &entries) != asked.print) {
+        return Err(put_back(aside, &away, path)
+            .err()
+            .unwrap_or(Refusal::Changed));
+    }
+    fs::remove_dir_all(&away).map_err(|error| {
+        let at = put_back(aside, &away, path).map_or(away.as_path(), |()| path);
+        stopped(at, asked.files, device, &error)
+    })
+}
+
+/// A free name beside the folder `path` for its delete: hidden, with the process of zendo.
+fn aside_of(path: &Path) -> Option<PathBuf> {
+    let name = path.file_name()?.to_string_lossy();
+    let pid = process::id();
+    let mut names =
+        (0..100).map(|n| path.with_file_name(format!(".{name}.zendo-delete-{pid}-{n}")));
+    names.find(|name| fs::symlink_metadata(name).is_err())
+}
+
+/// The folder at `away` goes back to its name `path`; the refusal names where it is when it
+/// cannot (FAIL-6).
+fn put_back(aside: Aside<'_>, away: &Path, path: &Path) -> Result<(), Refusal> {
+    aside(away, path).map_err(|error| {
+        let (away, path) = (away.display(), name(path));
+        Refusal::Failed(format!(
+            "{path}/ is now {away} and could not go back: {error}"
+        ))
+    })
 }
 
 /// Each file of `entries` that is no link, under the lock of zendo one at a time in path order: no
@@ -248,15 +302,16 @@ fn walk(folder: &Path, dir: &Path, disk: (u64, Device), out: &mut Vec<Entry>) ->
     })
 }
 
-/// The hash of the paths, the kinds, and the sizes, the times of the last change, the files of the
+/// The hash of the paths in `folder`, the kinds, and the sizes, the times of the last change, the files of the
 /// disk and the times of the last change of the status of the files of `entries`: a file written
 /// in place or replaced with the same size and time changes it too. Those of a folder are left
 /// out, since a file system changes them with its entries (FILES-130).
-fn print(entries: &[Entry]) -> u64 {
+fn print(folder: &Path, entries: &[Entry]) -> u64 {
     let mut hasher = DefaultHasher::new();
     entries.iter().for_each(|entry| {
+        let path = entry.path.strip_prefix(folder).unwrap_or(&entry.path);
         let file = (!entry.dir).then_some((entry.len, entry.modified, entry.ino, entry.changed));
-        (&entry.path, entry.dir, file).hash(&mut hasher);
+        (path, entry.dir, file).hash(&mut hasher);
     });
     hasher.finish()
 }
