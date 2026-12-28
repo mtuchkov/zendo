@@ -31,6 +31,9 @@ pub struct Follow {
     pub(in crate::core) unsaved: Vec<PathBuf>,
     /// No write of user data waits (`cli::writes_done`).
     pub(in crate::core) writes_done: bool,
+    /// The step returned a change in order: the fact of the runtime about them is old until it
+    /// tells it again (WRITE-46).
+    pub(in crate::core) ordered: bool,
     pub(in crate::core) now: Instant,
 }
 
@@ -145,6 +148,7 @@ impl Ending {
             files,
             unsaved,
             writes_done,
+            ordered,
             now,
         } = follow;
         if !quit {
@@ -153,6 +157,9 @@ impl Ending {
         }
         let wait = self.wait.get_or_insert_with(|| Wait::new(now));
         wait.follow(files, unsaved, now);
+        if ordered {
+            wait.settle();
+        }
         // Once the steps of the quit decided it, the ending decides the notice and the kill
         // (WRITE-46, WRITE-47, CORE-3).
         let decided = self.ends.then(|| wait.decide(writes_done, now)).flatten();

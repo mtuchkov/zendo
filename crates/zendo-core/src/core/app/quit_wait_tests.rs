@@ -222,3 +222,35 @@ fn while_the_quit_waits_only_a_question_on_top_takes_keys() {
         "a paste is dropped"
     );
 }
+
+// WRITE-46, WRITE-45, WRITE-49, CORE-3: a step of the wait that returns a change in order, as try
+// again does for a failed write of the state of zendo, makes the fact of the changes in order old:
+// the core gives no notice in that step, and when the write fails again the window still offers
+// try again and back.
+#[test]
+fn try_again_of_a_change_in_order_gives_no_notice() {
+    use crate::core::app::leaving_group::{Answer, QuitCmd};
+    let state_failed = || Msg::Wrote {
+        file: Own::State,
+        failure: Some("read-only file system".into()),
+    };
+    let mut app = tests::app();
+    send(&mut app, Msg::leaving(leaving_group::Msg::quit()));
+    send(&mut app, Msg::leaving(leaving_group::Msg::settle()));
+    send(&mut app, state_failed());
+    send(&mut app, Msg::leaving(leaving_group::Msg::in_order(false)));
+    assert!(!app.leaving.noticed(), "the failed write holds the notice");
+    let again = step::update(&mut app, key('r'), times::now());
+    assert!(
+        !again
+            .iter()
+            .any(|cmd| matches!(cmd, Cmd::Quit(QuitCmd::Notice))),
+        "no notice in the step of try again: {again:?}"
+    );
+    send(&mut app, state_failed());
+    let answers = quit_wait::window(&app).map(|w| w.answers().to_vec());
+    assert_eq!(
+        answers,
+        Some(vec![Answer::Again, Answer::Force, Answer::Back])
+    );
+}

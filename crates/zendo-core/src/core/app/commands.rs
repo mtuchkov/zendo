@@ -33,6 +33,20 @@ impl Commands {
         self.clip = Some(text);
     }
 
+    /// A command of the step is a change in order (`Cmd::in_order`).
+    pub fn in_order(&self) -> bool {
+        [
+            &self.root,
+            &self.files,
+            &self.link,
+            &self.terms,
+            &self.music,
+        ]
+        .into_iter()
+        .flatten()
+        .any(Cmd::in_order)
+    }
+
     /// The commands in the order in which the runtime does them: the root, the library, the
     /// link, the terminals, the music.
     pub fn into_vec(self) -> Vec<Cmd> {

@@ -15,7 +15,8 @@ mod view;
 pub(in crate::core) use view::line;
 
 /// The end of each step: the wait of the quit follows the files that it waits for, at the time of
-/// the step; with no quit and no wait there is nothing to follow.
+/// the step, and whether the step returned a change in order, which makes the fact of the runtime
+/// about them old (WRITE-46); with no quit and no wait there is nothing to follow.
 pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
     if !app.quit && !app.leaving.waits() {
         return;
@@ -24,6 +25,7 @@ pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
         app.docs.writes_waited(),
         app.docs.writes_failed(),
         cli::writes_done(app),
+        cmds.in_order(),
     );
     let msg = leaving_group::Msg::follow(app.quit, files, app.now.instant);
     leaving::leaving_msg(app, cmds, msg);

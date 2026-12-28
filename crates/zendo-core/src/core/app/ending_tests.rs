@@ -54,6 +54,7 @@ fn follow(quit: bool, files: &[&str], now: Instant) -> Msg {
         files: files.iter().map(PathBuf::from).collect(),
         unsaved: Vec::new(),
         writes_done: true,
+        ordered: false,
         now,
     })
 }
@@ -229,6 +230,7 @@ fn a_text_not_saved_is_a_row_whose_buttons_the_ending_takes() {
         files: Vec::new(),
         unsaved: vec![PathBuf::from("/r/a.md")],
         writes_done: true,
+        ordered: false,
         now: t0,
     }));
     assert!(ending.holds(true), "the text not saved holds the quit");
@@ -252,6 +254,7 @@ fn the_ending_decides_the_notice_and_the_kill() {
             files: Vec::new(),
             unsaved: Vec::new(),
             writes_done,
+            ordered: false,
             now,
         })
     };

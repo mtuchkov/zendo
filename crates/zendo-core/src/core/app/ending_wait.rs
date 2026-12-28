@@ -178,8 +178,8 @@ impl Wait {
         self.in_order = Some(busy);
     }
 
-    /// The steps of the quit run: they can return changes in order of their own, so the fact of
-    /// before them is old until the runtime tells it again (WRITE-46).
+    /// The steps of the quit run, or a step returned a change in order: the fact of before them is
+    /// old until the runtime tells it again (WRITE-46).
     pub(super) fn settle(&mut self) {
         self.in_order = None;
     }

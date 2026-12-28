@@ -55,7 +55,7 @@ impl Msg {
     /// the step (WRITE-7, WRITE-41).
     pub(in crate::core) fn follow(
         quit: bool,
-        (files, unsaved, writes_done): (Vec<PathBuf>, Vec<PathBuf>, bool),
+        (files, unsaved, writes_done, ordered): (Vec<PathBuf>, Vec<PathBuf>, bool, bool),
         now: Instant,
     ) -> Self {
         Msg::Ending(ending::Msg::Follow(ending::Follow {
@@ -63,6 +63,7 @@ impl Msg {
             files,
             unsaved,
             writes_done,
+            ordered,
             now,
         }))
     }
