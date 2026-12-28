@@ -6,6 +6,7 @@
 //! that differs: the work follows the blocks that the change touched, not the length (BUDGET-1).
 use super::{Column, Geometry, rows_key};
 use crate::text::markdown::{Kept, Remade};
+use crate::text::rejoin::Cont;
 use std::iter;
 use std::ops::Range;
 use std::rc::Rc;
@@ -29,7 +30,7 @@ pub(super) fn geometry(
         .zip(since)
         .filter(|(b, _)| b.text.len() >= b.head)
         .map(|(b, since)| (reheaded(b, head), since));
-    let (text, rows, code, note) = match (base, kept.noted()) {
+    let (text, rows, code, note, cont) = match (base, kept.noted()) {
         (Some((base, since)), Some(blocks)) if since == remade => noted(base, kept, first, blocks),
         (Some((base, since)), _) => patched(base, kept, first, since),
         (None, _) => whole(kept, head),
@@ -42,13 +43,21 @@ pub(super) fn geometry(
         head: first,
         code,
         note,
+        cont,
         kept: kept_rows,
         blocks: Some(remade.number),
     }
 }
 
-/// The rows, the row of each source line, and whether each row is code and an annotation.
-type Rows = (Column<String>, Vec<usize>, Column<bool>, Column<bool>);
+/// The rows, the row of each source line, whether each row is code and an annotation, and how
+/// each row continues the row above it.
+type Rows = (
+    Column<String>,
+    Vec<usize>,
+    Column<bool>,
+    Column<bool>,
+    Column<Option<Cont>>,
+);
 
 /// The rows of `base` under the head rows `head`: the rows of the head of before go, and the row of
 /// each source line moves by the rows that the head gained or lost, with no other row copied
@@ -62,6 +71,7 @@ fn reheaded(base: Rc<Geometry>, head: &[String]) -> Rc<Geometry> {
     g.text.splice(0..old, head.iter().cloned());
     g.code.splice(0..old, iter::repeat_n(false, now));
     g.note.splice(0..old, iter::repeat_n(false, now));
+    g.cont.splice(0..old, iter::repeat_n(None, now));
     g.rows.iter_mut().for_each(|r| *r = *r - old + now);
     g.head = now;
     Rc::new(g)
@@ -76,9 +86,12 @@ fn whole(kept: &Kept, head: &[String]) -> Rows {
         .chain(kept.code_rows_in(all.clone()))
         .collect();
     let note = iter::repeat_n(false, first)
-        .chain(kept.note_rows_in(all))
+        .chain(kept.note_rows_in(all.clone()))
         .collect();
-    (text, rows, code, note)
+    let cont = iter::repeat_n(None, first)
+        .chain(kept.cont_rows_in(all))
+        .collect();
+    (text, rows, code, note, cont)
 }
 
 /// The rows of `base` with the rows of the blocks of `kept` that the change `remade` touched put in
@@ -100,6 +113,8 @@ fn patched(base: Rc<Geometry>, kept: &Kept, first: usize, remade: Remade) -> Row
         .splice(first + row0..old_rows, kept.code_rows_in(from..to));
     g.note
         .splice(first + row0..old_rows, kept.note_rows_in(from..to));
+    g.cont
+        .splice(first + row0..old_rows, kept.cont_rows_in(from..to));
     g.rows
         .splice(line0..old_lines, kept.rows_in(from..to).map(|r| r + first));
     let lines = g.rows.len();
@@ -108,7 +123,7 @@ fn patched(base: Rc<Geometry>, kept: &Kept, first: usize, remade: Remade) -> Row
             .iter_mut()
             .for_each(|r| *r = *r - old + now);
     }
-    (g.text, g.rows, g.code, g.note)
+    (g.text, g.rows, g.code, g.note, g.cont)
 }
 
 /// The rows of `base` after a change of the annotations of the blocks `blocks` of `kept`, with the
@@ -121,10 +136,11 @@ fn noted(base: Rc<Geometry>, kept: &Kept, first: usize, blocks: &[(usize, isize)
         let ((line, row), (end_line, end_row)) = (kept.start_of(i), kept.start_of(i + 1));
         // The rows of before of the block, at its place now: its rows now, less the rows it gained.
         let (at, len) = (first + row, (end_row - row).saturating_add_signed(-by));
-        let (block_text, block_code, block_note, block_rows) = kept.block_rows(i);
+        let (block_text, block_code, block_note, block_rows, block_cont) = kept.block_rows(i);
         g.text.splice(at..at + len, block_text.cloned());
         g.code.splice(at..at + len, block_code);
         g.note.splice(at..at + len, block_note);
+        g.cont.splice(at..at + len, block_cont);
         g.rows[moved..line]
             .iter_mut()
             .for_each(|r| *r = r.saturating_add_signed(gained));
@@ -137,7 +153,7 @@ fn noted(base: Rc<Geometry>, kept: &Kept, first: usize, blocks: &[(usize, isize)
     g.rows[moved..]
         .iter_mut()
         .for_each(|r| *r = r.saturating_add_signed(gained));
-    (g.text, g.rows, g.code, g.note)
+    (g.text, g.rows, g.code, g.note, g.cont)
 }
 
 /// The first block of `kept` from which each block has the rows, the code rows and the rows of its
@@ -185,12 +201,15 @@ fn block_same(
         .eq(g.code.range(rows.clone()).copied());
     let note = kept
         .note_rows_in(block.clone())
-        .eq(g.note.range(rows).copied());
+        .eq(g.note.range(rows.clone()).copied());
+    let cont = kept
+        .cont_rows_in(block.clone())
+        .eq(g.cont.range(rows).copied());
     // The rows of its lines, from its first row.
     let old = g.rows[line_at..line_at + (end_line - line)]
         .iter()
         .map(|r| r.wrapping_sub(at));
-    text && code && note && kept.rows_in(block).map(|r| r - row).eq(old)
+    text && code && note && cont && kept.rows_in(block).map(|r| r - row).eq(old)
 }
 
 /// Read mode: the rows of the whole document, from the ones of before that stay (DOC-2); write mode

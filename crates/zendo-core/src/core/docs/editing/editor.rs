@@ -12,7 +12,7 @@ use std::path::PathBuf;
 mod float;
 mod geometry;
 pub use geometry::{
-    Annotated, Change as DocumentChange, Comments, Document, Flags, Geometry, Moved, Texts,
+    Annotated, Change as DocumentChange, Comments, Conts, Document, Flags, Geometry, Moved, Texts,
 };
 use geometry::{say_row, source_to_shown_in};
 pub(in crate::core::docs) mod read;

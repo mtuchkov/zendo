@@ -132,7 +132,7 @@ fn the_rows_of_a_block_are_the_rows_of_its_columns() {
         note(6, &["by Bob"], 8),
     ]);
     for i in 0..k.block_count() {
-        let (text, code, note, rows) = k.block_rows(i);
+        let (text, code, note, rows, conts) = k.block_rows(i);
         let one = i..i + 1;
         assert_eq!(
             text.collect::<Vec<_>>(),
@@ -148,6 +148,11 @@ fn the_rows_of_a_block_are_the_rows_of_its_columns() {
             note.collect::<Vec<_>>(),
             k.note_rows_in(one.clone()).collect::<Vec<_>>(),
             "the annotation rows of block {i}"
+        );
+        assert_eq!(
+            conts.collect::<Vec<_>>(),
+            k.cont_rows_in(one.clone()).collect::<Vec<_>>(),
+            "the continued rows of block {i} (PANES-70)"
         );
         assert_eq!(
             rows.collect::<Vec<_>>(),

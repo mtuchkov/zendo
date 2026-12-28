@@ -7,6 +7,8 @@ use crate::core::app::{
     App, Cmd, Commands, Focus, Msg, files, info, note_tabs, read as app_read, step as app_step,
     write_large,
 };
+use crate::core::app::{PointerMsg, selection};
+use crate::core::screen::pointer;
 use crate::core::shared::large_doc;
 use crate::core::shared::large_read;
 use crate::core::shared::large_read::{Scan, Stamp};
@@ -16,8 +18,10 @@ use crate::core::times;
 use crate::core::{docs, shared, ui};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::text::decor::Decor;
+use crate::text::select::{Region, Selection};
 use crate::text::windows;
 use crate::text::windows::LineIndex;
+use ratatui::layout::Rect;
 use std::path::PathBuf;
 use zendo_test_support::testing::screen::test_terminal;
 
@@ -700,6 +704,24 @@ fn an_answer_goes_through_the_step_to_its_owner() {
                 ..
             }
         )),
+        "{cmds:?}"
+    );
+}
+
+// PANES-70, DOC-27: the read view of a large document keeps no rows in the model: a drag of the
+// mouse there copies the cells of the screen, as before, and not the empty text of no rows.
+#[test]
+fn a_drag_in_a_large_document_reads_the_cells_of_the_screen() {
+    let mut app = read(&text(20_000));
+    let start = Selection::start(Region::Note, Rect::new(0, 0, 80, 20), 2, 3);
+    app.pointer.update(PointerMsg::Press(Some(start)));
+    let mut cmds = Commands::default();
+    selection::released(&mut app, &mut cmds, start, false);
+    assert_eq!(cmds.clip, None, "no copy of no rows");
+    let cmds = app_step::finish(&mut app, cmds);
+    assert!(
+        cmds.iter()
+            .any(|c| matches!(c, Cmd::Pointer(pointer::Cmd::ReadScreen(s)) if *s == start)),
         "{cmds:?}"
     );
 }

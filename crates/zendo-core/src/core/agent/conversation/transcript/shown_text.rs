@@ -4,6 +4,7 @@
 use super::ItemInks;
 use super::{Item, Local, Of, Shown, item_row, row_text};
 use crate::text::markdown;
+use crate::text::rejoin::{self, Cont, Part};
 use std::borrow::Cow;
 use std::ops::Range;
 
@@ -58,6 +59,46 @@ impl<'a> Shown<'a> {
             Of::After(k) => Some(self.after_row(k).text.clone()),
             Of::Past => None,
         }
+    }
+
+    /// The text of row `row` and how it continues the row above it where the wrap broke a line of
+    /// the text (none for a row that starts a line), from one read of the rows of its item
+    /// (PANES-70, BUDGET-1); none past the last row.
+    pub fn text_cont(&self, row: usize) -> Option<(String, Option<Cont>)> {
+        match self.of(row) {
+            Of::Item(i, k) => Some(
+                item_row(self, &self.rows_of(i), i, k)
+                    .map(|row| (row.text.clone(), row.cont))
+                    .unwrap_or_default(),
+            ),
+            Of::After(k) => {
+                let row = self.after_row(k);
+                Some((row.text.clone(), row.cont))
+            }
+            Of::Past => None,
+        }
+    }
+
+    /// The line of the text that holds the place `(row, char)`, with the char of the place in
+    /// it: the rows that the wrap broke joined as the source holds them, so that a path or a link
+    /// over several rows is whole (PANES-71). None past the last row.
+    /// Each row of the line is read once (BUDGET-1).
+    pub fn line_at(&self, (row, col): (usize, usize)) -> Option<(String, usize)> {
+        let here = self.text_cont(row)?;
+        // Up while a row continues the row above it, down while the next row continues.
+        let mut texts = vec![here];
+        let mut first = row;
+        while first > 0 && texts.last().is_some_and(|(_, cont)| cont.is_some()) {
+            first -= 1;
+            texts.push(self.text_cont(first).unwrap_or_default());
+        }
+        texts.reverse();
+        let below = (row + 1..)
+            .map_while(|r| self.text_cont(r))
+            .take_while(|(_, cont)| cont.is_some());
+        texts.extend(below);
+        let parts: Vec<Part> = texts.iter().map(|(t, c)| Part::whole(t, *c)).collect();
+        Some(rejoin::joined_at(&parts, (row - first, col)))
     }
 
     /// The item of row `row`, when the row is of an item, with its rows and its first row.
