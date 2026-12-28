@@ -18,6 +18,9 @@ pub struct InputView {
     pub cursor: (usize, usize),
     /// The chip in focus: its line, and its chars `start..end` in it.
     pub hot: Option<(usize, usize, usize)>,
+    /// The selection: its start and its end, each a line and a char in it, start before end. The
+    /// default question of an action is one (CLAUDE-86).
+    pub selection: Option<((usize, usize), (usize, usize))>,
     /// The labels of the chips whose file is gone (CLAUDE-57).
     pub gone: Vec<String>,
 }

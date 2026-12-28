@@ -12,7 +12,8 @@ use zendo::core::app::{
 };
 use zendo::core::docs;
 use zendo::core::shared::read_place;
-use zendo::core::{agent, app as core_app};
+use zendo::core::{agent, app as core_app, ui};
+use zendo::docs::delta;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, Pane};
 use zendo::runtime::Driver as App;
 use zendo::setup::state::load as load_state;
@@ -433,6 +434,31 @@ async fn the_ask_about_the_selection_shows_its_question_selected() {
         answer.contains("You asked: \"why\"") && !answer.contains(&question),
         "{answer}"
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// CLAUDE-86: the default question in the input shows in the selection color of the text, as a
+// selection of the note does: the user sees that a typed char takes its place.
+#[tokio::test]
+async fn the_default_question_shows_in_the_selection_color() {
+    let root = repo("chat-ask-colored", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    draw(&mut a, 160, 30);
+    a.on_key(common::key_of(&a, Pane::Read, "ask"));
+    let question = common::input::text(&a);
+    let mut term = ratatui::Terminal::new(TestBackend::new(160, 30)).unwrap();
+    term.draw(|f| a.draw(f)).unwrap();
+    let buf = term.backend().buffer().clone();
+    let t = info::theme(&a);
+    let sel = delta::mix(t.bg, t.acc2, ui::SELECTION);
+    let lit: String = (0..30u16)
+        .flat_map(|y| (0..160u16).map(move |x| (x, y)))
+        .filter(|p| buf[*p].bg == sel)
+        .map(|p| buf[p].symbol().to_string())
+        .collect();
+    let bare = |s: &str| s.split_whitespace().collect::<String>();
+    assert_eq!(bare(&lit), bare(&question), "the question is lit");
     let _ = fs::remove_dir_all(&root);
 }
 
