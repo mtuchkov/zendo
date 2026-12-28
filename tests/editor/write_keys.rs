@@ -2,8 +2,10 @@
 
 use crate::common;
 use crate::common::docs_mode;
+use crate::common::drags::{self, DRAGS};
 use common::{app, draw, key, repo, typ};
 use std::fs;
+use std::path::PathBuf;
 use std::time::Duration;
 use zendo::core::agent;
 use zendo::core::app::query;
@@ -11,7 +13,7 @@ use zendo::core::app::{Focus, Mode};
 use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::keys::Pane;
-use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";
@@ -294,5 +296,184 @@ async fn the_cursor_keeps_its_column_through_a_short_row() {
         "{:?}",
         query::docs(&a).edit_lines()
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A note with one paragraph that wraps into many rows at the width 50, the rows where `Bravo`
+/// and `Charlie` start, and the rows of the read view.
+fn wrapped(name: &str) -> (PathBuf, Driver, usize) {
+    wrapped_keys(name, None)
+}
+
+/// `wrapped` with the keymap file `keys`, as a start reads it.
+fn wrapped_keys(name: &str, keys: Option<&str>) -> (PathBuf, Driver, usize) {
+    let rel = "docs/notes/2026-11-12-rows.md";
+    let root = repo(name, &[(rel, &format!("# Rows\n\n{}\n", drags::WORDS))]);
+    let mut a = keys.map_or_else(|| app(&root), |k| common::app_with_keys(&root, k));
+    draw(&mut a, 50, 30);
+    let rows = common::shown(&a, read_place::Pass::Front).text.clone();
+    let at = rows.iter().position(|r| r.starts_with("Bravo")).unwrap();
+    assert!(
+        rows[at + 2].contains("Delta"),
+        "the paragraph wraps: {rows:#?}"
+    );
+    (root, a, at)
+}
+
+/// The text of the last chip of the chat input.
+fn last_chip(a: &Driver) -> String {
+    let label = common::input::chips(a).pop().expect("a chip");
+    common::input::chip_text(a, &label).unwrap_or_default()
+}
+
+// NOTE-18: in read mode, `add_to_chat` with two rows of a paragraph selected by the keys adds
+// those rows, not the whole paragraph.
+#[tokio::test]
+async fn add_to_chat_adds_the_rows_that_the_keys_selected() {
+    let (root, mut a, at) = wrapped("flow-add-key-rows");
+    a.reader(docs::Msg::read_place(at, 0));
+    key(&mut a, KeyCode::Char('v'));
+    key(&mut a, KeyCode::Char('j'));
+    a.on_key(KeyEvent::new(KeyCode::Char('+'), KeyModifiers::SHIFT));
+    let chip = last_chip(&a);
+    assert!(chip.contains("> Bravo two"), "{chip}");
+    assert!(
+        !chip.contains("Alpha") && !chip.contains("Delta"),
+        "only the rows: {chip}"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A drag of the mouse from `two` of the row `Bravo two` to the end of the next row, and the
+/// release; the row of `Bravo` is `at`.
+fn drag_two_rows(a: &mut Driver, at: usize) {
+    let screen = draw(a, 50, 30);
+    let rows = common::shown(a, read_place::Pass::Front).text.clone();
+    let y = screen.iter().position(|r| r.contains("Bravo two")).unwrap();
+    let col = |row: &str, part: &str| row[..row.find(part).unwrap()].chars().count();
+    let x = col(&screen[y], "two");
+    let next = rows[at + 1].trim_end();
+    assert!(next.contains("Charlie"), "{rows:#?}");
+    let to = col(&screen[y + 1], next) + next.chars().count() - 1;
+    let mut mouse = |kind, x: usize, y: usize| {
+        a.on_mouse(MouseEvent {
+            kind,
+            column: x as u16,
+            row: y as u16,
+            modifiers: KeyModifiers::NONE,
+        });
+    };
+    mouse(MouseEventKind::Down(MouseButton::Left), x, y);
+    mouse(MouseEventKind::Drag(MouseButton::Left), to, y + 1);
+    mouse(MouseEventKind::Up(MouseButton::Left), to, y + 1);
+    draw(a, 50, 30);
+}
+
+/// The text holds the rows of the drag of `drag_two_rows`, from `two`, and no other row.
+fn holds_the_drag(text: &str) -> bool {
+    text.contains("two is here")
+        && text.contains("Charlie")
+        && !["Alpha", "Bravo", "Delta"].iter().any(|w| text.contains(w))
+}
+
+// NOTE-18: in read mode, `add_to_chat` right after a drag of the mouse over two rows of a
+// paragraph adds the text that the drag selected, from the char of the press, not the whole
+// paragraph.
+#[tokio::test]
+async fn add_to_chat_adds_the_rows_that_the_mouse_selected() {
+    let (root, mut a, at) = wrapped("flow-add-mouse-rows");
+    drag_two_rows(&mut a, at);
+    a.on_key(KeyEvent::new(KeyCode::Char('+'), KeyModifiers::SHIFT));
+    let chip = last_chip(&a);
+    assert!(chip.contains(":\n> two is here"), "from the press: {chip}");
+    assert!(holds_the_drag(&chip), "only the drag: {chip}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// NOTE-6: in read mode, `copy` right after a drag of the mouse copies the text of the drag, not
+// the paragraph under the cursor.
+#[tokio::test]
+async fn copy_after_a_drag_copies_the_drag() {
+    let (root, mut a, at) = wrapped("flow-copy-mouse-rows");
+    drag_two_rows(&mut a, at);
+    key(&mut a, KeyCode::Char('y'));
+    let clip = a.clip().unwrap_or_default().to_string();
+    assert!(clip.starts_with("two is here"), "{clip}");
+    assert!(holds_the_drag(&clip), "only the drag: {clip}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// NOTE-26: in read mode, `say` right after a drag of the mouse rewrites the text of the drag.
+#[tokio::test]
+async fn say_after_a_drag_rewrites_the_drag() {
+    let (root, mut a, at) = wrapped("flow-say-mouse-rows");
+    drag_two_rows(&mut a, at);
+    alt(&mut a, 's');
+    let input = common::input::text(&a);
+    assert!(input.starts_with("⟦rewrite this :"), "{input}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// NOTE-18, PANES-70: in read mode, `add_to_chat` right after a drag of the mouse that ends inside
+// a row adds exactly the text of the drag, the chars of the press and of the release in it, with
+// the rows that the wrap broke joined as in the source.
+#[tokio::test]
+async fn add_to_chat_adds_the_exact_text_of_a_drag() {
+    for (i, d) in DRAGS.iter().enumerate() {
+        let (root, mut a, _) = wrapped(&format!("flow-add-exact-{i}"));
+        drags::drag(&mut a, d);
+        a.on_key(KeyEvent::new(KeyCode::Char('+'), KeyModifiers::SHIFT));
+        let chip = last_chip(&a);
+        let added = drags::quoted(&chip, "Selected text from");
+        assert_eq!(added, d.text, "{}: {chip}", d.name);
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
+// NOTE-6, PANES-13, PANES-70: in read mode, `copy` right after a drag of the mouse that ends
+// inside a row copies exactly the text that the release of the drag copied, the chars of the press
+// and of the release in it, with the rows that the wrap broke joined as in the source.
+#[tokio::test]
+async fn copy_copies_the_exact_text_of_a_drag() {
+    for (i, d) in DRAGS.iter().enumerate() {
+        let (root, mut a, _) = wrapped(&format!("flow-copy-exact-{i}"));
+        drags::drag(&mut a, d);
+        let released = a.take_clip();
+        assert_eq!(released.as_deref(), Some(d.text), "{}: the release", d.name);
+        key(&mut a, KeyCode::Char('y'));
+        assert_eq!(a.take_clip().as_deref(), Some(d.text), "{}", d.name);
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
+// NOTE-26: in read mode, `say` right after a drag of the mouse that ends inside a row rewrites
+// exactly the text of the drag, the chars of the press and of the release in it.
+#[tokio::test]
+async fn say_rewrites_the_exact_text_of_a_drag() {
+    for (i, d) in DRAGS.iter().enumerate() {
+        let (root, mut a, _) = wrapped(&format!("flow-say-exact-{i}"));
+        drags::drag(&mut a, d);
+        alt(&mut a, 's');
+        let chip = last_chip(&a);
+        let said = drags::quoted(&chip, "The user selected this");
+        assert_eq!(said, d.text, "{}: {chip}", d.name);
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
+// NOTE-18, NAV-19: `add_to_chat` with a sequence of two keys right after a drag of the mouse adds
+// exactly the text of the drag: the first key of the sequence does not drop the drag.
+#[tokio::test]
+async fn a_sequence_of_add_to_chat_adds_the_exact_text_of_a_drag() {
+    let (root, mut a, _) = wrapped_keys(
+        "flow-add-sequence",
+        Some("[read]\nadd_to_chat = [\"g a\"]\n"),
+    );
+    let d = &DRAGS[0];
+    drags::drag(&mut a, d);
+    key(&mut a, KeyCode::Char('g'));
+    key(&mut a, KeyCode::Char('a'));
+    let chip = last_chip(&a);
+    assert_eq!(drags::quoted(&chip, "Selected text from"), d.text, "{chip}");
     let _ = fs::remove_dir_all(&root);
 }

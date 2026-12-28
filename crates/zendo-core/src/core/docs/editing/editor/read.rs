@@ -30,6 +30,11 @@ pub enum Msg {
     Select,
     Unselect,
     ToggleSelect,
+    /// The selection of a drag of the mouse starts at the cursor; `lines`: of whole lines
+    /// (PANES-43, NOTE-18).
+    SelectDrag {
+        lines: bool,
+    },
     /// The cursor `by` rows, a char, or a word, in the rows of the document in the model (DOC-2).
     MoveRows {
         by: isize,
@@ -117,7 +122,10 @@ pub fn update(writer: &mut Writer, msg: Msg, now: Instant) -> Vec<Out> {
         msg,
         Msg::Remember(_) | Msg::PutBack { .. } | Msg::KeepScreenRow
     );
-    let selection = matches!(msg, Msg::Select | Msg::Unselect | Msg::ToggleSelect);
+    let selection = matches!(
+        msg,
+        Msg::Select | Msg::Unselect | Msg::ToggleSelect | Msg::SelectDrag { .. }
+    );
     let places = matches!(
         msg,
         Msg::Place { .. } | Msg::Jump(_) | Msg::SetPlace { .. } | Msg::ToTop | Msg::ToStart
@@ -188,6 +196,7 @@ fn apply<T: super::Texts + ?Sized>(
         Msg::Select => v.select(),
         Msg::Unselect => v.unselect(),
         Msg::ToggleSelect => v.toggle_select(),
+        Msg::SelectDrag { lines } => v.select_drag(lines),
         Msg::MoveRows { by } => v.move_rows(rows, by),
         Msg::MoveCol { right } => v.move_col(rows, right),
         Msg::MoveWord { right } => return vec![Out::Steps(v.move_word(rows, right))],

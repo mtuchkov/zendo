@@ -45,6 +45,12 @@ impl Msg {
         Msg::Editing(editing::Msg::read_select())
     }
 
+    /// The selection of a drag of the mouse starts at the cursor; `lines`: of whole lines. A key
+    /// takes its text as the release of the drag did (PANES-43, NOTE-18).
+    pub fn read_select_drag(lines: bool) -> Msg {
+        Msg::Editing(editing::Msg::read_select_drag(lines))
+    }
+
     /// The message `Unselect` of the read.
     pub fn read_unselect() -> Msg {
         Msg::Editing(editing::Msg::read_unselect())

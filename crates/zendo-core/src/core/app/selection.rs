@@ -140,15 +140,8 @@ fn read_drag(
     if sel.region != Region::Note || !info::reads(app, Pass::Front) {
         return None;
     }
-    let cell = |(x, y): (u16, u16)| {
-        (
-            usize::from(x.saturating_sub(sel.rect.x)),
-            usize::from(y.saturating_sub(sel.rect.y)),
-        )
-    };
     let key = fit::shown_key(app, Pass::Front);
-    let ends = (cell(sel.anchor), cell(sel.head));
-    let text = app.docs.read_drag_text(key, ends, sel.free)?;
+    let text = app.docs.read_drag_text(key, sel.cells(), sel.free)?;
     Some((text, chat))
 }
 

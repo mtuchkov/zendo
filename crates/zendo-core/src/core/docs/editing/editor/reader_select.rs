@@ -101,6 +101,9 @@ impl Reader {
         note: &F,
         cont: &C,
     ) -> String {
+        if let (Some(lines), Some(anchor)) = (self.drag, self.anchor) {
+            return places_text((text, note, cont), anchor, self.cursor(), lines);
+        }
         if let Some((_, rows, t)) = self.table_near(text) {
             return t.text(&rows).trim().to_string();
         }
@@ -115,11 +118,23 @@ impl Reader {
 }
 
 /// The text of a selection from `anchor` to `head`, both ends in it, that a drag of the mouse
-/// made: in a table with box borders, of the cells of its columns, unless the drag selects whole
-/// lines (`lines`, PANES-34, PANES-43); else as `rows_text`, with no common left margin of the
-/// lines after the first and no spaces at the end, as a drag elsewhere copies them. A start right
-/// of the text of its row starts on the next row.
+/// made, from its places of `drag_places` as `places_text` gives it.
 pub fn drag_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
+    (text, note, cont): (&T, &F, &C),
+    anchor: Pos,
+    head: Pos,
+    lines: bool,
+) -> String {
+    let (anchor, head) = drag_places((text, note), anchor, head, lines);
+    places_text((text, note, cont), anchor, head, lines)
+}
+
+/// The text between the places `anchor` and `head` of a drag of the mouse, both ends in it: in a
+/// table with box borders, of the cells of its columns, unless the drag selects whole lines
+/// (`lines`, PANES-34, PANES-43); else as `rows_text`, with no common left margin of the lines
+/// after the first and no spaces at the end, as a drag elsewhere copies them. The release and a key
+/// right after the drag take this text (NOTE-18).
+pub fn places_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
     (text, note, cont): (&T, &F, &C),
     anchor: Pos,
     head: Pos,
@@ -129,18 +144,56 @@ pub fn drag_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
     match boxtable::in_table(&rows, rel(lo, anchor), rel(lo, head)).filter(|_| !lines) {
         Some(t) => t.text(&rows).trim().to_string(),
         None => {
-            let (start, end) = (anchor.min(head), anchor.max(head));
-            let past = text
-                .text(start.0)
-                .is_some_and(|row| start.1 >= row.trim_end().chars().count());
-            let start = if past && start.0 < end.0 {
-                (start.0 + 1, 0)
-            } else {
-                start
-            };
-            let text = rows_text(text, note, |r| cont.cont(r), (start, end));
+            let ends = (anchor.min(head), anchor.max(head));
+            let text = rows_text(text, note, |r| cont.cont(r), ends);
             select::without_margin(&text.lines().collect::<Vec<_>>())
         }
+    }
+}
+
+/// The places of a drag of the mouse from `anchor` to `head`, in the order of the drag: a start
+/// right of the text of its row starts on the next row, and an end on the row of an annotation
+/// goes into the drag, to the text next to it (DOC-19). In a table with box borders, unless the
+/// drag selects whole lines (`lines`), the start stays, an end above or below the table stops at
+/// the table, in the column of the start, and one left or right of it at its first or last column:
+/// the cells of the columns between them are its text (PANES-34, PANES-41). The release of the
+/// drag and a key right after it take their text from these places (PANES-70, NOTE-18).
+pub fn drag_places<T: Texts + ?Sized, F: Flags + ?Sized>(
+    (text, note): (&T, &F),
+    anchor: Pos,
+    head: Pos,
+    lines: bool,
+) -> (Pos, Pos) {
+    let len = |r: usize| text.text(r).map_or(0, |row| row.trim_end().chars().count());
+    let (lo, rows) = near(text, anchor.0);
+    if let Some(t) = boxtable::in_table(&rows, rel(lo, anchor), rel(lo, head)).filter(|_| !lines) {
+        let (r, c) = if anchor <= head { t.end } else { t.start };
+        let at = text.text(lo + r).and_then(|row| select::char_at(row, c));
+        return (anchor, (lo + r, at.unwrap_or_else(|| len(lo + r))));
+    }
+    let flagged = |r: usize| note.flag(r) == Some(true);
+    let (start, end) = (anchor.min(head), anchor.max(head));
+    let past = text
+        .text(start.0)
+        .is_some_and(|row| start.1 >= row.trim_end().chars().count());
+    let start = if past && start.0 < end.0 {
+        (start.0 + 1, 0)
+    } else {
+        start
+    };
+    let start = (start.0..=end.0)
+        .find(|&r| !flagged(r))
+        .filter(|_| flagged(start.0))
+        .map_or(start, |r| (r, 0));
+    let end = (start.0..end.0)
+        .rev()
+        .find(|&r| !flagged(r))
+        .filter(|_| flagged(end.0))
+        .map_or(end, |r| (r, len(r)));
+    if anchor <= head {
+        (start, end)
+    } else {
+        (end, start)
     }
 }
 

@@ -237,3 +237,23 @@ fn the_view_gives_the_first_key_and_the_keys_that_can_follow() {
         "another pane"
     );
 }
+
+// NAV-19, NOTE-18: the second key of a sequence came while the sequence waited in its pane, and
+// the root can tell it before the key ends the sequence; the first key came while none waited.
+#[test]
+fn the_second_key_came_while_the_sequence_waited() {
+    let keys = Keymap::defaults();
+    let mut seqs = KeySeq::default();
+    seqs.update(Msg::Came, &keys);
+    assert!(!seqs.waited_in(Pane::Read), "the first key");
+    let first = Msg::Key {
+        pane: Pane::Read,
+        served: false,
+        takes: false,
+        key: press('g'),
+    };
+    assert_eq!(seqs.update(first, &keys), Seq::Waits);
+    seqs.update(Msg::Came, &keys);
+    assert!(seqs.waited_in(Pane::Read), "the second key");
+    assert!(!seqs.waited_in(Pane::Tree), "another pane");
+}

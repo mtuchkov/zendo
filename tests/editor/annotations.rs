@@ -16,7 +16,7 @@ use zendo::core::screen::copies;
 use zendo::core::shared::Ticket;
 use zendo::core::shared::editor_io::{Annotated, News as EditorNews};
 use zendo::core::shared::read_place::Pass;
-use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::Driver;
 use zendo::runtime::platform::clock;
 use zendo::text::ink::{Ink, Row};
@@ -779,5 +779,81 @@ async fn the_fit_moves_the_cursor_off_an_annotation() {
         !shown(&a).note[query::docs(&a).read_cursor().0],
         "the cursor is on a row of text"
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// DOC-19, NOTE-6: `copy` right after a drag of the mouse that ends on the row of an annotation
+// copies no char of the row below the annotation: the end of the drag stays above it, and the copy
+// is the text that the release copied, with no common left margin of its lines after the first.
+#[tokio::test]
+async fn copy_after_a_drag_that_ends_on_an_annotation_ends_above_it() {
+    let (root, mut a) = opened("annotations-drag-end", THREE);
+    ask(&mut a, &[]);
+    answer(&mut a, &AUTHORS);
+    let screen = draw(&mut a, 100, 40);
+    let at = |part: &str| {
+        let y = screen.iter().position(|r| r.contains(part)).expect(part);
+        let x = screen[y][..screen[y].find(part).unwrap()].chars().count();
+        (x as u16, y as u16)
+    };
+    let (from, to) = (at("one()"), at("week"));
+    let mut mouse = |kind, (column, row): (u16, u16)| {
+        a.on_mouse(MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        });
+    };
+    mouse(MouseEventKind::Down(MouseButton::Left), from);
+    mouse(MouseEventKind::Drag(MouseButton::Left), to);
+    mouse(MouseEventKind::Up(MouseButton::Left), to);
+    draw(&mut a, 100, 40);
+    let released = a.take_clip().expect("the release copies");
+    assert!(!released.contains("two"), "{released:?}");
+    let copy = copied(&mut a);
+    assert!(
+        !copy.contains("fn t"),
+        "the end stays above the annotation: {copy:?}"
+    );
+    assert_eq!(copy, released);
+    let _ = fs::remove_dir_all(&root);
+}
+
+// DOC-19, NOTE-6: a drag from right of the text of a row onto the annotation right below it holds
+// no text: the release copies nothing, and `copy` right after it copies as with no selection, as
+// after a click at the place of the press, not the start of the row below the annotation.
+#[tokio::test]
+async fn copy_after_a_drag_that_holds_only_an_annotation_copies_as_with_no_selection() {
+    let (root, mut a) = opened("annotations-drag-empty", THREE);
+    ask(&mut a, &[]);
+    answer(&mut a, &AUTHORS);
+    let screen = draw(&mut a, 100, 40);
+    let y = screen
+        .iter()
+        .position(|r| r.contains("Bob"))
+        .expect("the author row");
+    let past = (screen[y - 1].trim_end().chars().count() + 2) as u16;
+    let at = screen[y][..screen[y].find("week").unwrap()].chars().count() as u16;
+    let (press, release) = ((past, y as u16 - 1), (at, y as u16));
+    let mouse = |a: &mut Driver, kind, (column, row): (u16, u16)| {
+        a.on_mouse(MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        });
+    };
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), press);
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), press);
+    let clicked = copied(&mut a);
+    assert!(!clicked.contains("two"), "{clicked:?}");
+    let _ = a.take_clip();
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), press);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), release);
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), release);
+    draw(&mut a, 100, 40);
+    assert_eq!(a.take_clip(), None, "the release copies nothing");
+    assert_eq!(copied(&mut a), clicked);
     let _ = fs::remove_dir_all(&root);
 }

@@ -1,0 +1,223 @@
+pr = 466
+reviewed = "467cc852b0881e66c6da9be9305e86ac66ffebfb"
+date = "2026-12-28"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main 6f74175d8 -> 467cc852b0881e66c6da9be9305e86ac66ffebfb 467cc852b"
+table = """
+| test | step | reference | gate | origin/main | 467cc852b0881e66c6da9be9305e86ac66ffebfb | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.911 ms | 0.885 ms | -2.9 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.628 ms | 0.596 ms | -5.1 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.826 ms | 0.772 ms | -6.5 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.712 ms | 0.704 ms | -1.1 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.492 ms | 0.515 ms | +4.7 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.601 ms | 0.631 ms | +5.0 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.686 ms | 0.663 ms | -3.4 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.470 ms | 0.505 ms | +7.4 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.476 ms | 0.516 ms | +8.4 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.498 ms | 0.539 ms | +8.2 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.907 ms | 0.916 ms | +1.0 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.640 ms | 0.597 ms | -6.7 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.810 ms | 0.699 ms | -13.7 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.655 ms | 0.738 ms | +12.7 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.486 ms | 0.510 ms | +4.9 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.577 ms | 0.532 ms | -7.8 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.802 ms | 0.804 ms | +0.2 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.494 ms | 0.516 ms | +4.5 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.477 ms | 0.516 ms | +8.2 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.718 ms | 0.707 ms | -1.5 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.117 ms | 8.158 ms | +0.5 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.403 ms | 4.172 ms | -5.2 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.851 ms | 3.817 ms | -0.9 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.416 ms | 3.875 ms | -12.3 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.619 ms | 3.620 ms | +0.0 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.746 ms | 4.564 ms | -3.8 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.226 ms | 3.345 ms | +3.7 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.647 ms | 6.736 ms | +1.3 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.806 ms | 0.721 ms | -10.5 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.679 ms | 0.794 ms | +16.9 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.060 ms | 10.342 ms | +2.8 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.612 ms | 0.623 ms | +1.8 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.613 ms | 0.937 ms | +52.9 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "NOTE-5; AGENTS.md: Defects that the agent finds"
+where = "crates/zendo-core/src/core/app/read.rs:50"
+summary = "Only add_to_chat took the mouse drag; ask, say and copy right after a drag still acted on the paragraph under the cursor."
+fix = "Take the drag as the reader selection for each read action that acts on the selection (add to chat, ask, say, copy), with a test for each."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "tea"
+severity = "low"
+rule = "MODEL-2"
+where = "crates/zendo-core/src/core/screen/pointer.rs:52"
+summary = "The doc of the ended field said the selection lasts until the next press; the next clear also drops it."
+fix = "Write that the field holds the selection that the last clear ended, until the next clear or press."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "NOTE-18"
+where = "tests/editor/write_keys.rs:353"
+summary = "The mouse test started the drag at the first character of a row, so it did not test the column mapping inside a row."
+fix = "Start the drag in the middle of a row and assert that the chip starts there."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Tests (tests name the requirements that they verify)"
+where = "tests/editor/write_keys.rs:434"
+summary = "The comment of copy_copies_the_exact_text_of_a_drag named PANES-43 for the copy at the release; that copy is PANES-13."
+fix = "Name PANES-13 in the comment."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "NOTE-18; NOTE-6; PANES-70"
+where = "crates/zendo-core/src/core/app/read.rs:71"
+summary = "A key right after a drag mapped its cells with col_at, so a drag that starts right of the text of a row took the last char of that row, which the release does not copy."
+fix = "Take the places of the drag from one query of the documents (Docs::read_drag_places, drag_places) that the release uses too, with a test of a drag from right of the text of a row."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "tea"
+severity = "low"
+rule = "AGENTS.md: Architecture: Process (architecture note)"
+where = "PR #466 body, Architecture"
+summary = "The architecture note still said that no message is new and that the root sends existing messages."
+fix = "Name the message SelectDrag with its wrappers, the private Reader.drag, KeySeq::waited_in, the skip of the clear as coordination at the root, and places_text."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "low"
+rule = "NOTE-18; NAV-19"
+where = "crates/zendo-core/src/core/screen/pointer.rs:106"
+summary = "With add_to_chat bound to a sequence of two keys, the second key cleared the drag that the first key ended, and the action took the paragraph."
+fix = "The root does not clear the pointer for the second key of a sequence that waits in its pane (KeySeq::waited_in), with a test of `g a`."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "low"
+rule = "PANES-43; NOTE-6"
+where = "crates/zendo-core/src/core/app/read.rs:86"
+summary = "A key right after a drag with ctrl or shift in a table took the cells of a column, while the release copied whole lines; over indented lines it kept the common left margin that the release drops."
+fix = "The read view keeps that its selection is the one of a drag, and whether of whole lines (SelectDrag), and takes its text with places_text, as the release does."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "low"
+rule = "DOC-19; NOTE-6"
+where = "crates/zendo-core/src/core/app/read.rs:87"
+summary = "A drag that ended on the row of an annotation put the end of the selection there, and read mode moved it to the row below, out of the drag."
+fix = "drag_places moves an end on the row of an annotation into the drag, to the text next to it, with a test."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "requirements"
+severity = "low"
+rule = "NOTE-18"
+where = "crates/zendo-core/src/core/app/read.rs:81"
+summary = "A drag end in the padding right of the text of a row: the key had to keep the end of the text, as the release does."
+fix = "Covered by the places of B-5 (the end of the text of the row); a drag that ends right of the text of a row is a case of the exact drag tests."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "requirements"
+severity = "low"
+rule = "accuracy of the reply"
+where = "the reply to the review comment of the drag onto an annotation"
+summary = "The draft reply said that NOTE-5, NOTE-6, NOTE-18 and NOTE-26 state the behavior without a selection; only NOTE-5 states the paragraph fallback."
+fix = "Say that NOTE-5 states the paragraph fallback and that copy, add to chat and say keep the same fallback of read mode."
+outcome = "fixed"
+
+[[finding]]
+id = "B-12"
+part = "requirements"
+severity = "low"
+rule = "none: no requirement covers a key after an empty drag"
+where = "crates/zendo-core/src/core/docs/editing/editor/writer_read_facts.rs:76"
+summary = "After a drag that holds no text, a key takes the paragraph under the cursor, as after a click; in a table, the whole table. The user has not chosen this."
+fix = "No change: the pull request lists it under Waits for the user, with this default."
+outcome = "no change needed"
+
+[[finding]]
+id = "B-13"
+part = "requirements"
+severity = "low"
+rule = "PANES-34; NOTE-6"
+where = "crates/zendo-core/src/core/docs/editing/editor/reader_select.rs:129"
+summary = "An upward drag from a cell of the second column of a table to right of the text of a row above copied a cell of the first column too: the start moved to the next row before the table check."
+fix = "In a table, unless the drag selects whole lines, drag_places keeps the places of the drag where they are, with a test."
+outcome = "fixed"
+
+[[finding]]
+id = "B-14"
+part = "requirements"
+severity = "low"
+rule = "DOC-19; NOTE-6"
+where = "crates/zendo-core/src/core/docs/editing/editor/reader_select.rs:177"
+summary = "A drag onto the row of an annotation only holds no text, but a key right after it selected its places, and read mode moved them onto the row below."
+fix = "Where the places of a drag hold no text, a key right after it acts as with no selection, as after a click, with a test."
+outcome = "fixed"
+
+[[finding]]
+id = "B-15"
+part = "requirements"
+severity = "low"
+rule = "accuracy of a doc comment and the reply"
+where = "crates/zendo-core/src/core/docs/editing/editor/reader_select.rs:157"
+summary = "The doc of drag_places and the reply said that an end outside a table stops in the column of the start; that holds above and below the table only."
+fix = "Name both cases: above or below the table, in the column of the start; left or right of it, at its first or last column (PANES-41)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-16"
+part = "requirements"
+severity = "low"
+rule = "PANES-41"
+where = "crates/zendo-core/src/core/docs/editing/editor/reader_select.rs:171"
+summary = "Where no char of the end row of a table lies under the column of the end of a drag, the end took the display column as a char index."
+fix = "Fall back to the end of the text of that row."
+outcome = "fixed"
+
+[[finding]]
+id = "B-17"
+part = "requirements"
+severity = "low"
+rule = "PANES-41; NOTE-18; NOTE-26"
+where = "crates/zendo-core/src/core/docs/editing/editor/reader_select.rs:169"
+summary = "A drag from a cell of a table to above or below it copied the cells of the column, but a key right after it kept the end outside the table: say marked the paragraph above it, and add to chat named the source lines below it."
+fix = "The end of such a drag stops at the table, in the column of the start, for the release and for the key, with tests of say and add to chat."
+outcome = "fixed"

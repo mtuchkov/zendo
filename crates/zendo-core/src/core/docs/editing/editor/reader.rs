@@ -17,6 +17,9 @@ pub struct Reader {
     pub(super) want: usize,
     /// The other end of the selection.
     pub(super) anchor: Option<Pos>,
+    /// The selection is the one of a drag of the mouse, of whole lines or not (PANES-43): its text
+    /// is the text that the release of the drag copied (NOTE-18).
+    drag: Option<bool>,
     /// The stop at the edge of a table cell (PANES-42).
     stop: SoftStop,
     /// The screen row of the cursor at the last draw: a mode change keeps it.
@@ -85,11 +88,19 @@ impl Reader {
 
     /// Start a selection at the cursor, when there is none.
     pub fn select(&mut self) {
-        self.anchor.get_or_insert((self.row, self.col));
+        if self.anchor.is_none() {
+            (self.anchor, self.drag) = (Some((self.row, self.col)), None);
+        }
+    }
+
+    /// The selection of a drag of the mouse starts at the cursor; `lines`: of whole lines
+    /// (PANES-43, NOTE-18).
+    pub fn select_drag(&mut self, lines: bool) {
+        (self.anchor, self.drag) = (Some((self.row, self.col)), Some(lines));
     }
 
     pub fn unselect(&mut self) {
-        self.anchor = None;
+        (self.anchor, self.drag) = (None, None);
     }
 
     pub fn toggle_select(&mut self) {
@@ -98,6 +109,7 @@ impl Reader {
         } else {
             Some((self.row, self.col))
         };
+        self.drag = None;
     }
 
     /// Move the cursor by rows; the column stays where it can.
@@ -249,7 +261,7 @@ impl Reader {
 
 #[path = "reader_select.rs"]
 mod select;
-pub(super) use select::{drag_text, rows_text};
+pub(super) use select::{drag_places, drag_text, places_text, rows_text};
 
 #[cfg(test)]
 #[path = "reader_tests.rs"]

@@ -115,6 +115,23 @@ impl Docs {
     /// whole lines, also in a table (PANES-43, PANES-70). None where the read view keeps no rows,
     /// as for a large document (DOC-27).
     pub fn read_drag_text(&self, key: Option<u64>, cells: Ends, lines: bool) -> Option<String> {
+        let ends = self.drag_cells(key, cells)?;
+        Some(self.editing.read_drag_text(key, ends, lines))
+    }
+
+    /// The places of a drag of the mouse in read mode between two cells `(x, y)` of the read view,
+    /// in the order of the drag, from which its release takes its text: a key of read mode right
+    /// after the drag selects them and takes the same text (NOTE-18, PANES-70). None as for
+    /// `read_drag_text`, and where the drag holds no text, as the release copies none: a key then
+    /// acts as with no selection. `lines`: the drag selects whole lines (PANES-43).
+    pub fn read_drag_places(&self, key: Option<u64>, cells: Ends, lines: bool) -> Option<Ends> {
+        let ends = self.drag_cells(key, cells)?;
+        self.editing.read_drag_places(key, ends, lines)
+    }
+
+    /// The rows and chars of two cells `(x, y)` of the read view: each the char under its cell, or
+    /// the end of its row right of its text; none where the read view keeps no rows (DOC-27).
+    fn drag_cells(&self, key: Option<u64>, cells: Ends) -> Option<Ends> {
         if self.large_shows() || self.read_row_text(key, 0).is_none() {
             return None;
         }
@@ -124,8 +141,7 @@ impl Docs {
             let end = text.trim_end().chars().count();
             (row, select::char_at(text, x).unwrap_or(end))
         };
-        let ends = (place(cells.0), place(cells.1));
-        Some(self.editing.read_drag_text(key, ends, lines))
+        Some((place(cells.0), place(cells.1)))
     }
 
     /// The selection of read mode is in a table (PANES-34).

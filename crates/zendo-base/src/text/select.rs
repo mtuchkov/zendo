@@ -103,6 +103,17 @@ impl Selection {
         self.anchor == self.head
     }
 
+    /// The anchor and the head as `(x, y)` in the cells of the region, whose first cell is (0, 0).
+    pub fn cells(&self) -> ((usize, usize), (usize, usize)) {
+        let cell = |(x, y): (u16, u16)| {
+            (
+                usize::from(x.saturating_sub(self.rect.x)),
+                usize::from(y.saturating_sub(self.rect.y)),
+            )
+        };
+        (cell(self.anchor), cell(self.head))
+    }
+
     /// Start and end in reading order.
     fn ordered(&self) -> ((u16, u16), (u16, u16)) {
         let (a, b) = (self.anchor, self.head);

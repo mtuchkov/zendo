@@ -1,5 +1,5 @@
 //! Read mode: the cursor line and its keys.
-use super::{App, Commands, Pass, PointerMsg, version};
+use super::{App, Commands, Pass, PointerMsg, Region, version};
 use crate::core::app::work::{recap, review};
 use crate::core::app::{
     chat, cmd, conflict, delta, docs_calls, events, files, files_apply, fit, float, info, input,
@@ -46,10 +46,39 @@ pub(in crate::core) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<
     if act.name().starts_with("select_") {
         files_apply::docs_msg(app, cmds, docs::Msg::read_select());
     }
+    if takes_selection(act) {
+        drag_to_reader(app, cmds);
+    }
     files_apply::docs_msg(app, cmds, docs::Msg::Wish(docs::Wish::ReadMark));
     read_action(app, cmds, act, page);
     let stop = docs::Wish::SoftStop(act.name());
     files_apply::docs_msg(app, cmds, docs::Msg::Wish(stop));
+}
+
+/// The actions of read mode that act on the selection, or without one on the paragraph under the
+/// cursor (NOTE-5, NOTE-6, NOTE-18, NOTE-26).
+fn takes_selection(act: ReadAct) -> bool {
+    matches!(
+        act,
+        ReadAct::AddToChat | ReadAct::Ask | ReadAct::Say | ReadAct::Copy
+    )
+}
+
+/// A key that acts on the selection right after a drag of the mouse over the note: the key ended
+/// the drag, which becomes the selection of read mode at the places from which the release took
+/// its text, so the key takes the text that the drag selected, not the paragraph under the cursor
+/// (NOTE-5, NOTE-18, PANES-70).
+fn drag_to_reader(app: &mut App, cmds: &mut Commands) {
+    let Some(s) = app.pointer.ended().filter(|s| s.region == Region::Note) else {
+        return;
+    };
+    let key = fit::shown_key(app, Pass::Front);
+    let Some((from, to)) = app.docs.read_drag_places(key, s.cells(), s.free) else {
+        return;
+    };
+    files_apply::docs_msg(app, cmds, docs::Msg::read_place(from.0, from.1));
+    files_apply::docs_msg(app, cmds, docs::Msg::read_select_drag(s.free));
+    files_apply::docs_msg(app, cmds, docs::Msg::read_place(to.0, to.1));
 }
 
 fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {

@@ -119,3 +119,12 @@ fn the_char_at_a_column_is_none_past_the_end() {
     );
     assert_eq!(col_at("ab 漢c  ", 9), 4, "`col_at` clamps to the last char");
 }
+
+// NOTE-18, PANES-70: the ends of a selection in the cells of its region, from its first cell, as
+// the release and a key right after a drag map them to the rows of the read view.
+#[test]
+fn the_cells_of_a_selection_start_at_its_region() {
+    let mut s = Selection::start(Region::Note, Rect::new(3, 2, 40, 10), 10, 4);
+    s.drag(5, 7);
+    assert_eq!(s.cells(), ((7, 2), (2, 5)));
+}

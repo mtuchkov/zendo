@@ -3,13 +3,14 @@
 use crate::common;
 use common::{app, draw, key, repo};
 use std::fs;
+use std::path::PathBuf;
 use std::time::Duration;
 use zendo::core::app::Focus;
 use zendo::core::app::fit;
 use zendo::core::app::query;
 use zendo::core::docs;
 use zendo::core::shared::read_place;
-use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-13-table.md";
@@ -265,5 +266,119 @@ async fn the_chip_window_of_a_table_shows_its_rows_and_cells() {
         "{rows:#?}"
     );
     assert!(rows.iter().any(|r| r.contains("Branch  main")), "{rows:#?}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// PANES-43, NOTE-6: `copy` right after a drag with ctrl in a table copies the whole lines that the
+// release copied, not the cells of a column.
+#[test]
+fn copy_after_a_drag_with_ctrl_in_a_table_copies_what_the_release_copied() {
+    let root = repo("table-ctrl-copy", &files());
+    let mut a = app(&root);
+    let screen = draw(&mut a, 120, 30);
+    let y = screen
+        .iter()
+        .position(|r| r.contains("keep it"))
+        .expect("the table row");
+    let x = screen[y].chars().take_while(|c| *c != 'k').count();
+    let mut ctrl = |kind, x: usize, y: usize| {
+        a.on_mouse(MouseEvent {
+            kind,
+            column: x as u16,
+            row: y as u16,
+            modifiers: KeyModifiers::CONTROL,
+        });
+    };
+    ctrl(MouseEventKind::Down(MouseButton::Left), x, y);
+    ctrl(MouseEventKind::Drag(MouseButton::Left), x + 3, y + 2);
+    ctrl(MouseEventKind::Up(MouseButton::Left), x + 3, y + 2);
+    draw(&mut a, 120, 30);
+    let released = a.take_clip().expect("the release copies");
+    assert!(released.contains("Branch"), "whole lines: {released:?}");
+    key(&mut a, KeyCode::Char('y'));
+    assert_eq!(a.take_clip(), Some(released));
+    let _ = fs::remove_dir_all(&root);
+}
+
+// PANES-34, NOTE-6: a drag upward from a cell of the second column to right of the text of a row
+// above copies only the cells of that column, and `copy` right after it copies the same.
+#[test]
+fn a_drag_up_to_right_of_a_row_in_a_table_keeps_to_the_column() {
+    let root = repo("table-up-padding", &files());
+    let mut a = app(&root);
+    let screen = draw(&mut a, 120, 30);
+    let y = screen
+        .iter()
+        .position(|r| r.contains("Branch"))
+        .expect("the table row");
+    let x = screen[y]
+        .find("main")
+        .map(|i| screen[y][..i].chars().count())
+        .unwrap();
+    let past = screen[y - 1].trim_end().chars().count() + 2;
+    assert!(screen[y - 1].contains("keep it"), "{screen:#?}");
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), past, y - 1);
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), past, y - 1);
+    draw(&mut a, 120, 30);
+    let released = a.take_clip().expect("the release copies");
+    assert!(
+        !released.contains("Branch") && !released.contains("Name"),
+        "{released:?}"
+    );
+    key(&mut a, KeyCode::Char('y'));
+    assert_eq!(a.take_clip(), Some(released));
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A drag from the `k` of `keep it` in the table to the row `y + by` of the screen, outside the
+/// table, and the release.
+fn drag_out_of_the_table(name: &str, by: isize) -> (PathBuf, Driver) {
+    let root = repo(name, &files());
+    let mut a = app(&root);
+    let screen = draw(&mut a, 120, 30);
+    let y = screen
+        .iter()
+        .position(|r| r.contains("keep it"))
+        .expect("the table row");
+    let x = screen[y].chars().take_while(|c| *c != 'k').count();
+    let to = y.checked_add_signed(by).unwrap();
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), 2, to);
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), 2, to);
+    draw(&mut a, 120, 30);
+    (root, a)
+}
+
+// PANES-41, NOTE-18: `add_to_chat` right after a drag from a cell of a table to below it adds the
+// cells of the column, and names the source lines of those rows only, not of the text below.
+#[tokio::test]
+async fn add_to_chat_after_a_drag_out_of_a_table_names_the_rows_of_the_table() {
+    let (root, mut a) = drag_out_of_the_table("table-out-add", 5);
+    a.on_key(KeyEvent::new(KeyCode::Char('+'), KeyModifiers::SHIFT));
+    let label = common::input::chips(&a).pop().expect("a chip");
+    let chip = common::input::chip_text(&a, &label).unwrap_or_default();
+    assert!(
+        chip.contains("> keep it") && !chip.contains("After"),
+        "{chip}"
+    );
+    assert!(chip.contains("(about lines 7–9)"), "{chip}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// PANES-41, NOTE-26: `say` right after a drag from a cell of a table to above it puts its mark in
+// the table, not in the paragraph above the table.
+#[tokio::test]
+async fn say_after_a_drag_out_of_a_table_marks_the_table() {
+    let (root, mut a) = drag_out_of_the_table("table-out-say", -5);
+    a.on_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::ALT));
+    let label = common::input::chips(&a).pop().expect("a chip");
+    let line: usize = label
+        .rsplit(':')
+        .next()
+        .and_then(|n| n.trim_matches(|c: char| !c.is_ascii_digit()).parse().ok())
+        .expect("the line of the mark");
+    assert!(label.contains("rewrite this"), "{label}");
+    assert!((5..=9).contains(&line), "the mark in the table: {label}");
     let _ = fs::remove_dir_all(&root);
 }
