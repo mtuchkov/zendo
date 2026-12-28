@@ -6,6 +6,7 @@ use super::UserConfig;
 use super::layers::{Sources, load_in, profile_file, text_in};
 use super::read::read_raw;
 use super::repo_file::{overrides_file, profile_overrides_file};
+use crate::core::shared::settings::Settings;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -57,6 +58,21 @@ pub fn file_of_path_in(locks: &Path, config: &Path, sources: &Sources, path: &[&
         .flatten()
         .find(sets_path)
         .unwrap_or_else(|| config.to_path_buf())
+}
+
+/// What the core reads at its start of the settings `cfg` of the run (`settings_of`), with whether
+/// a file of the run after the config sets `width`, read under their locks in `locks`: the width
+/// keys then write the text column into the file that a change goes to (PANES-72).
+pub fn settings_of_run(
+    cfg: &UserConfig,
+    locks: &Path,
+    config: &Path,
+    sources: &Sources,
+) -> Settings {
+    Settings {
+        width_layered: file_of_path_in(locks, config, sources, &["width"]) != config,
+        ..super::settings_of(cfg, locks)
+    }
 }
 
 /// The extensions that a decline of `exts` in zendo writes into its file: a list goes into a file

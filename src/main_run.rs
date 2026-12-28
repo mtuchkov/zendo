@@ -282,7 +282,7 @@ pub(crate) fn settings(
         user.highlight.as_ref(),
         &user_config.with_file_name("syntaxes"),
     );
-    let settings = config::settings_of(&user, &start_locks());
+    let settings = layers::settings_of_run(&user, &start_locks(), user_config, &env.sources());
     let stats = UserConfig::load().stats();
     let red = env.off.values().cloned().chain(config::held_notices());
     (settings, stats, red.collect(), env.problems.clone())

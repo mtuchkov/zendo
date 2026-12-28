@@ -259,6 +259,7 @@ fn config_set(app: &mut App, setting: Setting, failure: Option<String>) {
     let word = match &setting {
         Setting::Sound(on) => format!("sound {}", if *on { "on" } else { "off" }),
         Setting::Music { word, .. } => word.clone(),
+        Setting::Width(w) => format!("text width {w}"),
         // A no that did not persist asks again at the next start (SYNTAX-11).
         Setting::TipsOff | Setting::Declined(_) => match failure {
             Some(error) => {

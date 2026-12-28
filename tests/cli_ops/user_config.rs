@@ -5,11 +5,12 @@ use common::{config, repo};
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app;
-use zendo::core::app::query;
 use zendo::core::app::{Config, new};
+use zendo::core::app::{info, query};
 use zendo::core::media::{attention, music};
 use zendo::core::screen::tips;
 use zendo::core::shared::settings::Settings;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime;
 use zendo::runtime::Driver as App;
 use zendo::runtime::platform::clock;
@@ -155,6 +156,89 @@ fn the_buttons_write_the_file_that_sets_the_setting() {
     assert_eq!(
         fs::read_to_string(&file).unwrap(),
         "music = false\nsound = false\n"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A start of the app in `root` with the profile `work`, whose file is `profiles/work.toml`.
+fn app_with_profile(root: &Path) -> App {
+    let agent_env = AgentEnv {
+        profile: Some("work".into()),
+        ..Default::default()
+    };
+    App::new(Config {
+        agent_env,
+        ..config(root)
+    })
+    .unwrap()
+}
+
+// PANES-72, PROFILE-23: while the profile file of the run sets `width`, the width keys write the
+// text column into that file, the config stays, and the next start takes the width of the file.
+#[test]
+fn the_width_keys_write_the_profile_file_that_sets_the_width() {
+    let root = repo("user-config-profile-width", &[]);
+    let (file, profile) = (
+        root.join("zendo-config.toml"),
+        root.join("profiles/work.toml"),
+    );
+    fs::write(&file, "music = false\n").unwrap();
+    fs::create_dir_all(root.join("profiles")).unwrap();
+    fs::write(&profile, "width = 60\nsound = false\n").unwrap();
+    let mut a = app_with_profile(&root);
+    assert_eq!(info::column_width(&a), 60, "width = 60 of the profile");
+    a.on_key(KeyEvent::new(KeyCode::Char('='), KeyModifiers::ALT));
+    a.on_key(KeyEvent::new(KeyCode::Char('='), KeyModifiers::ALT));
+    assert_eq!(info::column_width(&a), 68);
+    assert_eq!(
+        fs::read_to_string(&profile).unwrap(),
+        "width = 68\nsound = false\n",
+        "only the line of the width changes"
+    );
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        "music = false\n",
+        "the config stays"
+    );
+    assert_eq!(
+        info::column_width(&app_with_profile(&root)),
+        68,
+        "the next start"
+    );
+    // The width of the file applies, not a width kept for the repository.
+    fs::write(&profile, "width = 50\nsound = false\n").unwrap();
+    assert_eq!(
+        info::column_width(&app_with_profile(&root)),
+        50,
+        "the edited file"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// PANES-22, PANES-72: while no file after the config sets `width`, the width keys keep the text
+// column for the repository and write no settings file.
+#[test]
+fn the_width_keys_keep_the_width_for_the_repository_without_a_width_in_the_profile() {
+    let root = repo("user-config-profile-no-width", &[]);
+    let (file, profile) = (
+        root.join("zendo-config.toml"),
+        root.join("profiles/work.toml"),
+    );
+    fs::write(&file, "music = false\nwidth = 60\n").unwrap();
+    fs::create_dir_all(root.join("profiles")).unwrap();
+    fs::write(&profile, "sound = false\n").unwrap();
+    let mut a = app_with_profile(&root);
+    a.on_key(KeyEvent::new(KeyCode::Char('='), KeyModifiers::ALT));
+    assert_eq!(info::column_width(&a), 64);
+    assert_eq!(fs::read_to_string(&profile).unwrap(), "sound = false\n");
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        "music = false\nwidth = 60\n"
+    );
+    assert_eq!(
+        info::column_width(&app_with_profile(&root)),
+        64,
+        "kept for the repository"
     );
     let _ = fs::remove_dir_all(&root);
 }
