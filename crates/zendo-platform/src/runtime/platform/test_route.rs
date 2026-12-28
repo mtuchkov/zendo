@@ -93,6 +93,7 @@ impl Route for TestRoute {
         write: write_of,
         failure: |_, _| None,
         replace: |_, new| new,
+        numbered: |msg, _| msg,
     };
 
     fn perform(command: Cmd, _: &()) -> Vec<Msg> {

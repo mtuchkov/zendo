@@ -414,6 +414,7 @@ fn write_failed(d: &mut Docs, path: &str) {
     let failed = writes_io::News::Written {
         path: path.clone(),
         result: Err("no room".into()),
+        request: 0,
     };
     d.update(Msg::News(News::Writes(failed)), at);
     let ended = writes_io::News::Ended { path, done: 1 };
@@ -470,6 +471,7 @@ fn a_failure_that_settles_after_write_mode_starts_marks_the_text() {
     let failed = writes_io::News::Written {
         path: "/r/docs/a.md".into(),
         result: Err("no room".into()),
+        request: 0,
     };
     d.update(Msg::News(News::Writes(failed)), at);
     d.update(Msg::editor_start_held(), at);
@@ -506,6 +508,7 @@ fn a_failure_of_an_older_write_while_a_newer_one_runs_marks_nothing() {
     let failed = writes_io::News::Written {
         path: "/r/docs/a.md".into(),
         result: Err("no room".into()),
+        request: 0,
     };
     d.update(Msg::News(News::Writes(failed)), at);
     let ended = writes_io::News::Ended {
@@ -517,4 +520,44 @@ fn a_failure_of_an_older_write_while_a_newer_one_runs_marks_nothing() {
     d.update(Msg::editor_mode(Mode::Write), at);
     wish(&mut d, Wish::WriteStarted);
     assert!(!d.edit_dirty(), "the newer write still runs");
+}
+
+// WRITE-2, WRITE-3, S76-21: one write of the runtime stands for each request that waited for it;
+// when that write fails, the failure is the one of the last of them, so write mode that starts
+// before the end of the requests marks the text.
+#[test]
+fn a_failed_write_that_stood_for_several_requests_marks_the_text() {
+    let mut d = editing("/r/docs/a.md", "one", true);
+    let at = times::now();
+    for body in ["one\n", "two\n", "three\n"] {
+        let write = Msg::Write {
+            path: "/r/docs/a.md".into(),
+            body: body.into(),
+            new: false,
+        };
+        d.update(write, at);
+    }
+    d.update(Msg::editor_saved("/r/docs/a.md".into()), at);
+    d.update(Msg::editor_mode(Mode::Read), at);
+    let failed = |request| writes_io::News::Written {
+        path: "/r/docs/a.md".into(),
+        result: Err("no room".into()),
+        request,
+    };
+    let ended = |done| writes_io::News::Ended {
+        path: "/r/docs/a.md".into(),
+        done,
+    };
+    d.update(Msg::News(News::Writes(failed(1))), at);
+    d.update(Msg::News(News::Writes(ended(1))), at);
+    // Requests 2 and 3 waited for request 1: one write stands for both.
+    d.update(Msg::News(News::Writes(failed(3))), at);
+    d.update(Msg::editor_start_held(), at);
+    d.update(Msg::editor_mode(Mode::Write), at);
+    wish(&mut d, Wish::WriteStarted);
+    d.update(Msg::News(News::Writes(ended(3))), at);
+    assert!(
+        d.edit_dirty(),
+        "the last write failed: the text is not saved"
+    );
 }

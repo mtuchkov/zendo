@@ -537,6 +537,7 @@ fn the_loads_of_the_writes_go_with_the_writes() {
             writes::News::Written {
                 path: a.clone(),
                 result: Ok("one\n".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -547,6 +548,7 @@ fn the_loads_of_the_writes_go_with_the_writes() {
             writes::News::Written {
                 path: a,
                 result: Ok("two\n".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -556,6 +558,7 @@ fn the_loads_of_the_writes_go_with_the_writes() {
             writes::News::Written {
                 path: b.clone(),
                 result: Err("no room".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -609,6 +612,7 @@ fn a_busy_file_of_a_failed_write_is_not_gone() {
             writes::News::Written {
                 path: path.clone(),
                 result: Err("no room".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -657,6 +661,7 @@ fn a_new_note_of_a_failed_write_is_not_gone() {
             writes::News::Written {
                 path: path.clone(),
                 result: Err("no room".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -710,6 +715,7 @@ fn each_write_that_starts_is_counted() {
             writes::News::Written {
                 path: path.clone(),
                 result: Ok("a\nb\nc\n".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -840,6 +846,7 @@ fn a_write_done_before_a_waiting_load_loads_again_once_and_ends() {
     let done = News::Writes(writes::News::Written {
         path: path.clone(),
         result: Ok("mine\n".into()),
+        request: 0,
     });
     let outs = d.update(Msg::News(done), times::now());
     let loads = outs.iter().filter(|o| {
@@ -871,6 +878,7 @@ fn written_news(path: &Path, text: &str) -> Msg {
     Msg::News(News::Writes(writes::News::Written {
         path: path.to_path_buf(),
         result: Ok(text.into()),
+        request: 0,
     }))
 }
 
@@ -952,6 +960,7 @@ fn a_load_looks_at_the_files_of_failed_writes() {
             writes::News::Written {
                 path: path.clone(),
                 result: Err("no room".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -998,6 +1007,7 @@ fn a_load_that_cannot_look_keeps_the_mark_of_a_failed_write() {
             writes::News::Written {
                 path: path.clone(),
                 result: Err("no room".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -1068,6 +1078,7 @@ fn a_written_text_ends_the_writes_asked_before_it() {
             writes::News::Written {
                 path: a.clone(),
                 result: Ok(text(498).into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -1111,6 +1122,7 @@ fn only_the_newest_load_marks_the_file_of_a_failed_write() {
             writes::News::Written {
                 path: path.clone(),
                 result: Err("no room".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -1675,6 +1687,7 @@ fn the_news_of_the_writes_go_to_the_writes() {
         Msg::News(News::Writes(Told::Written {
             path: path.clone(),
             result: Ok("a\n".into()),
+            request: 0,
         })),
         news_at(at),
     );
@@ -1717,6 +1730,7 @@ fn merge_and_failure_go_to_the_writes(
         Msg::News(News::Writes(Told::Written {
             path: path.clone(),
             result: Err("a.md: no room".into()),
+            request: 0,
         })),
         news_at(at),
     );

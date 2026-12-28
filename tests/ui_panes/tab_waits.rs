@@ -456,6 +456,7 @@ async fn a_failed_write_of_the_document_left_is_said() {
     a.send(Msg::docs(writes_io::News::Written {
         path: root.join("docs/b.md"),
         result: Err("disk full".into()),
+        request: 0,
     }));
     assert!(flash(&a).contains("not saved: disk full"), "{}", flash(&a));
     assert_eq!(tabs(&a).1, 0, "the new tab stays");

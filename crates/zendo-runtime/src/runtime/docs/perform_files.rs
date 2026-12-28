@@ -39,7 +39,7 @@ pub(in crate::runtime) fn write_note(context: &Context, write: WritesCmd) -> Vec
             Err(error) => Err(error.to_string()),
         };
         let result = result.map_err(|error| format!("{}: {error}", name(&path)));
-        WritesNews::Written { path, result }
+        WritesNews::written(path, result)
     };
     match over(&context.locks, &path, &body, base, new) {
         Ok(Some(Over::Disk(_))) if new => {

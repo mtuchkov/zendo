@@ -141,6 +141,7 @@ fn a_failed_write_is_not_saved_and_the_quit_tries_it_again() {
     let failed = Msg::News(News::Written {
         path: a.clone(),
         result: Err("no room".into()),
+        request: 0,
     });
     let outs = s.update(failed, times::now());
     assert!(
@@ -203,6 +204,7 @@ fn a_write_asked_while_a_load_waits_makes_it_old() {
         Msg::News(News::Written {
             path: a.clone(),
             result: Ok(text.into()),
+            request: 0,
         })
     };
     let outs = s.update(news("mine\n"), times::now());
@@ -283,6 +285,7 @@ fn a_load_looks_at_the_files_of_failed_writes() {
     let written = Msg::News(News::Written {
         path: failed.clone(),
         result: Err("no room".into()),
+        request: 0,
     });
     s.update(written, times::now());
     let ended = Msg::Writes(writes::Msg::News(News::Ended {
@@ -335,6 +338,7 @@ fn the_group_tells_the_paths_whose_write_waits() {
     let written = Msg::News(News::Written {
         path: a.clone(),
         result: Ok("more\n".into()),
+        request: 0,
     });
     s.update(written, times::now());
     let settled = s.update(Msg::Settle, times::now());
@@ -354,6 +358,7 @@ fn a_failed_write_counts_for_the_new_name_of_a_waiting_move() {
     let failed = News::Written {
         path: old.clone(),
         result: Err("no room".into()),
+        request: 0,
     };
     s.update(Msg::News(failed), times::now());
     let ended = News::Ended {

@@ -314,6 +314,7 @@ fn answers_now(answers: &mut UnboundedReceiver<Msg>) -> Vec<String> {
             Msg::Docs(docs::News::Writes(writes_io::News::Written {
                 path,
                 result: Ok(body),
+                ..
             })) => format!(
                 "{}:{body}",
                 path.file_stem().unwrap_or_default().to_string_lossy()
@@ -338,6 +339,7 @@ fn backups(command: Cmd, context: &Context) -> Vec<Msg> {
             vec![Msg::docs(writes_io::News::Written {
                 path,
                 result: Ok(body),
+                request: 0,
             })]
         }
         other => slow(other, context),
@@ -450,7 +452,11 @@ fn held_notes(command: Cmd, context: &Context) -> Vec<Msg> {
     } else {
         Ok(body)
     };
-    vec![Msg::docs(writes_io::News::Written { path, result })]
+    vec![Msg::docs(writes_io::News::Written {
+        path,
+        result,
+        request: 0,
+    })]
 }
 
 fn note_path(name: &str) -> PathBuf {
