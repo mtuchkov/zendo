@@ -23,6 +23,12 @@ side chat changes nothing: when a question asks for a change, the agent answers 
 side chat only reads, and that the change belongs in the thread or in a fork (`/fork`). It asks no
 questions about the change, makes no plan of it, and does not ask to leave the read-only mode.
 
+**Limit.** The boundary asks the agent; it does not make the agent obey. The read-only mode of
+Claude Code tells the agent to end each turn with a question or a plan, and the boundary competes
+with that text. When the agent ignores the boundary, the user still sees its questions, then the
+refusal of the plan with its reason (ASIDE-26), and then `stopped`, as Claude Code ends a turn whose
+plan the user refused. The file does not change in either case (ASIDE-2).
+
 **Refusal.** zendo answers *no* to each permission request of a side chat (ASIDE-2), also to a
 request to approve a plan or to leave the read-only mode. The side chat shows the title of the
 request with the reason: `a side chat only reads: refused <title>`. The words
@@ -39,4 +45,4 @@ request with the reason: `a side chat only reads: refused <title>`. The words
 
 | Open question | Affects | Answered by |
 | ------------- | ------- | ----------- |
-| Where an agent offers a read-only mode with no plan to approve, shall a side chat take that mode in place of the plan mode? | ASIDE-17, ASIDE-25 | User |
+| Shall a side chat of Claude Code keep the plan mode with the boundary (the default now), or take a read-only mode with no plan step, such as `dontAsk`, which denies each tool that the settings do not allow? The ACP adapter of Claude Code does not offer `dontAsk` now and refuses to set it, so this needs a change of the adapter. | ASIDE-17, ASIDE-25 | User |
