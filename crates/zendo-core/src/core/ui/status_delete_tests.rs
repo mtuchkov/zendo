@@ -19,23 +19,44 @@ fn the_second_question_names_the_count() {
         print: 0,
     };
     assert_eq!(
-        ask("zendo", Some(&count(12, 3, 4))),
+        ask("zendo", Some(&count(12, 3, 4)), false),
         (
             "DELETE ALL",
             "zendo/ holds 12 files and 3 folders, 4 not shown in the tree: delete all? ".into()
         )
     );
     assert_eq!(
-        ask("zendo", Some(&count(1, 0, 0))).1,
+        ask("zendo", Some(&count(1, 0, 0)), false).1,
         "zendo/ holds 1 file: delete all? "
     );
     assert_eq!(
-        ask("zendo", Some(&count(0, 1, 0))).1,
+        ask("zendo", Some(&count(0, 1, 0)), false).1,
         "zendo/ holds 0 files and 1 folder: delete all? "
     );
     assert_eq!(
-        ask("zendo", None),
+        ask("zendo", None, false),
         ("DELETE", "counting what zendo/ holds… ".into())
+    );
+}
+
+// FILES-130: when the folder changed since the question, the question says it while it counts the
+// folder again and with the new count, in place of a flash that the question hides.
+#[test]
+fn the_question_says_that_the_folder_changed() {
+    let count = FolderCount {
+        files: 2,
+        ..FolderCount::default()
+    };
+    assert_eq!(
+        ask("zendo", None, true),
+        (
+            "DELETE",
+            "zendo/ changed since the question: counting again… ".into()
+        )
+    );
+    assert_eq!(
+        ask("zendo", Some(&count), true).1,
+        "zendo/ changed since the question and holds 2 files: delete all? "
     );
 }
 
@@ -93,6 +114,7 @@ fn the_question_of_a_delete_says_why_it_cannot_be_undone() {
         }),
         ready: None,
         keep: Keep::TooLarge,
+        changed: false,
     };
     assert_eq!(
         said(all),

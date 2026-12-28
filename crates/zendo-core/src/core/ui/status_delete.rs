@@ -17,9 +17,13 @@ pub(super) fn words(prompt: &FilePrompt, root: &Path) -> Option<(&'static str, S
             format!("delete the folder {}/? {}", name(rel), why(*keep)),
         ),
         FilePrompt::DeleteAll {
-            rel, count, keep, ..
+            rel,
+            count,
+            keep,
+            changed,
+            ..
         } => {
-            let (badge, ask) = ask(&name(rel), count.as_ref());
+            let (badge, ask) = ask(&name(rel), count.as_ref(), *changed);
             let why = count.map(|_| why(Some(*keep))).unwrap_or_default();
             (badge, format!("{ask}{why}"))
         }
@@ -82,10 +86,26 @@ fn name(path: &Path) -> String {
 }
 
 /// The badge and the question of the second question of the delete of the folder `name`: the
-/// count of what it holds, or the wait for the count.
-pub(super) fn ask(name: &str, count: Option<&FolderCount>) -> (&'static str, String) {
+/// count of what it holds, or the wait for the count; `changed`: the folder changed since the last
+/// count, and the question counts it again (FILES-130).
+pub(super) fn ask(
+    name: &str,
+    count: Option<&FolderCount>,
+    changed: bool,
+) -> (&'static str, String) {
+    let since = if changed {
+        " changed since the question and"
+    } else {
+        ""
+    };
     let Some(count) = count else {
-        return ("DELETE", format!("counting what {name}/ holds… "));
+        return match changed {
+            true => (
+                "DELETE",
+                format!("{name}/ changed since the question: counting again… "),
+            ),
+            false => ("DELETE", format!("counting what {name}/ holds… ")),
+        };
     };
     let folders = match count.folders {
         0 => String::new(),
@@ -96,7 +116,7 @@ pub(super) fn ask(name: &str, count: Option<&FolderCount>) -> (&'static str, Str
         n => format!(", {n} not shown in the tree"),
     };
     let files = many(count.files, "file");
-    let ask = format!("{name}/ holds {files}{folders}{hidden}: delete all? ");
+    let ask = format!("{name}/{since} holds {files}{folders}{hidden}: delete all? ");
     ("DELETE ALL", ask)
 }
 

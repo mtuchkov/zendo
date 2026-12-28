@@ -306,11 +306,12 @@ fn a_folder_with_unsaved_text_stays() {
 }
 
 // FILES-130, FILES-133 (issue #80): text that the save writes while the second question waits
-// changes the folder: nothing is deleted, the folder is counted again and the question asks again.
+// changes the folder: nothing is deleted, the folder is counted again and the question asks again,
+// and says why.
 #[test]
 fn text_saved_in_the_wait_counts_the_folder_again() {
     let root = repo("flow-del-saved", &files());
-    let a = typed_then_delete(&root, false);
+    let mut a = typed_then_delete(&root, false);
     let text = fs::read_to_string(root.join("docs/zendo/notes.md")).unwrap();
     assert!(text.contains("more "), "the save wrote the text: {text}");
     assert!(
@@ -318,8 +319,13 @@ fn text_saved_in_the_wait_counts_the_folder_again() {
         "the folder stays"
     );
     assert!(second_question(&a).is_some(), "the question asks again");
-    let said = query::status(&a).view().said.unwrap_or_default();
-    assert!(said.contains("it is counted again"), "{said}");
+    // The question says why, in the line of the status bar that it takes.
+    let screen = draw(&mut a, 140, 30);
+    assert!(
+        screen[29].contains("zendo/ changed since the question and holds"),
+        "the last row: {}",
+        screen[29]
+    );
     let _ = fs::remove_dir_all(&root);
 }
 

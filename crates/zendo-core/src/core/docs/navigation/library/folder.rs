@@ -25,11 +25,23 @@ impl Library {
     /// `y` on the first question: the runtime counts what the folder `rel` holds, and the question
     /// waits for the count (FILES-127), with whether the trash keeps it (FILES-139).
     pub(super) fn count_folder(&mut self, root: &Path, rel: &Path, keep: Keep) -> Option<Out> {
+        self.count_once_more(root, rel, (keep, false))
+    }
+
+    /// The question waits for a new count of the folder `rel`; `changed`: the folder changed
+    /// since the last count, and the question says so (FILES-130).
+    fn count_once_more(
+        &mut self,
+        root: &Path,
+        rel: &Path,
+        (keep, changed): (Keep, bool),
+    ) -> Option<Out> {
         self.prompt = Some(FilePrompt::DeleteAll {
             rel: rel.to_path_buf(),
             count: None,
             ready: None,
             keep,
+            changed,
         });
         self.counting.ticket += 1;
         Some(Out::Do(Cmd::CountFolder {
@@ -39,16 +51,13 @@ impl Library {
         }))
     }
 
-    /// The folder changed after the count: the question counts it again (FILES-130), and the count
-    /// says again whether the trash keeps it.
+    /// The folder changed after the count: the question counts it again and says why (FILES-130),
+    /// and the count says again whether the trash keeps it.
     pub(super) fn count_again(&mut self, path: &Path) -> Vec<Out> {
         let root = self.store.root.clone();
         let rel = path.strip_prefix(&root).unwrap_or(path).to_path_buf();
-        let changed = "the folder changed since the question: it is counted again";
-        let flash = super::out::flash(changed);
-        self.count_folder(&root, &rel, Keep::Trash)
+        self.count_once_more(&root, &rel, (Keep::Trash, true))
             .into_iter()
-            .chain(flash)
             .collect()
     }
 
@@ -77,11 +86,15 @@ impl Library {
         at: At,
     ) -> Option<Out> {
         let Some(FilePrompt::DeleteAll {
-            rel, count: None, ..
+            rel,
+            count: None,
+            changed,
+            ..
         }) = &self.prompt
         else {
             return None;
         };
+        let changed = *changed;
         if ticket != self.counting.ticket || self.store.root.join(rel) != path {
             return None;
         }
@@ -99,6 +112,7 @@ impl Library {
                     count: Some(count),
                     ready: Some(at.instant + READY_AFTER),
                     keep,
+                    changed,
                 });
                 None
             }
@@ -141,6 +155,7 @@ impl Library {
             count,
             ready,
             keep,
+            changed,
         } = prompt
         else {
             return None;
@@ -167,6 +182,7 @@ impl Library {
                 count,
                 ready,
                 keep,
+                changed,
             });
         }
         None

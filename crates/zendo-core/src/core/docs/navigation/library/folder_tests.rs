@@ -128,6 +128,7 @@ fn the_first_yes_asks_the_runtime_to_count_the_folder() {
         count: None,
         ready: None,
         keep: NOT_KEPT,
+        changed: false,
     };
     assert_eq!(f.prompt(), Some(&waits));
     fake_disk::remove_dir_all(&root);
@@ -161,6 +162,7 @@ fn the_second_question_takes_y_only_after_its_time() {
         count: Some(FULL),
         ready: Some(ready),
         keep: NOT_KEPT,
+        changed: false,
     };
     assert_eq!(f.prompt(), Some(&asks(t0 + WAIT)));
     let early = t0 + WAIT - Duration::from_millis(1);
@@ -287,8 +289,8 @@ fn no_answers_the_second_question_at_once() {
     fake_disk::remove_dir_all(&root);
 }
 
-// COMP-4, FILES-130: a folder that changed after the count is counted again, and the status bar
-// says why.
+// COMP-4, FILES-130: a folder that changed after the count is counted again, and the question
+// says why: a flash would hide behind the question.
 #[test]
 fn a_changed_folder_is_counted_again() {
     let (root, mut f) = library("changed");
@@ -308,15 +310,29 @@ fn a_changed_folder_is_counted_again() {
         root: root.clone(),
         path,
     });
-    assert!(out.contains(&count), "{out:?}");
-    assert!(
-        out.iter()
-            .any(|o| matches!(o, Out::Flash(text) if text.contains("changed")))
-    );
+    assert_eq!(out, [count]);
     assert!(matches!(
         f.prompt(),
-        Some(FilePrompt::DeleteAll { count: None, .. })
+        Some(FilePrompt::DeleteAll {
+            count: None,
+            changed: true,
+            ..
+        })
     ));
+    let t0 = testing::now();
+    assert!(counted(&mut f, &root, Ok(FULL), t0).is_empty());
+    assert!(
+        matches!(
+            f.prompt(),
+            Some(FilePrompt::DeleteAll {
+                count: Some(_),
+                changed: true,
+                ..
+            })
+        ),
+        "the new count still says why: {:?}",
+        f.prompt()
+    );
     fake_disk::remove_dir_all(&root);
 }
 

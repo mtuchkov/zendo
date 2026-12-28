@@ -16,12 +16,14 @@ pub enum FilePrompt {
     /// Delete this folder? `y` goes on to the count of what it holds (FILES-126, FILES-127).
     DeleteFolder { rel: PathBuf, keep: Option<Keep> },
     /// Delete this folder with all that it holds? While `count` is none the runtime counts it;
-    /// `y` answers from `ready` on (FILES-127, FILES-133).
+    /// `y` answers from `ready` on (FILES-127, FILES-133). `changed`: the folder changed after
+    /// the last count, and the question counts it again (FILES-130).
     DeleteAll {
         rel: PathBuf,
         count: Option<FolderCount>,
         ready: Option<Instant>,
         keep: Keep,
+        changed: bool,
     },
     /// Take this action back? `y` undoes it (FILES-135).
     Undo(Undo),
