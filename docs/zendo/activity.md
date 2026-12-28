@@ -31,7 +31,7 @@ top of the transcript ([Checklist](checklist.md)).
 
 **Questions.** A question of the agent with choices shows in the transcript, and the turn waits.
 The user selects a choice with the arrow keys and `enter`, or types an own answer; `esc` stops the
-turn (CLAUDE-11). A permission request that zendo does not allow itself is a question too, with
+turn (CLAUDE-34). A permission request that zendo does not allow itself is a question too, with
 the choices of [Questions of the agent](questions.md) (ASK-1, ASK-2).
 
 **Commands and monitors.** A shell command that asks for permission waits for the user, who can

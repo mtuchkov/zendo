@@ -29,8 +29,6 @@ the urgent text first and the earlier message one tool step later (probe b2). No
 a queued message back. On `esc`, the adapter stops each background workflow, and it drops Claude's
 queue with `cancelAsyncMessage`. zendo pins the adapter at 0.106.0 today (ADR 0001).
 
-## Constraint
-
 The fork and zendo use only official Claude tools (the user, 2026-12-27): what the published types
 `sdk.d.ts` of `@anthropic-ai/claude-agent-sdk` export, and ACP with its extension points. Public:
 `SDKUserMessage.priority`, the streaming input, `Options.hooks`, `Query.interrupt`,
@@ -50,6 +48,9 @@ it on `esc`.
 ## Decision
 
 The first option.
+
+zendo shall start the pinned build of its fork for Claude, and the fork shall use only the public
+calls of the Agent SDK and ACP.
 
 - **The fork.** The public repository `mtuchkov/claude-agent-acp-zendo`, a fork of the official
   adapter (Apache-2.0; NOTICE names upstream, and each changed file names its change). Its

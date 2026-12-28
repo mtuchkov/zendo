@@ -24,8 +24,8 @@ runs, each key sends at once. An agent *can steer* when it takes a message durin
 through the adapter of zendo, and Codex.
 
 **Stop.** `esc` stops only the answer. Sub-agents, workflows, background commands and monitors go
-on. Each message that the agent did not read goes back into the input, once and in order. Nothing
-is sent by itself.
+on. Each message that the agent did not read goes back into the input, once and in order, before
+the text typed after `esc`. Nothing is sent by itself.
 
 ## Architecturally significant requirements
 
@@ -35,7 +35,7 @@ is sent by itself.
 | INTER-7   | Event      | When the user runs `chat.steer_now` while a turn runs, the system shall give the agent at once, in one message, each message that waits, in the order that the user sent them, and then the text of the input, or only the waiting messages where the input is empty. | User, 2026-11-18; User, 2026-12-27 |
 | CLAUDE-66 | Event      | When the user runs `chat.send_now` while the agent answers, the system shall show the message in a queue under the answer, and send it when the turn ends, each message as a question of its own, in order. | User, 2026-11-12; User, 2026-12-27 |
 | CLAUDE-34 | Event      | When the user presses `esc` while the agent answers, the system shall stop only the answer, put each message that the agent did not read back into the chat input, once and in the order that the user sent them, and send nothing by itself. | User, 2026-11-12; User, 2026-12-27 |
-| CLAUDE-72 | Ubiquitous | The system shall give `chat.send`, `chat.steer_now`, `chat.send_now` and `esc` the same meaning for each agent, with their keys from the keymap. | User, 2026-12-27; proposed |
+| CLAUDE-72 | Ubiquitous | The system shall give `chat.send`, `chat.steer_now`, `chat.send_now` and `esc` the same meaning for each agent, with the keys of the three actions from the keymap and `esc` as the fixed key. | User, 2026-12-27; proposed |
 | CLAUDE-73 | Event      | When the system stops an answer, the system shall leave the background work of the agent running: its sub-agents, workflows, background commands and monitors. | User, 2026-12-27; proposed |
 | CLAUDE-74 | Ubiquitous | The system shall give each message of the user to the agent once, also through `chat.steer_now`, a stop and the end of the turn. | User, 2026-12-27; proposed |
 
@@ -45,7 +45,7 @@ Tests: `tests/chat/chat_during_an_answer.rs`, with a mock agent that can steer.
 
 **`a_question_during_a_turn_steers_it`** (mock agent; verifies INTER-1, INTER-7)
 
-- Given a running turn with a step that runs.
+- Given a turn with a step that runs.
 - When the user sends `use the tests` with `chat.send`, and later `stop` with `chat.steer_now`.
 - Then the agent gets `use the tests` in the turn when the step ends, and `stop` at once; the
   transcript shows each with `↪`.
@@ -54,13 +54,13 @@ Tests: `tests/chat/chat_during_an_answer.rs`, with a mock agent that can steer.
 
 - Given a running turn, `a` sent with `chat.send` and not handed over, and `b` in the queue.
 - When the user types `c` and runs `chat.steer_now`.
-- Then the agent gets one message `a`, `b`, `c`, and each of them only once.
+- Then the agent gets one message `a`, `b`, `c`, each once.
 
 **`steer_now_on_an_empty_input_sends_what_waits`** (mock agent; verifies INTER-7, CLAUDE-74)
 
 - Given a running turn and `b` in the queue.
 - When the user runs `chat.steer_now` in the empty input.
-- Then the agent gets `b` at once, and the queue is empty.
+- Then the agent gets `b` at once; the queue is empty.
 
 **`send_now_during_an_answer_waits_for_the_end_of_the_turn`** (mock agent; verifies CLAUDE-66)
 
@@ -99,4 +99,4 @@ verifies CLAUDE-72)
 | Open question | Affects | Answered by |
 | ------------- | ------- | ----------- |
 | Windows Terminal takes `alt-enter` for full screen. Default: `ctrl-enter` stays bound beside it. | CLAUDE-66 | User |
-| `up` on a message that the agent holds. Default: it stays with the agent, and zendo says so. | INTER-14 | User |
+| `up` on a message that the agent holds. Default: it stays with the agent; zendo says so. | INTER-14 | User |

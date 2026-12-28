@@ -50,6 +50,12 @@ verifies CLAUDE-75)
 - When the user presses `esc`, and the adapter reports `b` as dropped.
 - Then the input holds `b`, and `a` does not come back.
 
+**`a_stop_without_a_report_puts_back_what_was_not_handed_over`** (unit test; verifies CLAUDE-75)
+
+- Given a running turn, `a` handed over and `b` held by the adapter.
+- When the user presses `esc`, and the stopped turn comes with no report of the adapter.
+- Then the input holds `b`, and `a` does not come back.
+
 **`claude_without_the_adapter_of_zendo_waits_for_the_end_of_the_turn`** (mock agent as another
 Claude adapter; verifies CLAUDE-78)
 

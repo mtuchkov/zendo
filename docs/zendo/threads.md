@@ -1,13 +1,13 @@
 ---
-status: "approved"
+status: "draft"
 approved: "2026-11-17"
-revision: "4"
-date: "2026-11-17"
+revision: "5"
+date: "2026-12-27"
 parent: "zendo.md"
 prev: "questions-options.md"
 next: "sessions.md"
 level: "the threads of the chat: the five agent sessions, how the user chooses one, and how zendo keeps and resumes them"
-note: "Split from claude.md, revision 4, by topic. Rewrite of the reference of zendo 0.9.1. Revision 2: the chat input of each agent session (CLAUDE-43 to CLAUDE-47, ADR 0011), asked by the user on 2026-11-17. The user approved the document on 2026-11-17. Revision 3: the sessions count from 0, session 0 in the main checkout (the user, 2026-11-18). Revision 4: the button of session 0 has the third accent (the user, 2026-11-30). On 2026-12-01 the user approved the new text of CLAUDE-10 and CLAUDE-31: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of CLAUDE-35 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Split from claude.md, revision 4, by topic. Rewrite of the reference of zendo 0.9.1. Revision 2: the chat input of each agent session (CLAUDE-43 to CLAUDE-47, ADR 0011), asked by the user on 2026-11-17. The user approved the document on 2026-11-17. Revision 3: the sessions count from 0, session 0 in the main checkout (the user, 2026-11-18). Revision 4: the button of session 0 has the third accent (the user, 2026-11-30). On 2026-12-01 the user approved the new text of CLAUDE-10 and CLAUDE-31: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of CLAUDE-35 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 5, a draft for issue #83: CLAUDE-47 names the messages that the agent did not read (CLAUDE-34) in place of the queued questions; it waits for the review of the user."
 ---
 
 # Threads
@@ -50,7 +50,7 @@ shows the messages of the last session, and the agent sends its slash commands.
 | CLAUDE-44 | Event      | When the user chooses another agent session, the system shall show the chat input of that session as the user left it, and keep the input of the session before unchanged. | User, 2026-11-17 |
 | CLAUDE-45 | Ubiquitous | The system shall keep the chat input of each agent session in the repository, and show it again in its session after a restart of zendo. | User, 2026-11-17 |
 | CLAUDE-46 | Unwanted   | If the file or the image of a chip is gone, then the system shall show the chip in red, also after a restart. | User, 2026-11-17 |
-| CLAUDE-47 | Event      | When the name of a pasted image comes (CLAUDE-38), or the queued questions of a thread go back into the input (CLAUDE-34), the system shall change the chat input of the session of that chip or thread, also while another session is active. | Design           |
+| CLAUDE-47 | Event      | When the name of a pasted image comes (CLAUDE-38), or the messages that the agent did not read go back into the input (CLAUDE-34), the system shall change the chat input of the session of that chip or thread, also while another session is active. | Design           |
 | CLAUDE-10 | Optional   | Where the agent has a command line with a resume, the system shall continue the thread there when the user runs the action `chat.handoff`. | Design           |
 
 This document has no architecturally significant requirement of its own: CLAUDE-1 of
