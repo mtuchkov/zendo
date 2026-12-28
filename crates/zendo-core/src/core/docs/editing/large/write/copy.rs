@@ -114,8 +114,10 @@ impl Copy {
     pub(in crate::core::docs::editing::large) fn left(&mut self) -> Self {
         self.asked.cancel();
         let gone = [self.held.take(), self.asking.take()];
+        // The tickets go on from the ask before: its late answer is old (TICKET-1).
         Self {
             turn: self.turn,
+            asked: mem::take(&mut self.asked),
             gone: mem::take(&mut self.gone)
                 .into_iter()
                 .chain(gone.into_iter().flatten())

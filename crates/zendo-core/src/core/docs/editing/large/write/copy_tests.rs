@@ -43,6 +43,10 @@ fn an_old_answer_changes_nothing_and_a_new_ask_takes_the_other_key() {
     let (_, next) = copy.ask(3).unwrap();
     assert_ne!(next, key);
     assert_eq!(copy.take_gone(), [key]);
+    assert!(
+        !copy.answered(old, false),
+        "the old answer is old also after the new ask (TICKET-1)"
+    );
 }
 
 // DOC-40: a copy that failed, or met other bytes, is not asked again at each key; the next save
