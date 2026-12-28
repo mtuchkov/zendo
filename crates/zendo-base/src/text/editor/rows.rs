@@ -65,39 +65,63 @@ pub fn wrap_line(line: &str, width: usize) -> Vec<(usize, usize)> {
 /// Greedy word wrap of one line into char ranges, where a row breaks after a space and at the
 /// edges of the ranges `kept`, never in one: a kept range that does not fit the rest of a row
 /// starts the next row (CLAUDE-70). A word or a kept range wider than a whole row is cut where
-/// the row is full.
+/// the row is full. Each range is read once for the line, not at each char.
 pub fn wrap_line_kept(line: &str, width: usize, kept: &[(usize, usize)]) -> Vec<(usize, usize)> {
     let width = width.max(4);
     let chars: Vec<char> = line.chars().collect();
     if chars.is_empty() {
         return vec![(0, 0)];
     }
+    let marks = Marks::of(chars.len(), kept);
     let mut out = Vec::new();
     let mut start = 0;
     while start < chars.len() {
-        let end = row_end(&chars, start, width, kept);
+        let end = row_end(&chars, start, width, &marks);
         out.push((start, end));
         start = end;
     }
     out
 }
 
+/// For each place between two chars of a line, `0..=len`: whether it is an edge of a kept range,
+/// and whether it is inside one.
+struct Marks {
+    edge: Vec<bool>,
+    inside: Vec<bool>,
+}
+
+impl Marks {
+    fn of(len: usize, kept: &[(usize, usize)]) -> Marks {
+        let (mut edge, mut inside) = (vec![false; len + 1], vec![false; len + 1]);
+        for &(a, b) in kept {
+            [a, b]
+                .into_iter()
+                .filter(|&i| i <= len)
+                .for_each(|i| edge[i] = true);
+            inside
+                .iter_mut()
+                .take(b.min(len + 1))
+                .skip(a + 1)
+                .for_each(|i| *i = true);
+        }
+        Marks { edge, inside }
+    }
+}
+
 /// The end of the row of `chars` that starts at `start`: as many chars as fit `width` cells, back
 /// to the last break after a space or at the edge of a kept range when the line goes on. A space
 /// in a kept range is no break; the first char of the row is no break either.
-fn row_end(chars: &[char], start: usize, width: usize, kept: &[(usize, usize)]) -> usize {
-    let cuts = |i: usize| kept.iter().any(|&(a, b)| a < i && i < b);
-    let edge = |i: usize| kept.iter().any(|&(a, b)| i == a || i == b);
+fn row_end(chars: &[char], start: usize, width: usize, marks: &Marks) -> usize {
     let (mut w, mut end, mut brk) = (0, start, None);
     while end < chars.len() {
-        if end > start && edge(end) {
+        if end > start && marks.edge[end] {
             brk = Some(end);
         }
         let cw = char_width(chars[end]);
         if w + cw > width {
             break;
         }
-        if chars[end] == ' ' && end > start && !cuts(end + 1) {
+        if chars[end] == ' ' && end > start && !marks.inside[end + 1] {
             brk = Some(end + 1);
         }
         w += cw;
