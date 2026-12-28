@@ -27,13 +27,15 @@ use zendo::setup::state::load as load_state;
 use zendo_test_support::test_folder;
 
 /// A repository of this test in a folder of its own, without what an earlier run left: `a.md`
-/// links to `b.md` and to `outside`, a file out of the repository.
+/// links to `b.md` and to `outside.md`, a file out of the repository. The link to `outside.md` is
+/// a markdown link to its absolute path: the screen shows only its text, which stays on one row
+/// whatever the length of the temporary folder, where a bare path would wrap.
 fn scratch(name: &str) -> PathBuf {
     let d = test_folder::temp(&format!("zendo-doc-tabs-{name}"));
     make_repo(&d.join("repo"));
     fs::write(d.join("outside.md"), "# Outside\n").unwrap();
     let a = format!(
-        "# A\n\nsee docs/b.md and {}\n",
+        "# A\n\nsee docs/b.md and [outside.md]({})\n",
         d.join("outside.md").display()
     );
     for (p, text) in [
