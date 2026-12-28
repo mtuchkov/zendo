@@ -56,10 +56,9 @@ pub fn read_at(dir: &Path, rel: &str, rev: &Rev) -> AtBase {
             Found::Missing | Found::Invalid => unread(name, format!("no branch {name}")),
         },
         Rev::MergeBase(to) => {
-            let name = to
-                .clone()
-                .unwrap_or_else(|| tree_git::default_base(dir).to_string());
-            match tree_git::base(dir, Some(&name)) {
+            let named = tree_git::base_name(dir, to.as_deref());
+            let name = tree_git::shown(&named);
+            match named.and_then(|to| tree_git::base(dir, Some(&to))) {
                 Ok(commit) => at(&commit, &name),
                 // WORK-17: git HEAD in place of the base.
                 Err(e) => {

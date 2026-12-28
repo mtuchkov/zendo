@@ -52,45 +52,70 @@ pub fn answer_walked(scan: Scan, folders: bool) -> (Scanned, Option<(Walk, Walke
     };
     if let Want::Changes { worktree, base } = &found.scan.want {
         let dir = found.scan.root.join(worktree);
-        found.against = Some(
-            base.clone()
-                .unwrap_or_else(|| default_base(&dir).to_string()),
-        );
-        found.changes = Some(changes(&dir, base.as_deref()));
+        let named = base_name(&dir, base.as_deref());
+        found.against = Some(shown(&named));
+        found.changes = Some(named.and_then(|to| changes(&dir, Some(&to))));
     }
     (found, walk.zip(walked))
 }
 
+/// A default base: the name that the user knows, and its full ref (FILES-97, FILES-81).
+const MAIN: [&str; 2] = ["main", "refs/heads/main"];
+const ORIGIN: [&str; 2] = ["origin/main", "refs/remotes/origin/main"];
+/// Why a checkout has no default base, and what the user can do: at most 60 chars, as many as the
+/// delta shows of a reason (FILES-128).
+const NO_DEFAULT: &str = "no main and no origin/main: choose a base in the tree head";
+
 /// The branch that the changes of `dir` count from while the user chose none (FILES-97): `main` for
-/// a worktree; `origin/main` for the main checkout, where it is there, so that the commits that
-/// origin does not have count too (FILES-81).
-pub fn default_base(dir: &Path) -> &'static str {
-    let main_checkout = dir.join(".git").is_dir();
-    let origin = || {
-        git(
-            dir,
-            &["rev-parse", "--verify", "-q", "refs/remotes/origin/main"],
-            LIMIT,
-        )
-        .is_ok_and(|s| !s.is_empty())
-    };
-    if main_checkout && origin() {
-        "origin/main"
+/// a worktree, else `origin/main`; `origin/main` for the main checkout, so that the commits that
+/// origin does not have count too, else `main` (FILES-81). None when the repository has neither
+/// (FILES-128); the error of git when git could not tell, as in a folder of no repository.
+pub fn default_base(dir: &Path) -> Result<Option<&'static str>, String> {
+    let order = if dir.join(".git").is_dir() {
+        [ORIGIN, MAIN]
     } else {
-        "main"
+        [MAIN, ORIGIN]
+    };
+    // A pattern of `for-each-ref` takes the refs below it too: only a whole line is the ref.
+    let refs = git(
+        dir,
+        &["for-each-ref", "--format=%(refname)", MAIN[1], ORIGIN[1]],
+        LIMIT,
+    )?;
+    Ok(order
+        .into_iter()
+        .find(|[_, full]| refs.lines().any(|l| l == *full))
+        .map(|[name, _]| name))
+}
+
+/// The name of the base of `dir`: the chosen one `to` (FILES-100), else the default one
+/// (FILES-97); with neither, what is missing and what the user can do (FILES-128); or the error of
+/// git.
+pub(crate) fn base_name(dir: &Path, to: Option<&str>) -> Result<String, String> {
+    match to {
+        Some(to) => Ok(to.to_string()),
+        None => default_base(dir)?
+            .map(str::to_string)
+            .ok_or_else(|| NO_DEFAULT.to_string()),
     }
+}
+
+/// The name of the base, as the head of the tree and the delta show it: the one of `base_name`, else
+/// `main` (FILES-96, FILES-128).
+pub(crate) fn shown(named: &Result<String, String>) -> String {
+    named.clone().unwrap_or_else(|_| MAIN[0].to_string())
 }
 
 /// The commit of the base `to` (none: `default_base`) that the branch started from, or the last one
 /// merged into it (FILES-93). Git says nothing when they have no commit in common.
 pub(crate) fn base(wt: &Path, to: Option<&str>) -> Result<String, String> {
-    let to = to.unwrap_or_else(|| default_base(wt));
+    let to = base_name(wt, to)?;
     // A name that starts with `-` would be an option of git.
     if to.starts_with('-') {
         return Err(format!("{to} is no branch"));
     }
     let none = || format!("the branch has no commit in common with {to}");
-    match git(wt, &["merge-base", "HEAD", to], LIMIT) {
+    match git(wt, &["merge-base", "HEAD", &to], LIMIT) {
         Ok(b) if !b.is_empty() => Ok(b),
         Err(e) if !e.is_empty() => Err(e),
         _ => Err(none()),
