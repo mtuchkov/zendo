@@ -3,6 +3,7 @@
 //! never a part of the input. The parent decides with them; what the screen draws is in
 //! `shown.rs`.
 use super::{ChatPane, Composer};
+use crate::core::shared::chip_text::chip_ranges;
 use crate::core::shared::history::SavedChip;
 use std::path::PathBuf;
 
@@ -160,7 +161,7 @@ impl Composer {
     }
 
     fn rows(&self, width: usize) -> usize {
-        self.input().segments(width).len().max(1)
+        self.input().segments_kept(width, chip_ranges).len().max(1)
     }
 
     fn cursor(&self) -> (usize, usize) {

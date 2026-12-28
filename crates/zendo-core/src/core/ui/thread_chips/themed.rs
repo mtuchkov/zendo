@@ -11,11 +11,12 @@ pub fn chip_styles(t: &Theme) -> [Style; 3] {
     chip_inks().map(|ink| ink.style(t))
 }
 
-/// The spans of a piece of a line that starts at char `offset`; the chip at `hot` gets the accent,
-/// and the chips with a label in `gone` are red.
+/// The spans of the chars `shown` of `line`, a row of the wrap; the chip at `hot`, in chars of the
+/// line, gets the accent, and the chips with a label in `gone` are red. A chip that the wrap cuts
+/// keeps its color in each part (CLAUDE-70).
 pub fn chip_spans_at(
-    text: &str,
-    offset: usize,
+    line: &str,
+    shown: (usize, usize),
     base: Style,
     chip: [Style; 3],
     hot: Option<(usize, usize, Style)>,
@@ -26,7 +27,7 @@ pub fn chip_spans_at(
         ChipPart::Hot => hot.map_or(base, |(_, _, s)| s),
         ChipPart::Chip(k) => chip[k],
     };
-    let parts = chip_parts(text, offset, hot.map(|(a, b, _)| (a, b)), gone);
+    let parts = chip_parts(line, shown, hot.map(|(a, b, _)| (a, b)), gone);
     parts
         .into_iter()
         .map(|(s, part)| Span::styled(s, style(part)))

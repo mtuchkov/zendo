@@ -174,3 +174,26 @@ fn the_rows_of_the_tests_are_their_layout() {
         ["....a00000", "....a00001", ""]
     );
 }
+
+// CLAUDE-70, PANES-70 (review B-4): a selection of a message whose chip moved to the next row
+// copies the words after the chip whole, at each width of the chat.
+#[test]
+fn a_selection_after_a_moved_chip_copies_the_words_whole() {
+    let message = "ask about it ⟦one two⟧ and more more more words here";
+    for w in 16..=30 {
+        let items = [Item::User(message.into())].into_iter().collect();
+        let f = Frozen::laid_by(items, w, 1 << 20);
+        let r = shown(&f);
+        let mut x = Transcript::default();
+        x.show_rows(&r);
+        x.enter_at(0, 0);
+        x.drag_to(r.len() - 1, w);
+        let text = x.text(&r);
+        let words: Vec<&str> = text.split([' ', '\n']).filter(|s| !s.is_empty()).collect();
+        let copy = words.join(" ");
+        assert!(
+            copy.ends_with("one\u{a0}two and more more more words here"),
+            "{copy:?} at the width {w}"
+        );
+    }
+}

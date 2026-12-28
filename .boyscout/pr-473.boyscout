@@ -1,0 +1,163 @@
+pr = 473
+reviewed = "555d5fa1c2848388602c9261291b53e55b4fe33a"
+date = "2026-12-28"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main 3eb8baae3 -> 555d5fa1c2848388602c9261291b53e55b4fe33a 555d5fa1c"
+table = """
+| test | step | reference | gate | origin/main | 555d5fa1c2848388602c9261291b53e55b4fe33a | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.879 ms | 0.897 ms | +2.0 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.776 ms | 0.713 ms | -8.1 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.973 ms | 0.869 ms | -10.7 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.924 ms | 0.723 ms | -21.8 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.499 ms | 0.491 ms | -1.6 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.608 ms | 0.637 ms | +4.8 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.920 ms | 0.781 ms | -15.1 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.473 ms | 0.471 ms | -0.4 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.500 ms | 0.476 ms | -4.8 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.491 ms | 0.509 ms | +3.7 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.838 ms | 0.924 ms | +10.3 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.776 ms | 0.755 ms | -2.7 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.666 ms | 0.745 ms | +11.9 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.846 ms | 0.667 ms | -21.2 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.478 ms | 0.473 ms | -1.0 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.500 ms | 0.599 ms | +19.8 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.886 ms | 0.767 ms | -13.4 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.470 ms | 0.468 ms | -0.4 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.484 ms | 0.479 ms | -1.0 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.732 ms | 0.656 ms | -10.4 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.407 ms | 8.104 ms | -3.6 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.036 ms | 4.051 ms | +0.4 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.881 ms | 4.077 ms | +5.1 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.872 ms | 4.451 ms | +15.0 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 4.032 ms | 4.102 ms | +1.7 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.474 ms | 4.582 ms | +2.4 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.485 ms | 3.602 ms | +3.4 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.502 ms | 6.846 ms | +5.3 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.735 ms | 0.700 ms | -4.8 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.728 ms | 0.682 ms | -6.3 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.593 ms | 10.010 ms | -5.5 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.623 ms | 0.622 ms | -0.2 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.654 ms | 0.653 ms | -0.2 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "high"
+rule = "CLAUDE-70; issue #145 (a whole chip, in the chip color)"
+where = "crates/zendo-base/src/text/editor/rows.rs:66; crates/zendo-core/src/core/ui/thread_chips.rs:33"
+summary = "A real text chip is wider than the row of the chat input at the default width; the wrap cut it and each part showed as plain text with no chip color, as on main. The tests used a short label that hid it."
+fix = "Give chip_parts the chip ranges of the whole line, so that each part of a chip that the wrap must cut keeps its kind and color; state the case of a chip wider than a row in CLAUDE-70; test it with a real text label at the default width."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "CLAUDE-70 (start the next row whole)"
+where = "crates/zendo-core/src/core/agent/conversation/transcript/lay_chips.rs:46; tests/snapshots/chat-chip-wrap.frames"
+summary = "In the transcript a chip that moved to the next row lost its left pad: the pad that stayed on the row above was recolored, so the moved chip was one cell short."
+fix = "Move the lone left pad to the start of the next row while that row has room; else recolor it so that it is no place of the chip."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "CLAUDE-70"
+where = "crates/zendo-core/src/core/agent/chat_draw_ink_tests.rs:166"
+summary = "The oracle of the property test accepted a chip with no left pad anywhere in a row, so it could not see a pad dropped in the wrong place."
+fix = "Count the left pad as optional only for a chip whose first colored span starts a row at the indent; elsewhere keep the label + 2 cells."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "high"
+rule = "PANES-70; CLAUDE-70"
+where = "crates/zendo-core/src/core/agent/conversation/transcript/lay_chips.rs:62"
+summary = "After the merge of the copy of wrapped text, the space that moved with a chip made its row one char longer at its start, but the mark of the row after it still ended the text one char early: a copy dropped the last char of the row of the moved chip."
+fix = "Count the moved space in the lead of its row and in the end of the text that the next row reads; test that the copy of a message with chips is the same at each width, also through the selection of the transcript."
+outcome = "fixed"
+
+[[finding]]
+id = "R-1"
+part = "requirements"
+severity = "high"
+rule = "CLAUDE-70 (a chip is one unit)"
+where = "crates/zendo-core/src/core/agent/conversation/chat_input/composer_edit.rs:123"
+summary = "A move up or down could stop inside a chip; typing there changed its label, and the chip lost its context."
+fix = "Put a cursor that a move up or down leaves inside a chip on an edge of the chip, also with the selection."
+outcome = "fixed"
+
+[[finding]]
+id = "R-2"
+part = "requirements"
+severity = "low"
+rule = "CLAUDE-70 (the wrap of the chat input)"
+where = "crates/zendo-base/src/text/editor/rows.rs:90"
+summary = "The wrap scanned every kept range of a line at each char, so a draft with many chips took quadratic work at each draw."
+fix = "Mark the edges and the insides of the kept ranges once per line; a property test compares the rows with the scan."
+outcome = "fixed"
+
+[[finding]]
+id = "R-3"
+part = "requirements"
+severity = "low"
+rule = "CLAUDE-70 (a chip that fits a row starts it whole)"
+where = "crates/zendo-base/src/text/editor/rows.rs:97"
+summary = "The wrap measures cells per char, not per grapheme cluster, so a chip with joined emoji that fits a row can be cut. The same measure holds in the whole editor: the cursor, the moves and the hit test, in the chat input and in the notes editor."
+fix = "Measure grapheme clusters in the wrap, the cursor, the moves and the hit test of the editors; this waits for a decision of the user."
+outcome = "skipped"
+
+[[finding]]
+id = "R-4"
+part = "requirements"
+severity = "medium"
+rule = "CLAUDE-70 (start the next row whole)"
+where = "crates/zendo-core/src/core/agent/conversation/transcript/lay_chips.rs:59"
+summary = "A moved chip that fits the next row lost the space before its label when the text after it filled that row."
+fix = "Wrap the rows from the moved chip on again with that space at the start of the row; leave it behind only when the chip does not fit a row with it."
+outcome = "fixed"
+
+[[finding]]
+id = "R-5"
+part = "requirements"
+severity = "medium"
+rule = "CLAUDE-61"
+where = "crates/zendo-core/src/core/ui/thread_chips.rs:37"
+summary = "The parts of a chip showed every mark in the chip as a space, also an escaped mark in its label."
+fix = "Show only the two marks of a chip as spaces, also in the part of a chip that the wrap cut."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "high"
+rule = "CLAUDE-70; HISTORY-5"
+where = "crates/zendo-core/src/core/agent/conversation/chat_input/composer_edit.rs:138"
+summary = "The fix of R-1 put the cursor on the nearer edge of a chip: at a chip wider than a row that edge could be on the row the cursor came from, so up and down stopped at the chip."
+fix = "Put the cursor on the edge of the chip in the direction of the move: its start up, its end down; test that each press leaves its row and never stops inside a chip."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Commits (the replies of the review)"
+where = "the reply to the review item R-3"
+summary = "The reply to R-3 had no text."
+fix = "Say that it waits for a decision of the user, with no claim of a decision."
+outcome = "fixed"
