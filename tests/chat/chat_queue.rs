@@ -79,3 +79,31 @@ async fn esc_stops_and_puts_the_queue_back_in_the_input() {
     assert_eq!(users(&a), 1, "nothing more went");
     let _ = fs::remove_dir_all(&root);
 }
+
+// CLAUDE-34, CLAUDE-68: a pasted text sent alone while the agent answers waits in the queue; esc
+// puts it back into the input as the chip only, with no question of zendo after it (issue #78).
+#[tokio::test]
+async fn a_queued_paste_comes_back_into_the_input_as_its_chip_only() {
+    let (root, mut a) = chat("queue-paste-back");
+    typ(&mut a, "first");
+    key(&mut a, KeyCode::Enter);
+    a.on_paste("one\ntwo\n".into());
+    key(&mut a, KeyCode::Enter);
+    assert_eq!(
+        query::agent(&a).threads()[CHAT_KEY].queue().len(),
+        1,
+        "the paste waits in the queue"
+    );
+    key(&mut a, KeyCode::Esc);
+    let text = common::input::text(&a);
+    assert_eq!(
+        text.trim_end(),
+        "⟦one two · 2 lines⟧",
+        "only the chip is back in the input"
+    );
+    until(&mut a, "the end of the turn", |a| {
+        query::agent(a).threads()[CHAT_KEY].busy().is_none()
+    })
+    .await;
+    let _ = fs::remove_dir_all(&root);
+}
