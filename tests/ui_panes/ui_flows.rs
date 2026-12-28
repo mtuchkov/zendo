@@ -131,7 +131,8 @@ async fn a_in_the_tree_adds_the_file_to_the_chat() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// PANES-22: the width keys change the text column and keep it for the repository.
+// PANES-22, KEEP-1: the width keys change the text column for this run only: the next run starts
+// with the width of the settings.
 #[test]
 fn the_width_keys_change_the_text_column() {
     let root = repo("flow-width", &files());
@@ -144,8 +145,8 @@ fn the_width_keys_change_the_text_column() {
     assert_eq!(info::column_width(&a), w - 4);
     assert_eq!(
         info::column_width(&app(&root)),
-        w - 4,
-        "kept for the repository"
+        w,
+        "the next run has the width of the settings"
     );
     let _ = fs::remove_dir_all(&root);
 }

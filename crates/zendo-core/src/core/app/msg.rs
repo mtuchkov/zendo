@@ -4,7 +4,7 @@
 use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why};
 use crate::core::app::leaving_group;
 use crate::core::app::rekey::Active;
-use crate::core::machine::{codex_trust, syntax_ask, version, watch_limit};
+use crate::core::machine::{codex_trust, run_settings, syntax_ask, version, watch_limit};
 use crate::core::media;
 use crate::core::screen::{copies, look, pointer, rekey, status, tips};
 use crate::core::{agent, codenav, docs};
@@ -138,6 +138,11 @@ pub enum Msg {
     /// A message of the code group, which the root passes on to it (COMP-5): the languages of a
     /// checkout, or an event of a language server (ADR 0037).
     Code(codenav::Msg),
+    /// A message of the settings of the run, which the root passes on to them (COMP-5): the
+    /// runtime tells with it the end of a keep of the answer of the question at the quit, with the
+    /// writes that failed (KEEP-9); the root gives them the width keys, the quit and the keys of
+    /// the question.
+    RunSettings(run_settings::Msg),
 }
 
 impl Msg {
@@ -175,6 +180,12 @@ impl Msg {
     /// the exit gave up (FAIL-6, S76-5). The runtime names no child of the root for them.
     pub fn say(words: String) -> Self {
         Msg::Status(status::Msg::Say(words))
+    }
+
+    /// The message of the root for the settings of the run: the end of a keep, with the words of
+    /// each write that failed (KEEP-9).
+    pub fn kept(failed: Vec<String>) -> Self {
+        Msg::RunSettings(run_settings::Msg::Kept(failed))
     }
 
     /// The message of the root for the code group: the news of the language servers (COMP-5).

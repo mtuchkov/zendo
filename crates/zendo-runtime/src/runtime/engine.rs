@@ -2,7 +2,7 @@
 //! subscriptions, the times, the view and the queries of the core over it, and the mouse that
 //! knows the elements of the frame that the terminal shows (ADR 0028, PILLAR-12, MOUSE-1). The
 //! loop and the exit name only the trait `Program`, which the engine implements here.
-use super::exit_words::{given_up, moves_of, way_out_words};
+use super::exit_words::{given_up, moves_of, way_out_words, with_settings};
 use super::media::terminal_sound;
 use super::perform::keys;
 use super::platform::event_loop::{Effect, input};
@@ -183,7 +183,7 @@ impl Program for Engine {
         moves: Vec<String>,
         unsent: &[PathBuf],
     ) -> Option<String> {
-        given_up(&self.app, change, moves, unsent)
+        with_settings(&self.app, given_up(&self.app, change, moves, unsent))
     }
 
     fn way_out_words(

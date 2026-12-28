@@ -5,7 +5,7 @@ revision: "1"
 date: "2026-12-11"
 parent: "zendo.md"
 prev: "repo-config.md"
-next: "trust.md"
+next: "run-settings.md"
 level: "the consent of the user to the file of a repository, what that file and the overrides files may hold, and their errors"
 note: "From the decisions of the user on 2026-12-11 in chat, for issue 163. Changes PROFILE-5, PROFILE-12, PROFILE-13, PROFILE-20, PROFILE-21 and ENV-2 for the new files. PROFILE-24 stays: the config holds no variables of the agents; the overrides files of the user may. Approved by the user on 2026-12-11 in chat. On 2026-12-11 the user approved that REPO-5 states that a record changes no other line of the config."
 ---

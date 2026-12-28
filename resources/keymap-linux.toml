@@ -379,10 +379,15 @@ complete = ["tab"]  # complete the folder
 # zendo
 ok = ["enter"]  # do it
 yes = ["y", "Y"]  # yes: delete the file, keep the music, undo the change from outside, keep name~~, raise the limit of the watches until the restart
-no = ["n", "N"]  # no: turn the music off, keep the change from outside, keep the file, not now for the limit of the watches
-permanent = ["p", "P"]  # raise the limit of the watches for good
+no = ["n", "N"]  # no: turn the music off, keep the change from outside, keep the file, not now for the limit of the watches, keep the settings of the run nowhere
+permanent = ["p", "P"]  # raise the limit of the watches for good; keep the settings of the run in this project
 other = ["c", "C"]  # the third answer of a question: trust the hooks of zendo in Codex
-toggle = ["space"]  # a choice of a question of the agent with many answers
+toggle = ["space"]  # a choice of a question of the agent with many answers, a row of the question at the quit
+profile = ["u", "U"]  # keep the settings of the run in the profile file or the config
+
+# navigation
+up = ["up"]  # the row before in the question at the quit
+down = ["down"]  # the row after in the question at the quit
 
 [date]
 # The date selector: `//` at the start of a word gives the date of today; esc ends it too.

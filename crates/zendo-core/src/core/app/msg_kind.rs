@@ -41,6 +41,7 @@ impl Msg {
             Msg::Mouse(_) => "Mouse",
             Msg::FileDone { .. } => "FileDone",
             Msg::ConfigSet { .. } => "ConfigSet",
+            Msg::RunSettings(_) => "RunSettings",
             Msg::Rekey(_) => "Rekey",
             // The answers of the base window and of the search of a link keep the names that they
             // had before the docs group held them (D-S6-1).

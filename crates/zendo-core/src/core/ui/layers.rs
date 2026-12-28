@@ -58,6 +58,7 @@ fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&
         Overlay::RecipeQuestion => {
             super::overlays::question_rect(&t, screen, &recipe_question(app))
         }
+        Overlay::KeepSettings => super::keep_settings::keep_settings_rect(app, &t, screen),
         Overlay::SyntaxQuestion => {
             super::overlays::question_rect(&t, screen, &syntax_question(app))
         }

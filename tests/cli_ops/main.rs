@@ -7,6 +7,7 @@ mod dev_scripts;
 mod doctor_fix;
 mod hooks;
 mod install_script;
+mod keep_settings;
 mod mcp;
 mod notes_sync;
 mod notes_sync_writes;

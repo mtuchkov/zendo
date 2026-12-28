@@ -4,10 +4,11 @@ use super::{
 };
 use crate::core::agent;
 use crate::core::app::chip_keys::tools;
+use crate::core::app::run_settings;
 use crate::core::app::{
     at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta, events, find,
-    float, info, modes, mouse, note_tabs, pointer, read, selection, side_info, sound as app_sound,
-    tab, terminal, transcript_keys, tree, version, write, write_large,
+    float, modes, mouse, note_tabs, pointer, read, selection, side_info, sound as app_sound, tab,
+    terminal, transcript_keys, tree, version, write, write_large,
 };
 use crate::core::media;
 use crate::core::screen::help;
@@ -279,7 +280,7 @@ fn slash_types(app: &App, k: &KeyEvent) -> bool {
 
 fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: keys::Pane) -> bool {
     match act {
-        GlobalAct::Quit => quit(app, cmds),
+        GlobalAct::Quit => run_settings::quit_key(app, cmds),
         GlobalAct::ToggleTree => modes::toggle_tree(app, cmds),
         GlobalAct::NewNote => float::open_float(app, cmds),
         GlobalAct::Music => app_sound::sound_msg(app, cmds, media::Msg::toggle_music()),
@@ -297,7 +298,7 @@ fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: keys::Pa
         GlobalAct::Session3 => chat::switch_session(app, cmds, 3),
         GlobalAct::Session4 => chat::switch_session(app, cmds, 4),
         GlobalAct::Wider | GlobalAct::Narrower => {
-            info::change_width(app, cmds, if act == GlobalAct::Wider { 4 } else { -4 })
+            run_settings::change_width(app, cmds, if act == GlobalAct::Wider { 4 } else { -4 })
         }
         GlobalAct::Help => open_help(app, pane),
         GlobalAct::NextPane => tab::tab(app, cmds, pane),

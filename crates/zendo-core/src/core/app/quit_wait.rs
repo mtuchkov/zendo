@@ -44,10 +44,12 @@ fn quits(app: &App, key: &KeyEvent) -> bool {
     app.keys.get::<GlobalAct>(key) == Some(GlobalAct::Quit)
 }
 
-/// The quit waits: for a write of user data, or for a change that the runtime does in order, as it
-/// told; not once the user gave the writes up (WRITE-7, WRITE-42).
+/// The quit waits: for a write of user data, for a change that the runtime does in order, as it
+/// told, or for the answer of the keep of the settings of the run (KEEP-9); not once the user gave
+/// the writes up (WRITE-7, WRITE-42).
 pub(in crate::core) fn exit_waits(app: &App) -> bool {
-    app.quit && !app.leaving.gave_up() && (app.leaving.in_order() || !cli::writes_done(app))
+    let busy = app.leaving.in_order() || app.run_settings.keeping() || !cli::writes_done(app);
+    app.quit && !app.leaving.gave_up() && busy
 }
 
 /// The line of the wait of the quit at the bottom of the screen: the files, that zendo closes when

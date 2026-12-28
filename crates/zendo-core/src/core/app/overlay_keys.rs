@@ -1,11 +1,11 @@
 //! The keys of the overlays: the top overlay takes every key, and a few global keys work over it
 //! (OVERLAY-2, KEYMAP-3).
 use super::{App, Commands, KeyEvent, KeyModifiers, Overlay, overlays};
-use super::{global_key, global_of, help_pane_now, open_help, quit};
+use super::{global_key, global_of, help_pane_now, open_help};
 use crate::core::app::cli::codex_keys;
 use crate::core::app::{
-    base_pick, chip_keys, conflict, count, files_apply, find, float, rekey, sound, tips, undo,
-    watch_limit, worktree,
+    base_pick, chip_keys, conflict, count, files_apply, find, float, rekey, run_settings, sound,
+    tips, undo, watch_limit, worktree,
 };
 use crate::keys::GlobalAct;
 
@@ -22,6 +22,7 @@ pub(super) fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: K
     match top {
         Overlay::MusicQuestion => sound::key_music(app, cmds, &k),
         Overlay::WatchLimit => watch_limit::key_watch_limit(app, cmds, &k),
+        Overlay::KeepSettings => run_settings::key(app, cmds, &k),
         Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => {
             codex_keys::key(app, cmds, top, &k)
         }
@@ -62,7 +63,7 @@ fn key_question(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
         Overlay::FilePrompt => files_apply::key_file_prompt(app, cmds, k),
         _ if global == Some(GlobalAct::Quit) && !find::pages(app, &k) => {
             count::did(app, cmds, Pane::Global, "quit");
-            quit(app, cmds);
+            run_settings::quit_key(app, cmds);
         }
         _ => find::key_find(app, cmds, k),
     }

@@ -18,6 +18,7 @@ pub mod notes;
 pub mod parts;
 mod paths;
 pub mod profile;
+pub mod project;
 mod read;
 pub mod repo_file;
 mod scan;
@@ -103,9 +104,17 @@ pub struct UserConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub find: Option<FindConfig>,
     /// The width of the text column, in chars: read mode wraps at it, and write mode breaks a
-    /// line that is longer. Default 76; `alt-=` and `alt--` change it for a repository.
+    /// line that is longer. Default 76; `alt-=` and `alt--` change it for the run (KEEP-1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<u16>,
+    /// The width of the code column, in chars; default 120. `alt-=` and `alt--` on a code file
+    /// change it for the run (KEEP-1, KEEP-10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_width: Option<u16>,
+    /// The question at the quit whether to keep the settings that the run changed; default on.
+    /// `false`: no question, and the changes end with the run (KEEP-6, KEEP-7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ask_to_keep_settings: Option<bool>,
     /// The terminal bell when the turn of an agent session or the command of a terminal ends;
     /// default on. The sound button of zendo changes it (docs/zendo/attention.md).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -309,6 +318,8 @@ pub fn settings_of(cfg: &UserConfig, locks: &Path) -> Settings {
         keymap_file: cfg.keymap.clone(),
         keymap: cfg.keymap_in(locks),
         width: cfg.width,
+        code_width: cfg.code_width,
+        ask_to_keep_settings: cfg.ask_to_keep_settings,
         sound: cfg.sound,
         music: cfg.music,
         declined: cfg
@@ -321,13 +332,16 @@ pub fn settings_of(cfg: &UserConfig, locks: &Path) -> Settings {
     }
 }
 
-/// Write the setting of a button into `cfg` (CMD-19).
+/// Write the setting of a button, or of an answer of the question at the quit, into `cfg` (CMD-19,
+/// KEEP-3, KEEP-4).
 pub fn apply_setting(setting: &Setting, cfg: &mut UserConfig) {
     match setting {
         Setting::Sound(on) => cfg.sound = Some(*on),
         Setting::Music { on, .. } => cfg.music = Some(*on),
         Setting::TipsOff => cfg.tips = Some(false),
         Setting::Declined(exts) => cfg.highlight.get_or_insert_default().decline(exts),
+        Setting::Width(w) => cfg.width = Some(*w),
+        Setting::CodeWidth(w) => cfg.code_width = Some(*w),
     }
 }
 

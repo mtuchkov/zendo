@@ -43,6 +43,7 @@ children:
   - "profile-errors.md"
   - "repo-config.md"
   - "repo-consent.md"
+  - "run-settings.md"
   - "trust.md"
   - "trust-records.md"
   - "questions.md"

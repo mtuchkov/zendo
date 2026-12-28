@@ -21,6 +21,7 @@ mod find_symbols;
 mod float;
 pub mod frame;
 mod hits;
+mod keep_settings;
 mod layers;
 mod layout;
 use crate::core::app;

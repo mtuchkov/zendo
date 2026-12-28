@@ -21,6 +21,7 @@ impl Cmd {
             | Cmd::Docs(docs::Cmd::Writes(_))
             | Cmd::File(_)
             | Cmd::SetConfig { .. }
+            | Cmd::KeepSettings { .. }
             | Cmd::Rekey {
                 ask: rekey::Cmd::Write { .. },
                 ..

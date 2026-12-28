@@ -19,6 +19,9 @@ pub enum Origin {
     Overrides,
     /// `~/.zendo/overrides/<name>.toml` of the profile of the run (REPO-1).
     ProfileOverrides,
+    /// `.zendo/overrides.toml` of the main checkout: only the settings of zendo itself (REPO-1,
+    /// KEEP-3).
+    Project,
 }
 
 /// A file checked setting by setting: the settings without an error, the settings with one and
@@ -44,8 +47,9 @@ impl Parts {
 /// The settings of zendo itself: they change only its screen, its sounds, its keys and its own
 /// files, so with an error in a profile file they fall back (PROFILE-15). Every other setting is
 /// strict (PROFILE-14).
-pub const OWN: [&str; 10] = [
+pub const OWN: [&str; 11] = [
     "width",
+    "code_width",
     "sound",
     "music",
     "keys",
@@ -71,8 +75,14 @@ pub const STRICT: [&str; 8] = [
 ];
 
 /// The settings of the user, which a profile file and an overrides file do not set (PROFILE-13,
-/// REPO-8).
-pub const OF_THE_USER: [&str; 4] = ["trusted_dirs", "profile_dirs", "profiles", "repo_consents"];
+/// REPO-8); `ask_to_keep_settings` is one, as the answer of KEEP-6 writes it into the config.
+pub const OF_THE_USER: [&str; 5] = [
+    "trusted_dirs",
+    "profile_dirs",
+    "profiles",
+    "repo_consents",
+    "ask_to_keep_settings",
+];
 
 /// The settings that the repository file does not set either: the notes stay a setting of the user,
 /// and the file does not drop itself (REPO-8).
@@ -83,9 +93,12 @@ pub fn known(k: &str) -> bool {
     OWN.contains(&k) || STRICT.contains(&k) || OF_THE_USER.contains(&k) || k == IGNORE
 }
 
-/// A setting of the config that a file of `origin` may not hold (PROFILE-13, REPO-8).
+/// A setting of the config that a file of `origin` may not hold (PROFILE-13, REPO-8); the file of
+/// the project holds only the settings of zendo itself (REPO-1).
 fn not_here(origin: Origin, k: &str) -> bool {
-    OF_THE_USER.contains(&k) || (origin == Origin::Repo && NOT_OF_A_REPO.contains(&k))
+    OF_THE_USER.contains(&k)
+        || (origin == Origin::Repo && NOT_OF_A_REPO.contains(&k))
+        || (origin == Origin::Project && !OWN.contains(&k))
 }
 
 /// A setting that a file of `origin` gives to the run: `[env]` of the config is used nowhere
@@ -104,6 +117,9 @@ fn not_used(origin: Origin, k: &str) -> String {
         Origin::Repo => format!(
             "{k} is a setting of the user, not of the repository file {}: zendo does not use it",
             super::repo_file::FILE
+        ),
+        Origin::Project => format!(
+            "{k} is no setting of zendo itself, which .zendo/overrides.toml holds: zendo does not use it here"
         ),
         Origin::Overrides | Origin::ProfileOverrides => format!(
             "{k} is a setting of ~/.zendo/config.toml, not of an overrides file: zendo does not use it here"

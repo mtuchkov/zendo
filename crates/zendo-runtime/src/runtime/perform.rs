@@ -18,6 +18,7 @@ use crate::runtime::codenav::lsp_servers;
 use crate::runtime::docs::perform_docs::docs_group;
 use crate::runtime::docs::perform_view as view;
 use crate::runtime::docs::{perform_backup, perform_files as files};
+use crate::runtime::machine::perform_keep::keep_settings;
 use crate::runtime::machine::perform_settings::{rekey, set_config, syntax, tips};
 use crate::runtime::screen::perform_fonts;
 use crate::setup::{config, logs, state};
@@ -114,6 +115,11 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             failure: set_config(context, &config, &layers, &setting),
             setting,
         }],
+        Cmd::KeepSettings {
+            config,
+            layers,
+            keep,
+        } => vec![Msg::kept(keep_settings(context, &config, &layers, &keep))],
         Cmd::Rekey { ask, layers } => vec![Msg::Rekey(rekey(
             ask,
             layers.is_some(),

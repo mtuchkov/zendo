@@ -1,7 +1,7 @@
 //! The words of an exit that gave something up: the writes that did not end, the moves that
 //! waited, and the texts that are not saved, for the status bar and for the terminal after the
 //! exit (FAIL-6, S76-5, S76-38).
-use crate::core::app::{App, query};
+use crate::core::app::{App, query, run_settings};
 use std::path::PathBuf;
 
 /// What the exit gave up: the writes that run, the moves that wait, or else the change of the
@@ -91,6 +91,20 @@ pub(in crate::runtime) fn moves_of(app: &App, change: Option<&'static str>) -> V
         .into_iter()
         .map(|(old, new)| format!("the move of {} to {}", old.display(), new.display()))
         .collect()
+}
+
+/// The words of the exit `words` with the settings of the run that an answer of the question at the
+/// quit did not keep: the setting, and the error that names the file (KEEP-9).
+pub(in crate::runtime) fn with_settings(app: &App, words: Option<String>) -> Option<String> {
+    let kept = run_settings::not_kept(app);
+    if kept.is_empty() {
+        return words;
+    }
+    let kept = kept.join("; ");
+    Some(match words {
+        Some(words) => format!("{words}; {kept}"),
+        None => format!("zendo ended, and {kept}"),
+    })
 }
 
 /// What a way out gave up, and the texts whose write failed or that a backup stopped, which are

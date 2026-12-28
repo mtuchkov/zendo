@@ -6,9 +6,9 @@ use crate::text::zendo_dir::dir;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-/// The files of `.zendo` that git does not see: the state, the loglets (UNDO-4) and the log.
-const IGNORED: &str =
-    "db.json\ndb.json.tmp\ndb.log.json\ndb.log.json.tmp\nstate.json\nagent.log\npanic.log\n";
+/// The files of `.zendo` that git does not see: the state, the loglets (UNDO-4), the log, and the
+/// overrides of the user for the project (REPO-1, KEEP-3).
+const IGNORED: &str = "db.json\ndb.json.tmp\ndb.log.json\ndb.log.json.tmp\nstate.json\nagent.log\npanic.log\noverrides.toml\n";
 
 /// The file of the reports of the panics of zendo in the repository `root`: a file of zendo
 /// itself, which each start keeps (FAIL-11).

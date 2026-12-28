@@ -1,0 +1,251 @@
+zendo snapshot 1
+frame 100 20 cursor 10 2
+|  main · docs/notes/2026-11-20-a.md                                               [music]  [sound]  |
+| 2026-11-20-a.md                                                                                    |
+|          A note                                                                                    |
+|          Fri 20 Nov · 10:30                                                    [ → spec ]          |
+|                                                                                                    |
+|          The first paragraph of the note, with a link and some bold text.                          |
+|                      ┌ keep these settings? ────────────────────────────────┐                      |
+|          По-русски: с│ ▸ [x] text width: 76 → 80                            │                      |
+|                      │                                                      │                      |
+|          • one item  │   u profile (zendo-config.toml)                      │                      |
+|          • another it│   n nowhere             esc back to zendo            │                      |
+|                      │ ──────────────────────────────────────────────────── │                      |
+|           rust       │   [ ] do not suggest settings updates again          │                      |
+|            fn main() └──────────────────────────────────────────────────────┘                      |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|────────────────────────────────────────────────────────────────────────────────────────────────────|
+|   READ   alt-? keys   h/j/k/l cursor   ^⇧h/j/k/l select   a ask   alt-s say here    text width 80  |
+s 0 0 90 #8B8D94 #16171A - Reset
+s 0 91 97 #7FB4CA #16171A - Reset
+s 0 98 99 #8B8D94 #16171A - Reset
+s 1 0 16 #16171A #E2B15B BOLD Reset
+s 1 17 99 #D6D3CB #16171A - Reset
+s 2 0 9 #D6D3CB #16171A - Reset
+s 2 10 15 #D6D3CB #353536 BOLD Reset
+s 2 16 89 #D6D3CB #353536 - Reset
+s 2 90 99 #D6D3CB #16171A - Reset
+s 3 0 9 #D6D3CB #16171A - Reset
+s 3 10 27 #8B8D94 #16171A - Reset
+s 3 28 79 #D6D3CB #16171A - Reset
+s 3 80 81 #8B8D94 #16171A - Reset
+s 3 82 87 #E2B15B #16171A - Reset
+s 3 88 89 #8B8D94 #16171A - Reset
+s 3 90 99 #D6D3CB #16171A - Reset
+s 4 0 99 #D6D3CB #16171A - Reset
+s 5 0 49 #D6D3CB #16171A - Reset
+s 5 50 53 #7FB4CA #16171A UNDERLINED Reset
+s 5 54 63 #D6D3CB #16171A - Reset
+s 5 64 67 #D6D3CB #16171A BOLD Reset
+s 5 68 99 #D6D3CB #16171A - Reset
+s 6 0 21 #D6D3CB #16171A - Reset
+s 6 22 77 #7FB4CA #1C1E22 - Reset
+s 6 78 99 #D6D3CB #16171A - Reset
+s 7 0 21 #D6D3CB #16171A - Reset
+s 7 22 22 #7FB4CA #1C1E22 - Reset
+s 7 23 23 Reset #1C1E22 - Reset
+s 7 24 48 #7FB4CA #1C1E22 - Reset
+s 7 49 76 Reset #1C1E22 - Reset
+s 7 77 77 #7FB4CA #1C1E22 - Reset
+s 7 78 99 #D6D3CB #16171A - Reset
+s 8 0 21 #D6D3CB #16171A - Reset
+s 8 22 22 #7FB4CA #1C1E22 - Reset
+s 8 23 76 Reset #1C1E22 - Reset
+s 8 77 77 #7FB4CA #1C1E22 - Reset
+s 8 78 99 #D6D3CB #16171A - Reset
+s 9 0 9 #D6D3CB #16171A - Reset
+s 9 10 11 #8B8D94 #16171A - Reset
+s 9 12 21 #D6D3CB #16171A - Reset
+s 9 22 22 #7FB4CA #1C1E22 - Reset
+s 9 23 25 Reset #1C1E22 - Reset
+s 9 26 54 #8B8D94 #1C1E22 - Reset
+s 9 55 76 Reset #1C1E22 - Reset
+s 9 77 77 #7FB4CA #1C1E22 - Reset
+s 9 78 99 #D6D3CB #16171A - Reset
+s 10 0 9 #D6D3CB #16171A - Reset
+s 10 10 11 #8B8D94 #16171A - Reset
+s 10 12 21 #D6D3CB #16171A - Reset
+s 10 22 22 #7FB4CA #1C1E22 - Reset
+s 10 23 25 Reset #1C1E22 - Reset
+s 10 26 64 #8B8D94 #1C1E22 - Reset
+s 10 65 76 Reset #1C1E22 - Reset
+s 10 77 77 #7FB4CA #1C1E22 - Reset
+s 10 78 99 #D6D3CB #16171A - Reset
+s 11 0 21 #D6D3CB #16171A - Reset
+s 11 22 22 #7FB4CA #1C1E22 - Reset
+s 11 23 23 Reset #1C1E22 - Reset
+s 11 24 75 #8B8D94 #1C1E22 - Reset
+s 11 76 76 Reset #1C1E22 - Reset
+s 11 77 77 #7FB4CA #1C1E22 - Reset
+s 11 78 99 #D6D3CB #16171A - Reset
+s 12 0 9 #D6D3CB #16171A - Reset
+s 12 10 14 #8B8D94 #1C1E22 - Reset
+s 12 15 21 #D6D3CB #1C1E22 - Reset
+s 12 22 22 #7FB4CA #1C1E22 - Reset
+s 12 23 23 Reset #1C1E22 - Reset
+s 12 24 66 #D6D3CB #1C1E22 - Reset
+s 12 67 76 Reset #1C1E22 - Reset
+s 12 77 77 #7FB4CA #1C1E22 - Reset
+s 12 78 89 #D6D3CB #1C1E22 - Reset
+s 12 90 99 #D6D3CB #16171A - Reset
+s 13 0 9 #D6D3CB #16171A - Reset
+s 13 10 11 #D6D3CB #1C1E22 - Reset
+s 13 12 13 #E2B15B #1C1E22 - Reset
+s 13 14 14 #D6D3CB #1C1E22 - Reset
+s 13 15 18 #7FB4CA #1C1E22 - Reset
+s 13 19 21 #D6D3CB #1C1E22 - Reset
+s 13 22 77 #7FB4CA #1C1E22 - Reset
+s 13 78 89 #D6D3CB #1C1E22 - Reset
+s 13 90 99 #D6D3CB #16171A - Reset
+s 14 0 9 #D6D3CB #16171A - Reset
+s 14 10 89 #D6D3CB #1C1E22 - Reset
+s 14 90 99 #D6D3CB #16171A - Reset
+s 15 0 99 #D6D3CB #16171A - Reset
+s 16 0 99 #D6D3CB #16171A - Reset
+s 17 0 99 #D6D3CB #16171A - Reset
+s 18 0 99 #2A2D33 #16171A - Reset
+s 19 0 1 #D6D3CB #16171A - Reset
+s 19 2 7 #16171A #E2B15B BOLD Reset
+s 19 8 14 #D6D3CB #16171A - Reset
+s 19 15 22 #8B8D94 #16171A - Reset
+s 19 23 29 #D6D3CB #16171A - Reset
+s 19 30 39 #8B8D94 #16171A - Reset
+s 19 40 48 #D6D3CB #16171A - Reset
+s 19 49 58 #8B8D94 #16171A - Reset
+s 19 59 59 #D6D3CB #16171A - Reset
+s 19 60 66 #8B8D94 #16171A - Reset
+s 19 67 71 #D6D3CB #16171A - Reset
+s 19 72 83 #8B8D94 #16171A - Reset
+s 19 84 84 #D6D3CB #16171A - Reset
+s 19 85 97 #8B8D94 #16171A - Reset
+s 19 98 99 #D6D3CB #16171A - Reset
+end
+frame 100 20 cursor 10 2
+|  main · docs/notes/2026-11-20-a.md                                               [music]  [sound]  |
+| 2026-11-20-a.md                                                                                    |
+|          A note                                                                                    |
+|          Fri 20 Nov · 10:30                                                    [ → spec ]          |
+|                                                                                                    |
+|          The first paragraph of the note, with a link and some bold text.                          |
+|                      ┌ keep these settings? ────────────────────────────────┐                      |
+|          По-русски: с│   [x] text width: 76 → 80                            │                      |
+|                      │                                                      │                      |
+|          • one item  │   u profile (zendo-config.toml)                      │                      |
+|          • another it│   n nowhere             esc back to zendo            │                      |
+|                      │ ──────────────────────────────────────────────────── │                      |
+|           rust       │ ▸ [x] do not suggest settings updates again          │                      |
+|            fn main() └──────────────────────────────────────────────────────┘                      |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|────────────────────────────────────────────────────────────────────────────────────────────────────|
+|   READ   alt-? keys   h/j/k/l cursor   ^⇧h/j/k/l select   a ask   alt-s say here    text width 80  |
+s 0 0 90 #8B8D94 #16171A - Reset
+s 0 91 97 #7FB4CA #16171A - Reset
+s 0 98 99 #8B8D94 #16171A - Reset
+s 1 0 16 #16171A #E2B15B BOLD Reset
+s 1 17 99 #D6D3CB #16171A - Reset
+s 2 0 9 #D6D3CB #16171A - Reset
+s 2 10 15 #D6D3CB #353536 BOLD Reset
+s 2 16 89 #D6D3CB #353536 - Reset
+s 2 90 99 #D6D3CB #16171A - Reset
+s 3 0 9 #D6D3CB #16171A - Reset
+s 3 10 27 #8B8D94 #16171A - Reset
+s 3 28 79 #D6D3CB #16171A - Reset
+s 3 80 81 #8B8D94 #16171A - Reset
+s 3 82 87 #E2B15B #16171A - Reset
+s 3 88 89 #8B8D94 #16171A - Reset
+s 3 90 99 #D6D3CB #16171A - Reset
+s 4 0 99 #D6D3CB #16171A - Reset
+s 5 0 49 #D6D3CB #16171A - Reset
+s 5 50 53 #7FB4CA #16171A UNDERLINED Reset
+s 5 54 63 #D6D3CB #16171A - Reset
+s 5 64 67 #D6D3CB #16171A BOLD Reset
+s 5 68 99 #D6D3CB #16171A - Reset
+s 6 0 21 #D6D3CB #16171A - Reset
+s 6 22 77 #7FB4CA #1C1E22 - Reset
+s 6 78 99 #D6D3CB #16171A - Reset
+s 7 0 21 #D6D3CB #16171A - Reset
+s 7 22 22 #7FB4CA #1C1E22 - Reset
+s 7 23 23 Reset #1C1E22 - Reset
+s 7 24 48 #D6D3CB #1C1E22 - Reset
+s 7 49 76 Reset #1C1E22 - Reset
+s 7 77 77 #7FB4CA #1C1E22 - Reset
+s 7 78 99 #D6D3CB #16171A - Reset
+s 8 0 21 #D6D3CB #16171A - Reset
+s 8 22 22 #7FB4CA #1C1E22 - Reset
+s 8 23 76 Reset #1C1E22 - Reset
+s 8 77 77 #7FB4CA #1C1E22 - Reset
+s 8 78 99 #D6D3CB #16171A - Reset
+s 9 0 9 #D6D3CB #16171A - Reset
+s 9 10 11 #8B8D94 #16171A - Reset
+s 9 12 21 #D6D3CB #16171A - Reset
+s 9 22 22 #7FB4CA #1C1E22 - Reset
+s 9 23 25 Reset #1C1E22 - Reset
+s 9 26 54 #8B8D94 #1C1E22 - Reset
+s 9 55 76 Reset #1C1E22 - Reset
+s 9 77 77 #7FB4CA #1C1E22 - Reset
+s 9 78 99 #D6D3CB #16171A - Reset
+s 10 0 9 #D6D3CB #16171A - Reset
+s 10 10 11 #8B8D94 #16171A - Reset
+s 10 12 21 #D6D3CB #16171A - Reset
+s 10 22 22 #7FB4CA #1C1E22 - Reset
+s 10 23 25 Reset #1C1E22 - Reset
+s 10 26 64 #8B8D94 #1C1E22 - Reset
+s 10 65 76 Reset #1C1E22 - Reset
+s 10 77 77 #7FB4CA #1C1E22 - Reset
+s 10 78 99 #D6D3CB #16171A - Reset
+s 11 0 21 #D6D3CB #16171A - Reset
+s 11 22 22 #7FB4CA #1C1E22 - Reset
+s 11 23 23 Reset #1C1E22 - Reset
+s 11 24 75 #8B8D94 #1C1E22 - Reset
+s 11 76 76 Reset #1C1E22 - Reset
+s 11 77 77 #7FB4CA #1C1E22 - Reset
+s 11 78 99 #D6D3CB #16171A - Reset
+s 12 0 9 #D6D3CB #16171A - Reset
+s 12 10 14 #8B8D94 #1C1E22 - Reset
+s 12 15 21 #D6D3CB #1C1E22 - Reset
+s 12 22 22 #7FB4CA #1C1E22 - Reset
+s 12 23 23 Reset #1C1E22 - Reset
+s 12 24 66 #7FB4CA #1C1E22 - Reset
+s 12 67 76 Reset #1C1E22 - Reset
+s 12 77 77 #7FB4CA #1C1E22 - Reset
+s 12 78 89 #D6D3CB #1C1E22 - Reset
+s 12 90 99 #D6D3CB #16171A - Reset
+s 13 0 9 #D6D3CB #16171A - Reset
+s 13 10 11 #D6D3CB #1C1E22 - Reset
+s 13 12 13 #E2B15B #1C1E22 - Reset
+s 13 14 14 #D6D3CB #1C1E22 - Reset
+s 13 15 18 #7FB4CA #1C1E22 - Reset
+s 13 19 21 #D6D3CB #1C1E22 - Reset
+s 13 22 77 #7FB4CA #1C1E22 - Reset
+s 13 78 89 #D6D3CB #1C1E22 - Reset
+s 13 90 99 #D6D3CB #16171A - Reset
+s 14 0 9 #D6D3CB #16171A - Reset
+s 14 10 89 #D6D3CB #1C1E22 - Reset
+s 14 90 99 #D6D3CB #16171A - Reset
+s 15 0 99 #D6D3CB #16171A - Reset
+s 16 0 99 #D6D3CB #16171A - Reset
+s 17 0 99 #D6D3CB #16171A - Reset
+s 18 0 99 #2A2D33 #16171A - Reset
+s 19 0 1 #D6D3CB #16171A - Reset
+s 19 2 7 #16171A #E2B15B BOLD Reset
+s 19 8 14 #D6D3CB #16171A - Reset
+s 19 15 22 #8B8D94 #16171A - Reset
+s 19 23 29 #D6D3CB #16171A - Reset
+s 19 30 39 #8B8D94 #16171A - Reset
+s 19 40 48 #D6D3CB #16171A - Reset
+s 19 49 58 #8B8D94 #16171A - Reset
+s 19 59 59 #D6D3CB #16171A - Reset
+s 19 60 66 #8B8D94 #16171A - Reset
+s 19 67 71 #D6D3CB #16171A - Reset
+s 19 72 83 #8B8D94 #16171A - Reset
+s 19 84 84 #D6D3CB #16171A - Reset
+s 19 85 97 #8B8D94 #16171A - Reset
+s 19 98 99 #D6D3CB #16171A - Reset
+end

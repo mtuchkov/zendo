@@ -217,6 +217,7 @@ fn draw_layer(
                 answers(app, "yes", "no"),
             )
         }
+        Overlay::KeepSettings => super::keep_settings::draw_keep_settings(f, app, &theme, r),
         Overlay::SyntaxQuestion => {
             fr.syntax_answers = question(
                 f,

@@ -75,6 +75,13 @@ impl Layered {
                 .map_or_else(|| PathBuf::from(super::repo_file::FILE), |(p, _)| p.clone()),
             Origin::Overrides => overrides_file(config),
             Origin::ProfileOverrides => profile_overrides_file(config, name),
+            Origin::Project => self.repo.as_ref().map_or_else(
+                || PathBuf::from(super::project::NAME),
+                |(p, _)| {
+                    p.parent()
+                        .map_or_else(PathBuf::new, super::project::project_file)
+                },
+            ),
         }
     }
 }
@@ -239,7 +246,8 @@ pub fn load_run(config: &Path, sources: &Sources) -> Layered {
 
 /// As `load_run`, with the files read under their locks in `locks` (WRITE-17, A3R-21): the config,
 /// the profile file, the repository file of a trusted location with the consent of the user, the
-/// overrides of the user, and the overrides of the profile, each over the ones before (REPO-1).
+/// overrides of the user, the overrides of the profile, and the overrides of the project, each over
+/// the ones before (REPO-1).
 pub fn load_in(locks: &Path, config: &Path, sources: &Sources) -> Layered {
     let name = sources.profile.as_deref();
     let read = |p: PathBuf| p.is_file().then(|| read_raw(&text_in(locks, &p)));
@@ -247,6 +255,7 @@ pub fn load_in(locks: &Path, config: &Path, sources: &Sources) -> Layered {
     let profile = name.and_then(|n| read(profile_file(config, n)));
     let overrides = read(overrides_file(config));
     let of_profile = name.and_then(|n| read(profile_overrides_file(config, n)));
+    let project = super::project::of_sources(sources).and_then(read);
     let users = [
         Some(&base),
         profile.as_ref(),
@@ -278,6 +287,7 @@ pub fn load_in(locks: &Path, config: &Path, sources: &Sources) -> Layered {
         (Origin::Repo, repo),
         (Origin::Overrides, overrides),
         (Origin::ProfileOverrides, of_profile),
+        (Origin::Project, project),
     ];
     let mut l = stack(
         base,
