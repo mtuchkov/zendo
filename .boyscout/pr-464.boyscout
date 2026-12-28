@@ -1,6 +1,6 @@
 pr = 464
-reviewed = "ce4b922b035b63654233d7f9c2b54adad8787076"
-date = "2026-12-27"
+reviewed = "f17b246ba7c4fc4183c201add7c610b6543b772f"
+date = "2026-12-28"
 
 [tea]
 rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
@@ -80,4 +80,14 @@ rule = "AGENTS.md Commits: pull request description"
 where = "pull request description"
 summary = "The worktree recap prompt (FILES-28) still asks why the changes matter, and the description did not say that it is left out."
 fix = "State in the description that the worktree recap prompt is not in this change and needs its own requirement text."
+outcome = "fixed"
+
+[[finding]]
+id = "F1"
+part = "requirements"
+severity = "high"
+rule = "AGENTS.md Boyscout review: a change of docs/ after the reviewed commit needs the skill again"
+where = ".boyscout/pr-464.boyscout"
+summary = "The record of the approval of WORK-12 changed docs/zendo/work.md after the reviewed commit, so the evidence named an older commit."
+fix = "Run the review again on the commit of the approval and set reviewed to it."
 outcome = "fixed"
