@@ -42,7 +42,7 @@ impl Services {
     /// The programs and works that still stop at `now` after the notice of the quit: a program of
     /// a terminal that did not end within `STOP_LIMIT` is killed, and an ask of the board that
     /// still runs then holds the quit no more: the end of the exit gives it up (WRITE-46,
-    /// WRITE-47).
+    /// WRITE-47, WRITE-50).
     pub fn stopping(&mut self, now: Instant) -> usize {
         let over = self.kill_at.is_some_and(|at| now >= at);
         if over {

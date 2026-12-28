@@ -17,7 +17,7 @@ const ANSWERS: [(&str, Option<&str>, Answer); 3] = [
 /// The line of what a forced close loses.
 const LOST: &str = "If you force close, these edits are lost.";
 
-/// The line of a forced close while only works that do not stop hold the quit (WRITE-46).
+/// The line of a forced close while only works that do not stop hold the quit (WRITE-51).
 const LEFT: &str = "If you force close, zendo ends without waiting for them.";
 
 /// The label of each answer that `window` offers: `[ try again · r ]`.

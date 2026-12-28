@@ -32,7 +32,7 @@ fn ask(dir: &Path) -> BoardCmd {
     }
 }
 
-// WRITE-46, WRITE-47: an ask of the board that does not end, as on a file system that hangs,
+// WRITE-46, WRITE-50: an ask of the board that does not end, as on a file system that hangs,
 // counts as a work that stops only until the limit of the stop, as a program of a terminal does;
 // the end of the exit gives it up.
 #[test]

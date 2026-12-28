@@ -155,7 +155,7 @@ fn try_again_sends_what_can_go_again_and_back_ends_the_quit() {
     );
 }
 
-// WRITE-42, WRITE-46, COMP-4: a quit that waits only for programs and works that stop after the
+// WRITE-51, WRITE-52, COMP-4: a quit that waits only for programs and works that stop after the
 // notice, with no answer for 10 s, shows them as a row of the window, so that the user can force
 // the close. Try again and back do not go: the services ended at the notice, so the window offers
 // only the forced close, and the other answers do nothing.
@@ -188,7 +188,7 @@ fn a_work_that_does_not_stop_shows_in_the_window_with_only_the_forced_close() {
     assert!(!ending.holds(true), "the forced close ends the wait");
 }
 
-// WRITE-46, WRITE-49, COMP-4: once the runtime told the notice of the quit, a write that fails
+// WRITE-52, COMP-4: once the runtime told the notice of the quit, a write that fails
 // after it shows in the window with only the forced close: the services ended, so back cannot
 // return to a working zendo, and try again and back do nothing.
 #[test]

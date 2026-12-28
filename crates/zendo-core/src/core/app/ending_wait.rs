@@ -72,13 +72,13 @@ pub struct Window {
     /// quit (WRITE-51).
     pub stops: bool,
     /// The services got the notice of the quit: they ended, so the window offers only the forced
-    /// close (WRITE-46).
+    /// close (WRITE-52).
     pub noticed: bool,
 }
 
 impl Window {
     /// The answers that the window offers: only the forced close after the notice of the quit, as
-    /// the services that ended do not come back (WRITE-44, WRITE-45, WRITE-46, WRITE-49).
+    /// the services that ended do not come back (WRITE-52).
     pub fn answers(&self) -> &'static [Answer] {
         if self.noticed {
             &[Answer::Force]

@@ -1426,7 +1426,7 @@ fn a_refused_save_of_a_left_document_shows_in_the_window() {
     );
 }
 
-// WRITE-42, WRITE-46: programs that do not stop after the notice of the quit, with no answer for
+// WRITE-51, WRITE-52: programs that do not stop after the notice of the quit, with no answer for
 // 10 s, show in the window with only the forced close: `esc` and try again do nothing, as the
 // services ended; force close ends the wait.
 #[test]
@@ -1461,7 +1461,7 @@ fn programs_that_do_not_stop_show_in_the_window_with_only_the_forced_close() {
     );
 }
 
-// WRITE-46, WRITE-49: a write that fails after the notice of the quit shows in the window with only
+// WRITE-52: a write that fails after the notice of the quit shows in the window with only
 // the forced close: the buttons that the screen draws are the answers of the ending.
 #[test]
 fn a_write_that_fails_after_the_notice_offers_only_the_forced_close() {
