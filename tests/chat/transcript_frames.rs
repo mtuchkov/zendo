@@ -277,7 +277,7 @@ fn a_frame_leaves_the_rows_of_the_transcript_of_the_model() {
 // PANES-50, PANES-46, VIEW-1, MSG-4 (the review of the fix of R2B-2): a drag in the transcript
 // after events of the agent that skipped the fit, and a frame after them, selects the rows that
 // the frame showed, while the counts of the rows of the thread are guesses; the release copies
-// their text.
+// their text, the rows of a paragraph that the wrap broke joined with a space (PANES-70).
 #[test]
 fn a_drag_after_an_event_of_the_agent_selects_the_rows_that_show() {
     let (root, mut a) = chat("frames-drag", 600);
@@ -326,11 +326,13 @@ fn a_drag_after_an_event_of_the_agent_selects_the_rows_that_show() {
             .map(String::from)
             .collect();
         let want = rows[k..k + 3].to_vec();
-        if selected.as_ref() != Some(&want)
-            || copied.len() != 3
-            || copied[0] != want[0]
-            || copied[2] != first_words(&want[2])
-        {
+        let joined = format!(
+            "{} {} {}",
+            want[0].trim_end(),
+            want[1].trim(),
+            first_words(&want[2])
+        );
+        if selected.as_ref() != Some(&want) || copied != [joined] {
             wrong.push(format!(
                 "round {round}: dragged over {want:?}, selected {selected:?}, copied {copied:?}"
             ));
