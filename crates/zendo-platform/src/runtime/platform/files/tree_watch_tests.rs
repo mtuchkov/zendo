@@ -1,6 +1,6 @@
 use super::{
     BTreeSet, Backend, Duration, FULL, Instant, Known, Knows, Path, PathBuf, Scan, Sinks, ToldTree,
-    Want, Watched, full, hold, interval, watch_tree,
+    Want, Watched, follow, full, hold, interval, watch_tree,
 };
 use crate::core::shared::tree_io;
 use crate::core::shared::watches::WatchStop;
@@ -141,9 +141,12 @@ struct Fake {
     limit: u64,
     starts: usize,
     events: Option<Sender<Heard>>,
+    /// Right before the first watch of the first folder, the second folder is made: a folder
+    /// that comes between the walk and the watch of its parent, of which no watch tells.
+    makes: Option<(PathBuf, PathBuf)>,
 }
 
-static FAKES: [Mutex<Option<Fake>>; 9] = [const { Mutex::new(None) }; 9];
+static FAKES: [Mutex<Option<Fake>>; 10] = [const { Mutex::new(None) }; 10];
 
 struct FakeWatcher<const N: usize>;
 
@@ -154,6 +157,9 @@ impl<const N: usize> Watcher for FakeWatcher<N> {
         // As inotify: a folder watched already keeps its one watch, which the limit counts once.
         if !fake.watched.contains(folder) && fake.watched.len() as u64 >= fake.limit {
             return Err(Refused::Limit);
+        }
+        if let Some((_, made)) = fake.makes.take_if(|(at, _)| at == folder) {
+            fs::create_dir(made).unwrap();
         }
         fake.watched.insert(folder.to_path_buf());
         Ok(())
@@ -519,6 +525,27 @@ fn the_folders_under_a_folder_made_again_get_a_new_watch() {
     watching.forget(&[PathBuf::from("/r/a")]);
     let (_, added) = watching.follow(&folders, false);
     assert_eq!(added, [PathBuf::from("/r/a"), PathBuf::from("/r/a/b")]);
+}
+
+// FILES-101: `mkdir a; mkdir a/b`, where `a/b` comes between the walk of `a` and its
+// watch: the walk after the watch finds `a/b`, and `a/b` gets its watch in the same follow, not
+// at the full walk a minute later.
+#[test]
+fn a_folder_made_before_the_watch_of_its_parent_gets_a_watch() {
+    let root = repo("before-watch", &["a/x.md"]);
+    let (mut k, told, _inbox, _sink) = known(&root, None);
+    let mut watching = Watching::new(fake::<9>(1_000));
+    with_fake::<9, _>(|f| f.makes = Some((root.join("a"), root.join("a/b"))));
+    let (queue, _got) = tokio_sync_mpsc::unbounded_channel();
+    follow(&mut watching, &mut k, true, (&told, &sinks(&queue)), &mut 1);
+    assert!(
+        k.walked.folders.contains(&PathBuf::from("a/b")),
+        "the walk of a/b"
+    );
+    assert!(
+        with_fake::<9, _>(|f| f.watched.contains(&root.join("a/b"))),
+        "the watch of a/b"
+    );
 }
 
 // FILES-101: a burst tells all its paths, and as dropped only the paths of the events that drop

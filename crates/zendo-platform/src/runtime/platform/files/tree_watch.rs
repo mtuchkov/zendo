@@ -77,7 +77,7 @@ struct Known {
     /// The folders that the last change walked again.
     last_walk: Vec<PathBuf>,
     /// The folders, from the root, that walks since the last follow walked whole: their watches
-    /// and the ones under them go, and the next follow watches them again.
+    /// and the ones under them go, and the next pass of `follow` watches them again.
     renewed: Vec<PathBuf>,
 }
 
@@ -104,16 +104,7 @@ pub(crate) fn watch_tree(
             Some(k) if k.scan == scan && !k.due(interval) => (k, false),
             _ => (full(told, sink, (scan, knows), next(&mut revs)), true),
         };
-        if watching.followed != Some(now.rev) || watching.may_start_again(|| now.folders().len()) {
-            let (msg, added) = watching.follow(&now.folders(), whole);
-            watching.followed = Some(now.rev);
-            msg.into_iter().for_each(|msg| sinks.tell(msg));
-            // A file made in a new folder before its watch: a walk after the watch sees it.
-            if !added.is_empty() && added.len() <= MANY {
-                now.rewalk(told, sink, &added);
-                watching.forget(&mem::take(&mut now.renewed));
-            }
-        }
+        follow(&mut watching, &mut now, whole, (told, &sinks), &mut revs);
         let woke = watching.wait(now.left(interval).min(CHECK));
         // A change after the end of the subscription, or of another scan, tells nothing.
         let Some(still) = watched(&wanted).filter(|_| !sink.is_closed()) else {
@@ -129,6 +120,29 @@ pub(crate) fn watch_tree(
                 Some(changed)
             }
         };
+    }
+}
+
+/// The watches follow the folders of `now`, when they changed since the last follow or the limit
+/// grew. `whole`: the folders come from a full walk. A walk of the folders that got their watch
+/// now may find a folder made between the walk and the watch of its parent: it gets its watch in
+/// the next pass, until the folders stay the same (FILES-101).
+fn follow(
+    watching: &mut Watching,
+    now: &mut Known,
+    mut whole: bool,
+    (told, sinks): (&ToldTree, &Sinks),
+    revs: &mut u64,
+) {
+    while watching.followed != Some(now.rev) || watching.may_start_again(|| now.folders().len()) {
+        let (msg, added) = watching.follow(&now.folders(), mem::take(&mut whole));
+        watching.followed = Some(now.rev);
+        msg.into_iter().for_each(|msg| sinks.tell(msg));
+        // A file or a folder made in a new folder before its watch: a walk after the watch sees it.
+        if !added.is_empty() && added.len() <= MANY && now.rewalk(told, &*sinks.tree, &added) {
+            now.rev = next(revs);
+        }
+        watching.forget(&mem::take(&mut now.renewed));
     }
 }
 
@@ -271,8 +285,14 @@ impl Known {
         self
     }
 
-    /// Walks the folders `added` again, which got their watch after their walk.
-    fn rewalk(&mut self, told: &ToldTree, sink: &dyn Outlet<tree_io::News>, added: &[PathBuf]) {
+    /// Walks the folders `added` again, which got their watch after their walk. True when the
+    /// folders to watch may have changed: the folders of the walk, or the notes walked again.
+    fn rewalk(
+        &mut self,
+        told: &ToldTree,
+        sink: &dyn Outlet<tree_io::News>,
+        added: &[PathBuf],
+    ) -> bool {
         let known: BTreeSet<PathBuf> = self.walked.folders.iter().cloned().collect();
         let folders: BTreeSet<PathBuf> = added
             .iter()
@@ -281,7 +301,7 @@ impl Known {
             .map(Path::to_path_buf)
             .collect();
         let notes = added.iter().any(|f| self.notes_folders.contains(f));
-        self.walk_again(told, sink, &folders, notes);
+        self.walk_again(told, sink, &folders, notes) || notes
     }
 
     /// Walks `folders` again, and the notes when `notes`, under the lock of the facts of the tree;
