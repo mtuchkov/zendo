@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-27"
 revision: "3"
 date: "2026-12-27"
@@ -7,7 +7,7 @@ parent: "files.md"
 prev: "files-worktree-recap.md"
 next: "files-session-doc.md"
 level: "the open document and the agent session: which version of it the note pane shows and the agent gets"
-note: "From the request of the user on 2026-11-14: a question in agent session 2 named a file of .worktrees/1. The user approved the requirements in the chat on 2026-11-15, with `m` and `u` for the other versions. Implemented in zendo 0.71.0. FILES-49 (the user, 2026-11-15) came later. Revision 2 (approved by the user on 2026-11-17): FILES-39 yields to the last document of the session (FILES-50, FILES-51). On 2026-12-01 the user approved the new text of FILES-45, 47 and 48: a requirement names the action of the keymap, not its key. Revision 3 (issue #85, ADR 0054; the user, 2026-12-27): FILES-39 names the workspace and its tabs, as the last document is the active tab (FILES-51). The user approved revision 3 on 2026-12-27 (\"85 ok\")."
+note: "From the request of the user on 2026-11-14: a question in agent session 2 named a file of .worktrees/1. The user approved the requirements in the chat on 2026-11-15, with `m` and `u` for the other versions. Implemented in zendo 0.71.0. FILES-49 (the user, 2026-11-15) came later. Revision 2 (approved by the user on 2026-11-17): FILES-39 yields to the last document of the session (FILES-50, FILES-51). On 2026-12-01 the user approved the new text of FILES-45, 47 and 48: a requirement names the action of the keymap, not its key. Revision 3 (issue #85, ADR 0054; the user, 2026-12-27): FILES-39 names the workspace and its tabs, as the last document is the active tab (FILES-51). The user accepted revision 3 on 2026-12-27 (relayed: \"85 ok\")."
 ---
 
 # File tree: the document of the session

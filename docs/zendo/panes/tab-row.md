@@ -1,13 +1,12 @@
 ---
-status: "approved"
-approved: "2026-12-27"
+status: "draft"
 revision: "1"
 date: "2026-12-27"
 parent: "panes.md"
 prev: "tab-lifecycle.md"
 next: "tab-colors.md"
 level: "the tab row of the note pane: what it shows, its marks, the keys and clicks that change the active tab"
-note: "Split from tabs.md, revision 4, on 2026-12-27 (issue #85) to keep each document within two pages; TABS-5, TABS-8, TABS-10, TABS-12 and TABS-18 move here unchanged (approved by the user on 2026-12-03, in tabs.md approved on 2026-12-11). The user approved the split with revision 4 of tabs.md on 2026-12-27."
+note: "Split from tabs.md, revision 4, on 2026-12-27 (issue #85) to keep each document within two pages; TABS-5, TABS-8, TABS-10, TABS-12 and TABS-18 move here unchanged (approved by the user on 2026-12-03, in tabs.md approved on 2026-12-11). The split waits for the review of the user; the rows are unchanged."
 ---
 
 # The tab row

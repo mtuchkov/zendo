@@ -1,13 +1,12 @@
 ---
-status: "approved"
-approved: "2026-12-27"
+status: "draft"
 revision: "1"
 date: "2026-12-27"
 parent: "panes.md"
 prev: "tabs.md"
 next: "tab-row.md"
 level: "the life of a tab of the note pane: when it opens and closes, how it keeps write mode, how it follows a rename and a delete in zendo, and what it says when its file is gone"
-note: "Split from tabs.md, revision 4, on 2026-12-27 (issue #85, ADR 0054) to keep each document within two pages. TABS-9 and TABS-20 move here unchanged (approved by the user on 2026-12-03). New and changed rows from the behavior that the user approved for #85 on 2026-12-27: TABS-11, TABS-14, TABS-17, TABS-19 change; TABS-26 to TABS-28 and TABS-30 to TABS-33 are new. Defaults of the design: the last tab of a workspace stays after a delete and says that its file is not there (TABS-33); with 11 other tabs whose text is not saved, a 13th tab opens and the workspace has 13 tabs until a save completes (TABS-17); a file that comes back to the path of its tab shows again (TABS-26). The user approved this document with revision 4 of tabs.md on 2026-12-27 (\"85 ok\")."
+note: "Split from tabs.md, revision 4, on 2026-12-27 (issue #85, ADR 0054) to keep each document within two pages. TABS-9 and TABS-20 move here unchanged (approved by the user on 2026-12-03). New and changed rows from the behavior that the user approved for #85 on 2026-12-27: TABS-11, TABS-14, TABS-17, TABS-19 change; TABS-26 to TABS-28 and TABS-30 to TABS-33 are new. Defaults of the design: the last tab of a workspace stays after a delete and says that its file is not there (TABS-33); with 11 other tabs whose text is not saved, a 13th tab opens and the workspace has 13 tabs until a save completes (TABS-17); a file that comes back to the path of its tab shows again (TABS-26). The requirement rows are the texts that the user accepted on 2026-12-27 (relayed: \"85 ok\"); the prose around them was shortened to keep the document within two pages and waits for the review of the user."
 ---
 
 # The life of a tab
@@ -45,10 +44,12 @@ old path, which says that the file is not there (TABS-26).
 | TABS-33 | Event     | When the user deletes a file or a folder in zendo, the system shall close the tab of each deleted file in each workspace; where that tab is the last tab of a workspace, the tab shall stay and say that the file is not there. | User, 2026-12-27; Design (the last tab, TABS-9) |
 
 Tests that verify these requirements are in `tests/tree_worktrees/doc_tabs.rs`,
-`tests/ui_panes/tab_waits.rs` and `crates/zendo-core/src/core/docs/editing/tabs_tests.rs`; each
-test names its requirements. Among them: `a_file_gone_outside_keeps_its_tab` (TABS-26),
+`tests/ui_panes/tab_waits.rs`, `tests/editor/agent_work.rs`,
+`crates/zendo-core/src/core/app/note_tabs_tests.rs` and
+`crates/zendo-core/src/core/docs/editing/tabs_tests.rs`; each test names its requirements. Among them: `a_file_gone_outside_keeps_its_tab` (TABS-26),
 `a_delete_in_zendo_closes_the_tab_in_each_workspace` (TABS-33),
-`a_rename_changes_the_tab_in_one_step` (TABS-14), `at_most_twelve_tabs_open` (TABS-17),
+`a_rename_in_zendo_changes_the_path_of_its_tab` (TABS-14), `at_most_twelve_tabs_open` and
+`a_tab_with_unsaved_text_stays_over_twelve_tabs` (TABS-17),
 `a_tab_of_a_document_missing_in_the_session_stays` (TABS-19),
 `an_open_during_a_workspace_switch_stays` (TABS-27),
 `a_tab_in_write_mode_sees_a_change_from_outside` (TABS-11, TABS-30),
