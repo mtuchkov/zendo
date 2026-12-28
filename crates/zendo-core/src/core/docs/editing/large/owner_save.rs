@@ -32,16 +32,29 @@ impl Large {
         let Some((ticket, draft)) = writing.start_save() else {
             return Vec::new();
         };
+        // A copy that failed or met other bytes is asked again first, in the ordered lane, so that
+        // the save can merge over it (DOC-40).
+        let keep = writing.copy().retry(doc).map(|(ticket, key)| {
+            let (path, base) = (path.clone(), Box::new(draft.base().clone()));
+            Out::Do(Cmd::Keep {
+                doc,
+                ticket,
+                path,
+                base,
+                key,
+            })
+        });
         // The core names what the save does with a changed file: a merge over the copy of the
         // base, or with no copy the append rule (DOC-38, DOC-43, ADR 0053).
         let copy = writing.copy().for_save();
-        vec![Out::Do(Cmd::Save {
+        let save = Out::Do(Cmd::Save {
             doc,
             ticket,
             path,
             draft,
             copy,
-        })]
+        });
+        keep.into_iter().chain([save]).collect()
     }
 
     /// The answer of a save; `view`: the lines of the document that the view shows. A save that

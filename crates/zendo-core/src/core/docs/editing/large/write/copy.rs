@@ -58,9 +58,21 @@ impl Copy {
         true
     }
 
+    /// The ask of a copy by a save, after a copy that failed or met other bytes: none while a copy
+    /// is held or asked (DOC-40).
+    pub(in crate::core::docs::editing::large) fn retry(
+        &mut self,
+        doc: u64,
+    ) -> Option<(Ticket, u64)> {
+        if !mem::take(&mut self.refused) {
+            return None;
+        }
+        self.ask(doc)
+    }
+
     /// The copy of a save: the copy that holds the base, or the copy that is asked, which runs
     /// before the save in the ordered lane and is read only while it holds the base; and the key of
-    /// its renewal. A save asks again for a copy that was refused.
+    /// its renewal.
     pub(in crate::core::docs::editing::large) fn for_save(&mut self) -> Option<large_draft::Copy> {
         self.refused = false;
         self.sent = self.held.or(self.asking).map(|held| large_draft::Copy {

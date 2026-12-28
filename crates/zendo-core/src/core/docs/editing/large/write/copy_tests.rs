@@ -45,8 +45,9 @@ fn an_old_answer_changes_nothing_and_a_new_ask_takes_the_other_key() {
     assert_eq!(copy.take_gone(), [key]);
 }
 
-// DOC-40: a copy that failed, or met other bytes, is not asked again until the next save, which
-// merges with no copy; a save that wrote but could not renew the copy leaves no copy of the base.
+// DOC-40: a copy that failed, or met other bytes, is not asked again at each key; the next save
+// asks for it again, before the save in the ordered lane, and names it; a save that wrote but could
+// not renew the copy leaves no copy of the base.
 #[test]
 fn a_refused_copy_waits_for_the_next_save() {
     let mut copy = Copy::default();
@@ -54,13 +55,14 @@ fn a_refused_copy_waits_for_the_next_save() {
     assert!(copy.answered(ticket, false));
     assert_eq!(copy.take_gone(), [key]);
     assert!(copy.ask(1).is_none(), "no ask at each key after a refusal");
-    assert!(
-        copy.for_save().is_none(),
-        "the save has no copy: the append rule"
+    let (ticket, key) = copy.retry(1).expect("the save asks again");
+    assert!(copy.retry(1).is_none(), "one ask at a time");
+    assert_eq!(
+        copy.for_save().map(|c| c.held),
+        Some(key),
+        "the save names it"
     );
-    let (ticket, key) = copy.ask(1).expect("the save asks again");
     assert!(copy.answered(ticket, true));
-    copy.for_save();
     copy.saved(Some(false), true);
     assert!(!copy.held());
     assert_eq!(copy.take_gone(), [key, key ^ 1]);

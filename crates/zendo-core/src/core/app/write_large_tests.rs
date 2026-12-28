@@ -1280,11 +1280,16 @@ fn a_copy_that_fails_keeps_the_edits_and_warns() {
         "no ask at each key"
     );
     let cmds = key(&mut app, KeyCode::Esc);
+    let asked = asks(&cmds);
+    let again = asked
+        .iter()
+        .position(|ask| matches!(ask, large_read::Cmd::Keep { .. }));
+    let save = asked.iter().position(|ask| {
+        matches!(ask, large_read::Cmd::Save { copy: Some(c), .. } if Some(c.held) == copy_key(&asked))
+    });
     assert!(
-        asks(&cmds)
-            .iter()
-            .any(|ask| matches!(ask, large_read::Cmd::Save { copy: None, .. })),
-        "the save goes with no copy: {cmds:?}"
+        again.is_some() && again < save,
+        "the save asks for the copy again, before it, and names it: {cmds:?}"
     );
     let (saved, written) = save_of(&cmds, &text);
     let scan = asks(&step(&mut app, to_docs(written)));
@@ -1392,4 +1397,12 @@ fn esc_during_the_recovery_save_waits_for_its_answer() {
     assert!(!flash(&app).contains("esc twice"), "{}", flash(&app));
     key(&mut app, KeyCode::Esc);
     assert!(app.docs.large_unsaved().unwrap(), "no esc drops the edits");
+}
+
+/// The key of the copy that `asks` ask for.
+fn copy_key(asks: &[large_read::Cmd]) -> Option<u64> {
+    asks.iter().find_map(|ask| match ask {
+        large_read::Cmd::Keep { key, .. } => Some(*key),
+        _ => None,
+    })
 }
