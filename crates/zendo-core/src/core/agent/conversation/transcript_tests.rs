@@ -1,9 +1,9 @@
 //! The transcript without an app (COMP-4).
-use super::{At, Choice, Instant, Item, Msg, Out, Outgoing, Threads, ToolState, ToolUse, update};
+use super::{At, Choice, Item, Msg, Out, Outgoing, Threads, ToolState, ToolUse, update};
 use crate::core::shared::agent::{self, name_prompt};
 use crate::core::times;
 use crate::core::{app, shared};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use zendo_test_support::testing;
 
 fn tool(id: &str, title: &str, state: ToolState) -> ToolUse {
@@ -279,6 +279,34 @@ fn a_note_for_the_agent_goes_with_the_next_question() {
     assert!(
         matches!(&shown[..], [Item::User(c), Item::User(q), Item::User(n)] if c == "/compact" && q == "why" && n == "and now"),
         "{shown:?}"
+    );
+}
+
+// COMP-4, BG-15, CLAUDE-40, #94: the first question of a tab that waits for its fork drops its
+// prompt, so the notes for the agent wait for the next question whose prompt goes.
+#[test]
+fn a_note_for_the_agent_waits_past_a_held_question() {
+    let (mut th, at) = (Threads::default(), times::now());
+    let key = || "tab".to_string();
+    let note = Msg::Note {
+        key: key(),
+        text: "stopped a".into(),
+    };
+    update(&mut th, note, at);
+    let held = Msg::Hold {
+        key: key(),
+        out: outgoing("first"),
+    };
+    update(&mut th, held, at);
+    let send = Msg::Send {
+        key: key(),
+        out: outgoing("why"),
+        known: None,
+    };
+    let sent = update(&mut th, send, at);
+    assert!(
+        matches!(&sent[..], [Out::Prompt { text, .. }] if text == "stopped a\n\nwhy"),
+        "{sent:?}"
     );
 }
 

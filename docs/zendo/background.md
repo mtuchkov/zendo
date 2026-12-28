@@ -12,8 +12,8 @@ note: "Draft from the request of the user on 2026-11-18 in chat: show that backg
 
 # Background processes
 
-The agent often starts a command that goes on after its step, such as a dev server, a watch, a
-long test run or a monitor. The user must see at any time that such a process still runs, and which
+The agent often starts a command that goes on after its step, such as a dev server, a watch or a
+long test run. The user must see at any time that such a process still runs, and which
 one, also after the turn ended. zendo finds these processes itself, in the processes that it
 started: the agent and each Claude Code session
 ([ADR 0016](../architecture/decisions/0016-background-processes-from-the-process-tree.md)). So this
@@ -86,8 +86,6 @@ starts real child processes in a folder of its own.
 - Then zendo stops the process and quits.
 
 Detailed tests: `a_group_runs_while_its_leader_runs` (BG-10, BG-14) in `crates/zendo-runtime/src/procs/linux_tests.rs`.
-`the_agent_learns_that_the_user_stopped_a_process` (BG-15) in
-`crates/zendo-core/src/core/agent/background_work/background_tests.rs`.
 
 ## Detailed requirements
 
@@ -95,7 +93,7 @@ Detailed tests: `a_group_runs_while_its_leader_runs` (BG-10, BG-14) in `crates/z
 | ---- | ---------- | ----------- | ------ |
 | BG-9 | Unwanted   | If a stopped process does not end within 5 s, then the system shall end it by force. | Design |
 | BG-10 | State     | While a background process runs after its agent stopped or its Claude Code session ended, the system shall keep it in the background line until it ends. | Design |
-| BG-15 | Event     | When a background process that the user stopped ends, the system shall tell the agent of its thread that the user stopped it, before the text of the next question that zendo sends to that agent in the thread. | Issue #94 (AT-37) |
+| BG-15 | Optional  | Where zendo sends the questions of a thread to the agent, when a background process of that thread ends after the user stopped it, the system shall tell the agent so before the next question that is not a slash command, and shall not show this note in the chat. | Issue #94 (AT-37) |
 
 BG-6 to BG-8, BG-11 and BG-12, on what the user sees, are in [Background line](background-line.md).
 BG-5, BG-13 and BG-14, on the process tree, are in
@@ -106,4 +104,4 @@ ACP v2 only), because BG-1 to BG-3 cover them on every version (User, 2026-11-18
 
 ## Open points
 
-None. The user answered the open points on 2026-11-18.
+None; the user answered them on 2026-11-18.
