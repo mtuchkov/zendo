@@ -8,7 +8,7 @@ use crate::core::shared::large_draw::Draw;
 use crate::core::shared::large_draw::Row;
 #[cfg(test)]
 use std::ops::Range;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 impl Editing {
     /// A read view of a large document is open, also when the note pane shows another document
@@ -44,6 +44,22 @@ impl Editing {
     /// A save of a large document runs, or waits for a scan: the exit waits for it (WRITE-7).
     pub(in crate::core::docs) fn large_saving(&self) -> bool {
         self.large.saving()
+    }
+
+    /// Each large document whose edits are in no file, with why (WRITE-43).
+    pub(in crate::core::docs) fn large_in_no_file(&self) -> Vec<(PathBuf, &'static str)> {
+        self.large.in_no_file_all()
+    }
+
+    /// The files of the saves of large documents that the quit waits for (WRITE-41, DOC-36).
+    pub(in crate::core::docs) fn large_saving_files(&self) -> Vec<PathBuf> {
+        self.large.saving_files()
+    }
+
+    /// The files whose save of a large document runs: the exit names them when it gives them up
+    /// (FAIL-6, DOC-36).
+    pub(in crate::core::docs) fn large_saves_running(&self) -> Vec<PathBuf> {
+        self.large.saves_running()
     }
 
     /// The warning of the edits of a large document that kept the quit once, while they are in no

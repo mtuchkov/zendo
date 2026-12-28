@@ -101,12 +101,7 @@ pub enum Out {
     /// The runtime wrote a file: the steps that waited for its writes go on (WRITE-3, UNDO-12).
     WritesGo(Vec<AfterWrite>),
     /// The write of `path` failed with `error`: its text waits for one more try (WRITE-3).
-    /// `stopped`: an exit stopped once for this text already, so another one does not (S76-3).
-    WriteFailed {
-        path: PathBuf,
-        error: String,
-        stopped: bool,
-    },
+    WriteFailed { path: PathBuf, error: String },
     /// The runtime gave a new note the file `at` in place of `asked`: the document follows the
     /// file (NOTE-35).
     NotePlaced { asked: PathBuf, at: PathBuf },
@@ -147,6 +142,9 @@ pub enum Out {
     /// Edits of a large document are in no file, or its save did not write, so zendo may not leave
     /// with them: a quit that waits stays open once (WRITE-7, WRITE-34).
     Stays,
+    /// The save of the large document `path` did not write, or its edits were dropped when it
+    /// closed; `why` says it (WRITE-43).
+    SaveRefused { path: PathBuf, why: String },
     /// A command of a child, which goes to the runtime after the commands of the root; the root
     /// may send one with its own commands, as `colors::whose_said` sends the question of the tabs
     /// right after the cancel of the old one.

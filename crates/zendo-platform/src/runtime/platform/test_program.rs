@@ -16,6 +16,15 @@ use std::time::{Duration, Instant};
 #[derive(Debug, Default)]
 pub(crate) struct TestProgram {
     pub(crate) quit: bool,
+    /// The steps of the quit ended the program.
+    pub(crate) ends: bool,
+    /// A change in order waits, as the exit told it.
+    pub(crate) in_order: Option<bool>,
+    /// The next facts of the changes in order that a step of the program makes old at once, as a
+    /// step that returns a change in order of its own does.
+    pub(crate) forgets: usize,
+    /// The programs that still stop, as the exit told it; none before the notice.
+    pub(crate) stopping: Option<usize>,
     /// The writes whose answers did not come yet.
     pub(crate) waiting: usize,
     /// The answers that came, in their order.
@@ -41,6 +50,22 @@ impl Program for TestProgram {
     fn update(&mut self, msg: Msg, _: At) -> Vec<Cmd> {
         match msg {
             Msg::Did(text) if text.starts_with("said:") => self.said.push(text),
+            Msg::Did(text) if text.starts_with("told:Stopping") => {
+                self.stopping = text
+                    .trim_start_matches("told:Stopping(")
+                    .trim_end_matches(')')
+                    .parse()
+                    .ok();
+                self.told.push(text);
+            }
+            Msg::Did(text) if text.starts_with("told:InOrder") => {
+                self.in_order = Some(text == "told:InOrder(true)");
+                if self.forgets > 0 {
+                    self.forgets -= 1;
+                    self.in_order = None;
+                }
+                self.told.push(text);
+            }
             Msg::Did(text) if text.starts_with("told:") => {
                 self.frames += u64::from(text == "told:Frame");
                 self.told.push(text);
@@ -125,11 +150,21 @@ impl Program for TestProgram {
     }
 
     fn quits(&self) -> bool {
-        self.quit
+        self.ends
     }
 
-    fn writes_done(&self) -> bool {
-        self.waiting == 0
+    fn exit_waits(&self) -> bool {
+        let stopping = self.stopping.is_some_and(|count| count > 0);
+        let busy = self.in_order == Some(true);
+        self.quit && (self.waiting > 0 || busy || stopping)
+    }
+
+    fn in_order(&self) -> Option<bool> {
+        self.in_order
+    }
+
+    fn stopping(&self) -> Option<usize> {
+        self.stopping
     }
 
     fn moves(&self, _: Option<&'static str>) -> Vec<String> {

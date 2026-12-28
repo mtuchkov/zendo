@@ -1,6 +1,7 @@
 //! What the core asks the runtime to do (chapter 3 of the zendo book): each effect on the outer
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
+use crate::core::app::leaving_group;
 use crate::core::machine::{codex_trust, syntax_ask};
 use crate::core::media;
 use crate::core::screen::{copies, look, pointer, rekey, tips};
@@ -41,6 +42,9 @@ pub enum Cmd {
     Look(look::Cmd),
     /// A command of the sound group for the player of the lofi music (COMP-6).
     Sound(media::Cmd),
+    /// A command of the quit for the services, as the ending decided it: the notice, or the kill
+    /// of what still stops after its limit (WRITE-46, WRITE-47, WRITE-50).
+    Quit(leaving_group::QuitCmd),
     /// A command of the copies for the runtime (COMP-6): put the text on the clipboard of the
     /// system; only a failure answers (COMMAND-8).
     Copies(copies::Cmd),

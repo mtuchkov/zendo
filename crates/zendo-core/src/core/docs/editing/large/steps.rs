@@ -5,6 +5,7 @@ use super::Step;
 use super::editing::CONFLICT;
 use super::registry::LargeDocs;
 use super::{Large, News, Out, Saved, Writing};
+use std::path::PathBuf;
 
 impl LargeDocs {
     /// A step of write mode on the document of the view: the cursor moves with an edit, and the
@@ -77,7 +78,7 @@ impl LargeDocs {
             }
             // Edits that cannot be saved over the file, or that wait for a scan that failed, go.
             if owner.writing().is_some_and(Writing::lost_on_close) {
-                outs.push(dropped(&mut self.drops, owner));
+                outs.extend(dropped(&mut self.dropped, owner));
             }
         }
         outs.extend(self.close(doc));
@@ -148,18 +149,26 @@ pub(super) fn settled(owner: &Large) -> bool {
     !owner.writing().is_some_and(Writing::saving) || stuck
 }
 
-/// The words of edits of `owner` that are dropped: they could not be saved over the file.
-pub(super) fn dropped(drops: &mut u64, owner: &Large) -> Out {
-    *drops += 1;
+/// The words of edits of `owner` that are dropped: they could not be saved over the file. The
+/// refusal names the file for a quit that waits (WRITE-43).
+pub(super) fn dropped(dropped: &mut Vec<PathBuf>, owner: &Large) -> [Out; 2] {
+    dropped.push(owner.path.clone());
     let name = owner
         .path
         .file_name()
         .unwrap_or_default()
         .to_string_lossy()
         .into_owned();
-    Out::Flash(format!(
+    let why = format!(
         "{name}: the edits that were not saved are dropped: they could not be saved over the file on the disk"
-    ))
+    );
+    [
+        Out::Refused {
+            path: owner.path.clone(),
+            why: why.clone(),
+        },
+        Out::Flash(why),
+    ]
 }
 
 /// The words of a save that did not write; a backup that waits shows its question.

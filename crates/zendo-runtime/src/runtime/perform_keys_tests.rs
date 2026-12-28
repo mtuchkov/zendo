@@ -13,7 +13,9 @@ use crate::core::shared::tree::{Scan, Want};
 use crate::core::shared::{Latest, library_io, tree_io};
 use crate::core::shared::{backup_io, writes_io};
 use crate::keys::{KeySeq, Pane};
+use crate::runtime::Router;
 use crate::runtime::platform::event_loop::Effect;
+use crate::runtime::platform::route::Route;
 use crate::runtime::platform::sources::Asked;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
@@ -122,6 +124,44 @@ fn the_router_names_what_a_command_of_the_lane_changes() {
     }
     for (command, name) in writes().into_iter().chain(others()) {
         assert_eq!(change_of(&command), Some(name), "{command:?}");
+    }
+}
+
+// WRITE-7: the quit waits for the writes in order of user data and of zendo, not for the signals and
+// the log of the agent or another command, which keep the time limit of the end of the exit.
+#[test]
+fn the_quit_waits_for_the_writes_in_order_and_not_for_the_agent() {
+    for (command, _) in writes().into_iter().chain(others().into_iter().take(2)) {
+        assert!(Router::awaited(&command), "{command:?}");
+    }
+    for (command, _) in others().into_iter().skip(2) {
+        assert!(!Router::awaited(&command), "{command:?}");
+    }
+    for command in answers_only() {
+        assert!(!Router::awaited(&command), "{command:?}");
+    }
+}
+
+// FAIL-6, B4B-173, DOC-36: a write that the lane held behind a command that did not end never ran:
+// the router names its file for the words of the exit, for a write of a document and for the
+// save of a large document, so that the words do not claim a backup for it.
+#[test]
+fn the_router_names_the_file_of_a_write_held_in_the_lane() {
+    use crate::core::shared::large_draft::Draft;
+    use crate::core::shared::large_read::{self, Scan};
+    let path = PathBuf::from("/keys/big.log");
+    let (ticket, _) = Latest::new(()).start();
+    let save = Cmd::docs(large_read::Cmd::Save {
+        doc: 1,
+        ticket,
+        path: path.clone(),
+        draft: Box::new(Draft::new(&Scan::default())),
+    });
+    assert_eq!(Router::unsent_of(&save), Some(&path));
+    let note = write(&PathBuf::from("/keys/a.md"), "one", "", false);
+    assert_eq!(Router::unsent_of(&note), Some(&PathBuf::from("/keys/a.md")));
+    for (command, _) in others() {
+        assert_eq!(Router::unsent_of(&command), None, "{command:?}");
     }
 }
 

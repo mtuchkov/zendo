@@ -62,7 +62,12 @@ pub struct Services {
     servers: Servers,
     /// The folder of the locks of the reads of the settings (FIND-57).
     locks: PathBuf,
+    /// Where the quit is, as the commands of the core told it (WRITE-46, WRITE-47).
+    stop: quit::Stop,
 }
+
+#[path = "services_quit.rs"]
+mod quit;
 
 impl Services {
     /// The services of a run whose reads of the settings take the locks of `locks`.
@@ -89,6 +94,7 @@ impl Services {
             speaker,
             servers,
             locks,
+            stop: quit::Stop::Runs,
         }
     }
 
@@ -209,23 +215,6 @@ impl Services {
         self.telemetry.tick(now);
     }
 
-    /// At the exit: the programs of the terminals end by `until`, the end of the limit of the
-    /// exit (S81-53), the log of the actions is written (TELEM-9), and then the asks of the
-    /// board are done (BOARD-22): the journal worker goes on beside the telemetry, and a lock of
-    /// the journal that a peer holds does not take the time of its last write. An ask of the
-    /// board that still runs at the limit is what the exit gives up (WRITE-7).
-    pub fn finish(&mut self, until: Instant) -> Option<&'static str> {
-        self.terms.finish(until);
-        // The language servers get their stop and take no time of the exit.
-        self.servers.finish();
-        self.telemetry.finish_until(until);
-        let board = self
-            .journal
-            .as_mut()
-            .is_some_and(|journal| !journal.finish(until));
-        board.then_some("a command")
-    }
-
     /// The text on the screen of the terminal in slot `n` as it is now in the service: for a
     /// test, which asks what the program did, also while its screen does not show.
     pub fn terminal_text(&self, n: usize) -> String {
@@ -300,10 +289,11 @@ impl Services {
                 return None;
             }
             Cmd::Agent(core_agent::Cmd::Board(ask)) => {
-                let queue = &self.queue;
-                self.journal
-                    .get_or_insert_with(|| JournalWorker::start(Sink::new(queue)))
-                    .ask(ask);
+                self.board(ask);
+                return None;
+            }
+            Cmd::Quit(cmd) => {
+                self.quit(cmd);
                 return None;
             }
             other => other,

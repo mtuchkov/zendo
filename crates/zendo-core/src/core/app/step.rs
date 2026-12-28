@@ -6,12 +6,13 @@ use super::{App, At, Cmd, Commands, KeyEvent, Msg, Own, Pass, Setting, Why, held
 use crate::core::app::cli;
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::code_nav::hover;
+use crate::core::app::leaving_group::Again;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{
     at_keys, attention, base_pick, codenav, count, decor_ask, delta, events, field_keys, files,
     files_apply, fit, info, leaving, library, link_open as app_link_open, lsp, modes, new,
-    note_tabs, pointer, rekey, selection, sound, steps, syntax_question, tips, tree, undo, upgrade,
-    version, wake, watch_limit, work, write_large,
+    note_tabs, pointer, quit_wait, rekey, selection, sound, steps, syntax_question, tips, tree,
+    undo, upgrade, version, wake, watch_limit, work, write_large,
 };
 use crate::core::screen::side;
 use crate::core::{agent, docs, ui};
@@ -50,6 +51,10 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     let open = overlays::open_now(app);
     app.overlays.update(overlays::Msg::Follow(open.to_vec()));
     app.side.update(side::Msg::Follow(overlays::sides_now(app)));
+    // While the quit waits, the input of the user is dropped but for a question on top (WRITE-55).
+    if quit_wait::drops(app, &msg) {
+        return;
+    }
     let (timer, drawn, frame) = (
         matches!(msg, Msg::Tick),
         matches!(msg, Msg::Drawn { .. }),
@@ -113,6 +118,7 @@ pub(in crate::core) fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
     lsp::follow(app, &mut cmds);
     colors::follow_whose(app, &mut cmds);
     cli::quit_off(app, &mut cmds);
+    quit_wait::follow(app, &mut cmds);
     cmds.into_vec()
 }
 
@@ -158,7 +164,7 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::Mouse(msg) => pointer::outside_msg(app, cmds, msg),
         Msg::Agent(msg) => events::agent_msg(app, cmds, msg),
         // The answers to the commands that read or write the disk and git.
-        Msg::Wrote { file, failure } => wrote(app, file, failure),
+        Msg::Wrote { file, failure } => wrote(app, cmds, file, failure),
         Msg::Status(msg) => app.status.update(msg, app.now.instant),
         Msg::WatchLimit(msg) => watch_limit::watch_limit_msg(app, cmds, msg),
         Msg::WasRead { why, text } => was_read(app, cmds, why, text),
@@ -166,7 +172,7 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::Codex(msg) => codex_hooks::trust_msg(app, cmds, msg),
         Msg::Docs(news) => docs_news(app, cmds, news),
         Msg::FileDone { op, result } => files_apply::file_done(app, cmds, op, result),
-        Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),
+        Msg::ConfigSet { setting, failure } => config_set(app, cmds, setting, failure),
         Msg::Rekey(msg) => rekey::rekey_msg(app, cmds, msg),
         Msg::StateLoaded(saved) => new::state_loaded(app, cmds, saved),
         Msg::Tips(msg) => tips::tips_msg(app, cmds, msg),
@@ -238,13 +244,17 @@ fn was_read(app: &mut App, cmds: &mut Commands, why: Why, text: Option<String>) 
     }
 }
 
-/// FAIL-1: a write of a file of zendo that fails shows once, until a write passes again.
-fn wrote(app: &mut App, file: Own, failure: Option<String>) {
+/// FAIL-1: a write of a file of zendo that fails shows once, until a write passes again; while the
+/// quit waits, the window of the quit shows it (WRITE-43).
+fn wrote(app: &mut App, cmds: &mut Commands, file: Own, failure: Option<String>) {
     let failed = failure.is_some();
-    let name = match file {
-        Own::State => "the state of zendo",
-        Own::Logs => "the undo history",
+    let (name, path, again) = match file {
+        Own::State => ("the state of zendo", ".zendo/db.json", Again::State),
+        Own::Logs => ("the undo history", ".zendo/db.log.json", Again::Cannot),
     };
+    if let Some(error) = &failure {
+        quit_wait::failed(app, cmds, path.into(), || error.clone(), again);
+    }
     if let Some(error) = failure.filter(|_| !app.write_failed.contains(&file)) {
         info::flash(app, format!("{name} is not saved: {error}"));
     }
@@ -254,8 +264,13 @@ fn wrote(app: &mut App, file: Own, failure: Option<String>) {
     }
 }
 
-/// The status bar says what the button changed, and whether the config has it (CMD-19).
-fn config_set(app: &mut App, setting: Setting, failure: Option<String>) {
+/// The status bar says what the button changed, and whether the config has it (CMD-19); while the
+/// quit waits, the window of the quit shows a failure, which the core cannot send again (WRITE-43).
+fn config_set(app: &mut App, cmds: &mut Commands, setting: Setting, failure: Option<String>) {
+    if let Some(error) = &failure {
+        let file = format!("config ({})", setting.key());
+        quit_wait::failed(app, cmds, file.into(), || error.clone(), Again::Cannot);
+    }
     let word = match &setting {
         Setting::Sound(on) => format!("sound {}", if *on { "on" } else { "off" }),
         Setting::Music { word, .. } => word.clone(),

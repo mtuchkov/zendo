@@ -154,9 +154,23 @@ fn asked(root: &Path) -> Vec<String> {
 /// Tick the apps and feed their agent events until `done` holds, at most `WITHIN`; the failure
 /// names `what`.
 async fn drive(apps: &mut [&mut App], what: &str, done: impl Fn(&[&mut App]) -> bool) {
+    drive_telling(apps, what, done, |_| String::new()).await;
+}
+
+/// `drive`, whose failure also tells what `tell` saw of the apps.
+async fn drive_telling(
+    apps: &mut [&mut App],
+    what: &str,
+    done: impl Fn(&[&mut App]) -> bool,
+    tell: impl Fn(&[&mut App]) -> String,
+) {
     let end = Instant::now() + WITHIN;
     while !done(apps) {
-        assert!(Instant::now() < end, "not within {WITHIN:?}: {what}");
+        assert!(
+            Instant::now() < end,
+            "not within {WITHIN:?}: {what}; {}",
+            tell(apps)
+        );
         for a in apps.iter_mut() {
             a.tick();
             a.next_message(Duration::from_millis(20)).await;
@@ -188,17 +202,26 @@ async fn a_task_reaches_the_inbox_once() {
         "assign",
         json!({ "to": "session:2", "text": "rebase feat/oci onto main" }),
     );
-    drive(
+    let busy = |a: &App| {
+        query::agent(a)
+            .threads()
+            .get(&session_key(2))
+            .is_some_and(|t| t.busy().is_some())
+    };
+    drive_telling(
         &mut [&mut a, &mut b],
         "the task in one thread, and its turn ended",
         |x| {
             x.iter().map(|a| from_board(a, 2).len()).sum::<usize>() == 1
-                && x.iter().all(|a| {
-                    query::agent(a)
-                        .threads()
-                        .get(&session_key(2))
-                        .is_none_or(|t| t.busy().is_none())
-                })
+                && x.iter().all(|a| !busy(a))
+        },
+        // A failure tells whether the task went to both apps or a turn did not end.
+        |x| {
+            let seen: Vec<(usize, bool)> = x
+                .iter()
+                .map(|a| (from_board(a, 2).len(), busy(a)))
+                .collect();
+            format!("tasks and busy turns of each app: {seen:?}")
         },
     )
     .await;

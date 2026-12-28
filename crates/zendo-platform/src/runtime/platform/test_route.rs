@@ -259,6 +259,8 @@ pub(crate) struct Services {
     pub(crate) taken: Arc<Mutex<Vec<String>>>,
     pub(crate) records: Records,
     wake: Arc<Notify>,
+    /// The programs that still stop after the notice, as a test sets them; none before it.
+    pub(crate) stopping: Arc<Mutex<Option<usize>>>,
 }
 
 impl Serve<TestRoute> for Services {
@@ -306,6 +308,10 @@ impl Serve<TestRoute> for Services {
 
     fn finish(&mut self, _: Instant) -> Option<&'static str> {
         None
+    }
+
+    fn stopping(&mut self) -> Option<usize> {
+        *self.stopping.lock().unwrap()
     }
 }
 

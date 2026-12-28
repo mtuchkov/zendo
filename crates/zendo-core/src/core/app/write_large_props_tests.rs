@@ -16,7 +16,9 @@ use std::time::{Duration, Instant};
 use proptest::prelude::{Just, ProptestConfig, Strategy, prop, prop_oneof};
 
 use crate::core::app::new::tests;
-use crate::core::app::{App, BaseHash, Cmd, Commands, Focus, Msg, cli, conflict, files, step};
+use crate::core::app::{
+    App, BaseHash, Cmd, Commands, Focus, Msg, conflict, files, quit_wait, step,
+};
 use crate::core::docs;
 use crate::core::shared::large_doc::{Sized, Step, Waiting};
 use crate::core::shared::large_draft::{Saved, Written};
@@ -37,12 +39,13 @@ fn told(news: large_read::News) -> Msg {
 }
 
 /// The words of a message that names edits that are not in the file.
-const LOSS: [&str; 5] = [
+const LOSS: [&str; 6] = [
     "quit again",
     "dropped",
     "not saved",
     "in no file",
     "changed on the disk",
+    "these edits are lost",
 ];
 
 fn scan_of(text: &str) -> Scan {
@@ -427,28 +430,44 @@ impl World {
         }))
     }
 
-    /// The exit ends once zendo quits and no write waits; it never waits once no save and no scan
-    /// that a save waits for is left to answer (WRITE-7).
+    /// The exit ends once zendo quits and the quit waits no more. With no save and no scan that a
+    /// save waits for left to answer, only a failed save holds the quit: the window of the quit
+    /// names its file and what a forced close loses, and the user forces the close (WRITE-7,
+    /// WRITE-43, WRITE-44).
     fn check_exit(&mut self) {
         if self.exited || !self.app.quit {
             return;
         }
-        let done = cli::writes_done(&self.app);
         let open = self.pending.iter().any(|ask| {
             matches!(
                 ask,
                 large_read::Cmd::Save { .. } | large_read::Cmd::Index { .. }
             )
         });
-        assert!(
-            done || open,
-            "the exit waits for no request: {:?}",
-            self.pending
-        );
-        if done {
-            self.exited = true;
-            self.check_keys();
+        if quit_wait::exit_waits(&self.app) {
+            if open {
+                return;
+            }
+            let window = quit_wait::window(&self.app);
+            assert!(
+                window.is_some(),
+                "the exit waits for no request: {:?}",
+                self.pending
+            );
+            for (name, why) in window.map(|w| w.rows).unwrap_or_default() {
+                let said = format!("{name}: {why}; If you force close, these edits are lost.");
+                self.said.push((self.event, said, true));
+            }
+            self.warnings = true;
+            let force = KeyEvent::new(KeyCode::Char('f'), KeyModifiers::NONE);
+            self.msg(Msg::Key(force));
+            assert!(
+                !quit_wait::exit_waits(&self.app),
+                "the forced close ends the wait"
+            );
         }
+        self.exited = true;
+        self.check_keys();
     }
 
     /// Each key is in its file, or a message after it named the file and the loss (WRITE-34).

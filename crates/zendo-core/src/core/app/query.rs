@@ -3,7 +3,8 @@
 //! a field of `App`. The keymap has no query of its name: the view and the tests get the labels and
 //! the sequences of the keys of an action, facts, and no keymap leaves the root (COMP-2, KEYMAP-11).
 use super::{App, Config, Facts, Focus, KeyHelp, TabRun, Update};
-use super::{At, Pointer, cli, conflict, count, find, overlays, rekey, status, tips};
+use super::{At, Pointer, cli, conflict, count, find, leaving_group, overlays, quit_wait, rekey};
+use super::{status, tips};
 use crate::core::agent::Agent;
 use crate::core::codenav::CodeNav;
 use crate::core::docs::Docs;
@@ -168,6 +169,29 @@ pub fn finding(app: &App) -> bool {
 /// (S76-36).
 pub fn writes_done(app: &App) -> bool {
     cli::writes_done(app)
+}
+
+/// The quit waits: for a write of user data, or for a change that the runtime does in order, which
+/// it tells (WRITE-7).
+pub fn exit_waits(app: &App) -> bool {
+    quit_wait::exit_waits(app)
+}
+
+/// The window of the quit, while it shows: the writes that failed or gave no answer for 10 s
+/// (WRITE-42, WRITE-43).
+pub fn quit_window(app: &App) -> Option<leaving_group::Window> {
+    quit_wait::window(app)
+}
+
+/// The programs and works that still stop after the notice of the quit, as the core knows it;
+/// none before the runtime told the notice (WRITE-46).
+pub fn stopping(app: &App) -> Option<usize> {
+    app.leaving.stopping()
+}
+
+/// The fact of the changes in order that the core has: one waits or runs (WRITE-7).
+pub fn in_order(app: &App) -> Option<bool> {
+    app.leaving.in_order()
 }
 
 /// The files whose write runs: the exit names them when it gives them up (B4B-120).

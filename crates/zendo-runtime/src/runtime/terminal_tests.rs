@@ -2,6 +2,7 @@
 //! error, as the program runs them (R2C-8). Each loop writes the frame of the mouse of the process:
 //! the tests are serial with the test that reads it.
 use super::{Begin, Executor, Input, Msg, Result, Start, mpsc, run_on};
+use crate::core::app::leaving_group::NO_ANSWER;
 use crate::core::app::query;
 use crate::core::app::testing;
 use crate::core::app::{At, Cmd, Config, info};
@@ -120,9 +121,22 @@ fn writing() -> (Engine, Start) {
 
 /// The quit key, read now.
 pub(in crate::runtime) fn quit_key() -> Input {
+    quit_key_read(Instant::now())
+}
+
+/// The quit key, read at `read`.
+fn quit_key_read(read: Instant) -> Input {
     Input {
         event: Event::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)),
-        read: Instant::now(),
+        read,
+    }
+}
+
+/// The force close of the window of the quit, read at `read` (WRITE-44).
+fn force_key_read(read: Instant) -> Input {
+    Input {
+        event: Event::Key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::NONE)),
+        read,
     }
 }
 
@@ -132,8 +146,8 @@ pub(in crate::runtime) use zendo_test_support::testing::waits::{
 };
 pub(in crate::runtime) use zendo_test_support::testing::within_three_runs;
 
-/// The longest time of a run of the loop with a write that never ends: one limit of the exit, and
-/// the work of the loop.
+/// The longest time of a run of the loop with a write that never ends, once the user gave it up:
+/// one limit of the end of the exit, and the work of the loop.
 const ONE_LIMIT: Duration = EXIT_LIMIT.saturating_add(Duration::from_millis(1500));
 
 /// The deadline of a loop that ends: above a chain of waits of its script, so that a script that
@@ -165,10 +179,11 @@ async fn timed<B: Backend<Error: 'static> + Send + 'static>(
     )
 }
 
-// WRITE-7, R2C-8 (S76-2, E3, Q2c): a quit of the loop with a write that never ends ends within one
-// time limit, though the steps of the quit make the loop call the exit twice: a terminal of the
-// model makes the quit ask the runtime for the facts of the terminals after the first wait. The
-// exit names what it gave up.
+// WRITE-7, WRITE-42, WRITE-44, R2C-8 (E3, Q2c): a quit of the loop with a write that never ends
+// waits for it; the force close read 20 s later, once the window shows, ends the wait, and the loop
+// ends within one time limit, though the steps of the quit make the loop call the exit twice: a
+// terminal of the model makes the quit ask the runtime for the facts of the terminals. The exit
+// names what it gave up.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_quit_of_the_loop_ends_within_one_limit() {
@@ -179,6 +194,9 @@ async fn a_quit_of_the_loop_ends_within_one_limit() {
         let _start_the_shell = sent(&mut app, [Msg::agent(shell)]);
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
         keys_tx.send(quit_key()).unwrap();
+        keys_tx
+            .send(force_key_read(Instant::now() + NO_ANSWER * 2))
+            .unwrap();
         let (ended, took) = timed(
             ratatui::Terminal::new(TestBackend::new(80, 24)).unwrap(),
             &mut app,
@@ -1014,7 +1032,9 @@ fn plain() -> Odd {
 
 /// The loop of `app` with `begin` on `terminal`, until `script` ends and sends the quit, also
 /// after a script that failed; what `script` saw. The script gets the keys and the frames of the
-/// terminal.
+/// terminal. A quit that waits for a command of slow services that never ends is closed by force
+/// with the key read twice `NO_ANSWER` later: the window of the quit shows `NO_ANSWER` after the
+/// last answer, which can come a moment after the quit (WRITE-42, WRITE-44).
 async fn scripted<T: Send + 'static>(
     app: &mut Engine,
     start: &mut Start,
@@ -1027,6 +1047,7 @@ async fn scripted<T: Send + 'static>(
     let seen = thread::spawn(move || {
         let seen = panic::catch_unwind(AssertUnwindSafe(|| script(&keys_tx, &flushes)));
         let _ = keys_tx.send(quit_key());
+        let _ = keys_tx.send(force_key_read(Instant::now() + NO_ANSWER * 2));
         seen
     });
     plays_nothing(start);

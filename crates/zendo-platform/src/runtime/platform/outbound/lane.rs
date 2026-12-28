@@ -4,11 +4,13 @@
 //! it. A command that changes something and still runs at the limit is given up: its name comes
 //! back for the message of the exit, and a file written in place keeps its backup (FAIL-7).
 use std::collections::VecDeque;
+use std::mem;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, mpsc};
 use std::thread;
 use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant};
+use tokio::sync::Notify;
 
 /// Does one command and sends its answer.
 type Work<C> = Arc<dyn Fn(C) + Send + Sync>;
@@ -24,10 +26,15 @@ pub(in crate::runtime) type Change<C> = fn(&C) -> Option<&'static str>;
 /// The path of the write of a document that a command is, which the router gives.
 pub(in crate::runtime) type WriteOf<C> = fn(&C) -> Option<&PathBuf>;
 
+/// The quit waits for a command, which the router tells (`Route::awaited`, WRITE-7).
+pub(in crate::runtime) type Awaited<C> = fn(&C) -> bool;
+
 struct State<C> {
     queue: VecDeque<C>,
     /// The thread does a command now: what the command changes (`Change`).
     running: Option<Option<&'static str>>,
+    /// The command that the thread does is one that the quit waits for (`Awaited`).
+    running_awaited: bool,
     /// The exit began: no new answer is read.
     closed: bool,
     /// The caller of the exit took the commands that waited: the thread does no more.
@@ -44,6 +51,7 @@ impl<C> Default for State<C> {
         Self {
             queue: VecDeque::new(),
             running: None,
+            running_awaited: false,
             closed: false,
             taken: false,
             ended: false,
@@ -60,6 +68,11 @@ struct Shared<C> {
     change: Change<C>,
     /// The path of the write of a document that a command is, which the router gives.
     write_of: WriteOf<C>,
+    /// The commands that the quit waits for, which the router gives.
+    awaited: Awaited<C>,
+    /// A command that the quit waits for ended: the loop looks again whether the quit waits
+    /// (WRITE-7).
+    change_ended: Arc<Notify>,
 }
 
 impl<C> Shared<C> {
@@ -71,6 +84,9 @@ impl<C> Shared<C> {
     fn next(&self) -> Option<C> {
         let mut state = self.lock();
         state.running = None;
+        if mem::take(&mut state.running_awaited) {
+            self.change_ended.notify_one();
+        }
         loop {
             if state.taken {
                 return None;
@@ -82,6 +98,7 @@ impl<C> Shared<C> {
             }
             if let Some(command) = state.queue.pop_front() {
                 state.running = Some((self.change)(&command));
+                state.running_awaited = (self.awaited)(&command);
                 return Some(command);
             }
             if state.closed {
@@ -102,10 +119,11 @@ pub(in crate::runtime) struct Lane<C> {
 
 impl<C: Send + 'static> Lane<C> {
     /// The lane whose thread does each command with `work`; `change` names what a command
-    /// changes, for the exit, and `write_of` the document that a write is.
+    /// changes, for the exit, `write_of` the file of a write that never ran, and `awaited` whether the
+    /// quit waits for a command.
     pub fn start(
         work: impl Fn(C) + Send + Sync + 'static,
-        change: Change<C>,
+        (change, awaited): (Change<C>, Awaited<C>),
         write_of: WriteOf<C>,
     ) -> Self {
         let shared = Arc::new(Shared {
@@ -113,6 +131,8 @@ impl<C: Send + 'static> Lane<C> {
             changed: Condvar::new(),
             change,
             write_of,
+            awaited,
+            change_ended: Arc::default(),
         });
         let work: Work<C> = Arc::new(work);
         let (theirs, does) = (Arc::clone(&shared), Arc::clone(&work));
@@ -134,8 +154,8 @@ impl<C: Send + 'static> Lane<C> {
         self.shared.changed.notify_all();
     }
 
-    /// The documents of the writes that wait in the lane and never went to the writer: a command
-    /// before them held the lane to the end of the exit (B4B-173).
+    /// The files of the writes that wait in the lane and never ran, as the router names them
+    /// (`Route::unsent_of`): a command before them held the lane to the end of the exit (B4B-173).
     pub fn queued_writes(&self) -> Vec<PathBuf> {
         self.shared
             .lock()
@@ -143,6 +163,17 @@ impl<C: Send + 'static> Lane<C> {
             .iter()
             .filter_map(|command| (self.shared.write_of)(command).cloned())
             .collect()
+    }
+
+    /// A command that the quit waits for waits in the lane or runs (WRITE-7).
+    pub fn changes_wait(&self) -> bool {
+        let state = self.shared.lock();
+        state.running_awaited || state.queue.iter().any(self.shared.awaited)
+    }
+
+    /// Told each time a command that the quit waits for ended, also when no one waited for it.
+    pub fn change_ended(&self) -> Arc<Notify> {
+        Arc::clone(&self.shared.change_ended)
     }
 
     /// No command waits in the lane, and none runs.

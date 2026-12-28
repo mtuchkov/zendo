@@ -1264,8 +1264,9 @@ async fn an_unreadable_file_after_a_failed_write_is_not_deleted() {
     let _ = std_fs::remove_dir_all(&root);
 }
 
-// WRITE-7, FAIL-6 (S76-24): the write of a file deleted outside fails again at the quit, and the
-// second quit leaves: no words say that it was written again.
+// WRITE-7, WRITE-43, WRITE-44, FAIL-6 (S76-24): the write of a file deleted outside fails again at
+// the quit: the window of the quit names it, and the force close leaves; the words after the exit
+// name the text that is not saved, and no words say that it was written again.
 #[tokio::test]
 async fn a_deleted_file_whose_write_fails_again_is_not_written_again() {
     use std::os::unix::fs::PermissionsExt;
@@ -1276,15 +1277,19 @@ async fn a_deleted_file_whose_write_fails_again_is_not_written_again() {
     a.reload();
     std_fs::set_permissions(&notes, Permissions::from_mode(0o555)).unwrap();
     a.quit();
-    let stays = !query::quit(&a);
-    a.quit();
-    let leaves = query::quit(&a);
+    let window = query::quit_window(&a).is_some_and(|w| w.failed > 0);
+    a.on_key(KeyEvent::new(KeyCode::Char('f'), keys::KeyModifiers::NONE));
+    let leaves = query::quit(&a) && !query::exit_waits(&a);
     std_fs::set_permissions(&notes, Permissions::from_mode(0o755)).unwrap();
     assert!(
-        stays && leaves,
-        "the first quit stays for the failed write, the second leaves"
+        window && leaves,
+        "the window names the failed write, and the force close leaves"
     );
-    assert_eq!(query::exit_words(&a), None);
+    let words = query::exit_words(&a).unwrap_or_default();
+    assert!(
+        words.contains("is not saved") && !words.contains("written again"),
+        "{words}"
+    );
     let _ = std_fs::remove_dir_all(&root);
 }
 

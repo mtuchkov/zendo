@@ -23,6 +23,7 @@ pub(super) fn large_said(docs: &mut Docs, out: LargeOut, at: core_shared::At) ->
         LargeOut::Flash(words) => vec![Out::Flash(words)],
         LargeOut::Reached(line) => vec![Out::Reached(line)],
         LargeOut::Stays => vec![Out::Stays],
+        LargeOut::Refused { path, why } => vec![Out::SaveRefused { path, why }],
     }
 }
 

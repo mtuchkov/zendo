@@ -2,7 +2,7 @@
 //! it draws for the mouse; the runtime keeps their places of the last frame, and gives the core
 //! the elements under the pointer, with the position inside each one. The core gets no
 //! coordinate of the screen (MOUSE-1, MOUSE-7).
-use super::{Focus, KeyModifiers, MouseEventKind, PathBuf, Region};
+use super::{Focus, KeyModifiers, MouseEventKind, PathBuf, Region, leaving_group};
 use crate::core::machine::{codex_trust, watch_limit};
 use crate::core::screen::rekey::{FloatButton, KeyTarget};
 use crate::core::shared::tree;
@@ -68,6 +68,8 @@ pub enum Target {
     WatchLimitAnswer(watch_limit::Answer),
     /// An answer of the popup of the trust of the hooks of zendo in Codex (CODEXCLI-6).
     CodexAnswer(codex_trust::Answer),
+    /// An answer of the window of the quit (WRITE-44, WRITE-45).
+    QuitAnswer(leaving_group::Answer),
     /// An answer of the popup of the font recipe: yes (true), no (CMD-31).
     RecipeAnswer(bool),
     /// An answer of the question about the syntaxes (SYNTAX-2).

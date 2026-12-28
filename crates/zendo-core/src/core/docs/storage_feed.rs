@@ -130,15 +130,7 @@ fn to_root(out: storage::Out) -> Vec<Out> {
     use storage::Out as Said;
     match out {
         Said::Go(steps) => vec![Out::WritesGo(steps)],
-        Said::WriteFailed {
-            path,
-            error,
-            stopped,
-        } => vec![Out::WriteFailed {
-            path,
-            error,
-            stopped,
-        }],
+        Said::WriteFailed { path, error } => vec![Out::WriteFailed { path, error }],
         Said::NotePlaced { asked, at } => vec![Out::NotePlaced { asked, at }],
         Said::WritesWait => vec![Out::WritesWait],
         Said::Write(write) => vec![Out::Write(Cmd::Writes(write))],

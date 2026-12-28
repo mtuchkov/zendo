@@ -184,17 +184,20 @@ async fn a_record_that_fails_opens_the_review_of_codex() {
     let (root, config, mut a) = codex_app("codex-hooks-fails", Some("model = [\n"));
     ctrl(&mut a, 'o');
     wait(&mut a, "the question of the trust", popup);
+    // The words of the failure stay for their reading time of the clock of the model: the clock
+    // stops, so that a slow start of the session on a loaded machine does not outlast them.
+    a.freeze();
     typ(&mut a, "y");
     wait(&mut a, "the start of the session", |a| {
         a.terminal_printed(0).contains("resume s1")
     });
+    assert!(flash(&a).contains("could not record"), "{}", flash(&a));
     assert_eq!(fs::read_to_string(&config).unwrap(), "model = [\n");
     assert!(
         !a.terminal_printed(0).contains("hooks."),
         "{}",
         a.terminal_printed(0)
     );
-    assert!(flash(&a).contains("could not record"), "{}", flash(&a));
     let f5 = terminal::shell(0);
     // The mock command line itself prints its options: the line that the shell echoes does not count.
     wait(&mut a, "the hooks in the F5 terminal", |a| {

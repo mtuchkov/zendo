@@ -2,7 +2,7 @@
 //! with their places. `ui` builds a new frame in each draw and names its elements (`hits`); the
 //! runtime keeps them, and the model holds no place of a frame (MOUSE-2).
 use crate::core::app;
-use crate::core::app::{Focus, overlays};
+use crate::core::app::{Focus, leaving_group, overlays};
 use crate::core::machine::{codex_trust, watch_limit};
 use crate::core::screen::rekey::{FloatButton, KeyTarget};
 use crate::core::shared::read_place;
@@ -84,6 +84,8 @@ pub struct Frame<'d> {
     pub(super) watch_limit_answers: Option<Vec<(Rect, watch_limit::Answer)>>,
     /// The answers of the popup of the trust of the hooks of zendo in Codex (CODEXCLI-6).
     pub(super) codex_answers: Vec<(Rect, codex_trust::Answer)>,
+    /// The answers of the window of the quit (WRITE-44, WRITE-45).
+    pub(super) quit_answers: Vec<(Rect, leaving_group::Answer)>,
     /// The answers of the popup of the font recipe (CMD-31).
     pub(super) recipe_answers: Option<(Rect, Rect)>,
     /// The answers of the question about the syntaxes (SYNTAX-2).
@@ -187,6 +189,7 @@ impl<'d> Frame<'d> {
         self.watch_limit_answers = None;
         self.font_items.clear();
         self.codex_answers.clear();
+        self.quit_answers.clear();
         self.layers.clear();
     }
 

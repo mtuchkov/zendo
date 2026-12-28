@@ -1,7 +1,7 @@
 ---
-status: "implemented"
+status: "draft"
 approved: "2026-11-29"
-revision: "1"
+revision: "2"
 date: "2026-11-21"
 parent: "../internals.md"
 prev: "../frame-and-budget-measurements.md"
@@ -10,8 +10,10 @@ children:
   - "other-writers.md"
   - "write-conflicts.md"
   - "waiting-backup.md"
+  - "quit-waits.md"
+  - "quit-services.md"
 level: "the write of user data by the runtime: the queue of a path, the write itself, a failure, the saved state, the exit"
-note: "From the chapter File writes and external consistency of the zendo book, the target architecture (User, 2026-11-20). The write in place is the decision of the user of 2026-11-21 (the book takes priority, ADR 0029); failures.md follows it in its revision 2. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of WRITE-8, WRITE-23, WRITE-24 and of the section How a file is written changed with it. On 2026-12-08 the user approved the new text of WRITE-4: the 300 ms and the quit that waits for writes."
+note: "From the chapter File writes and external consistency of the zendo book, the target architecture (User, 2026-11-20). The write in place is the decision of the user of 2026-11-21 (the book takes priority, ADR 0029); failures.md follows it in its revision 2. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of WRITE-8, WRITE-23, WRITE-24 and of the section How a file is written changed with it. On 2026-12-08 the user approved the new text of WRITE-4: the 300 ms and the quit that waits for writes. Revision 1 was approved by the user on 2026-11-29 and implemented. Revision 2, a draft for issue #73 (2026-12-27): the user decided (relayed) \"zendo should stop accepting user input and wait for background jobs completion\", and accepted the design of the wait (\"Yes for 73\", relayed); WRITE-7 changed: once the steps of the quit decided it, the quit waits with no time limit and for more kinds of writes, and ends when they and the stop of the services end; WRITE-41 to WRITE-55 and the list of the waiting writes are new, in the children The quit waits and The stop of the services, with the draft decision record ADR 0056; the sentences wait for the review of the user."
 ---
 
 # File writes
@@ -20,7 +22,8 @@ Sources: the chapter [File writes and external consistency](../../../book/14-fil
 zendo book.
 
 Parent: [Internals of the TUI](../internals.md). Children: [Other writers](other-writers.md),
-[Write conflicts](write-conflicts.md) and [A backup that waits](waiting-backup.md). The [failure default](../../failures.md) holds for each
+[Write conflicts](write-conflicts.md), [A backup that waits](waiting-backup.md),
+[The quit waits](quit-waits.md) and [The stop of the services](quit-services.md). The [failure default](../../failures.md) holds for each
 write (FAIL-1 to FAIL-3, FAIL-7). The decision for the write in place is in
 [ADR 0029](../../../architecture/decisions/0029-user-data-written-in-place-with-a-backup.md).
 
@@ -51,7 +54,7 @@ stays if zendo stops during the write. The recovery uses that backup
 ## A failure, the saved state, the exit
 
 A write that fails loses no text (WRITE-3). Ten changes in sequence give one write (WRITE-9). The
-exit waits for the writes, and the screen shows "saving…" (WRITE-7).
+quit waits for the writes (WRITE-7).
 
 ## Architecturally significant requirements
 
@@ -63,7 +66,7 @@ exit waits for the writes, and the screen shows "saving…" (WRITE-7).
 | WRITE-4 | State | While a write runs or waits for longer than 300 ms, or while the quit waits for writes, the status bar shall show it. | User, 2026-11-20; User, 2026-12-08 |
 | WRITE-5 | Ubiquitous | A write shall keep the identity of the file: its links, its owner and its permissions; its backup shall have the permissions of the file. | User, 2026-11-20; User, 2026-11-28 |
 | WRITE-6 | Unwanted | If the write of the new content fails, then the executor shall restore the file from its backup. | User, 2026-11-20; FAIL-2 |
-| WRITE-7 | Event | When the user exits, the runtime shall complete the waiting writes, with a time limit, and the screen shall draw during that time; a waiting write is a write in the queue, a version that is not saved, also after a write that failed, which gets one more try, and the write of a choice in a conflict. | User, 2026-11-20; User, 2026-11-28 |
+| WRITE-7 | Event | When the steps of the quit decided the quit, the system shall complete the waiting writes of [The quit waits](quit-waits.md) with no time limit, and shall end when they and the stop of WRITE-46 end. | User, 2026-11-20; User, 2026-11-28; Issue #73 |
 
 ### Acceptance tests
 
@@ -94,10 +97,10 @@ exit waits for the writes, and the screen shows "saving…" (WRITE-7).
 
 **`the_exit_waits_for_the_writes`** (scenario test with fake services, `crates/zendo-runtime/src/runtime/exit_tests.rs`; verifies WRITE-7)
 
-- Given a fake disk that holds a write, and a second run with a disk that never answers.
-- When the user exits.
-- Then the screen shows "saving…"; the first run ends after the write, and the second at the time
-  limit.
+- Given a fake disk that holds a write, and a second run whose disk never answers.
+- When the user quits.
+- Then the screen names the file; the first run ends after the write; the second waits past 3 s,
+  opens the window at 10 s with no answer and ends at its force close, naming the file and backup.
 
 ## Detailed requirements
 

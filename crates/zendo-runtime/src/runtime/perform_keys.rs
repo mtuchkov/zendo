@@ -6,6 +6,7 @@ use crate::core::app::{Cmd, Msg, Own, SafeCmd};
 use crate::core::media::{self, attention};
 use crate::core::screen::look::{self, fonts};
 use crate::core::screen::{copies, rekey};
+use crate::core::shared::large_read;
 use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
 use crate::core::shared::writes_io;
@@ -56,6 +57,24 @@ pub(in crate::runtime) fn change_of(command: &Cmd) -> Option<&'static str> {
         Cmd::Agent(agent::Cmd::Stop { .. } | agent::Cmd::Log(_)) => "the signals of the quit",
         _ => "a command",
     })
+}
+
+/// The quit waits for `command` in the lane: a write of user data or of a file of zendo, a choice
+/// of a version, a file operation, a write of the config or the keymap; not the signals and the log
+/// of the agent or another command, which keep the time limit of the end of the exit (WRITE-7).
+pub(in crate::runtime) fn awaited(command: &Cmd) -> bool {
+    matches!(
+        command,
+        Cmd::Write { .. }
+            | Cmd::Docs(docs::Cmd::Writes(_) | docs::Cmd::Conflicts(_))
+            | Cmd::Safe(SafeCmd::NoteFollowed { .. })
+            | Cmd::File(_)
+            | Cmd::SetConfig { .. }
+            | Cmd::Rekey {
+                ask: rekey::Cmd::Write { .. },
+                ..
+            }
+    )
 }
 
 /// The gate of the commands for the agent that wait for the writes of their step (COMMAND-7):
@@ -145,6 +164,15 @@ pub(in crate::runtime) fn write_of(command: &Cmd) -> Option<&PathBuf> {
     match command {
         Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, .. })) => Some(path),
         _ => None,
+    }
+}
+
+/// The file that `command` writes when the lane holds it and it never runs: a write of a document
+/// or the save of a large document (B4B-173, DOC-36).
+pub(in crate::runtime) fn unsent_of(command: &Cmd) -> Option<&PathBuf> {
+    match command {
+        Cmd::Docs(docs::Cmd::Large(large_read::Cmd::Save { path, .. })) => Some(path),
+        other => write_of(other),
     }
 }
 

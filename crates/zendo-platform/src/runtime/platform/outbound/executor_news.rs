@@ -22,6 +22,24 @@ impl<R: Route> Executor<R> {
         self.services.borrow().wake()
     }
 
+    /// A change in order waits or runs: a write of the config, a file operation, a write of a file
+    /// of zendo; the quit waits for it (WRITE-7). A fact for the program, which decides.
+    pub fn changes_wait(&self) -> bool {
+        self.lane.changes_wait()
+    }
+
+    /// Wakes the loop when a change in order ended, so that a quit that waited for it ends with no
+    /// delay (WRITE-7).
+    pub fn change_ended(&self) -> Arc<Notify> {
+        self.lane.change_ended()
+    }
+
+    /// The programs and works of the services that still stop after the notice of the quit,
+    /// which the program gave as a command (WRITE-46); none before it.
+    pub fn stopping(&self) -> Option<usize> {
+        self.services.borrow_mut().stopping()
+    }
+
     /// The messages that the services have now: the news of the find panel and of the terminals,
     /// each wrapped once.
     pub fn service_messages(&self) -> Vec<R::Msg> {

@@ -31,6 +31,10 @@ pub enum Told {
     Drawn(u64),
     /// The steps of a quit after the writes of the exit (WRITE-7).
     Settle,
+    /// While a quit is asked: a change in order waits or runs, or none does any more (WRITE-7).
+    InOrder(bool),
+    /// After the notice of the quit: the programs and works that still stop (WRITE-46).
+    Stopping(usize),
     /// A way out of the loop with no exit: the texts that wait go to the writer (B4B-2).
     WayOut,
     /// The words of what the exit gave up, for the status bar (FAIL-6).
@@ -95,8 +99,15 @@ pub trait Program: Sized + 'static {
     fn quit(&self) -> bool;
     /// The steps of the quit are done: the program ends.
     fn quits(&self) -> bool;
-    /// No write of a document waits for its answer.
-    fn writes_done(&self) -> bool;
+    /// The quit waits for its writes, or for a change in order: the loop goes on, and the program
+    /// decides (WRITE-7, CORE-3).
+    fn exit_waits(&self) -> bool;
+    /// The fact of the changes in order that the program has (`Told::InOrder`); none until it was
+    /// told after the steps of the quit.
+    fn in_order(&self) -> Option<bool>;
+    /// The fact of the programs and works that stop that the program has (`Told::Stopping`); none
+    /// before the notice of the quit.
+    fn stopping(&self) -> Option<usize>;
     /// The moves that the exit gives up, in words; only a held move when `change` is none (S76-38).
     fn moves(&self, change: Option<&'static str>) -> Vec<String>;
     /// The words of what the exit gave up: the writes, the `moves` and the `unsent` texts, or else

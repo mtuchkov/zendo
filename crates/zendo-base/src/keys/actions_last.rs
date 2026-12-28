@@ -99,6 +99,18 @@ pub(super) const LAST: &[Action] = &[
         "toggle",
         "a choice of a question of the agent with many answers",
     ),
+    a(
+        Question,
+        App,
+        "retry",
+        "the window of the quit: try the writes again",
+    ),
+    a(
+        Question,
+        App,
+        "force",
+        "the window of the quit: close now, the edits of its files are lost",
+    ),
     // date
     a(
         Date,

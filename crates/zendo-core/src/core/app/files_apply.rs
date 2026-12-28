@@ -3,11 +3,11 @@
 use super::{App, Cmd, Commands, FileOp, Focus, KeyEvent, Own, PathBuf, Refusal, SafeCmd};
 use crate::core::app::docs_told::{Find, Work};
 use crate::core::app::find::find_said;
-use crate::core::app::shown;
 use crate::core::app::work::work_said;
 use crate::core::app::{
     Task, cmd, field_keys, files, files_open, info, library, library_said, new, work,
 };
+use crate::core::app::{quit_wait, shown};
 use crate::core::docs;
 use crate::core::shared::editor_io;
 use crate::core::shared::field_msg::FieldAt;
@@ -100,7 +100,7 @@ pub(in crate::core::app) fn docs_said(app: &mut App, cmds: &mut Commands, out: d
         | docs::Out::LinkAsked
         | docs::Out::LinkFile(..)
         | docs::Out::NoLink(_)) => super::link_open::link_said(app, cmds, out),
-        docs::Out::Stays => {}
+        docs::Out::Stays | docs::Out::SaveRefused { .. } => {}
         // The sender of `docs::Msg::Say` reads it (`say::start_say`).
         docs::Out::Say(_) => {}
         // The review starts: the jobs of the agent build it (WORK-13).
@@ -204,6 +204,7 @@ pub(in crate::core) fn file_done(
             },
         );
     }
+    quit_wait::op_failed(app, cmds, &op, &result);
     let moved = matches!(op, FileOp::Move { .. }) && result.is_ok();
     library::done(app, cmds, op, result);
     // FILES-87: the state keeps the moves of zendo for the next run.

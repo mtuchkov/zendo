@@ -551,7 +551,6 @@ fn a_failed_write_tells_its_failure() {
         vec![Out::Failed {
             path: path().into(),
             error: "a.md: no room".into(),
-            stopped: false
         }]
     );
     // The failed write ends its requests: the writes of the path run no more (S75-12).
@@ -569,29 +568,6 @@ fn a_failed_write_tells_its_failure() {
             .collect::<Vec<_>>(),
         ["mine\n"]
     );
-}
-
-#[test]
-fn a_failure_tells_whether_the_exit_stopped_for_its_text() {
-    // WRITE-7 (S76-3): the failure tells whether an exit stopped once for the text that waits, so
-    // that the parent keeps zendo open only once for it; a new text is not stopped for.
-    let mut writes = Writes::default();
-    let failure = |stopped| Out::Failed {
-        path: path().into(),
-        error: "no room".into(),
-        stopped,
-    };
-    let failed = || {
-        Msg::News(News::Written {
-            path: path().into(),
-            result: Err("no room".into()),
-        })
-    };
-    go(&mut writes, "mine\n", Some("old\n"));
-    writes.update(Msg::ExitStopped(path().into()));
-    assert_eq!(writes.update(failed()), vec![failure(true)]);
-    go(&mut writes, "mine more\n", Some("old\n"));
-    assert_eq!(writes.update(failed()), vec![failure(false)]);
 }
 
 // COMP-6, NOTE-35: the runtime tells the writes that a new note took the next free name; the
@@ -758,7 +734,7 @@ fn a_failed_backup_is_told_for_a_held_text_in_no_file_that_kept_a_quit() {
     let told = [Out::BackupFailed(path().to_path_buf())];
     let mut writes = Writes::default();
     go(&mut writes, "mine", Some("old"));
-    writes.update(Msg::ExitStopped(path().to_path_buf()));
+    writes.update(Msg::Quit(vec![path().to_path_buf()]));
     assert_eq!(writes.update(failed(None)), [], "the writes are not held");
     let held = Msg::Held {
         path: path().to_path_buf(),

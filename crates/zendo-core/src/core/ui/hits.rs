@@ -211,6 +211,11 @@ impl Frame<'_> {
                 .iter()
                 .map(|(area, answer)| (*area, Target::CodexAnswer(*answer))),
         );
+        out.extend(
+            self.quit_answers
+                .iter()
+                .map(|(area, answer)| (*area, Target::QuitAnswer(*answer))),
+        );
         out.extend(self.recipe_answers.into_iter().flat_map(|(yes, no)| {
             [
                 (yes, Target::RecipeAnswer(true)),

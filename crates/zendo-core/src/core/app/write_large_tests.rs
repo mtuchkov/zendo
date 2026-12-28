@@ -4,8 +4,9 @@ use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
     App, At, BaseHash, Cmd, Commands, Focus, Msg, Task, cli, conflict, files, files_apply, info,
-    step as app_step, wake, write_large,
+    leaving_group, query, step as app_step, wake, write_large,
 };
+use crate::core::screen::status;
 use crate::core::shared::large_doc;
 use crate::core::shared::large_doc::Step;
 use crate::core::shared::large_draft;
@@ -559,8 +560,9 @@ fn a_waiting_backup_asks_its_question_without_the_texts() {
     assert!(app.docs.large_unsaved().unwrap(), "the edits stay");
 }
 
-// WRITE-7: the quit sends the save of the edits, and the exit waits for its answer; a save that
-// met a change keeps zendo open once.
+// WRITE-7, WRITE-43, WRITE-45: the quit sends the save of the edits, and the exit waits for its
+// answer; a save that met a change keeps zendo open with the window of the quit, and back ends the
+// quit.
 #[test]
 fn the_quit_saves_the_edits_and_waits_for_the_save() {
     let text = text(20_000);
@@ -573,12 +575,24 @@ fn the_quit_saves_the_edits_and_waits_for_the_save() {
     );
     step(&mut app, told(written, Saved::Changed));
     assert!(
-        !app.quit && flash(&app).contains("quit again"),
-        "{}",
-        flash(&app)
+        app.quit && query::exit_waits(&app),
+        "the window holds the quit"
     );
-    run(&mut app, conflict::quit);
-    assert!(app.quit, "the second quit leaves");
+    assert!(
+        window_rows(&app)
+            .iter()
+            .any(|(name, why)| name == "big.log" && why.contains("changed"))
+    );
+    let at = app.now;
+    key_at(&mut app, '\u{1b}', at);
+    assert!(!app.quit, "back ends the quit");
+}
+
+/// The rows of the window of the quit.
+fn window_rows(app: &App) -> Vec<(String, String)> {
+    query::quit_window(app)
+        .map(|window| window.rows)
+        .unwrap_or_default()
 }
 
 // DOC-32: write mode of a large document shows no line numbers: each row starts with its text.
@@ -914,11 +928,11 @@ fn a_quit_after_the_scan_of_a_save_failed_leaves_when_no_edit_is_lost() {
     assert!(app.quit && cli::writes_done(&app));
 }
 
-// A6W-190, WRITE-34: the user quits while a save runs and keys typed during it wait; the save
-// writes, and its scan fails: the keys are in no file, so the exit stops, names the file, and the
-// second quit leaves.
+// A6W-190, WRITE-43, WRITE-44: the user quits while a save runs and keys typed during it wait;
+// the save writes, and its scan fails: the keys are in no file, so the window of the quit names the
+// file, and the forced close ends the wait.
 #[test]
-fn a_scan_that_fails_after_the_quit_keeps_zendo_open_once() {
+fn a_scan_that_fails_after_the_quit_opens_the_window() {
     let text = text(20_000);
     let mut app = writing(&text);
     let doc = app.docs.large_doc().expect("the view");
@@ -936,12 +950,17 @@ fn a_scan_that_fails_after_the_quit_keeps_zendo_open_once() {
     let scan = asks(&step(&mut app, to_docs(written)));
     fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
     assert!(
-        !app.quit && flash(&app).contains("big.log") && flash(&app).contains("quit again"),
-        "{}",
-        flash(&app)
+        app.quit && query::exit_waits(&app),
+        "the window holds the quit"
     );
-    run(&mut app, conflict::quit);
-    assert!(app.quit, "the second quit leaves");
+    assert!(
+        window_rows(&app).iter().any(|(name, _)| name == "big.log"),
+        "{:?}",
+        window_rows(&app)
+    );
+    let at = app.now;
+    key_at(&mut app, 'f', at);
+    assert!(!query::exit_waits(&app), "the forced close ends the wait");
 }
 
 // A6W-191, WRITE-7: a warning of a quit holds only while the edits are in no file: once a scan
@@ -976,9 +995,9 @@ fn a_warning_of_a_quit_ends_when_the_edits_are_safe_again() {
     );
 }
 
-// A6W-191, A6W-202, WRITE-7, WRITE-34: a warning of a quit names the keys before it only. A save
-// that fails gets one more try at the quit; when it fails too, zendo stays and names the file. A
-// key typed after that gets its own try at the next quit, and a quit right after a warning leaves.
+// A6W-191, A6W-202, WRITE-43, WRITE-45: a save that fails gets one more try at the quit; when it
+// fails too, the window of the quit names the file. Back ends the quit; a key typed after that
+// gets its own try at the next quit, and its failure opens the window again.
 #[test]
 fn a_key_after_a_warning_is_named_by_the_next_quit() {
     let text = text(20_000);
@@ -1003,10 +1022,13 @@ fn a_key_after_a_warning_is_named_by_the_next_quit() {
     let (_, again) = save_of(&run(&mut app, conflict::quit), &text);
     step(&mut app, fail(again));
     assert!(
-        !app.quit && flash(&app).contains("quit again"),
-        "{}",
-        flash(&app)
+        app.quit && window_rows(&app).len() == 1,
+        "{:?}",
+        window_rows(&app)
     );
+    let at = app.now;
+    key_at(&mut app, '\u{1b}', at);
+    assert!(!app.quit, "back ends the quit");
     key(&mut app, KeyCode::Char('i'));
     typed(&mut app, "b");
     let (saved, again) = save_of(&run(&mut app, conflict::quit), &text);
@@ -1017,12 +1039,10 @@ fn a_key_after_a_warning_is_named_by_the_next_quit() {
     );
     step(&mut app, fail(again));
     assert!(
-        !app.quit && flash(&app).contains("big.log"),
-        "the new key is named: {}",
-        flash(&app)
+        app.quit && window_rows(&app).iter().any(|(name, _)| name == "big.log"),
+        "the new key is named: {:?}",
+        window_rows(&app)
     );
-    run(&mut app, conflict::quit);
-    assert!(app.quit, "the second quit leaves");
 }
 
 // A6W-202, WRITE-7: a save that failed gets one more try at the quit: the quit sends it, the exit
@@ -1117,4 +1137,354 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
         cmds.iter().any(cancel),
         "the scan of the document that the note pane left is cancelled: {cmds:?}"
     );
+}
+
+// DOC-36, FAIL-6: while the save of a large document runs, the exit names its file among the
+// writes that run, for the words of what a given up exit lost.
+#[test]
+fn a_running_large_save_is_a_write_that_runs() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (_, written) = save_of(&run(&mut app, conflict::quit), &text);
+    assert_eq!(query::writes_running(&app), [PathBuf::from("/r/big.log")]);
+    step(&mut app, to_docs(written));
+    assert_eq!(query::writes_running(&app), Vec::<PathBuf>::new());
+}
+
+/// The time `secs` seconds after the time of the last message of `app`.
+fn after(app: &App, secs: u64) -> At {
+    times::at(app.now.instant + Duration::from_secs(secs))
+}
+
+/// The key `c` at the time `at`; `\u{1b}` is `esc`.
+fn key_at(app: &mut App, c: char, at: At) -> Vec<Cmd> {
+    let code = if c == '\u{1b}' {
+        KeyCode::Esc
+    } else {
+        KeyCode::Char(c)
+    };
+    app_step::update(app, Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)), at)
+}
+
+/// The bottom row of the screen, with no space at its ends.
+fn bottom(app: &mut App) -> String {
+    screen(app)
+        .last()
+        .map(|row| row.trim().to_string())
+        .unwrap_or_default()
+}
+
+/// The app with `a` typed into the large document of `text`, and the quit, whose save runs: the
+/// text that the save writes and its answer.
+fn quit_with_a_save(text: &str) -> (App, String, large_read::News) {
+    let mut app = writing(text);
+    typed(&mut app, "a");
+    let (saved, written) = save_of(&run(&mut app, conflict::quit), text);
+    (app, saved, written)
+}
+
+// DOC-36, WRITE-7: the quit waits for the save of a large document and the scan after it with no
+// time limit: 3 s after the quit, past the 2 s that the exit had before, it still waits; it ends
+// when the scan of the saved file ends.
+#[test]
+fn the_quit_waits_for_a_large_save_past_the_old_limit() {
+    let text = text(20_000);
+    let (mut app, saved, written) = quit_with_a_save(&text);
+    let at = after(&app, 3);
+    app_step::update(&mut app, Msg::Tick, at);
+    assert!(query::exit_waits(&app), "the quit waits for the save");
+    let scan = asks(&step(&mut app, to_docs(written)));
+    assert!(query::exit_waits(&app), "and for its scan");
+    answer_all(&mut app, &saved, scan);
+    assert!(app.quit && !query::exit_waits(&app), "zendo closes");
+}
+
+// WRITE-55: while the quit waits, keys and pastes are dropped, not typed and not kept for later:
+// the save of the quit is the last one, and the document shows no dropped key.
+#[test]
+fn keys_while_the_quit_waits_are_dropped() {
+    let text = text(20_000);
+    let (mut app, saved, written) = quit_with_a_save(&text);
+    typed(&mut app, "x");
+    step(&mut app, Msg::Paste("y".into()));
+    let scan = asks(&step(&mut app, to_docs(written)));
+    let mut later = Vec::new();
+    for ask in scan {
+        later.extend(
+            answer(&ask, &saved)
+                .map(|msg| step(&mut app, msg))
+                .unwrap_or_default(),
+        );
+    }
+    assert!(
+        asks(&later)
+            .iter()
+            .all(|ask| !matches!(ask, large_read::Cmd::Save { .. })),
+        "no save of a dropped key"
+    );
+    assert!(app.quit && !query::exit_waits(&app), "zendo closes");
+    assert!(
+        !shows(&mut app, "ax") && !shows(&mut app, "ay"),
+        "{:?}",
+        screen(&mut app)
+    );
+}
+
+// WRITE-41, WRITE-4: while the quit waits, the bottom row names the file, says that zendo closes
+// when it is done, and counts the seconds; the core wakes each second for the count.
+#[test]
+fn the_wait_line_names_the_file_and_counts() {
+    let text = text(20_000);
+    let (mut app, _, _) = quit_with_a_save(&text);
+    assert!(
+        bottom(&mut app).ends_with("saving big.log… zendo closes when it is done · 0 s"),
+        "{}",
+        bottom(&mut app)
+    );
+    let quit_at = app.now.instant;
+    assert!(
+        wake::next_wake(&app).is_some_and(|at| at <= quit_at + Duration::from_secs(1)),
+        "a wake for the next second"
+    );
+    let at = after(&app, 7);
+    app_step::update(&mut app, Msg::Tick, at);
+    assert!(
+        bottom(&mut app).ends_with("saving big.log… zendo closes when it is done · 7 s"),
+        "{}",
+        bottom(&mut app)
+    );
+}
+
+/// The rows of the screen as one text.
+fn shown(app: &mut App) -> String {
+    screen(app).join("\n")
+}
+
+// WRITE-42: before the save has given no answer for 10 s, no window shows, and its keys do
+// nothing: the quit still waits.
+#[test]
+fn no_window_before_10_s_with_no_answer() {
+    let text = text(20_000);
+    let (mut app, _, _) = quit_with_a_save(&text);
+    let at = after(&app, 9);
+    key_at(&mut app, 'f', at);
+    assert!(query::exit_waits(&app), "the quit still waits");
+    assert!(
+        !shown(&mut app).contains("Cannot save"),
+        "{}",
+        shown(&mut app)
+    );
+}
+
+// WRITE-42, WRITE-44, WRITE-54, FAIL-6: after 10 s with no answer, the window of the quit names the file and
+// its seconds, and its buttons; force close ends the wait, and the file is among the writes that
+// the exit names with its backup.
+#[test]
+fn the_window_after_10_s_names_the_file_and_force_closes() {
+    let text = text(20_000);
+    let (mut app, _, _) = quit_with_a_save(&text);
+    let at = after(&app, 10);
+    app_step::update(&mut app, Msg::Tick, at);
+    let screen = shown(&mut app);
+    for part in [
+        "Cannot save 1 file",
+        "big.log   no answer for 10 s",
+        "If you force close, these edits are lost.",
+        "[ try again · r ]",
+        "[ force close · f ]",
+        "[ back · esc ]",
+    ] {
+        assert!(screen.contains(part), "{part:?} in\n{screen}");
+    }
+    key_at(&mut app, 'f', at);
+    assert!(
+        app.quit && !query::exit_waits(&app),
+        "force close ends the wait"
+    );
+    assert_eq!(query::writes_running(&app), [PathBuf::from("/r/big.log")]);
+}
+
+/// The answer of the save in `written` as a failure with `why`.
+fn failed_answer(written: large_read::News, why: &str) -> Msg {
+    let large_read::News::Saved {
+        doc, ticket, path, ..
+    } = written
+    else {
+        panic!("no save")
+    };
+    to_docs(large_read::News::Saved {
+        doc,
+        ticket,
+        path,
+        answer: Err(why.into()),
+    })
+}
+
+// WRITE-43, WRITE-45, WRITE-49, WRITE-3: a save that fails while the quit waits keeps zendo open
+// with the window, which names the file and the failure; try again sends the save again; back ends
+// the quit with the edit kept.
+#[test]
+fn a_failed_save_while_waiting_opens_the_window() {
+    let text = text(20_000);
+    let (mut app, _, written) = quit_with_a_save(&text);
+    step(&mut app, failed_answer(written, "the disk is full"));
+    assert!(
+        app.quit && query::exit_waits(&app),
+        "zendo stays open: the quit waits"
+    );
+    let screen = shown(&mut app);
+    assert!(
+        screen.contains("Cannot save 1 file") && screen.contains("big.log"),
+        "{screen}"
+    );
+    let at = app.now;
+    let (_, written) = save_of(&key_at(&mut app, 'r', at), &text);
+    assert!(app.quit && query::exit_waits(&app), "the save goes again");
+    step(&mut app, failed_answer(written, "the disk is full"));
+    let at = app.now;
+    key_at(&mut app, '\u{1b}', at);
+    assert!(!app.quit, "back: the quit ends");
+    assert!(shows(&mut app, "aline 000000"), "the edit stays");
+}
+
+// DOC-36, WRITE-7: keys typed while a save ran are saved before zendo closes: the quit waits for
+// the save, for the scan of the saved file, and for the save of those keys that goes at once.
+#[test]
+fn keys_typed_during_a_save_are_saved_before_zendo_closes() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    let doc = app.docs.large_doc().expect("the view");
+    typed(&mut app, "a");
+    let (saved, written) = save_of(
+        &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
+        &text,
+    );
+    typed(&mut app, "b");
+    run(&mut app, conflict::quit);
+    assert!(query::exit_waits(&app), "the quit waits for the save");
+    let scan = asks(&step(&mut app, to_docs(written)));
+    let saves = answer_doc(&mut app, doc, &saved, scan);
+    assert!(query::exit_waits(&app), "the keys typed during it wait");
+    let (again, written) = save_of(&saves, &saved);
+    assert!(again.starts_with("abline 000000\n"), "{}", &again[..20]);
+    let scan = asks(&step(&mut app, to_docs(written)));
+    answer_doc(&mut app, doc, &again, scan);
+    assert!(app.quit && !query::exit_waits(&app), "zendo closes");
+}
+
+// WRITE-7: the quit waits for a change that the runtime still does in order, such as a write of
+// the config, which the runtime tells as a fact; with no such change and no write, it waits for
+// nothing.
+#[test]
+fn the_quit_waits_for_a_change_in_order() {
+    let mut app = tests::app();
+    run(&mut app, conflict::quit);
+    assert!(
+        app.quit && !query::exit_waits(&app),
+        "nothing holds the quit"
+    );
+    step(&mut app, Msg::leaving(leaving_group::Msg::in_order(true)));
+    assert!(query::exit_waits(&app), "a change in order holds the quit");
+    assert!(
+        bottom(&mut app).contains("saving… zendo closes when it is done ·"),
+        "{}",
+        bottom(&mut app)
+    );
+    step(&mut app, Msg::leaving(leaving_group::Msg::in_order(false)));
+    assert!(!query::exit_waits(&app), "its end ends the wait");
+}
+
+// WRITE-43, WRITE-34, ADR 0048: the save of a document that the note pane left meets a backup that
+// waits while the quit waits: the docs group tells the refusal, and the window of the quit has a
+// row for the file, also while the status bar still shows the same words from before.
+#[test]
+fn a_refused_save_of_a_left_document_shows_in_the_window() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (_, written) = save_of(
+        &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
+        &text,
+    );
+    drop(open_other(&mut app));
+    run(&mut app, conflict::quit);
+    assert!(app.quit, "the quit waits for the save of the left document");
+    let words = "big.log: not saved: big.log~~ waits for the choice of the version that stays";
+    step(&mut app, Msg::Status(status::Msg::Say(words.into())));
+    let waiting = large_doc::Waiting {
+        path: PathBuf::from("/r/big.log"),
+        backup: PathBuf::from("/r/big.log~~"),
+        file: None,
+        kept: None,
+    };
+    step(&mut app, told(written, Saved::Waits(waiting)));
+    assert!(
+        window_rows(&app).iter().any(|(name, _)| name == "big.log"),
+        "{:?}",
+        window_rows(&app)
+    );
+}
+
+// WRITE-51, WRITE-52: programs that do not stop after the notice of the quit, with no answer for
+// 10 s, show in the window with only the forced close: `esc` and try again do nothing, as the
+// services ended; force close ends the wait.
+#[test]
+fn programs_that_do_not_stop_show_in_the_window_with_only_the_forced_close() {
+    let mut app = tests::app();
+    step(&mut app, Msg::leaving(leaving_group::Msg::quit()));
+    step(&mut app, Msg::leaving(leaving_group::Msg::settle()));
+    step(&mut app, Msg::leaving(leaving_group::Msg::in_order(false)));
+    assert!(app.leaving.noticed(), "the notice of the quit");
+    step(&mut app, Msg::leaving(leaving_group::Msg::stopping(2)));
+    let at = after(&app, 11);
+    app_step::update(&mut app, Msg::Tick, at);
+    let screen = shown(&mut app);
+    for part in [
+        "Programs do not stop",
+        "2 programs   no answer for 11 s",
+        "If you force close, zendo ends without waiting for them.",
+        "[ force close · f ]",
+    ] {
+        assert!(screen.contains(part), "{part:?} in\n{screen}");
+    }
+    for part in ["[ try again", "[ back"] {
+        assert!(!screen.contains(part), "no {part:?} in\n{screen}");
+    }
+    key_at(&mut app, '\u{1b}', at);
+    key_at(&mut app, 'r', at);
+    assert!(
+        app.quit && query::exit_waits(&app) && shown(&mut app).contains("Programs do not stop"),
+        "esc and try again keep the window"
+    );
+    key_at(&mut app, 'f', at);
+    assert!(
+        app.quit && !query::exit_waits(&app),
+        "force close ends the wait"
+    );
+}
+
+// WRITE-52: a write that fails after the notice of the quit shows in the window with only
+// the forced close: the buttons that the screen draws are the answers of the ending.
+#[test]
+fn a_write_that_fails_after_the_notice_offers_only_the_forced_close() {
+    use crate::core::app::Own;
+    let mut app = tests::app();
+    step(&mut app, Msg::leaving(leaving_group::Msg::quit()));
+    step(&mut app, Msg::leaving(leaving_group::Msg::settle()));
+    step(&mut app, Msg::leaving(leaving_group::Msg::in_order(false)));
+    assert!(app.leaving.noticed(), "the notice of the quit");
+    step(&mut app, Msg::leaving(leaving_group::Msg::stopping(0)));
+    step(
+        &mut app,
+        Msg::Wrote {
+            file: Own::State,
+            failure: Some("read-only file system".into()),
+        },
+    );
+    let screen = shown(&mut app);
+    assert!(screen.contains("[ force close · f ]"), "{screen}");
+    for part in ["[ try again", "[ back"] {
+        assert!(!screen.contains(part), "no {part:?} in\n{screen}");
+    }
 }

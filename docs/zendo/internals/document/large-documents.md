@@ -1,18 +1,17 @@
 ---
-status: "approved"
+status: "draft"
 approved: "2026-12-09"
-revision: "1"
+revision: "2"
 date: "2026-12-09"
 parent: "document.md"
 prev: "annotations.md"
 level: "a document larger than the budget of its windows: what stays in memory, the reads off the loop, the edit and the save"
-note: "The user approved the requirements DOC-27 to DOC-32 on 2026-12-09, with two decisions: the save of a large document reads the whole file under the lock (DOC-31), and a large document is editable (DOC-32). Decisions of the user of 2026-12-09 after the review: DOC-27 holds the head, the tail and the windows of the places viewed, in the ring of the document, together within 10 MB, not at most three windows; the base that the save of DOC-31 checks is the length and the block sums of the file; a large document shows no line numbers (DOC-34), a file of 10 MB or less is held whole and read again after a change from outside, and DOC-33, the bound on the scans that make the line numbers right, is not a requirement any more. The code implements DOC-27, DOC-28, DOC-30 and DOC-34 for the documents, and the save of DOC-31 without its wiring into write mode; the transcript (DOC-27), the read ahead of DOC-29, the wiring of DOC-31 and DOC-32 are not implemented yet. On 2026-12-09 the user approved DOC-35: an open note that grows past the budget shows as plain rows, whole and at its place (A6W-121)."
+note: "The user approved the requirements DOC-27 to DOC-32 on 2026-12-09, with two decisions: the save of a large document reads the whole file under the lock (DOC-31), and a large document is editable (DOC-32). Decisions of the user of 2026-12-09 after the review: DOC-27 holds the head, the tail and the windows of the places viewed, in the ring of the document, together within 10 MB, not at most three windows; the base that the save of DOC-31 checks is the length and the block sums of the file; a large document shows no line numbers (DOC-34), a file of 10 MB or less is held whole and read again after a change from outside, and DOC-33, the bound on the scans that make the line numbers right, is not a requirement any more. The code implements DOC-27, DOC-28, DOC-30 and DOC-34 for the documents, and the save of DOC-31 without its wiring into write mode; the transcript (DOC-27), the read ahead of DOC-29, the wiring of DOC-31 and DOC-32 are not implemented yet. On 2026-12-09 the user approved DOC-35: an open note that grows past the budget shows as plain rows, whole and at its place (A6W-121). Revision 1 was approved by the user on 2026-12-09. Revision 2, a draft for issue #73 (2026-12-27): DOC-36, the save of a large document is a write that the quit waits for (WRITE-7), with the scan after it and the save of the edits typed during it; its sentence waits for the review of the user."
 ---
 
 # The document: large documents
 
-Parent: [The document](document.md). The writes of user data are in
-[File writes](../file-writes/file-writes.md).
+Parent: [The document](document.md).
 
 ## The windows
 
@@ -96,9 +95,11 @@ document, the save applies the edits and writes the file with the rules of the
 | DOC-30 | Ubiquitous | Each document shall keep its buffers in a ring of its own, so that the buffers of one document never push out those of another. | User, 2026-12-09 |
 | DOC-34 | Ubiquitous | The system shall show no line numbers for a document that is larger than the budget of its windows. | User, 2026-12-09 |
 | DOC-35 | State | While an open note is larger than the budget of the windows of a document, the system shall show it as plain rows without markdown formatting, and shall keep it whole, at its place in the view, with its write mode and its unsaved edits. | User, 2026-12-09 |
+| DOC-36 | Ubiquitous | The save of the draft of a large document shall be a write that the quit waits for (WRITE-7), from its start until its answer and, for the edits typed during it, until the scan of the saved file and their own save end. | Issue #73 |
 
 Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/windows/ring_tests.rs` (DOC-30);
 `a_large_document_shows_no_line_numbers` (DOC-34);
-`an_open_note_past_the_budget_shows_plain_rows` (DOC-35).
+`an_open_note_past_the_budget_shows_plain_rows` (DOC-35);
+`the_quit_waits_for_a_large_save_past_the_old_limit`, `keys_typed_during_a_save_are_saved_before_zendo_closes` (DOC-36).
 
 Retired on 2026-12-09: DOC-33 (a bound on the scans that make the line numbers right).

@@ -12,9 +12,16 @@ impl LargeDocs {
     /// could not write go, and the status line says so (A6W-131).
     pub(super) fn answer(&mut self, msg: News) -> Vec<Out> {
         let said = saved_words(&msg);
+        let refused = match (&msg, &said) {
+            (News::Saved { path, .. }, Some(why)) => Some(Out::Refused {
+                path: path.clone(),
+                why: why.clone(),
+            }),
+            _ => None,
+        };
         let (was, drops) = (
             self.shown_owner().and_then(Large::in_no_file).is_some(),
-            self.drops,
+            self.dropped.len(),
         );
         let mut outs = self.answered(msg);
         // An answer that leaves the edits in no file says so: a scan that makes them a conflict, a
@@ -24,7 +31,9 @@ impl LargeDocs {
             .flatten()
             .map(|why| format!("{}: the edits are in no file: {why}", self.shown_name()));
         let words = said.or(lost);
-        let stays = words.is_some() || self.drops > drops;
+        let stays = words.is_some() || self.dropped.len() > drops;
+        // A save that did not write is a refusal that a quit that waits shows (WRITE-43).
+        outs.extend(refused);
         outs.extend(words.map(Out::Flash));
         outs.extend(stays.then_some(Out::Stays));
         outs
@@ -63,7 +72,7 @@ impl LargeDocs {
             return outs;
         }
         if owner.writing().is_some_and(Writing::lost_on_close) {
-            outs.push(dropped(&mut self.drops, owner));
+            outs.extend(dropped(&mut self.dropped, owner));
         }
         self.leaving.remove(&doc);
         outs.extend(self.close(doc));

@@ -55,6 +55,7 @@ the rule (ADR 0051).
 | A6W-8 | b | base forbids IO, so `text/windows` does none | the parsers of `crates/zendo-runtime/src/lsp` and `crates/zendo-runtime/src/docs/link_find.rs`, outside base |
 | MSG-2, nothing past `update` | b | the handlers of the root are `pub(in crate::core)` (E0603, E0425) | `step::update`, the hooks of the feature `testing`, `info::flash_red` and `info::flash_each` are public; review holds them (ADR 0051) |
 | KEYMAP-5, TICKET-1, MSG-3, MODEL-7, the constructors of the groups (#304), the visible declaration of a component in a pillar | c | — | review |
+| CORE-3, the sort of the router | c | — | the router of the runtime names the commands in order that the quit waits for (`Route::awaited`, WRITE-7) and tells the core one fact, whether such a change runs; review holds that the router only sorts commands and the core decides the wait |
 
 Dropped by decision (G4): `frame_reads` and MOUSE-2, `app_methods` (COMP-1), VIEW-4,
 S13B-3, TICKET-2 and `parent_doors` (COMP-11). The baseline of the core and its two counting

@@ -200,6 +200,9 @@ pub enum Out {
     /// The view went to the line `line` of a place of an open that a later scan counted: the words
     /// that the file has no such line go (A6W-120).
     Reached(usize),
+    /// The save of `path` did not write, or the edits of a document that closed were dropped; `why`
+    /// says it: a quit that waits shows it in its window (WRITE-43).
+    Refused { path: PathBuf, why: String },
     /// Edits are in no file, or a save did not write, so zendo may not leave with them (WRITE-7,
     /// WRITE-34). It is told for each such answer or exit, also when no quit is pending; the
     /// sender decides what it means: a pending quit stays open once, else nothing.

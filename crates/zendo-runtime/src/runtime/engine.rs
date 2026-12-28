@@ -60,6 +60,8 @@ pub fn message(told: Told, mouse: &mut Mouse) -> Msg {
         Told::Frame => Msg::Frame,
         Told::Drawn(frame) => Msg::Drawn { frame },
         Told::Settle => Msg::leaving(leaving_group::Msg::settle()),
+        Told::InOrder(busy) => Msg::leaving(leaving_group::Msg::in_order(busy)),
+        Told::Stopping(count) => Msg::leaving(leaving_group::Msg::stopping(count)),
         Told::WayOut => Msg::leaving(leaving_group::Msg::way_out()),
         Told::Say(words) => Msg::say(words),
     }
@@ -164,8 +166,16 @@ impl Program for Engine {
         query::quits(&self.app)
     }
 
-    fn writes_done(&self) -> bool {
-        query::writes_done(&self.app)
+    fn exit_waits(&self) -> bool {
+        query::exit_waits(&self.app)
+    }
+
+    fn in_order(&self) -> Option<bool> {
+        query::in_order(&self.app)
+    }
+
+    fn stopping(&self) -> Option<usize> {
+        query::stopping(&self.app)
     }
 
     fn moves(&self, change: Option<&'static str>) -> Vec<String> {

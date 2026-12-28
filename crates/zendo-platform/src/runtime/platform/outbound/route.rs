@@ -46,8 +46,17 @@ pub trait Route: Sized + 'static {
     /// What the user loses when `command` is not done at the exit; none when it only gives an
     /// answer (WRITE-7).
     fn change(command: &Self::Cmd) -> Option<&'static str>;
+    /// The quit waits for `command`, a change in order (WRITE-7); by default each change.
+    fn awaited(command: &Self::Cmd) -> bool {
+        Self::change(command).is_some()
+    }
     /// The path of the write of a document that `command` is.
     fn write_of(command: &Self::Cmd) -> Option<&PathBuf>;
+    /// The file that `command` writes, when it is held in the lane and never runs: the words of
+    /// the exit name it as not saved, with no backup (B4B-173); by default the write of a document.
+    fn unsent_of(command: &Self::Cmd) -> Option<&PathBuf> {
+        Self::write_of(command)
+    }
     /// A command of a file that the end of a way out still does, with the writes (B4B-120).
     fn of_files(command: &Self::Cmd) -> bool;
     /// A command of the gate, which waits for the writes of its step (COMMAND-7).
@@ -105,4 +114,7 @@ pub trait Serve<R: Route> {
     fn set_version(&mut self, version: &'static str);
     /// The end of the services within `until`: what did not end (WRITE-7).
     fn finish(&mut self, until: Instant) -> Option<&'static str>;
+    /// The programs and works that still stop after the notice of the quit, a fact for the
+    /// program; none before the notice, which is a command of the program (WRITE-46).
+    fn stopping(&mut self) -> Option<usize>;
 }

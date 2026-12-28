@@ -60,8 +60,16 @@ impl Route for Router {
         keys::change_of(command)
     }
 
+    fn awaited(command: &Cmd) -> bool {
+        keys::awaited(command)
+    }
+
     fn write_of(command: &Cmd) -> Option<&PathBuf> {
         keys::write_of(command)
+    }
+
+    fn unsent_of(command: &Cmd) -> Option<&PathBuf> {
+        keys::unsent_of(command)
     }
 
     fn of_files(command: &Cmd) -> bool {
@@ -173,6 +181,10 @@ impl Serve<Router> for Services {
 
     fn finish(&mut self, until: Instant) -> Option<&'static str> {
         Services::finish(self, until)
+    }
+
+    fn stopping(&mut self) -> Option<usize> {
+        Services::stopping(self)
     }
 }
 

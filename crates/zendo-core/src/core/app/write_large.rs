@@ -8,11 +8,11 @@
 //! WRITE-7). A backup that waits shows its question with the bytes and the hashes of the two files
 //! (WRITE-26, A6W-110).
 use super::{App, Commands, Duration, Focus, Instant, KeyEvent};
+use crate::core::app::leaving_group::Again;
 use crate::core::app::read::large as read_large;
 use crate::core::app::shown;
-use crate::core::app::{chat, files_apply, info, modes, work};
+use crate::core::app::{chat, files_apply, info, modes, quit_wait, work};
 use crate::core::docs;
-use crate::core::screen::status;
 use crate::core::shared::large_doc::{Edit, Move, Step};
 use crate::keys;
 use crate::keys::WriteAct;
@@ -166,18 +166,35 @@ pub(in crate::core) fn autosave(app: &mut App, cmds: &mut Commands, after: Durat
     }
 }
 
-/// An answer of the runtime for a large document. A save that a quit waits for and that did not
-/// write keeps zendo open once (WRITE-7).
+/// An answer of the runtime for a large document. While the quit waits, the window of the quit
+/// shows the edits that are in no file, and a save that did not write, also of a document that
+/// closed and dropped its edits; zendo stays open. Try again saves the edits that are kept again;
+/// edits that were dropped cannot go again (WRITE-43, WRITE-45, WRITE-34, DOC-36).
 pub(in crate::core) fn answer(app: &mut App, cmds: &mut Commands, news: docs::News) {
-    let stays = docs_stays(app, cmds, docs::Msg::News(news));
-    // A quit that waited for the answer stays once; the second quit leaves (WRITE-7, WRITE-34).
-    if app.quit && stays {
-        app.quit = false;
-        send(app, cmds, Step::Warn);
-        app.status.update(
-            status::Msg::Append("zendo stays open: quit again to leave without the edits".into()),
-            app.now.instant,
-        );
+    let (mut stays, mut refused) = (false, Vec::new());
+    for out in shown::docs(app, docs::Msg::News(news)) {
+        match out {
+            docs::Out::Stays => stays = true,
+            docs::Out::SaveRefused { path, why } => refused.push((path, why)),
+            out => files_apply::docs_said(app, cmds, out),
+        }
+    }
+    if !app.quit {
+        return;
+    }
+    let kept = if stays {
+        app.docs.large_in_no_file()
+    } else {
+        Vec::new()
+    };
+    for (path, why) in &kept {
+        quit_wait::failed(app, cmds, path.clone(), || why.to_string(), Again::Text);
+    }
+    // A refusal whose edits no document keeps any more: they cannot go again (WRITE-43).
+    for (path, why) in refused {
+        if !kept.iter().any(|(row, _)| *row == path) {
+            quit_wait::failed(app, cmds, path, || why, Again::Cannot);
+        }
     }
 }
 
