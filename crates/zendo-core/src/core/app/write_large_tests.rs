@@ -1321,9 +1321,9 @@ fn failed_answer(written: large_read::News, why: &str) -> Msg {
     })
 }
 
-// WRITE-43, WRITE-45, WRITE-49, WRITE-3: a save that fails while the quit waits keeps zendo open with the
-// window, which names the file and the failure; try again sends the save again; back ends the
-// quit with the edit kept.
+// WRITE-43, WRITE-45, WRITE-49, WRITE-3: a save that fails while the quit waits keeps zendo open
+// with the window, which names the file and the failure; try again sends the save again; back ends
+// the quit with the edit kept.
 #[test]
 fn a_failed_save_while_waiting_opens_the_window() {
     let text = text(20_000);
