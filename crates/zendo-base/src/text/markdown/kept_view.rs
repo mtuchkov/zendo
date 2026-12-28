@@ -1,7 +1,8 @@
 //! The blocks of a document as a view reads them: the place of each block in the source, in the
 //! rows and in the words, and the blocks of a window of rows, found by binary search (DOC-10,
 //! DOC-17).
-use super::{Annotation, Kept, Mark, Parse, Remade, Row};
+use super::{Annotation, Block, Kept, Mark, Parse, Remade, Row};
+use crate::text::rejoin::Cont;
 use std::iter;
 use std::ops::Range;
 
@@ -261,7 +262,8 @@ impl Kept {
     }
 
     /// The rows of the block `i`, with one search of its annotations: as `text_rows_in`,
-    /// `code_rows_in`, `note_rows_in` and `rows_in` of the block (DOC-19, BUDGET-1).
+    /// `code_rows_in`, `note_rows_in`, `rows_in` and `cont_rows_in` of the block (DOC-19,
+    /// BUDGET-1).
     #[allow(clippy::type_complexity)]
     pub fn block_rows(
         &self,
@@ -271,6 +273,7 @@ impl Kept {
         impl Iterator<Item = bool> + '_,
         impl Iterator<Item = bool>,
         impl Iterator<Item = usize> + '_,
+        impl Iterator<Item = Option<Cont>> + '_,
     ) {
         let (b, (line, first, _)) = (&self.blocks[i], self.offsets.get(i));
         let notes = self.notes_at(line, b.src.len());
@@ -289,6 +292,7 @@ impl Kept {
             code,
             note,
             b.rows.iter().map(move |r| r + first + above),
+            conts_of(b, above, raw.len()),
         )
     }
 
@@ -330,4 +334,25 @@ impl Kept {
             .zip(notes)
             .flat_map(|(b, above)| iter::repeat_n(false, above).chain(b.code.iter().copied()))
     }
+
+    /// How each row of the blocks `blocks` continues the row above it (PANES-70): a row of an
+    /// annotation or of a block that is not rendered starts a line.
+    pub fn cont_rows_in(&self, blocks: Range<usize>) -> impl Iterator<Item = Option<Cont>> + '_ {
+        let src = &self.src;
+        self.blocks[blocks.clone()]
+            .iter()
+            .zip(self.offsets.range(blocks))
+            .flat_map(move |(b, (line, _, _))| {
+                let raw = if b.raw { b.lines(src, line).len() } else { 0 };
+                conts_of(b, self.notes_of(line, b.src.len()), raw)
+            })
+    }
+}
+
+/// How each row of the block `b` continues the row above it, under `above` rows of annotations and
+/// with `raw` rows of source lines after its rows (PANES-70).
+fn conts_of(b: &Block, above: usize, raw: usize) -> impl Iterator<Item = Option<Cont>> + '_ {
+    iter::repeat_n(None, above)
+        .chain(b.text.iter().map(|row| row.cont))
+        .chain(iter::repeat_n(None, raw))
 }
