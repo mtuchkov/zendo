@@ -32,7 +32,7 @@ pub enum Exit {
 /// program gets the fact whether a change in order waits, at least once after the steps and when
 /// it changed, and the count of the programs that stop after the notice that the program gave
 /// (WRITE-46). While the program says that the quit waits, the loop goes on and takes no input but
-/// the window of the quit and a question over it (WRITE-55). Then `finish` ends the writer of the
+/// for the window of the quit or a question on top (WRITE-55). Then `finish` ends the writer of the
 /// frames, and the executor gets one time limit for the rest (S76-2, WRITE-53).
 pub fn exit<P: Program>(
     app: &mut P,

@@ -35,7 +35,7 @@ a short limit.
 The proposal, which waits for the review of the user, is the third option.
 
 - **The foreground ends with the input.** Once the steps of the quit decided it, zendo takes no
-  input but the window of the quit and a question over it, and waits for its writes with no time
+  input but for the window of the quit or a question on top, and waits for its writes with no time
   limit. A write that fails, or gives no answer for 10 s, opens the window of the quit.
 - **The background gets one notice.** Once no write waits or failed, and the runtime told after
   the steps of the quit that no change in order runs, the core returns the command of the notice: the programs of the terminals get their hang-up, the journal of the board takes
