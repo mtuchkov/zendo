@@ -1,6 +1,6 @@
 use super::{
-    BTreeMap, Out, Path, PathBuf, Session, Step, agent_program, config, find_program,
-    recipe_doctor, recipe_step,
+    BTreeMap, Out, Path, PathBuf, Session, Step, agent_program, agent_session, config,
+    find_program, recipe_doctor, recipe_step,
 };
 use crate::setup::answers;
 use crate::setup::answers::Answers;
@@ -82,6 +82,31 @@ fn the_agent_of_the_font_recipe_gets_the_agent_env() {
     let _ = fs::remove_dir_all(&d);
 }
 
+// CMD-45: a session of the agent of doctor gets only its first message: no flag, so the agent keeps
+// the approval mode of its settings. The session of the font recipe and the session of Node.js
+// start so.
+#[test]
+fn a_session_of_the_agent_gets_only_its_first_message() {
+    let d = folder("flags");
+    let agent = d.join("probe");
+    let seen = d.join("seen");
+    fs::write(
+        &agent,
+        format!(
+            "#!/bin/sh\nprintf '%s|' \"$#\" \"$@\" > '{}'\n",
+            seen.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&agent, Permissions::from_mode(0o755)).unwrap();
+    agent_session(&agent, &NO_ENV, "the first message", &d).unwrap();
+    assert_eq!(
+        fs::read_to_string(&seen).unwrap_or_default(),
+        "1|the first message|"
+    );
+    let _ = fs::remove_dir_all(&d);
+}
+
 // FONT-22, FONT-26, FONT-27, FONT-28: no question and no agent without a terminal; no agent after
 // no; after yes the agent starts once with the terminal, the fonts, the recipe file and its format,
 // and the recipe works at its end.
@@ -123,7 +148,6 @@ fn setup_fonts_starts_the_agent_for_the_recipe_after_yes() {
         "escape",
         "reload",
         "{size}",
-        "ask me",
     ] {
         assert!(m.contains(want), "the first message names {want}: {m}");
     }
@@ -134,6 +158,40 @@ fn setup_fonts_starts_the_agent_for_the_recipe_after_yes() {
     );
     assert_eq!(starts(&d).len(), 1);
     let _ = fs::remove_dir_all(&d);
+}
+
+// CMD-45: the first messages of the sessions of doctor, for the font recipe and for Node.js, give
+// the agent no instruction about approvals: the agent follows the approval mode of its settings.
+// The test reads the templates: the values of their placeholders hold no instruction.
+#[test]
+fn the_first_messages_give_no_approval_instruction() {
+    let font = include_str!("../../../resources/font-recipe-prompt.md");
+    let node = include_str!("../../../resources/node-install-prompt.md");
+    let words = [
+        "ask me",
+        "ask the user",
+        "ask before",
+        "ask first",
+        "before you",
+        "check with me",
+        "wait for me",
+        "wait for my",
+        "without asking",
+        "approv",
+        "permission",
+        "confirm",
+        "bypass",
+        "skip",
+    ];
+    for (name, text) in [("font recipe", font), ("Node.js", node)] {
+        let lower = text.to_lowercase();
+        for w in words {
+            assert!(
+                !lower.contains(w),
+                "the first message of the {name} session says {w:?}:\n{text}"
+            );
+        }
+    }
 }
 
 // FONT-33: without the command of the agent on the PATH, no session starts.
