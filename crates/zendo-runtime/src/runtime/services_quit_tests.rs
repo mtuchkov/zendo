@@ -1,8 +1,10 @@
 //! The notice of the quit for the services (WRITE-46, WRITE-47).
 use super::super::{Cmd, Services};
 use super::STOP_LIMIT;
+use crate::procs;
 use crate::runtime::agent::board_worker::JournalWorker;
 use crate::runtime::agent::perform_board;
+use crate::text::terminal::shell;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Instant;
@@ -79,4 +81,37 @@ fn an_ask_of_the_board_after_the_notice_starts_no_journal() {
     let started = services.journal.is_some();
     let _ = fs::remove_dir_all(&data);
     assert!(!started, "no journal starts after the notice");
+}
+
+// WRITE-47, WRITE-46: a program of a terminal that ignores the hang-up of the quit still stops
+// until the limit of the stop; then it is killed, and it holds the quit no more.
+#[test]
+fn a_program_that_ignores_the_hang_up_is_killed_after_the_limit() {
+    let (mut services, data) = services("stubborn");
+    let sh = (Some("/bin/sh".to_string()), &Default::default());
+    services
+        .terms
+        .open_shell(5, &data, sh, None, (10, 60))
+        .expect("a shell");
+    let mark = data.join("stubborn");
+    let script = format!(
+        "trap '' HUP; echo $$ > {}; while :; do sleep 0.1; done\r",
+        mark.display()
+    );
+    services.terms.write(shell(5), script.as_bytes());
+    waits::wait_until("the shell ignores the hang-up", || {
+        fs::read_to_string(&mark).is_ok_and(|text| !text.trim().is_empty())
+    });
+    let pid: u32 = fs::read_to_string(&mark).unwrap().trim().parse().unwrap();
+    let before = Instant::now();
+    services.quit();
+    let at_once = services.stopping(before);
+    let late = services.stopping(Instant::now() + STOP_LIMIT);
+    waits::wait_until("the kill of the program", || !procs::runs(pid));
+    let _ = fs::remove_dir_all(&data);
+    assert_eq!(
+        at_once, 1,
+        "the program that ignores the hang-up still stops"
+    );
+    assert_eq!(late, 0, "after the limit the program is killed");
 }
