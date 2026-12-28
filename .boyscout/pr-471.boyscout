@@ -1,5 +1,5 @@
 pr = 471
-reviewed = "4197c42c307a8659518ed85eb2e47becd8c9d572"
+reviewed = "35acd433ccb337a3ff46de0473add2ca5adf9552"
 date = "2026-12-28"
 
 [tea]
@@ -13,43 +13,43 @@ reviewer = "done"
 critic = "agreed"
 
 [performance]
-compared = "origin/main 6f74175d8 -> 4197c42c307a8659518ed85eb2e47becd8c9d572 4197c42c3"
+compared = "origin/main 6f74175d8 -> 5f865f050f06593d92260e4400aa9650122c776a 5f865f050"
 table = """
-| test | step | reference | gate | origin/main | 4197c42c307a8659518ed85eb2e47becd8c9d572 | change | verdict |
+| test | step | reference | gate | origin/main | 5f865f050f06593d92260e4400aa9650122c776a | change | verdict |
 |---|---|---|---|---|---|---|---|
-| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.904 ms | 0.916 ms | +1.3 % | within |
-| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.715 ms | 0.655 ms | -8.4 % | within |
-| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.790 ms | 0.722 ms | -8.6 % | within |
-| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.641 ms | 0.891 ms | +39.0 % | within |
-| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.489 ms | 0.513 ms | +4.9 % | within |
-| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.642 ms | 0.654 ms | +1.9 % | within |
-| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.697 ms | 0.864 ms | +24.0 % | within |
-| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.468 ms | 0.510 ms | +9.0 % | within |
-| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.476 ms | 0.517 ms | +8.6 % | within |
-| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.502 ms | 0.537 ms | +7.0 % | within |
-| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.834 ms | 0.868 ms | +4.1 % | within |
-| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.564 ms | 0.621 ms | +10.1 % | within |
-| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.757 ms | 0.763 ms | +0.8 % | within |
-| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.637 ms | 0.743 ms | +16.6 % | within |
-| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.477 ms | 0.514 ms | +7.8 % | within |
-| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.537 ms | 0.583 ms | +8.6 % | within |
-| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.711 ms | 0.773 ms | +8.7 % | within |
-| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.480 ms | 0.517 ms | +7.7 % | within |
-| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.491 ms | 0.527 ms | +7.3 % | within |
-| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.638 ms | 0.780 ms | +22.3 % | within |
-| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.159 ms | 8.281 ms | +1.5 % | within |
-| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.291 ms | 4.322 ms | +0.7 % | within |
-| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.900 ms | 3.930 ms | +0.8 % | within |
-| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.088 ms | 3.758 ms | -8.1 % | lower the reference |
-| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.416 ms | 3.700 ms | +8.3 % | within |
-| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.671 ms | 4.835 ms | +3.5 % | within |
-| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.583 ms | 3.183 ms | -11.2 % | within |
-| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 7.151 ms | 6.784 ms | -5.1 % | within |
-| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.716 ms | 0.702 ms | -2.0 % | within |
-| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.705 ms | 0.693 ms | -1.7 % | within |
-| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.144 ms | 10.023 ms | -1.2 % | lower the reference |
-| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.625 ms | 0.566 ms | -9.4 % | within |
-| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.618 ms | 0.579 ms | -6.3 % | within |
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.880 ms | 0.880 ms | +0.0 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.540 ms | 0.745 ms | +38.0 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.654 ms | 0.728 ms | +11.3 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.712 ms | 0.755 ms | +6.0 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.490 ms | 0.507 ms | +3.5 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.574 ms | 0.739 ms | +28.7 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.748 ms | 0.907 ms | +21.3 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.466 ms | 0.504 ms | +8.2 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.474 ms | 0.515 ms | +8.6 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.494 ms | 0.536 ms | +8.5 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.913 ms | 0.869 ms | -4.8 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.580 ms | 0.635 ms | +9.5 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.637 ms | 0.730 ms | +14.6 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.636 ms | 0.674 ms | +6.0 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.478 ms | 0.516 ms | +7.9 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.648 ms | 0.629 ms | -2.9 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.735 ms | 0.743 ms | +1.1 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.472 ms | 0.501 ms | +6.1 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.484 ms | 0.513 ms | +6.0 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.589 ms | 0.691 ms | +17.3 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.099 ms | 8.171 ms | +0.9 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.233 ms | 4.134 ms | -2.3 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.958 ms | 3.819 ms | -3.5 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.935 ms | 3.946 ms | +0.3 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.600 ms | 4.034 ms | +12.1 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.878 ms | 4.511 ms | -7.5 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.560 ms | 3.258 ms | -8.5 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.760 ms | 6.546 ms | -3.2 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.711 ms | 0.707 ms | -0.6 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.748 ms | 0.733 ms | -2.0 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.020 ms | 10.066 ms | +0.5 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.570 ms | 0.627 ms | +10.0 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.693 ms | 0.624 ms | -10.0 % | within |
 """
 
 [[finding]]
@@ -110,4 +110,104 @@ rule = "PANES-3, PANES-13; AGENTS.md: Tests"
 where = "tests/ui_panes/pane_click.rs (a_drag_out_of_the_float_selects_to_its_edge_and_copies)"
 summary = "The test of a drag out of the float released at row 30, off the screen of 30 rows, an event that no terminal sends."
 fix = "The drag goes onto the chat pane beside the float, (r.right() + 3, y + 2); the test checks that the point is on the screen and that the focus stays on the note."
+outcome = "fixed"
+
+[[finding]]
+id = "C-1"
+part = "requirements"
+severity = "low"
+rule = "PANES-13, PANES-41"
+where = "crates/zendo-base/src/text/select.rs (is_empty)"
+summary = "A drag straight past the edge from a cell on the last or the first row of the view kept the head on the cell of the press, so the release dropped it and copied nothing."
+fix = "The root tells the pointer whether such a drag holds the text of a cell (Context::cell, from the rows of the docs group in read mode); then it is a selection that copies the cell as the view lights it. Tests at both edges, for the pointer and for plain text."
+outcome = "fixed"
+
+[[finding]]
+id = "C-2"
+part = "requirements"
+severity = "medium"
+rule = "PANES-14, PANES-73"
+where = "crates/zendo-core/src/core/docs/editing/editor/reader.rs (fit)"
+summary = "At the ends of the document the hold ended at once, because the clamp of the scroll hid the margin, so a wheel turn after a press on the first or the last row was pulled back."
+fix = "The hold ends when the cursor leaves the rows of the margin (in_margin), with no clamp. Test at both ends."
+outcome = "fixed"
+
+[[finding]]
+id = "M-1"
+part = "requirements"
+severity = "high"
+rule = "PANES-41"
+where = "crates/zendo-core/src/core/app/selection.rs (read_drag), crates/zendo-core/src/core/docs/editing/editor/reader_select.rs (drag_text)"
+summary = "After main (#126) copied a read-mode drag from the rows of the model, the side past the view did not reach the copy: the merge ref copied b1 and b and failed the test of the last rows."
+fix = "main is merged into the branch; Selection::past gives the side and the edge row, and drag_text cuts the rows of the table at that row, so the copy is the text that the view lights."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "low"
+rule = "PANES-45"
+where = "crates/zendo-base/src/text/select.rs, crates/zendo-core/src/core/app/selection.rs"
+summary = "A drag straight past the edge from plain text counted as a selection: the label showed, the release counted a copy and kept an empty selection."
+fix = "is_empty is again anchor == head; the pointer counts such a drag only when the root finds a cell (Context::cell). App tests from a cell and from plain text."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "low"
+rule = "PANES-41"
+where = "tests/editor/table_selection.rs"
+summary = "No app test covered a drag up past the top of the view, left of the panel."
+fix = "a_drag_up_past_the_top_left_of_the_panel_copies_what_is_lit: the copy b2 and b equals the text that the view lights."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "low"
+rule = "relay accuracy"
+where = "the reply to C-1"
+summary = "The reply said that the table takes the column of the cell, but upward it takes the cell to the press char."
+fix = "The reply says: as the view lights it, from the start of the cell to the press char upward."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "tea"
+severity = "medium"
+rule = "AGENTS.md: Boyscout review; architecture note"
+where = "the description of the pull request, .boyscout/pr-471.boyscout"
+summary = "The description and the boyscout record did not follow the commits after 4197c42c3: the hold rule, the new pub items and the new tests."
+fix = "The description names in_margin, the new pub items and every new test; this record is redone on the final head."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "requirements"
+severity = "high"
+rule = "AGENTS.md: No AI attribution"
+where = "the description of the pull request (draft)"
+summary = "The draft named a tool as the source of the findings of a review."
+fix = "The section is \"Merge of main and two findings of a review\"; no draft, commit or record names a tool as a source."
+outcome = "fixed"
+
+[[finding]]
+id = "B-12"
+part = "requirements"
+severity = "low"
+rule = "PANES-41"
+where = "crates/zendo-core/src/core/ui/mod.rs (draw_selection)"
+summary = "On the screen path (a box table in write mode, the hover) a drag straight past the edge lit the cell but copied nothing."
+fix = "The view does not paint such a drag when the pointer does not count it: it lights nothing and copies nothing there, as on main; read mode lights and copies the cell. Test in write mode."
+outcome = "fixed"
+
+[[finding]]
+id = "B-13"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Tests"
+where = "docs/zendo/panes/selection.md"
+summary = "The test list of PANES-41 named none of the tests of a straight drag past the edge."
+fix = "The list names them (a reference-only edit)."
 outcome = "fixed"
