@@ -1,13 +1,13 @@
 ---
-status: "approved"
+status: "draft"
 approved: "2026-12-11"
-revision: "2"
+revision: "3"
 date: "2026-12-11"
 parent: "zendo.md"
 prev: "language-server-choice.md"
 next: "claude.md"
 level: "visits that count as work, the delta pane, recaps"
-note: "WORK-20 added on 2026-12-21 (#316), auto-approved for the final review of the user (2026-12-21). Rewrite of the reference of zendo 0.9.1. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of WORK-11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-10 the text of WORK-6 changed to add the branch `main` as a third base (issue #104). On 2026-12-10 WORK-6 changed again and WORK-14 to WORK-17 came, from the request of the user: the worktree base is the default, and `origin/main` is a base too (issue #104). The user approved the new text of WORK-6 and WORK-14 to WORK-17 on 2026-12-10. WORK-18 (`auto_recap`) and the condition of WORK-2 were approved by the user on 2026-12-11 in chat. Revision 2 (2026-12-11): WORK-18 splits off WORK-19, the error case (the user, 2026-12-11). The user approved the text of WORK-19 on 2026-12-11 in chat. The user approved this document on 2026-12-11 in chat."
+note: "Revision 3 (draft, waits for the review of the user): WORK-12 changed on 2026-12-27 (issue #102): a recap says only what the file is and what changed, without a judgement. WORK-20 added on 2026-12-21 (#316), auto-approved for the final review of the user (2026-12-21). Rewrite of the reference of zendo 0.9.1. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of WORK-11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-10 the text of WORK-6 changed to add the branch `main` as a third base (issue #104). On 2026-12-10 WORK-6 changed again and WORK-14 to WORK-17 came, from the request of the user: the worktree base is the default, and `origin/main` is a base too (issue #104). The user approved the new text of WORK-6 and WORK-14 to WORK-17 on 2026-12-10. WORK-18 (`auto_recap`) and the condition of WORK-2 were approved by the user on 2026-12-11 in chat. Revision 2 (2026-12-11): WORK-18 splits off WORK-19, the error case (the user, 2026-12-11). The user approved the text of WORK-19 on 2026-12-11 in chat. The user approved this document on 2026-12-11 in chat."
 ---
 
 # Work, delta and recaps
@@ -22,8 +22,8 @@ base: the merge base of `HEAD` and the base of the
 [worktree changed view](files/files-worktree-base.md).
 
 A recap is a short summary of a file by Claude. The user asks for one, or zendo writes recaps itself
-while Claude and the user are idle; `auto_recap = false` in the settings turns that off. Recaps
-never go into the chat. What a recap says is in WORK-12.
+while Claude and the user are idle; `auto_recap = false` turns that off. What a recap says is in
+WORK-12.
 
 A review is on request: Claude finds the lines that a reader finds confusing, as WORK-13 says.
 
@@ -71,7 +71,7 @@ recap, `R` shows or hides it; `ctrl-r` twice asks for a review.
 | WORK-10 | Ubiquitous | The system shall write the recaps of the most recently worked files first, and only a set number of recaps in each hour.          | Design           |
 | WORK-11 | Event      | When the user runs the action `read.recap_toggle`, the system shall show or hide the recap above the note.                                                | Design           |
 | WORK-20 | State      | While Claude writes the recap of the open file, the system shall show above the note that a new recap is on its way. | User, 2026-12-21 |
-| WORK-12 | Ubiquitous | The system shall have each recap say what the file is about, and what its changes against git `HEAD` do, or else what the last commit of the file did, without open questions. | User, 2026-11-12 |
+| WORK-12 | Ubiquitous | The system shall have each recap say only what the file is about, and what its changes against git `HEAD` do, or else what the last commit of the file did, without a judgement and without open questions. | User, 2026-11-12; issue #102 |
 | WORK-18 | Optional   | Where the settings set `auto_recap = false`, the system shall write no recap while Claude and the user are idle (WORK-2), and shall still write a recap on request (WORK-9). | User, 2026-12-11 |
 | WORK-19 | Unwanted   | If `auto_recap` has an error, then the system shall write no recap while Claude and the user are idle (PROFILE-14). | User, 2026-12-11 |
 | WORK-13 | Event      | When the user runs the action `read.review` or `write.review` twice, the system shall ask Claude for the confusing lines of the file, show the summary at the top, and mark the lines until the user opens another file, without keeping the review. | User, 2026-11-12 |
@@ -80,7 +80,9 @@ recap, `R` shows or hides it; `ctrl-r` twice asks for a review.
 | WORK-16 | Event      | When the base of the worktree changed view of a checkout changes, the system shall compare the delta of a file of that checkout with the new worktree base. | Design |
 | WORK-17 | Unwanted   | If the system cannot find the worktree base of a file, then the system shall compare the delta with the git `HEAD` and say at its top that the worktree base is missing. | Design |
 
-Tests that verify detailed requirements: `recaps_on_request_and_when_idle` (WORK-12),
+Tests that verify detailed requirements: `recaps_on_request_and_when_idle`,
+`the_recap_asks_what_the_file_is_and_what_changed`,
+`the_recap_describes_the_changes_and_does_not_judge_them` (WORK-12),
 `auto_recap_off_keeps_the_recap_on_request` (WORK-18),
 `auto_recap_false_or_an_error_turns_the_idle_recaps_off` (WORK-18, WORK-19),
 `ctrl_r_twice_marks_the_confusing_lines` and `a_review_has_a_summary_and_lines` (WORK-13),
