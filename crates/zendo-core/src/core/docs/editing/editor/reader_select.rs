@@ -101,6 +101,9 @@ impl Reader {
         note: &F,
         cont: &C,
     ) -> String {
+        if let (Some(lines), Some(anchor)) = (self.drag, self.anchor) {
+            return places_text((text, note, cont), anchor, self.cursor(), lines);
+        }
         if let Some((_, rows, t)) = self.table_near(text) {
             return t.text(&rows).trim().to_string();
         }
@@ -115,11 +118,23 @@ impl Reader {
 }
 
 /// The text of a selection from `anchor` to `head`, both ends in it, that a drag of the mouse
-/// made: in a table with box borders, of the cells of its columns, unless the drag selects whole
-/// lines (`lines`, PANES-34, PANES-43); else as `rows_text`, with no common left margin of the
-/// lines after the first and no spaces at the end, as a drag elsewhere copies them. A start right
-/// of the text of its row starts on the next row.
+/// made, from its places of `drag_places` as `places_text` gives it.
 pub fn drag_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
+    (text, note, cont): (&T, &F, &C),
+    anchor: Pos,
+    head: Pos,
+    lines: bool,
+) -> String {
+    let (anchor, head) = drag_places((text, note), anchor, head);
+    places_text((text, note, cont), anchor, head, lines)
+}
+
+/// The text between the places `anchor` and `head` of a drag of the mouse, both ends in it: in a
+/// table with box borders, of the cells of its columns, unless the drag selects whole lines
+/// (`lines`, PANES-34, PANES-43); else as `rows_text`, with no common left margin of the lines
+/// after the first and no spaces at the end, as a drag elsewhere copies them. The release and a key
+/// right after the drag take this text (NOTE-18).
+pub fn places_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
     (text, note, cont): (&T, &F, &C),
     anchor: Pos,
     head: Pos,
@@ -129,17 +144,17 @@ pub fn drag_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
     match boxtable::in_table(&rows, rel(lo, anchor), rel(lo, head)).filter(|_| !lines) {
         Some(t) => t.text(&rows).trim().to_string(),
         None => {
-            let ends = drag_places((text, note), anchor, head);
+            let ends = (anchor.min(head), anchor.max(head));
             let text = rows_text(text, note, |r| cont.cont(r), ends);
             select::without_margin(&text.lines().collect::<Vec<_>>())
         }
     }
 }
 
-/// The places of a drag of the mouse from `anchor` to `head`, start before end: a start right of
-/// the text of its row starts on the next row, and an end on the row of an annotation goes into
-/// the drag, to the text next to it (DOC-19). The release of the drag and a key right after it
-/// take their text from these places (PANES-70, NOTE-18).
+/// The places of a drag of the mouse from `anchor` to `head`, in the order of the drag: a start
+/// right of the text of its row starts on the next row, and an end on the row of an annotation
+/// goes into the drag, to the text next to it (DOC-19). The release of the drag and a key right
+/// after it take their text from these places (PANES-70, NOTE-18).
 pub fn drag_places<T: Texts + ?Sized, F: Flags + ?Sized>(
     (text, note): (&T, &F),
     anchor: Pos,
@@ -165,7 +180,11 @@ pub fn drag_places<T: Texts + ?Sized, F: Flags + ?Sized>(
         .find(|&r| !flagged(r))
         .filter(|_| flagged(end.0))
         .map_or(end, |r| (r, len(r)));
-    (start, end)
+    if anchor <= head {
+        (start, end)
+    } else {
+        (end, start)
+    }
 }
 
 /// The text of the rows from `(r1, c1)` to `(r2, c2)`, both chars in it, with no row of an

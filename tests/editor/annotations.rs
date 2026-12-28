@@ -783,8 +783,8 @@ async fn the_fit_moves_the_cursor_off_an_annotation() {
 }
 
 // DOC-19, NOTE-6: `copy` right after a drag of the mouse that ends on the row of an annotation
-// copies no char of the row below the annotation: the end of the drag stays above it, as at the
-// release.
+// copies no char of the row below the annotation: the end of the drag stays above it, and the copy
+// is the text that the release copied, with no common left margin of its lines after the first.
 #[tokio::test]
 async fn copy_after_a_drag_that_ends_on_an_annotation_ends_above_it() {
     let (root, mut a) = opened("annotations-drag-end", THREE);
@@ -816,5 +816,6 @@ async fn copy_after_a_drag_that_ends_on_an_annotation_ends_above_it() {
         !copy.contains("fn t"),
         "the end stays above the annotation: {copy:?}"
     );
+    assert_eq!(copy, released);
     let _ = fs::remove_dir_all(&root);
 }

@@ -120,8 +120,8 @@ impl Docs {
     }
 
     /// The places of a drag of the mouse in read mode between two cells `(x, y)` of the read view,
-    /// start before end, from which its release takes its text: a key of read mode right after
-    /// the drag selects them and takes the same text (NOTE-18, PANES-70). None as for
+    /// in the order of the drag, from which its release takes its text: a key of read mode right
+    /// after the drag selects them and takes the same text (NOTE-18, PANES-70). None as for
     /// `read_drag_text`.
     pub fn read_drag_places(&self, key: Option<u64>, cells: Ends) -> Option<Ends> {
         let ends = self.drag_cells(key, cells)?;

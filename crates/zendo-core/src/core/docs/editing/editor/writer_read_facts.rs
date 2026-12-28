@@ -71,7 +71,7 @@ impl Writer {
     }
 
     /// The places of a drag of the mouse in the read view of the key `key` from `anchor` to `head`,
-    /// start before end, as `drag_text` takes them (PANES-70, NOTE-18).
+    /// in the order of the drag, as `drag_text` takes them (PANES-70, NOTE-18).
     pub fn read_drag_places(&self, key: Option<u64>, (anchor, head): (Pos, Pos)) -> (Pos, Pos) {
         let rows = self.read_rows(key);
         drag_places((&rows.text, &rows.note), anchor, head)

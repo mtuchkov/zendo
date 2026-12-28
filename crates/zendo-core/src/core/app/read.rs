@@ -77,7 +77,7 @@ fn drag_to_reader(app: &mut App, cmds: &mut Commands) {
         return;
     };
     files_apply::docs_msg(app, cmds, docs::Msg::read_place(from.0, from.1));
-    files_apply::docs_msg(app, cmds, docs::Msg::read_select());
+    files_apply::docs_msg(app, cmds, docs::Msg::read_select_drag(s.free));
     files_apply::docs_msg(app, cmds, docs::Msg::read_place(to.0, to.1));
 }
 

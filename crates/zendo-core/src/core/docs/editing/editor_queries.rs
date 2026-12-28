@@ -126,7 +126,8 @@ impl Editing {
         self.writer.read_drag_text(key, ends, lines)
     }
 
-    /// The places of a drag of the mouse in read mode, start before end (PANES-70, NOTE-18).
+    /// The places of a drag of the mouse in read mode, in the order of the drag (PANES-70,
+    /// NOTE-18).
     pub(in crate::core::docs) fn read_drag_places(
         &self,
         key: Option<u64>,

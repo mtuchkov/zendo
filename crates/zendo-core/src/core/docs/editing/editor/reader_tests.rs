@@ -286,7 +286,7 @@ fn the_places_of_a_drag_keep_out_of_annotations() {
         ((0, 2), (0, 9)),
         "an end on an annotation"
     );
-    assert_eq!(places((3, 1), (0, 2)), ((0, 2), (2, 10)), "upward");
+    assert_eq!(places((3, 1), (0, 2)), ((2, 10), (0, 2)), "upward");
     assert_eq!(
         places((1, 4), (2, 3)),
         ((2, 0), (2, 3)),

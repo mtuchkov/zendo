@@ -49,6 +49,11 @@ impl Msg {
         Msg::Reader(read::Msg::Select)
     }
 
+    /// The selection of a drag of the mouse starts at the cursor (PANES-43, NOTE-18).
+    pub(in crate::core::docs) fn read_select_drag(lines: bool) -> Msg {
+        Msg::Reader(read::Msg::SelectDrag { lines })
+    }
+
     /// The message `Unselect` of the read.
     pub(in crate::core::docs) fn read_unselect() -> Msg {
         Msg::Reader(read::Msg::Unselect)

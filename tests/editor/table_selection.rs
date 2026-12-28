@@ -267,3 +267,34 @@ async fn the_chip_window_of_a_table_shows_its_rows_and_cells() {
     assert!(rows.iter().any(|r| r.contains("Branch  main")), "{rows:#?}");
     let _ = fs::remove_dir_all(&root);
 }
+
+// PANES-43, NOTE-6: `copy` right after a drag with ctrl in a table copies the whole lines that the
+// release copied, not the cells of a column.
+#[test]
+fn copy_after_a_drag_with_ctrl_in_a_table_copies_what_the_release_copied() {
+    let root = repo("table-ctrl-copy", &files());
+    let mut a = app(&root);
+    let screen = draw(&mut a, 120, 30);
+    let y = screen
+        .iter()
+        .position(|r| r.contains("keep it"))
+        .expect("the table row");
+    let x = screen[y].chars().take_while(|c| *c != 'k').count();
+    let mut ctrl = |kind, x: usize, y: usize| {
+        a.on_mouse(MouseEvent {
+            kind,
+            column: x as u16,
+            row: y as u16,
+            modifiers: KeyModifiers::CONTROL,
+        });
+    };
+    ctrl(MouseEventKind::Down(MouseButton::Left), x, y);
+    ctrl(MouseEventKind::Drag(MouseButton::Left), x + 3, y + 2);
+    ctrl(MouseEventKind::Up(MouseButton::Left), x + 3, y + 2);
+    draw(&mut a, 120, 30);
+    let released = a.take_clip().expect("the release copies");
+    assert!(released.contains("Branch"), "whole lines: {released:?}");
+    key(&mut a, KeyCode::Char('y'));
+    assert_eq!(a.take_clip(), Some(released));
+    let _ = fs::remove_dir_all(&root);
+}
