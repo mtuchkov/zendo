@@ -83,7 +83,6 @@ fn button(a: &mut App) -> Option<((u16, u16), String)> {
     Some(((x as u16, y as u16), rows[y].clone()))
 }
 
-/// Type each line and `enter` after it.
 /// The lines `lines`, each with one line end, at the cursor of write mode, as a paste puts them.
 fn write_lines(a: &mut App, lines: &[&str]) {
     a.on_paste(lines.iter().map(|l| format!("{l}\n")).collect());
