@@ -24,6 +24,11 @@ impl Msg {
         Msg::Reader(read::Msg::Place { row, col })
     }
 
+    /// A press of the mouse: the cursor to row `row`, char `col`, and the view stays (PANES-73).
+    pub(in crate::core::docs) fn read_press(row: usize, col: usize) -> Msg {
+        Msg::Reader(read::Msg::Press { row, col })
+    }
+
     /// The message `Jump` of the read.
     pub(in crate::core::docs) fn read_jump(n: usize) -> Msg {
         Msg::Reader(read::Msg::Jump(n))

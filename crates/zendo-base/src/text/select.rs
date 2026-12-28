@@ -5,6 +5,7 @@ use crate::keys::KeyModifiers;
 use ratatui_core::buffer::Buffer;
 use ratatui_core::layout::{Position, Rect};
 use ratatui_core::style::Color;
+use std::cmp::Ordering;
 use unicode_width::UnicodeWidthStr;
 
 use super::boxtable;
@@ -52,6 +53,9 @@ pub struct Selection {
     pub chat: bool,
     /// Ctrl or Shift was held: whole lines, also in a table (PANES-43).
     pub free: bool,
+    /// The pointer of the last drag is above (`Less`) or below (`Greater`) the region: past a table
+    /// that the region cuts (PANES-41).
+    past: Option<Ordering>,
 }
 
 impl Selection {
@@ -65,6 +69,7 @@ impl Selection {
             done: false,
             chat: false,
             free: false,
+            past: None,
         }
     }
 
@@ -83,6 +88,11 @@ impl Selection {
     /// The pointer is at `x`, `y`, which can be outside the region, on each side.
     pub fn drag(&mut self, x: i32, y: i32) {
         let (cx, cy) = clamp(self.rect, x, y);
+        self.past = match () {
+            _ if y < i32::from(self.rect.y) => Some(Ordering::Less),
+            _ if y >= i32::from(self.rect.bottom()) => Some(Ordering::Greater),
+            _ => None,
+        };
         // Left of the panel on a lower row: the selection ends with the row above.
         self.head = if x < i32::from(self.rect.x) && cy > self.anchor.1 {
             (self.rect.right().saturating_sub(1), cy - 1)
@@ -99,8 +109,27 @@ impl Selection {
         self
     }
 
+    /// The pointer of the last drag is above (`Less`) or below (`Greater`) the region, and the row
+    /// of the region on that edge, from its first row (PANES-41).
+    pub fn past(&self) -> Option<(Ordering, u16)> {
+        let edge = |side| match side {
+            Ordering::Greater => self.rect.height.saturating_sub(1),
+            _ => 0,
+        };
+        self.past.map(|side| (side, edge(side)))
+    }
+
+    /// The head is on the cell of the press. Past the edge of the region, a cell of a table still
+    /// holds text: in read mode the rows of the docs group tell it, and elsewhere nothing does
+    /// (PANES-41).
     pub fn is_empty(&self) -> bool {
         self.anchor == self.head
+    }
+
+    /// A drag straight past the edge that keeps the head on the cell of the press: outside a table
+    /// it holds no text (PANES-13).
+    fn on_its_cell(&self) -> bool {
+        self.anchor == self.head && self.past.is_some()
     }
 
     /// Start and end in reading order.
@@ -134,7 +163,7 @@ impl Selection {
             .map(|y| screen_row(buf, self.rect, y))
             .collect();
         let at = |(x, y): (u16, u16)| ((y - self.rect.y) as usize, (x - self.rect.x) as usize);
-        let range = boxtable::resolve(&rows, at(self.anchor), at(self.head));
+        let range = boxtable::resolve(&rows, at(self.anchor), at(self.head), self.past);
         range.cols.is_some().then_some((rows, range))
     }
 
@@ -149,6 +178,9 @@ impl Selection {
                     }
                 }
             }
+            return;
+        }
+        if self.on_its_cell() {
             return;
         }
         let (s, e) = self.ordered();
@@ -168,6 +200,9 @@ impl Selection {
     pub fn text(&self, buf: &Buffer) -> String {
         if let Some((rows, range)) = self.in_table(buf) {
             return range.text(&rows);
+        }
+        if self.on_its_cell() {
+            return String::new();
         }
         let (s, e) = self.ordered();
         let mut rows = Vec::new();

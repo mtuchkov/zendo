@@ -7,6 +7,7 @@ use super::Editing;
 use super::editor::Pass;
 use crate::core::shared::state::LastDoc;
 use chrono::{DateTime, Local};
+use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -122,8 +123,9 @@ impl Editing {
         key: Option<u64>,
         ends: ((usize, usize), (usize, usize)),
         lines: bool,
+        past: Option<(Ordering, usize)>,
     ) -> String {
-        self.writer.read_drag_text(key, ends, lines)
+        self.writer.read_drag_text(key, ends, lines, past)
     }
 
     /// The selection of read mode is in a table (PANES-34).
