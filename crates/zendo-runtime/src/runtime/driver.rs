@@ -20,7 +20,7 @@ use crate::core::shared::agent::Event;
 use crate::core::{agent, app, docs};
 use crate::runtime::agent::perform_board;
 use crate::runtime::platform::syntax_load;
-use crate::setup::config::{self, layers};
+use crate::setup::config::layers;
 use std::time::{Duration, Instant};
 use std::{mem, thread};
 use tokio::sync::mpsc;
@@ -96,9 +96,15 @@ impl Driver {
             &config.user_config.with_file_name("syntaxes"),
         );
         let at = clock::now();
+        let settings = layers::settings_of_run(
+            &user,
+            &context.locks,
+            &config.user_config,
+            &config.agent_env.sources(),
+        );
         let (app, first) = new::init(
             config,
-            &config::settings_of(&user, &context.locks),
+            &settings,
             machine,
             at,
             super::terminal::app_identity(),

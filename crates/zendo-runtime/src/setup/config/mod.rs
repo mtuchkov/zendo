@@ -309,6 +309,7 @@ pub fn settings_of(cfg: &UserConfig, locks: &Path) -> Settings {
         keymap_file: cfg.keymap.clone(),
         keymap: cfg.keymap_in(locks),
         width: cfg.width,
+        width_layered: false,
         sound: cfg.sound,
         music: cfg.music,
         declined: cfg
@@ -328,6 +329,7 @@ pub fn apply_setting(setting: &Setting, cfg: &mut UserConfig) {
         Setting::Music { on, .. } => cfg.music = Some(*on),
         Setting::TipsOff => cfg.tips = Some(false),
         Setting::Declined(exts) => cfg.highlight.get_or_insert_default().decline(exts),
+        Setting::Width(w) => cfg.width = Some(*w),
     }
 }
 

@@ -79,4 +79,6 @@ These requirements change PROFILE-1, PROFILE-3, PROFILE-5 and PROFILE-9 of
 | PROFILE-22 | State      | While a profile file with `notes = false` applies, the system shall use no notes repo. | User, 2026-11-30 |
 | PROFILE-23 | Event      | When the user changes a setting in zendo, the system shall write it into the profile file of the run if that file sets the setting, else into the config, unless REPO-3 names an overrides file. | User, 2026-11-30; Design |
 
+The width keys follow PANES-22 and PANES-72 of [Panes and layouts](panes/panes.md).
+
 Property tests check PROFILE-11 on generated configs and profile files.
