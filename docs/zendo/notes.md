@@ -75,10 +75,10 @@ colors: `sh`, `rust`, `java`, `python`, `go`, `yaml` and `json` are on; other la
 | NOTE-21 | Optional   | Where a `.sublime-syntax` file is in `~/.zendo/syntaxes/`, or a language is in `[highlight] languages`, the system shall highlight that language. | User, 2026-11-11 |
 | NOTE-36 | State      | While the notes are not read yet, the system shall say that it reads them, in the note pane and in the notes view of the tree. | User, 2026-11-30 |
 | NOTE-34 | Ubiquitous | The system shall show the body rows of a table with alternate backgrounds of the same tone: the page color, and the page color mixed with 5 % of the text color. | User, 2026-11-12 |
-| NOTE-54 | Ubiquitous | The system shall read a fenced code block as CommonMark reads it: a line of three or more backticks, or of three or more tildes, opens the block, and only a line of the same char, at least as many of them, with nothing after them but spaces, closes it. | Design |
+| NOTE-54 | Ubiquitous | The system shall read a code block from a line that starts, after its indent, with three or more backticks or three or more tildes, where the info string after backticks has no backtick, up to the next line of the same char, at least as many of them, with nothing after them but spaces, or up to the end of the text; a fence in a block quote shall be text, and read mode, write mode, the tags, the headings of links, the shell blocks and the hovers shall read code blocks by this rule. | Design |
 
 Tests that verify detailed requirements: `bold_italic_underline_and_tables_render` (NOTE-2),
 `the_default_languages_are_on` (NOTE-2), `a_language_is_on_by_config_or_by_plugin_file` (NOTE-21),
 `table_rows_alternate_backgrounds` (NOTE-34), `a_fence_of_tildes_holds_code_up_to_a_fence_of_tildes`,
-`four_backticks_keep_a_fence_of_three_as_code`, `a_shorter_fence_is_code_and_a_longer_one_closes`
-(NOTE-54).
+`four_backticks_keep_a_fence_of_three_as_code`, `a_shorter_fence_is_code_and_a_longer_one_closes`,
+`a_fence_in_a_quote_and_a_fence_with_a_backtick_in_its_info_are_text` (NOTE-54).

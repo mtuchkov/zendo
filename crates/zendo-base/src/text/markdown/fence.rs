@@ -58,27 +58,28 @@ impl Hash for Fence {
 }
 
 /// The fence that opens a code block (NOTE-54): its char, a backtick or a tilde, and the count of
-/// its chars, three at least.
+/// its chars, three at least. Each reader of fences of markdown reads them by its rule.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct Opener {
+pub struct Opener {
     tilde: bool,
     len: usize,
 }
 
 impl Opener {
     /// The fence that the line `text` opens out of a code block: three backticks or three tildes or
-    /// more after its indent, with an info string after them or none.
-    pub(crate) fn of(text: &str) -> Option<Opener> {
+    /// more after its indent, with an info string after them or none; the info string of a fence
+    /// of backticks has no backtick.
+    pub fn of(text: &str) -> Option<Opener> {
         let t = text.trim_start();
         let tilde = t.starts_with('~');
         let mark = if tilde { b'~' } else { b'`' };
         let len = t.bytes().take_while(|b| *b == mark).count();
-        (len >= 3).then_some(Opener { tilde, len })
+        (len >= 3 && (tilde || !t[len..].contains('`'))).then_some(Opener { tilde, len })
     }
 
     /// Whether the line `text` closes the code block that this fence opens: a fence of the same
     /// char, at least as long, with nothing after it but spaces.
-    pub(crate) fn closes(self, text: &str) -> bool {
+    pub fn closes(self, text: &str) -> bool {
         Opener::of(text)
             .is_some_and(|o| self.closed_by(o) && text.trim_start()[o.len..].trim().is_empty())
     }
@@ -90,7 +91,7 @@ impl Opener {
 
     /// The fence that is open after the line `text`, with the fence `open` open before it: a line
     /// that closes the block ends it, and out of a block a fence opens one.
-    pub(crate) fn after(open: Option<Opener>, text: &str) -> Option<Opener> {
+    pub fn after(open: Option<Opener>, text: &str) -> Option<Opener> {
         match open {
             Some(o) => (!o.closes(text)).then_some(o),
             None => Opener::of(text),
@@ -106,14 +107,14 @@ impl Opener {
     }
 
     /// The chars of this fence.
-    pub(super) fn marks(self) -> String {
+    pub fn marks(self) -> String {
         (if self.tilde { "~" } else { "`" }).repeat(self.len)
     }
 }
 
 /// The language of the fence that the line `head` opens, and whether it is the fence of a whole
 /// file (`FILE_FENCE`), where every language is on.
-pub(crate) fn fence_info(head: &str) -> (String, bool) {
+pub fn fence_info(head: &str) -> (String, bool) {
     let mut info = info_of(head).split_whitespace();
     let lang = info.next().unwrap_or("").to_string();
     (lang, info.next() == Some(super::FILE_FENCE))

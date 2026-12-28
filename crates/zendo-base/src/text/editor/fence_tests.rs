@@ -162,3 +162,28 @@ fn enter_keeps_a_tab_indent() {
         "Enter inside a tab indent"
     );
 }
+
+// TEXT-7, NOTE-54: a fence of four backticks that only a shorter fence follows opens a block that no
+// fence closes: Enter at its end puts the closing fence of four under it.
+#[test]
+fn a_fence_that_only_a_shorter_fence_follows_gets_its_close() {
+    let mut e = Editor::new("````md\n```");
+    e.row = 0;
+    e.col = e.len(0);
+    e.enter(true);
+    assert_eq!(e.text(), "````md\n\n````\n```");
+}
+
+// TEXT-8, TEXT-10, NOTE-54: a line after a fence of another char, or of a shorter fence, in a block
+// is in the block.
+#[test]
+fn a_line_after_an_inner_fence_is_in_the_block() {
+    for text in ["````\n```\ncode", "```\n~~~\ncode", "~~~\n```\ncode"] {
+        let e = at_end(text);
+        assert!(e.in_fence(), "{text:?}");
+    }
+    assert!(
+        !at_end("~~~\ncode\n~~~~\nprose").in_fence(),
+        "a longer fence closes"
+    );
+}

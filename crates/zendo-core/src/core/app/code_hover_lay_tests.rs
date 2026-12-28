@@ -72,3 +72,17 @@ fn plain_text_has_no_colors_of_the_language() {
         "no keyword of rust: {rows:?}"
     );
 }
+
+// NAV-11, NAV-17, NOTE-54: a fence of three backticks in a block of four is code: its row shows, and
+// only the rows of the fences of the block hide; a fence of tildes takes the language of the file.
+#[test]
+fn an_inner_fence_of_a_hover_is_code() {
+    let file = FILE_FENCE;
+    assert_eq!(
+        fenced("````\n```\nlet a = 1;\n````\n~~~\nb\n~~~", "rs"),
+        format!("````rs {file}\n```\nlet a = 1;\n````\n~~~rs {file}\nb\n~~~")
+    );
+    let (rows, _) = lay("````\n```\nlet a = 1;\n````", "rs", 40).expect("a hover");
+    let text: Vec<&str> = rows.iter().map(|r| r.text.trim()).collect();
+    assert_eq!(text, ["```", "let a = 1;"]);
+}

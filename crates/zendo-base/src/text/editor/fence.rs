@@ -1,42 +1,32 @@
 //! Code fences: Enter after an opening fence closes it (TEXT-7), Enter in a code block keeps the
 //! indent, and the code mark on lines puts fences around them (TEXT-6).
 use super::Editor;
+use crate::text::markdown::Opener;
 
-/// The fence at the start of a line, ``` or ~~~ or longer, with its indent: `("  ", "```")`.
-fn fence(line: &str) -> Option<(&str, &str)> {
+/// The fence at the start of a line (NOTE-54), with its indent of spaces.
+fn fence(line: &str) -> Option<(&str, Opener)> {
     let body = line.trim_start_matches(' ');
     let indent = &line[..line.len() - body.len()];
-    let c = body.chars().next().filter(|c| matches!(c, '`' | '~'))?;
-    let n = body.chars().take_while(|x| *x == c).count();
-    (n >= 3).then(|| (indent, &body[..n]))
+    Opener::of(body)
+        .filter(|_| body.starts_with(['`', '~']))
+        .map(|o| (indent, o))
 }
 
 impl Editor {
-    /// The rows of the fence lines, top to bottom.
-    fn fence_rows(&self) -> Vec<usize> {
-        self.lines
+    /// The code fence that is open after the rows before `row`, by the rule of read mode (NOTE-54).
+    fn open_before(&self, row: usize) -> Option<Opener> {
+        self.lines[..row]
             .iter()
-            .enumerate()
-            .filter(|(_, l)| fence(l).is_some())
-            .map(|(i, _)| i)
-            .collect()
-    }
-
-    /// The fences above the cursor row.
-    fn fences_above(&self) -> usize {
-        self.fence_rows()
-            .iter()
-            .take_while(|r| **r < self.row)
-            .count()
+            .fold(None, |open, l| Opener::after(open, l))
     }
 
     /// The cursor is at the end of a fence that opens a block, and no fence closes it: the line
     /// that closes it, with the indent of the fence.
     fn open_fence(&self) -> Option<String> {
-        let (indent, marks) = fence(&self.lines[self.row])?;
-        let opens =
-            self.fences_above().is_multiple_of(2) && !self.fence_rows().len().is_multiple_of(2);
-        (opens && self.col == self.len(self.row)).then(|| format!("{indent}{marks}"))
+        let (indent, opener) = fence(&self.lines[self.row])?;
+        let closed = self.lines[self.row + 1..].iter().any(|l| opener.closes(l));
+        let opens = self.open_before(self.row).is_none() && !closed;
+        (opens && self.col == self.len(self.row)).then(|| format!("{indent}{}", opener.marks()))
     }
 
     /// The cursor is at the end of a fence that opens a block that no fence closes.
@@ -46,7 +36,8 @@ impl Editor {
 
     /// The cursor row is inside a code block, between its fences.
     pub fn in_fence(&self) -> bool {
-        !self.fences_above().is_multiple_of(2) && fence(&self.lines[self.row]).is_none()
+        self.open_before(self.row)
+            .is_some_and(|o| !o.closes(&self.lines[self.row]))
     }
 
     /// Enter in the text: the selection goes. In prose, a fence closes, a code block keeps the

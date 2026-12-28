@@ -1,5 +1,6 @@
 //! Shell blocks in a message of the agent (docs/zendo/terminal/shell-blocks.md): the command that `F5` puts
 //! into a terminal.
+use crate::text::markdown::{Opener, fence_info};
 
 /// The languages of a fenced code block that hold shell commands (TERM-7).
 const LANGS: &[&str] = &["sh", "bash", "zsh", "fish", "shell", "console"];
@@ -43,23 +44,19 @@ fn command(lang: &str, lines: &[&str]) -> Option<String> {
 /// The shell blocks of a markdown text, in their order.
 pub fn blocks(src: &str) -> Vec<Block> {
     let lines: Vec<&str> = src.lines().collect();
-    let fence = |l: &str| l.trim_start().starts_with("```");
     let mut out = Vec::new();
     let mut i = 0;
     while i < lines.len() {
-        if !fence(lines[i]) {
+        // The fences open and close by the rule of read mode (NOTE-54).
+        let Some(opener) = Opener::of(lines[i]) else {
             i += 1;
             continue;
-        }
+        };
         let indent = lines[i].len() - lines[i].trim_start().len();
-        let lang = lines[i]
-            .trim_start()
-            .trim_start_matches('`')
-            .split_whitespace()
-            .next()
-            .unwrap_or("");
+        let (lang, _) = fence_info(lines[i]);
+        let lang = lang.as_str();
         let close = (i + 1..lines.len())
-            .find(|j| fence(lines[*j]))
+            .find(|j| opener.closes(lines[*j]))
             .unwrap_or(lines.len());
         let body: Vec<&str> = lines[i + 1..close]
             .iter()

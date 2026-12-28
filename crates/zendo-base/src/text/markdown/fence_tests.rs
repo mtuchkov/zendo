@@ -137,11 +137,15 @@ fn an_edit_of_the_length_of_a_fence_moves_the_code_after_it() {
 // least as long, with nothing after it but spaces, closes it.
 #[test]
 fn a_fence_closes_only_with_the_same_char_and_length() {
-    for line in ["``", "~~", "`~~", "- ```", "text"] {
+    for line in ["``", "~~", "`~~", "- ```", "text", "```a`b", "> ```"] {
         assert_eq!(Opener::of(line), None, "{line:?} opens no block");
     }
     let tildes = Opener::of("  ~~~~ rust").expect("tildes open a block");
     let ticks = Opener::of("```rust").expect("backticks open a block");
+    assert!(
+        Opener::of("~~~ a`b").is_some(),
+        "a backtick in the info of tildes"
+    );
     let closes = |o: Opener, line: &str| o.closes(line);
     assert!(closes(tildes, "~~~~") && closes(tildes, "  ~~~~~~  "));
     for line in ["~~~", "````", "~~~~ x", "~~~~`", "code"] {
@@ -156,4 +160,12 @@ fn a_fence_closes_only_with_the_same_char_and_length() {
         "code in the block"
     );
     assert_eq!(Opener::after(Some(ticks), "````"), None, "the block closes");
+}
+
+// NOTE-54: a fence in a block quote, and a line of backticks with a backtick in its info string, open
+// no code block: their lines are text.
+#[test]
+fn a_fence_in_a_quote_and_a_fence_with_a_backtick_in_its_info_are_text() {
+    assert_eq!(code_of("> ~~~\n> # quote\n> ~~~\nafter"), lines_of(4, &[]));
+    assert_eq!(code_of("```a`b\nprose\n\nmore"), lines_of(4, &[]));
 }
