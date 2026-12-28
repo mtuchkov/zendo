@@ -203,3 +203,15 @@ fn the_same_history_kept_again_is_no_change() {
     assert!(outs.is_empty(), "no history to take out: {outs:?}");
     assert!(changed(logs.update(empty("docs/a.md"), testing::clock().1)));
 }
+
+// UNDO-4, FAIL-1: while the last write of the history file failed, the same history kept again is
+// a change, so the file is written again; after a write that passed, it is no change again.
+#[test]
+fn the_same_history_is_written_again_while_its_last_write_failed() {
+    let mut logs = with("docs/a.md");
+    logs.update(Msg::Wrote { failed: true }, testing::clock().1);
+    assert!(changed(logs.update(put("docs/a.md"), testing::clock().1)));
+    logs.update(Msg::Wrote { failed: false }, testing::clock().1);
+    let outs = logs.update(put("docs/a.md"), testing::clock().1);
+    assert!(outs.is_empty(), "{outs:?}");
+}

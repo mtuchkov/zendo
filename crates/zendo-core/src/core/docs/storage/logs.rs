@@ -19,6 +19,8 @@ pub const MAX_DOCS: usize = 64;
 #[derive(Default)]
 pub struct Logs {
     docs: BTreeMap<String, SharedLog>,
+    /// The last write of the history file failed: the history is not on the disk (FAIL-1).
+    unwritten: bool,
 }
 
 impl Debug for Logs {
@@ -45,6 +47,10 @@ pub enum Msg {
     },
     /// The histories of the saved state came, at the start.
     Loaded(Box<Loglets>),
+    /// The runtime wrote the history file, or `failed` to (UNDO-4, FAIL-1).
+    Wrote {
+        failed: bool,
+    },
 }
 
 /// What the history tells its parent.
@@ -80,6 +86,10 @@ impl Logs {
                 false
             }
             Msg::Remove(rel) => self.docs.remove(&rel).is_some(),
+            Msg::Wrote { failed } => {
+                self.unwritten = failed;
+                false
+            }
             Msg::Rename { old, new } => self.rename(&old, new),
         };
         let file = || Out::Changed(OwnText::Logs(Box::new(self.view())));
@@ -105,7 +115,8 @@ impl Logs {
 
     /// The loglet of the document `rel` and the text at its head. An empty loglet takes the
     /// document out; over MAX_DOCS, the document saved first goes. The loglet and the text that
-    /// the history keeps already change nothing (UNDO-4). True when the history changed.
+    /// the history keeps already change nothing (UNDO-4), but while the last write of the history
+    /// file failed: then the file is written again (FAIL-1). True when the history changed.
     fn put(
         &mut self,
         rel: String,
@@ -119,7 +130,7 @@ impl Logs {
         if self
             .docs
             .get(&rel)
-            .is_some_and(|doc| doc.log == log && doc.text == text)
+            .is_some_and(|doc| doc.log == log && doc.text == text && !self.unwritten)
         {
             return false;
         }

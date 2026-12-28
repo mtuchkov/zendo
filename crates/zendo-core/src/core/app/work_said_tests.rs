@@ -230,3 +230,52 @@ fn back_with_the_delta_closed_changes_nothing() {
     read::key_read(&mut app, &mut cmds, Some(ReadAct::Back));
     assert!(!app.docs.delta_open(), "the pane that is open closes");
 }
+
+// UNDO-4, FAIL-1, COMP-3: the root tells the history how the write of its file ended; while that
+// write failed, the same history kept again is written again, and after a write that passed it is
+// not.
+#[test]
+fn a_history_whose_write_failed_is_written_at_the_next_keep() {
+    use crate::core::app::{Cmd, Msg};
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
+    let start = docs::Msg::editor_start_on("x".into(), PathBuf::from("/r/a.md"));
+    files_apply::docs_msg(&mut app, &mut cmds, start);
+    files_apply::docs_msg(
+        &mut app,
+        &mut cmds,
+        docs::Msg::editor_flush("y".into(), false),
+    );
+    let keep = |app: &mut App| {
+        let mut cmds = Commands::default();
+        files_apply::docs_msg(app, &mut cmds, docs::Msg::KeepLog { rel: "a.md".into() });
+        step::finish(app, cmds).iter().any(|c| {
+            matches!(
+                c,
+                Cmd::Write {
+                    file: Own::Logs,
+                    ..
+                }
+            )
+        })
+    };
+    assert!(keep(&mut app), "the first keep writes the history");
+    let failed = Msg::Wrote {
+        file: Own::Logs,
+        failure: Some("no room".into()),
+    };
+    step::update(&mut app, failed, times::now());
+    assert!(
+        keep(&mut app),
+        "the write failed: the same history is written again"
+    );
+    let passed = Msg::Wrote {
+        file: Own::Logs,
+        failure: None,
+    };
+    step::update(&mut app, passed, times::now());
+    assert!(
+        !keep(&mut app),
+        "the write passed: the same history is no change"
+    );
+}
