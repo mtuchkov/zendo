@@ -1,8 +1,15 @@
-use super::{Answer, Msg, Name, Out, RunSettings, Values};
+use super::{Answer, Files, Msg, Name, Out, RunSettings, Values};
 use crate::core::shared::setting::{Keep, Level, Setting};
 
+fn files() -> Files {
+    Files {
+        width: "profiles/work.toml".into(),
+        code_width: "config.toml".into(),
+    }
+}
+
 fn run(width: u16, code_width: u16) -> RunSettings {
-    RunSettings::new(Values { width, code_width }, true)
+    RunSettings::new(Values { width, code_width }, true, files())
 }
 
 /// The rows of the open question: the setting, its old and new value, and its mark.
@@ -59,6 +66,7 @@ fn the_quit_asks_only_for_the_settings_that_changed() {
             code_width: 120,
         },
         false,
+        files(),
     );
     never.update(Msg::Wider { code: true, by: 4 });
     assert_eq!(never.update(Msg::Quit { project: true }), vec![Out::Quit]);
@@ -192,4 +200,37 @@ fn the_answer_of_a_keep_counts_while_a_keep_waits() {
     );
     assert!(!s.keeping());
     assert_eq!(s.failed(), [words]);
+}
+
+// KEEP-13, KEEP-4: the question names the file that the answer profile writes for each of its
+// settings, each file once.
+#[test]
+fn the_question_names_the_files_of_the_answer_profile() {
+    let mut s = run(76, 120);
+    s.update(Msg::Wider { code: false, by: 4 });
+    s.update(Msg::Quit { project: true });
+    assert_eq!(s.view().unwrap().profile, ["profiles/work.toml"]);
+    s.update(Msg::Back);
+    s.update(Msg::Wider { code: true, by: 4 });
+    s.update(Msg::Quit { project: true });
+    assert_eq!(
+        s.view().unwrap().profile,
+        ["profiles/work.toml", "config.toml"]
+    );
+    let same = Files {
+        width: "config.toml".into(),
+        code_width: "config.toml".into(),
+    };
+    let mut both = RunSettings::new(
+        Values {
+            width: 76,
+            code_width: 120,
+        },
+        true,
+        same,
+    );
+    both.update(Msg::Wider { code: false, by: 4 });
+    both.update(Msg::Wider { code: true, by: 4 });
+    both.update(Msg::Quit { project: true });
+    assert_eq!(both.view().unwrap().profile, ["config.toml"]);
 }

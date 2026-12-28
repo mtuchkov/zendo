@@ -5,6 +5,7 @@ use crate::core::app::query;
 use crate::core::shared::agent::api::Light;
 use crate::core::shared::backup_io;
 use crate::core::shared::find_io;
+use crate::core::shared::settings::Settings;
 use crate::core::ui;
 use std::collections::{HashMap, VecDeque};
 use std::ops::Deref;
@@ -96,9 +97,14 @@ impl Driver {
             &config.user_config.with_file_name("syntaxes"),
         );
         let at = clock::now();
+        let sources = config.agent_env.sources();
+        let settings = Settings {
+            keep_files: layers::keep_files(&context.locks, &config.user_config, &sources),
+            ..config::settings_of(&user, &context.locks)
+        };
         let (app, first) = new::init(
             config,
-            &config::settings_of(&user, &context.locks),
+            &settings,
             machine,
             at,
             super::terminal::app_identity(),

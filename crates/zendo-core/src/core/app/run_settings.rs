@@ -59,18 +59,6 @@ pub fn shown(app: &App) -> Option<Shown> {
     app.run_settings.view()
 }
 
-/// The name of the file that the answer profile writes as PROFILE-23 says: the profile file of the
-/// run, else the config (KEEP-4).
-pub fn profile_file(app: &App) -> String {
-    match app.cfg.agent_env.profile.as_deref() {
-        Some(name) => format!("{name}.toml"),
-        None => app.cfg.user_config.file_name().map_or_else(
-            || "config.toml".into(),
-            |name| name.to_string_lossy().into_owned(),
-        ),
-    }
-}
-
 /// The words of the writes of a keep that failed, for the words after the exit (KEEP-9).
 pub fn not_kept(app: &App) -> &[String] {
     app.run_settings.failed()

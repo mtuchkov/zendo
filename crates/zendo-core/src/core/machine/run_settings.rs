@@ -14,6 +14,14 @@ pub struct Values {
     pub code_width: u16,
 }
 
+/// The file that the answer profile writes for each setting, as the question names it (KEEP-4,
+/// KEEP-13).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Files {
+    pub width: String,
+    pub code_width: String,
+}
+
 /// A setting of the question (KEEP-2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Name {
@@ -106,6 +114,8 @@ pub struct Row {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shown {
     pub rows: Vec<Row>,
+    /// The files that the answer profile writes, each once (KEEP-13).
+    pub profile: Vec<String>,
     pub cursor: usize,
     pub never: bool,
     pub project: bool,
@@ -133,12 +143,14 @@ pub struct RunSettings {
     keeping: usize,
     /// The words of the writes of a keep that failed, for the words after the exit (KEEP-9).
     failed: Vec<String>,
+    /// The files of the answer profile.
+    files: Files,
 }
 
 impl RunSettings {
     /// The settings of a run that starts with `values`; `ask`: `ask_to_keep_settings` is not
     /// `false`.
-    pub fn new(values: Values, ask: bool) -> Self {
+    pub fn new(values: Values, ask: bool, files: Files) -> Self {
         let clamp = |w: u16| w.clamp(LIMITS.0, LIMITS.1);
         let values = Values {
             width: clamp(values.width),
@@ -151,6 +163,7 @@ impl RunSettings {
             question: None,
             keeping: 0,
             failed: Vec::new(),
+            files,
         }
     }
 
@@ -190,6 +203,7 @@ impl RunSettings {
         };
         Some(Shown {
             rows: q.rows.iter().map(row).collect(),
+            profile: self.profile_files(q),
             cursor: q.cursor,
             never: q.never,
             project: q.project,
@@ -283,6 +297,23 @@ impl RunSettings {
         });
         self.keeping += usize::from(keep.is_some());
         keep.map(Out::Keep).into_iter().chain([Out::Quit]).collect()
+    }
+}
+
+impl RunSettings {
+    /// The files of the answer profile for the rows of `q`, each once (KEEP-13).
+    fn profile_files(&self, q: &Question) -> Vec<String> {
+        let mut files: Vec<String> = Vec::new();
+        for (name, _) in &q.rows {
+            let file = match name {
+                Name::Width => &self.files.width,
+                Name::CodeWidth => &self.files.code_width,
+            };
+            if !files.contains(file) {
+                files.push(file.clone());
+            }
+        }
+        files
     }
 }
 

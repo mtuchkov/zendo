@@ -29,7 +29,7 @@ pub(in crate::runtime) fn keep_settings(
             }
             (Some(Level::Project), None) => Err("the run has no main checkout".into()),
             (Some(Level::Profile), _) => {
-                let file = layers::file_for_in(locks, config, layers, setting.key());
+                let file = layers::file_kept_in(locks, config, layers, setting.key());
                 write(locks, &file, setting)?;
                 project
                     .as_deref()
@@ -48,7 +48,7 @@ pub(in crate::runtime) fn keep_settings(
         })
         .collect();
     if keep.never_ask
-        && let Err(e) = UserConfig::update(locks, config, |c| c.ask_to_keep_settings = Some(false))
+        && let Err(e) = project::never_ask(locks, config)
     {
         failed.push(format!("ask_to_keep_settings = false is not written: {e}"));
     }

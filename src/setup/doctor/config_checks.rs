@@ -51,11 +51,22 @@ pub(super) fn check_config(
             format!("{} not found (run `zendo setup`)", cpath.display()),
         );
     }
+    settings_on_exit(cfg, o);
     let (cmd, source) = config::resolve_agent(agent_flag, cfg);
     o.ok("agent", &cmd);
     o.more(format!("from {}", source.label()));
 
     (cmd, source)
+}
+
+/// The question at the quit about the settings of the run, while the config turns it off (KEEP-14).
+pub(super) fn settings_on_exit(cfg: &UserConfig, o: &Out) {
+    if cfg.ask_to_keep_settings == Some(false) {
+        o.ok(
+            "settings",
+            "on exit not asked: ask_to_keep_settings = false in the config; changes by keys end with the run",
+        );
+    }
 }
 
 pub(super) fn check_network(env: &BTreeMap<String, String>, o: &mut Out) {

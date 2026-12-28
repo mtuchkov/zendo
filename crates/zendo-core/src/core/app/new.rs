@@ -6,7 +6,7 @@ use crate::core::app::cli::codex_hooks;
 use crate::core::app::shown;
 use crate::core::app::{chat, events, files, find, lsp, modes, step, syntax_question, terminal};
 use crate::core::machine::codex_trust::CodexTrust;
-use crate::core::machine::run_settings::{RunSettings, Values};
+use crate::core::machine::run_settings::{Files, RunSettings, Values};
 use crate::core::machine::version::Update;
 use crate::core::media::Sound;
 use crate::core::screen::look::Look;
@@ -233,6 +233,14 @@ fn model(
                 code_width: user.code_width.unwrap_or(CODE_WIDTH),
             },
             user.ask_to_keep_settings != Some(false),
+            Files {
+                width: user.keep_files.get("width").cloned().unwrap_or_default(),
+                code_width: user
+                    .keep_files
+                    .get("code_width")
+                    .cloned()
+                    .unwrap_or_default(),
+            },
         ),
         sound: shown::kept::keep_pillar(Sound::new(
             user.sound,

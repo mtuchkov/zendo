@@ -12,8 +12,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub use super::file_choice::{
-    changed, declined_over_run, file_for_in, file_for_path_in, file_of_path_in, keys_override,
-    override_for, winners,
+    changed, declined_over_run, file_for_in, file_for_path_in, file_kept_in, file_named_in,
+    file_of_path_in, keys_override, override_for, winners,
 };
 pub use super::repo_file::Sources;
 
@@ -84,6 +84,24 @@ impl Layered {
             ),
         }
     }
+}
+
+/// The file that the answer profile of the question at the quit writes for each setting of the
+/// question, by its key, as the question names it (KEEP-4, KEEP-13).
+pub fn keep_files(locks: &Path, config: &Path, sources: &Sources) -> BTreeMap<String, String> {
+    let dir = config.parent().unwrap_or(Path::new(""));
+    ["width", "code_width"]
+        .into_iter()
+        .map(|key| {
+            let file = file_named_in(locks, config, sources, key);
+            let shown = file
+                .strip_prefix(dir)
+                .unwrap_or(&file)
+                .display()
+                .to_string();
+            (key.to_string(), shown)
+        })
+        .collect()
 }
 
 /// The files of this run of zendo over the config: `UserConfig::load` reads them.

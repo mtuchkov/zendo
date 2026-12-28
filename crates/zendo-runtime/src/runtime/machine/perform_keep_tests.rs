@@ -86,15 +86,28 @@ fn the_answer_profile_takes_the_setting_out_of_the_project() {
     let _ = fs::remove_dir_all(&top);
 }
 
-// KEEP-6: the checkbox writes `ask_to_keep_settings = false` into the config, also with the answer
-// nowhere, which writes no setting.
+// KEEP-6: the checkbox writes `ask_to_keep_settings = false` into the config with a comment line
+// above it, once, also with the answer nowhere, which writes no setting.
 #[test]
 fn the_checkbox_writes_that_the_question_comes_no_more() {
     let (top, context, sources) = start("never", "width = 60\n");
     let config = top.join("config.toml");
     let k = keep(None, Vec::new(), true);
     assert!(keep_settings(&context, &config, &sources, &k).is_empty());
-    assert_eq!(text(&config), "width = 60\nask_to_keep_settings = false\n");
+    let written = text(&config);
+    assert!(written.starts_with("width = 60\n# "), "{written}");
+    assert!(
+        written.ends_with("\nask_to_keep_settings = false\n"),
+        "{written}"
+    );
+    let comment = written.lines().nth(1).unwrap();
+    assert!(
+        comment.contains("true"),
+        "the comment says how to ask again: {comment}"
+    );
+    // A second answer adds no second comment.
+    assert!(keep_settings(&context, &config, &sources, &k).is_empty());
+    assert_eq!(text(&config), written);
     assert!(!top.join("main/.zendo/overrides.toml").exists());
     let _ = fs::remove_dir_all(&top);
 }
@@ -116,5 +129,72 @@ fn a_write_that_fails_keeps_the_file_and_names_it() {
     );
     assert!(failed[0].contains("overrides.toml"), "{failed:?}");
     assert_eq!(text(&config), "width = 60\n");
+    let _ = fs::remove_dir_all(&top);
+}
+
+// KEEP-4, REPO-3: the answer profile writes a setting that an overrides file of the user sets into
+// that file, the one that REPO-3 names, and not into the config.
+#[test]
+fn the_answer_profile_writes_the_overrides_file_that_sets_it() {
+    let (top, context, sources) = start("profile-overrides", "width = 60\n");
+    let config = top.join("config.toml");
+    let overrides = top.join("config.overrides.toml");
+    fs::write(&overrides, "width = 70\n").unwrap();
+    let k = keep(Some(Level::Profile), vec![Setting::Width(64)], false);
+    assert!(keep_settings(&context, &config, &sources, &k).is_empty());
+    assert_eq!(text(&overrides), "width = 64\n");
+    assert_eq!(text(&config), "width = 60\n");
+    let _ = fs::remove_dir_all(&top);
+}
+
+// KEEP-15, REPO-3: a button changes a setting that `.zendo/overrides.toml` sets in that file, the
+// last layer, so that the new value applies; the config stays.
+#[test]
+fn a_button_writes_the_file_of_the_project_that_sets_the_setting() {
+    use crate::runtime::machine::perform_settings::set_config;
+    let (top, context, sources) = start("button-project", "sound = true\n");
+    let config = top.join("config.toml");
+    let project = top.join("main/.zendo/overrides.toml");
+    fs::create_dir_all(project.parent().unwrap()).unwrap();
+    fs::write(&project, "sound = true\n").unwrap();
+    let failure = set_config(&context, &config, &sources, &Setting::Sound(false));
+    assert_eq!(failure, None);
+    assert_eq!(text(&project), "sound = false\n");
+    assert_eq!(text(&config), "sound = true\n");
+    let _ = fs::remove_dir_all(&top);
+}
+
+// KEEP-13, KEEP-4: the file that the answer profile names is the file that it writes: an
+// overrides file of the user that sets the setting, else the profile file or the config, shown
+// from the folder of the config; the file of the project never.
+#[test]
+fn the_question_names_the_file_of_the_answer_profile() {
+    use crate::setup::config::layers::keep_files;
+    let (top, context, sources) = start("named", "width = 60\n");
+    let config = top.join("config.toml");
+    let project = top.join("main/.zendo/overrides.toml");
+    fs::create_dir_all(project.parent().unwrap()).unwrap();
+    fs::write(&project, "width = 80\n").unwrap();
+    let named = |s: &Sources| keep_files(&context.locks, &config, s);
+    assert_eq!(
+        named(&sources).get("width").map(String::as_str),
+        Some("config.toml")
+    );
+    fs::write(top.join("config.overrides.toml"), "code_width = 90\n").unwrap();
+    let both = named(&sources);
+    assert_eq!(
+        both.get("code_width").map(String::as_str),
+        Some("config.overrides.toml")
+    );
+    let work = Sources {
+        profile: Some("work".into()),
+        ..sources.clone()
+    };
+    fs::create_dir_all(top.join("profiles")).unwrap();
+    fs::write(top.join("profiles/work.toml"), "width = 70\n").unwrap();
+    assert_eq!(
+        named(&work).get("width").map(String::as_str),
+        Some("profiles/work.toml")
+    );
     let _ = fs::remove_dir_all(&top);
 }

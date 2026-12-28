@@ -50,7 +50,7 @@ fn lines(app: &App, t: &Theme, width: u16) -> Vec<Line<'static>> {
             row(at, text)
         })
         .collect();
-    let profile = format!("profile ({})", run_settings::profile_file(app));
+    let profile = format!("profile ({})", q.profile.join(", "));
     let mut first = vec![answer(app, "profile", &profile)];
     if q.project {
         first.insert(0, answer(app, "permanent", "this project"));

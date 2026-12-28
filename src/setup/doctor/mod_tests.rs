@@ -668,3 +668,23 @@ fn setup_installs_the_adapter_of_the_agent_of_the_run() {
         Some("my-wrapper")
     );
 }
+
+// KEEP-14: doctor says that the question at the quit does not come while `ask_to_keep_settings` is
+// false, and says nothing of it otherwise.
+#[test]
+fn doctor_names_the_settings_that_the_quit_does_not_ask_for() {
+    let o = Out::new();
+    let cfg = UserConfig {
+        ask_to_keep_settings: Some(false),
+        ..Default::default()
+    };
+    config_checks::settings_on_exit(&cfg, &o);
+    assert!(
+        o.text().contains("settings on exit not asked"),
+        "{}",
+        o.text()
+    );
+    let quiet = Out::new();
+    config_checks::settings_on_exit(&UserConfig::default(), &quiet);
+    assert_eq!(quiet.text(), "");
+}

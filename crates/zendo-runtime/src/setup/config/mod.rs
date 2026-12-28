@@ -320,6 +320,7 @@ pub fn settings_of(cfg: &UserConfig, locks: &Path) -> Settings {
         width: cfg.width,
         code_width: cfg.code_width,
         ask_to_keep_settings: cfg.ask_to_keep_settings,
+        keep_files: BTreeMap::new(),
         sound: cfg.sound,
         music: cfg.music,
         declined: cfg
