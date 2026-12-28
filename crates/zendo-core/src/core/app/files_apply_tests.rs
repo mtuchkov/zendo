@@ -2322,6 +2322,32 @@ fn write_mode_waits_for_the_delete_of_its_folder() {
     assert!(app.docs.writing(), "write mode starts after the answer");
 }
 
+// FILES-129: write mode on a document of a folder ends, after its save, when the delete of the
+// folder goes, so that a key typed while the delete waits changes no text of it.
+#[test]
+fn write_mode_ends_when_the_delete_of_its_folder_goes() {
+    use crate::core::app::query;
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
+    let note = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
+    let (mut app, mut cmds) = one_note(&note);
+    files::start_write(&mut app, &mut cmds, false);
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
+    assert!(app.docs.writing(), "write mode is on");
+    let op = FileOp::DeleteAll {
+        path: "/r/docs/notes".into(),
+        count: core_shared::FolderCount::default(),
+        trash: None,
+        unsaved: Vec::new(),
+    };
+    super::file_op(&mut app, &mut cmds, op);
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
+    assert!(!app.docs.writing(), "write mode ended");
+    let x = Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+    drop(step::update(&mut app, x, times::now()));
+    let text = query::docs(&app).edit_text();
+    assert!(!text.contains('x'), "no text changed: {text:?}");
+}
+
 // FILES-129: the delete of a folder names each file of unsaved text, also one outside the folder
 // by its name, so that the runtime finds a link to a file in the folder.
 #[test]
