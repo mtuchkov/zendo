@@ -11,8 +11,9 @@ children:
   - "write-conflicts.md"
   - "waiting-backup.md"
   - "quit-waits.md"
+  - "quit-services.md"
 level: "the write of user data by the runtime: the queue of a path, the write itself, a failure, the saved state, the exit"
-note: "From the chapter File writes and external consistency of the zendo book, the target architecture (User, 2026-11-20). The write in place is the decision of the user of 2026-11-21 (the book takes priority, ADR 0029); failures.md follows it in its revision 2. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of WRITE-8, WRITE-23, WRITE-24 and of the section How a file is written changed with it. On 2026-12-08 the user approved the new text of WRITE-4: the 300 ms and the quit that waits for writes. Revision 1 was approved by the user on 2026-11-29 and implemented. Revision 2, a draft for issue #73 (2026-12-27): the user decided (relayed) \"zendo should stop accepting user input and wait for background jobs completion\", and accepted the design of the wait (\"Yes for 73\", relayed); WRITE-7 changed: the quit takes no input but the answers of the window of the quit (WRITE-42), waits with no time limit and for more kinds of writes; WRITE-41 to WRITE-43 and the list of the waiting writes are new, in the child The quit waits; the sentences wait for the review of the user."
+note: "From the chapter File writes and external consistency of the zendo book, the target architecture (User, 2026-11-20). The write in place is the decision of the user of 2026-11-21 (the book takes priority, ADR 0029); failures.md follows it in its revision 2. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of WRITE-8, WRITE-23, WRITE-24 and of the section How a file is written changed with it. On 2026-12-08 the user approved the new text of WRITE-4: the 300 ms and the quit that waits for writes. Revision 1 was approved by the user on 2026-11-29 and implemented. Revision 2, a draft for issue #73 (2026-12-27): the user decided (relayed) \"zendo should stop accepting user input and wait for background jobs completion\", and accepted the design of the wait (\"Yes for 73\", relayed); WRITE-7 changed: once the steps of the quit decided it, the quit waits with no time limit and for more kinds of writes, and ends when they and the stop of the services end; WRITE-41 to WRITE-55 and the list of the waiting writes are new, in the children The quit waits and The stop of the services, with the draft decision record ADR 0056; the sentences wait for the review of the user."
 ---
 
 # File writes
@@ -21,8 +22,8 @@ Sources: the chapter [File writes and external consistency](../../../book/14-fil
 zendo book.
 
 Parent: [Internals of the TUI](../internals.md). Children: [Other writers](other-writers.md),
-[Write conflicts](write-conflicts.md), [A backup that waits](waiting-backup.md) and
-[The quit waits](quit-waits.md). The [failure default](../../failures.md) holds for each
+[Write conflicts](write-conflicts.md), [A backup that waits](waiting-backup.md),
+[The quit waits](quit-waits.md) and [The stop of the services](quit-services.md). The [failure default](../../failures.md) holds for each
 write (FAIL-1 to FAIL-3, FAIL-7). The decision for the write in place is in
 [ADR 0029](../../../architecture/decisions/0029-user-data-written-in-place-with-a-backup.md).
 
@@ -65,7 +66,7 @@ quit waits for the writes (WRITE-7).
 | WRITE-4 | State | While a write runs or waits for longer than 300 ms, or while the quit waits for writes, the status bar shall show it. | User, 2026-11-20; User, 2026-12-08 |
 | WRITE-5 | Ubiquitous | A write shall keep the identity of the file: its links, its owner and its permissions; its backup shall have the permissions of the file. | User, 2026-11-20; User, 2026-11-28 |
 | WRITE-6 | Unwanted | If the write of the new content fails, then the executor shall restore the file from its backup. | User, 2026-11-20; FAIL-2 |
-| WRITE-7 | Event | When the user quits, the system shall drop the input of the user but the answers of the window of WRITE-42, shall complete the waiting writes of [The quit waits](quit-waits.md) with no time limit while the screen draws, and shall end when they end. | User, 2026-11-20; User, 2026-11-28; Issue #73 |
+| WRITE-7 | Event | When the steps of the quit decided the quit, the system shall complete the waiting writes of [The quit waits](quit-waits.md) with no time limit, and shall end when they and the stop of WRITE-46 end. | User, 2026-11-20; User, 2026-11-28; Issue #73 |
 
 ### Acceptance tests
 
