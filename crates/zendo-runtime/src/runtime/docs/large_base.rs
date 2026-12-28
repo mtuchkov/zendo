@@ -157,7 +157,10 @@ pub fn clean(locks: &Path) -> io::Result<()> {
 /// lock.
 fn clean_process(locks: &Path, folder: &Path, process: &str, names: &[String]) -> io::Result<()> {
     let mark = folder.join(process);
-    let Some(free) = atomic::try_lock(locks, &mark)? else {
+    // A lock on a lock file that another cleanup removed meanwhile keeps no zendo out: this
+    // cleanup leaves the names to the next start (DOC-41).
+    let Some(free) = atomic::try_lock(locks, &mark)?.filter(|free| free.is_current(locks, &mark))
+    else {
         return Ok(());
     };
     let copies = format!("{process}-");

@@ -144,15 +144,17 @@ impl Held {
     /// Whether the lock file of `path` in `locks` is still the file that this hold locks: a zendo
     /// that removed it meanwhile left this hold on a file that no other zendo opens (DOC-41).
     pub fn is_current(&self, locks: &Path, path: &Path) -> bool {
-        use std::os::unix::fs::MetadataExt;
-        let (Ok(held), Ok(now)) = (
-            self._lock.metadata(),
-            fs::metadata(lock_file(locks, path).0),
-        ) else {
-            return false;
-        };
-        (held.dev(), held.ino()) == (now.dev(), now.ino())
+        current(&self._lock, locks, path)
     }
+}
+
+/// Whether the lock file of `path` in `locks` is the open file `lock` (DOC-41).
+pub(super) fn current(lock: &File, locks: &Path, path: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let (Ok(held), Ok(now)) = (lock.metadata(), fs::metadata(lock_file(locks, path).0)) else {
+        return false;
+    };
+    (held.dev(), held.ino()) == (now.dev(), now.ino())
 }
 
 /// The end of a hold lets the lock go for every copy of the open lock file, also for the copy

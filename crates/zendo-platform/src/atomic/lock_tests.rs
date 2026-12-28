@@ -605,3 +605,23 @@ fn a_hold_on_a_removed_lock_file_is_not_current() {
     );
     assert!(again.is_current(&locks, &path));
 }
+
+// DOC-41, WRITE-17 (issue #72): a lock on a lock file that another zendo removed meanwhile is not
+// current: a new lock file of the same path is another file, which another zendo may hold.
+#[test]
+fn a_lock_on_a_removed_lock_file_is_not_current() {
+    let (dir, locks) = dirs("lock-current");
+    let path = dir.join("mark");
+    let locked = try_lock(&locks, &path).unwrap().expect("the lock");
+    assert!(locked.is_current(&locks, &path));
+    remove_lock(&locks, &path).unwrap();
+    assert!(!locked.is_current(&locks, &path), "the lock file is gone");
+    let held = hold(&locks, &path)
+        .unwrap()
+        .expect("a hold on a new lock file");
+    assert!(
+        !locked.is_current(&locks, &path),
+        "the new lock file is another file"
+    );
+    drop(held);
+}
