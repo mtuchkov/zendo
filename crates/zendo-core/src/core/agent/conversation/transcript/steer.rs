@@ -325,9 +325,8 @@ pub(super) fn next_question(t: &mut Thread) -> Option<Outgoing> {
 /// A stop of the turn of `t`, or its late end, or the end of the agent: each message that the
 /// agent did not read leaves the thread, in the order sent: the queue, the messages that zendo
 /// holds, and of the messages that the agent held, the ones that the adapter reports as dropped,
-/// or with no report, all of them (CLAUDE-34, CLAUDE-75, CLAUDE-81). With `queue`, the queue of
-/// `chat.send_now` goes too; a turn that failed keeps it for the next turn (CLAUDE-66).
-pub(super) fn not_read(t: &mut Thread, dropped: Option<Vec<String>>, queue: bool) -> Vec<Outgoing> {
+/// or with no report, all of them (CLAUDE-34, CLAUDE-75, CLAUDE-81).
+pub(super) fn not_read(t: &mut Thread, dropped: Option<Vec<String>>) -> Vec<Outgoing> {
     let back = |s: &Steer| match s.at {
         Held::Read => false,
         Held::Agent => dropped
@@ -337,9 +336,7 @@ pub(super) fn not_read(t: &mut Thread, dropped: Option<Vec<String>>, queue: bool
     };
     let steers = mem::take(&mut t.steers).into_iter();
     let mut outs: Vec<Outgoing> = steers.filter(|s| back(s)).map(|s| s.out).collect();
-    if queue {
-        outs.append(&mut t.queue);
-    }
+    outs.append(&mut t.queue);
     outs.sort_by_key(|o| o.n);
     outs
 }

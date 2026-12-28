@@ -156,7 +156,7 @@ pub(in crate::core::agent::conversation::transcript) fn exited(threads: &mut Thr
         (t.busy, t.dropped, t.primed, t.opened) = (None, false, false, false);
         t.outside = None;
         let report = t.report.take();
-        outs.extend(put_back(&key, steer::not_read(t, report, true)));
+        outs.extend(put_back(&key, steer::not_read(t, report)));
     }
     outs
 }

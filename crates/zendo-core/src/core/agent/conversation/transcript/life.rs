@@ -54,7 +54,7 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
             (t.busy, t.thinking, t.dropped) = (None, false, true);
             t.push(Item::Info("stopped".into()), now);
             let report = t.report.take();
-            return put_back(&key, steer::not_read(t, report, true));
+            return put_back(&key, steer::not_read(t, report));
         }
         Msg::Undrop(key) => threads.entry(&key).dropped = false,
         Msg::Unsession(key) => {
@@ -175,9 +175,8 @@ pub(super) fn turn_end(
     // A stop, or a turn that failed, puts back what the agent did not read (CLAUDE-34,
     // CLAUDE-75, HANDOFF-11); else the agent keeps what it got, and a dropped message waits in
     // zendo (CLAUDE-82).
-    let stop_asked = mem::take(&mut t.stopping) || stop == "cancelled";
-    let stopped = stop_asked || stop == "error";
-    let back = stopped.then(|| steer::not_read(t, report.clone(), stop_asked));
+    let stopped = mem::take(&mut t.stopping) || stop == "cancelled" || stop == "error";
+    let back = stopped.then(|| steer::not_read(t, report.clone()));
     if back.is_none() {
         steer::ended(t, report.clone());
         // The report holds for a request that has no answer yet (C-4 of #132).

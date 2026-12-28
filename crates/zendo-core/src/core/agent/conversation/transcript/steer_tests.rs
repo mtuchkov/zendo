@@ -368,17 +368,17 @@ fn a_stop_with_a_report_puts_back_only_what_the_adapter_dropped() {
     assert!(waiting(&th).is_empty());
 }
 
-// CLAUDE-75 (contract of the adapter, a turn that failed): with no report, each message whose
-// hand-over did not come goes back into the input; the queue of `chat.send_now` goes as the next
-// question.
+// CLAUDE-75, INTER-13 (contract of the adapter, a turn that failed; C-2 of #132): a turn that fails
+// puts back as a stop does: with no report, each message whose hand-over did not come, and the
+// queue of `chat.send_now`, in the order sent; nothing goes by itself.
 #[test]
 fn a_failed_turn_puts_back_what_was_not_handed_over() {
     let mut th = running(Steering::Hold);
     held_a(&mut th);
     ask(&mut th, "x", Way::Later);
     let outs = end(&mut th, "error", false);
-    assert_eq!(put_back(&outs), ["a"]);
-    assert_eq!(next(&outs).as_deref(), Some("x"));
+    assert_eq!(put_back(&outs), ["a", "x"]);
+    assert_eq!(next(&outs), None);
 }
 
 // CLAUDE-34, CLAUDE-4 (A-7 of #132): when the agent process ends, each message that it held and
