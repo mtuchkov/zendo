@@ -457,3 +457,84 @@ fn the_view_gives_the_tabs_of_a_session_and_the_one_that_shows() {
     assert_eq!(s.view(0).tabs, [], "another session");
     assert_eq!(s.view(0).shown, None);
 }
+
+/// The fork of the session `from` for the tab `key`, as the root asks it: the ticket of the ask.
+fn ask_fork(sides: &mut SideChats, key: &str, from: &str) -> u64 {
+    let asked = sides.update(Msg::AskFork {
+        key: key.into(),
+        from: from.into(),
+        servers_of: key.into(),
+        read_only: false,
+    });
+    match &asked[..] {
+        [
+            Out::Fork {
+                key: k,
+                from: f,
+                ticket,
+                ..
+            },
+        ] if k == key && f == from => *ticket,
+        _ => panic!("the ask goes to the agent with a ticket: {asked:?}"),
+    }
+}
+
+/// What the side chats say of the copy of the session `from` that came for the tab `key` as the
+/// answer `ticket`.
+fn forked(sides: &mut SideChats, key: &str, ticket: u64, from: &str) -> Vec<Out> {
+    sides.update(Msg::Forked {
+        key: key.into(),
+        ticket,
+        from: from.into(),
+    })
+}
+
+// FORK-25, TICKET-1, COMP-6: a tab opens only the copy of its last ask: an answer to an earlier
+// ask goes unseen, a copy of another session than the one that the tab asked to copy does not
+// open, and the copy that the tab asked for opens; after the tab closed, no answer opens.
+#[test]
+fn a_tab_opens_only_the_copy_that_it_asked_for() {
+    let mut s = SideChats::default();
+    let key = open_fork(&mut s, 0, 0, true).unwrap();
+    let first = ask_fork(&mut s, &key, "parent");
+    let last = ask_fork(&mut s, &key, "parent");
+    assert_ne!(first, last, "each ask has its own ticket");
+    assert!(s.fork_asked(&key));
+    let old = forked(&mut s, &key, first, "parent");
+    assert!(old.is_empty(), "an earlier ask waits no more: {old:?}");
+    let other = forked(&mut s, &key, last, "another");
+    assert!(
+        matches!(&other[..], [Out::ForkOfOther(k)] if *k == key),
+        "a copy of another session does not open: {other:?}"
+    );
+    let came = forked(&mut s, &key, last, "parent");
+    assert!(
+        matches!(&came[..], [Out::ForkCame(k)] if *k == key),
+        "the copy that the tab asked for opens: {came:?}"
+    );
+    let side = open(&mut s, 0).unwrap();
+    let ticket = ask_fork(&mut s, &side, "parent");
+    s.update(Msg::Close(side.clone()));
+    let late = forked(&mut s, &side, ticket, "parent");
+    assert!(late.is_empty(), "a closed tab opens no copy: {late:?}");
+}
+
+// FORK-25, TICKET-1: the asks of two tabs at once keep their own tickets and parents: the copy of
+// each tab opens only in that tab.
+#[test]
+fn the_copies_of_two_tabs_open_each_in_its_own_tab() {
+    let mut s = SideChats::default();
+    let zero = open_fork(&mut s, 0, 0, true).unwrap();
+    let one = open_fork(&mut s, 1, 0, true).unwrap();
+    let t0 = ask_fork(&mut s, &zero, "s0");
+    let t1 = ask_fork(&mut s, &one, "s1");
+    let swapped = forked(&mut s, &zero, t1, "s1");
+    assert!(
+        swapped.is_empty(),
+        "the answer of the other tab: {swapped:?}"
+    );
+    let crossed = forked(&mut s, &one, t1, "s0");
+    assert!(matches!(&crossed[..], [Out::ForkOfOther(_)]), "{crossed:?}");
+    assert!(matches!(&forked(&mut s, &zero, t0, "s0")[..], [Out::ForkCame(k)] if *k == zero));
+    assert!(matches!(&forked(&mut s, &one, t1, "s1")[..], [Out::ForkCame(k)] if *k == one));
+}

@@ -58,6 +58,20 @@ pub enum SideOut {
     Failed {
         ticket: u64,
     },
+    /// The fork of the session `from` for the tab `key`, as the side chats asked it with `ticket`
+    /// (ASIDE-1, TICKET-1, FORK-25).
+    Fork {
+        key: String,
+        from: String,
+        servers_of: String,
+        read_only: bool,
+        ticket: u64,
+    },
+    /// The copy that came for the tab `key` is the one that it asked for last: it opens.
+    ForkCame(String),
+    /// The copy that came for the last ask of the tab `key` is of another session than the one
+    /// that the tab asked to copy: it does not open (FORK-25).
+    ForkOfOther(String),
     /// The event of the thread `key` came after the user closed its side chat: it does not show,
     /// and the agent gets *no* to each of its requests (ASIDE-2, ASIDE-4).
     Late(String),

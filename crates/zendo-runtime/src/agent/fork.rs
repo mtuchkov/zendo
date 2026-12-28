@@ -18,6 +18,8 @@ pub(super) struct Fork {
     pub servers_of: String,
     /// The fork may not change anything (a side chat).
     pub read_only: bool,
+    /// The ticket of the ask, which the answer names (TICKET-1, FORK-25).
+    pub ticket: u64,
 }
 
 /// What the connection can do with a fork: whether the agent forks and closes sessions, and the
@@ -38,7 +40,8 @@ pub(super) fn read_only_mode(modes: Option<&SessionModeState>) -> Option<&'stati
 
 /// Fork the session `f.from` for the thread `f.key`. A read-only fork gets its mode before anything
 /// else goes to it; a fork that cannot be read-only is closed at once. Each failure shows in the
-/// thread of the fork.
+/// thread of the fork. The answer names the ticket of the ask and the session that the request
+/// copied, so the core opens only the copy that the tab asked for (TICKET-1, FORK-25).
 pub(super) async fn fork(
     cx: &ConnectionTo<Agent>,
     shared: &Arc<Shared>,
@@ -83,10 +86,11 @@ pub(super) async fn fork(
     }
     shared.state().forks.insert(f.key.clone());
     shared.options(&id, &r.config_options.unwrap_or_default());
-    shared.emit(Event::Session {
+    shared.emit(Event::Forked {
         key: f.key,
         id: id.0.to_string(),
-        resumed: false,
+        ticket: f.ticket,
+        from: f.from,
     });
     Some(id)
 }

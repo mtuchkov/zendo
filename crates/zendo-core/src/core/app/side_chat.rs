@@ -159,14 +159,10 @@ pub(super) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
         events::agent_msg(app, cmds, AgentMsg::thread_share(from, to));
     }
     let servers_of = if fork { key.to_string() } else { parent };
-    let cmd = agent::Cmd::Fork {
-        key: key.to_string(),
-        from,
-        servers_of,
-        read_only: !fork,
-    };
-    events::to_agent(app, cmds, cmd);
-    sides_msg(app, cmds, AgentMsg::side_fork_asked(key.to_string()));
+    // The side chats keep the ticket of the ask and the session that it copies: only that copy
+    // opens (TICKET-1, FORK-25).
+    let ask = AgentMsg::side_ask_fork(key.to_string(), from, servers_of, !fork);
+    events::agent_msg(app, cmds, ask);
 }
 
 /// The fork of a side chat or a fork is there: its first question goes with the boundary, and the

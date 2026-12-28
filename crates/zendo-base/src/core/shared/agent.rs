@@ -79,11 +79,13 @@ pub enum Cmd {
     },
     /// Fork the session `from` into a new thread `key`, with the MCP servers of the thread
     /// `servers_of`; a `read_only` fork answers no to each permission (ADR 0032, ASIDE-1, ASIDE-2).
+    /// The answer, `Event::Forked`, names `ticket` and `from` (TICKET-1, FORK-25).
     Fork {
         key: String,
         from: String,
         servers_of: String,
         read_only: bool,
+        ticket: u64,
     },
     /// Start a new session for `key` with the model of the agent that `model` names, if the agent
     /// has one; else with its default model (NAMES-12, NAMES-13).
@@ -130,6 +132,14 @@ pub enum Event {
         key: String,
         id: String,
         resumed: bool,
+    },
+    /// The answer to `Cmd::Fork` with `ticket`: the thread `key` got the copy `id` of the session
+    /// `from` (ASIDE-1, TICKET-1, FORK-25).
+    Forked {
+        key: String,
+        id: String,
+        ticket: u64,
+        from: String,
     },
     UserText {
         key: String,

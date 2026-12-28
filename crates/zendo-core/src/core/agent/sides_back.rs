@@ -3,11 +3,14 @@
 //! the input (COMMAND-7, S72-10), the tab of a fork that the agent refuses (ASIDE-6), and the side
 //! chats when the agent stops (ASIDE-24). The group reads its own threads, tabs and inputs.
 use super::wish_input::drop_all;
-use super::{Agent, Heard, Msg, NotSent, Out};
-use crate::core::shared::agent::{Cmd, Event, session_key};
+use super::{Agent, Heard, Msg, NotSent, Out, sessions};
+use crate::core::shared::agent::{Cmd, Event, SideOut, session_key};
 use crate::core::shared::chip_text::{inline, shown_chip};
 use crate::core::shared::input_out::InputOut;
 use crate::core::shared::{At, Item, SESSIONS};
+
+/// Why a copy that the agent made for a tab did not open (FORK-25).
+const OF_OTHER: &str = "the copy that the agent made is not of the thread of this tab, so zendo did not open it: send the question again";
 
 impl Agent {
     /// The question of the thread `key` did not go: the thread says why, and that the questions
@@ -72,6 +75,40 @@ impl Agent {
             self.answer(put, at, out, drop_all);
         }
         self.route(Msg::thread_item(thread, Item::Error(text)), at, out);
+    }
+
+    /// The agent copied the session `from` into `id` for the tab `key`, as the answer `ticket`
+    /// (`Event::Forked`).
+    /// The copy of the last ask of the tab opens: the thread gets its session, and the root sends
+    /// the first question that waited. A copy of another session goes, and the fork of the tab
+    /// fails (ASIDE-18, FORK-25). An answer that the tab waits for no more goes unseen: the tab
+    /// closed, or it asked again, and the runtime keeps only the last copy (TICKET-1).
+    pub(super) fn forked(&mut self, e: Event, at: At, out: &mut Vec<Out>) {
+        let Event::Forked {
+            key,
+            id,
+            ticket,
+            from,
+        } = e
+        else {
+            return;
+        };
+        let told = self.sessions_update(sessions::Msg::side_forked(key.clone(), ticket, from), at);
+        match told.first() {
+            Some(sessions::Out::Sides(SideOut::ForkCame(_))) => {
+                self.route(Msg::thread_session(key.clone(), id, false), at, out);
+                out.push(Out::Heard(Heard::Session { key }));
+            }
+            Some(sessions::Out::Sides(SideOut::ForkOfOther(_))) => {
+                self.route(Msg::send(Cmd::Forget { key: key.clone() }), at, out);
+                let error = Event::Error {
+                    key: Some(key),
+                    text: OF_OTHER.into(),
+                };
+                self.route(Msg::Event(error), at, out);
+            }
+            _ => {}
+        }
     }
 
     /// The agent stopped, and the forks with it. Each side chat stays (ASIDE-24); its next

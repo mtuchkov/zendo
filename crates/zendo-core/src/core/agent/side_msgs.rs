@@ -68,9 +68,12 @@ impl Msg {
         Msg::Sessions(sessions::Msg::side_take_pending(key))
     }
 
-    /// The fork of the session of the tab `key` went to the agent (FORK-13).
-    pub fn side_fork_asked(key: String) -> Msg {
-        Msg::Sessions(sessions::Msg::side_fork_asked(key))
+    /// Fork the session `from` for the tab `key`, with the MCP servers of the thread `servers_of`;
+    /// the side chats keep the ticket of the ask (FORK-13, FORK-25).
+    pub fn side_ask_fork(key: String, from: String, servers_of: String, read_only: bool) -> Msg {
+        Msg::Sessions(sessions::Msg::side_ask_fork(
+            key, from, servers_of, read_only,
+        ))
     }
 
     /// A question goes to the fork of the tab `key`: the first one takes the boundary.

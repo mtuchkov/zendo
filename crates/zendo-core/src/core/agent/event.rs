@@ -93,6 +93,7 @@ impl Agent {
                 ..
             } => return self.ready(agent, can_image, can_fork, at, out),
             Event::Session { key, id, resumed } => return self.session(key, id, resumed, at, out),
+            e @ Event::Forked { .. } => return self.forked(e, at, out),
             Event::Replay { key, user, text } => To::Thread(Talk::thread_replay(key, user, text)),
             Event::UserText { key, text } => To::Thread(Talk::thread_user(key, text)),
             Event::Text { key, text } => To::Thread(Talk::thread_text(key, text)),
@@ -313,6 +314,7 @@ fn blocked(key: String, title: String) -> Talk {
 fn event_key(e: &Event) -> Option<String> {
     match e {
         Event::Session { key, .. }
+        | Event::Forked { key, .. }
         | Event::UserText { key, .. }
         | Event::Replay { key, .. }
         | Event::Text { key, .. }

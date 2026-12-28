@@ -133,12 +133,14 @@ async fn apply(conn: &mut Conn, cmd: Cmd) -> Result<(), agent_client_protocol::E
             from,
             servers_of,
             read_only,
+            ticket,
         } => {
             conn.fork(fork::Fork {
                 key,
                 from,
                 servers_of,
                 read_only,
+                ticket,
             })
             .await
         }

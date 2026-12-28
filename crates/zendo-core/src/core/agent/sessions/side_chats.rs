@@ -43,7 +43,15 @@ pub struct Side {
     /// The session of a side chat whose agent stopped: its next question forks it again (ASIDE-24).
     refork: Option<String>,
     /// The fork of its session went to the agent and its session did not come yet (FORK-13).
-    asked: bool,
+    asked: Option<Asked>,
+}
+
+/// The last fork that a tab asked for: its ticket and the session that it copies (TICKET-1,
+/// FORK-25).
+#[derive(Clone, Debug)]
+struct Asked {
+    ticket: u64,
+    from: String,
 }
 
 impl Side {
@@ -105,6 +113,8 @@ pub struct SideChats {
     inputs: usize,
     /// An action that waits for its second press, and when the first came (FORK-19, HISTORY-12).
     confirm: Option<(String, Instant)>,
+    /// The last ticket of a fork that a tab asked for (TICKET-1).
+    tickets: u64,
 }
 
 /// A message of the side chats.
@@ -133,8 +143,20 @@ pub enum Msg {
     /// The first question of the tab `key` leaves it, and its fork waits no more: its session
     /// came, or the fork failed or stopped.
     TakePending(String),
-    /// The fork of the session of the tab `key` went to the agent (FORK-13).
-    ForkAsked(String),
+    /// Fork the session `from` for the tab `key`, with the MCP servers of the thread `servers_of`
+    /// (FORK-13, FORK-25).
+    AskFork {
+        key: String,
+        from: String,
+        servers_of: String,
+        read_only: bool,
+    },
+    /// The agent copied the session `from` for the tab `key` as the answer `ticket` (FORK-25).
+    Forked {
+        key: String,
+        ticket: u64,
+        from: String,
+    },
     /// A question goes to the fork of the tab `key`: the first one takes the boundary.
     Bound(String),
     /// The agent of the side chat `key` stopped: its next question forks the session `from`.
@@ -179,7 +201,7 @@ impl SideChats {
                 &mut self.tells[session.min(SESSIONS - 1)],
             ))),
             Msg::TakePending(key) => self.get_mut(&key).and_then(|side| {
-                side.asked = false;
+                side.asked = None;
                 side.pending.take().map(|out| Out::Pending(Box::new(out)))
             }),
             Msg::Bound(key) => self.get_mut(&key).and_then(|side| {
@@ -206,6 +228,13 @@ impl SideChats {
             Msg::AskDirty { dirs, ticket } => Some(Out::Ask(Cmd::Dirty { dirs, ticket })),
             Msg::Permission(p) => Some(Out::Ask(Cmd::Edit(forks::edit_of(*p)))),
             Msg::Told(told) => Some(forks::told(told)),
+            Msg::AskFork {
+                key,
+                from,
+                servers_of,
+                read_only,
+            } => self.ask_fork(key, from, servers_of, read_only),
+            Msg::Forked { key, ticket, from } => self.forked(&key, ticket, &from),
             Msg::Late(key) => {
                 (is_side(&key) && self.session_of(&key).is_none()).then_some(Out::Late(key))
             }
@@ -238,10 +267,6 @@ impl SideChats {
                 }
             }
             Msg::Pressed { what, at } => self.confirm = Some((what, at)),
-            Msg::ForkAsked(key) => self
-                .get_mut(&key)
-                .into_iter()
-                .for_each(|side| side.asked = true),
             _ => {}
         }
     }
@@ -279,7 +304,52 @@ impl SideChats {
     /// The fork of the session of the tab `key` went to the agent, and its session did not come
     /// yet (FORK-13).
     pub fn fork_asked(&self, key: &str) -> bool {
-        self.of.iter().flatten().any(|x| x.key == key && x.asked)
+        self.of
+            .iter()
+            .flatten()
+            .any(|x| x.key == key && x.asked.is_some())
+    }
+
+    /// The fork of the session `from` for the tab `key`, with a new ticket that the tab keeps as
+    /// its last ask; none for a tab that is not open (FORK-13, TICKET-1).
+    fn ask_fork(
+        &mut self,
+        key: String,
+        from: String,
+        servers_of: String,
+        read_only: bool,
+    ) -> Option<Out> {
+        let ticket = self.tickets + 1;
+        let side = self.get_mut(&key)?;
+        side.asked = Some(Asked {
+            ticket,
+            from: from.clone(),
+        });
+        self.tickets = ticket;
+        Some(Out::Fork {
+            key,
+            from,
+            servers_of,
+            read_only,
+            ticket,
+        })
+    }
+
+    /// The copy of the session `from` came for the tab `key` as the answer `ticket`: it opens when
+    /// it answers the last ask of the tab and copies the session of that ask (FORK-25); none for an
+    /// answer that the tab waits for no more, of a closed tab or an earlier ask (TICKET-1).
+    fn forked(&self, key: &str, ticket: u64, from: &str) -> Option<Out> {
+        let asked = self
+            .get(key)?
+            .asked
+            .as_ref()
+            .filter(|a| a.ticket == ticket)?;
+        let key = key.to_string();
+        Some(if asked.from == from {
+            Out::ForkCame(key)
+        } else {
+            Out::ForkOfOther(key)
+        })
     }
 
     pub fn session_of(&self, key: &str) -> Option<usize> {
