@@ -82,8 +82,8 @@ pub fn count_words(text: &str) -> usize {
 const EARS: [&str; 6] = ["WHEN", "WHILE", "IF", "THEN", "WHERE", "SHALL"];
 
 /// Read mode of `src` with no theme (MODEL-7): the rows that `render` styles.
-pub fn inked(src: &[(String, Mark)], width: usize, skip_title: bool) -> Inked {
-    split::render_from(src, width, split::Parse::start(skip_title), None, false).0
+pub fn inked(src: &[(String, Mark)], width: usize, hide_tags: bool) -> Inked {
+    split::render_from(src, width, split::Parse::start(hide_tags), None, false).0
 }
 
 /// `src` with no theme and no colors of code, as the geometry of a document has none: the rows of
@@ -126,10 +126,9 @@ pub fn raw_inked(text: &str, width: usize) -> Vec<Row> {
 /// The state of one render: the lines so far, and whether a code fence is open.
 struct Renderer {
     width: usize,
-    skip_title: bool,
+    hide_tags: bool,
     out: Vec<Row>,
     fence: bool,
-    title_skipped: bool,
     skip_blank: bool,
     code: HashMap<usize, Vec<(Kind, String)>>,
     /// The rows of code so far, each with the char of its line where it starts: a row of code is

@@ -31,10 +31,9 @@ pub(super) fn render_logicals(
     });
     let r = Renderer {
         width,
-        skip_title: at.skip_title,
+        hide_tags: at.hide_tags,
         out: Vec::new(),
         fence: at.fence.is_some(),
-        title_skipped: at.title_skipped,
         skip_blank: at.skip_blank,
         code,
         code_rows: Vec::new(),
@@ -112,7 +111,7 @@ impl Pass<'_> {
             &self.logicals[i..],
             &self.firsts[i..],
         );
-        (self.r.title_skipped, self.r.skip_blank) = (true, false);
+        self.r.skip_blank = false;
         true
     }
 
@@ -178,8 +177,7 @@ impl Pass<'_> {
             .for_each(|(row, _)| code[*row] = true);
         let end = Parse {
             front: false,
-            skip_title: at.skip_title,
-            title_skipped: self.r.title_skipped,
+            hide_tags: at.hide_tags,
             skip_blank: self.r.skip_blank,
             fence: None,
             code: false,

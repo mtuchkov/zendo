@@ -71,7 +71,7 @@ impl Kept {
         } else {
             rows
         };
-        // The blocks of no rows just before the rows, as the title, wrap too.
+        // The blocks of no rows just before the rows, as a line of only tags, wrap too.
         let mut first = self.blocks_in(rows.clone()).start;
         while first > 0 && self.offsets.get(first - 1).1 == self.offsets.get(first).1 {
             first -= 1;

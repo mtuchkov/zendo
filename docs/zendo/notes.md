@@ -1,13 +1,12 @@
 ---
-status: "approved"
-approved: "2026-12-11"
-revision: "2"
+status: "draft"
+revision: "3"
 date: "2026-11-30"
 parent: "zendo.md"
 prev: "panes/panes.md"
 next: "notes-tables.md"
 level: "the note pane: read mode and write mode"
-note: "Rewrite of the reference of zendo 0.9.1. On 2026-12-01 the text of NOTE-5, 6, 17 and 18 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 adds NOTE-36, whose text the user gave on 2026-11-30. The user approved this document on 2026-12-11 in chat."
+note: "Rewrite of the reference of zendo 0.9.1. On 2026-12-01 the text of NOTE-5, 6, 17 and 18 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 adds NOTE-36, whose text the user gave on 2026-11-30. The user approved this document on 2026-12-11 in chat. Revision 3 (2026-12-27) adds NOTE-52 from the decision of the user of that day (relayed): the head names the file, and each heading stays in its place in the text; it waits for the review of the user."
 ---
 
 # Notes
@@ -75,7 +74,12 @@ colors: `sh`, `rust`, `java`, `python`, `go`, `yaml` and `json` are on; other la
 | NOTE-21 | Optional   | Where a `.sublime-syntax` file is in `~/.zendo/syntaxes/`, or a language is in `[highlight] languages`, the system shall highlight that language. | User, 2026-11-11 |
 | NOTE-36 | State      | While the notes are not read yet, the system shall say that it reads them, in the note pane and in the notes view of the tree. | User, 2026-11-30 |
 | NOTE-34 | Ubiquitous | The system shall show the body rows of a table with alternate backgrounds of the same tone: the page color, and the page color mixed with 5 % of the text color. | User, 2026-11-12 |
+| NOTE-52 | Ubiquitous | The system shall show each heading of a note, the first `# ` line too, in its place in the text in read mode and in write mode, and shall show the name of its file as plain text at the top of the head of the note, above the date. | User (relayed), 2026-12-27 |
 
 Tests that verify detailed requirements: `bold_italic_underline_and_tables_render` (NOTE-2),
 `the_default_languages_are_on` (NOTE-2), `a_language_is_on_by_config_or_by_plugin_file` (NOTE-21),
-`table_rows_alternate_backgrounds` (NOTE-34).
+`table_rows_alternate_backgrounds` (NOTE-34),
+`every_heading_shows_in_its_place_after_front_matter` (NOTE-2, NOTE-52),
+`the_title_shows_in_its_place_and_code_is_padded`,
+`read_mode_names_the_file_and_shows_each_heading_in_its_place`,
+`read_mode_shows_the_title_on_the_first_line_in_the_text` (NOTE-52).

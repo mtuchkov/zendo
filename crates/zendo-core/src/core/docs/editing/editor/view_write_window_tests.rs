@@ -2,7 +2,7 @@
 //! rows that it has (DOC-7, DOC-10, DOC-17, NOTE-31, BUDGET-1).
 use super::super::view_window::tests;
 use super::super::view_window::tests::over_limit;
-use super::super::view_write_rows::{spans_of, title_line};
+use super::super::view_write_rows::spans_of;
 use super::{BlockState, Kept};
 use super::{Window, WindowOf, window};
 use crate::core::shared::ink;
@@ -10,10 +10,10 @@ use crate::core::shared::row_span::{self, RowSpan};
 use crate::core::shared::theme::{THEMES, Theme};
 use crate::testing::filled;
 use crate::testing::styled_chars as cells;
+use crate::text::code;
 use crate::text::counts;
 use crate::text::decor::Decor;
 use crate::text::markdown::{Mark, render_block, render_live_blocks};
-use crate::text::{code, editor};
 use proptest::prelude::{
     ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert, prop_assert_eq, proptest,
 };
@@ -67,18 +67,12 @@ struct Whole {
     over: Option<usize>,
 }
 
-fn whole(
-    lines: &[String],
-    cursor: usize,
-    (head, title): (usize, Option<usize>),
-    width: usize,
-    limit: usize,
-) -> Whole {
+fn whole(lines: &[String], cursor: usize, head: usize, width: usize, limit: usize) -> Whole {
     let (t, src): (&Theme, Vec<(String, Mark)>) = (
         &THEMES[0],
         lines.iter().map(|l| (l.clone(), Mark::None)).collect(),
     );
-    let raw = (title != Some(cursor)).then_some(cursor);
+    let raw = Some(cursor);
     let r = render_live_blocks(&src, raw, |part, at, raw| {
         Rc::new(render_block(part, width, t, at, raw))
     });
@@ -89,15 +83,7 @@ fn whole(
             .map(|s| s.content.as_ref())
             .collect()
     };
-    let mut starts: Vec<(usize, (usize, usize), usize)> = match title {
-        Some(i) if i == cursor => editor::wrap_line(&lines[i], width)
-            .into_iter()
-            .enumerate()
-            .map(|(k, (a, _))| (k, (i, a), 0))
-            .collect(),
-        Some(i) => vec![(0, (i, 0), 0)],
-        None => Vec::new(),
-    };
+    let mut starts: Vec<(usize, (usize, usize), usize)> = Vec::new();
     for (k, start) in r.starts.iter().enumerate() {
         let Some((l, c)) = *start else { continue };
         let indent = if c > 0 {
@@ -108,10 +94,7 @@ fn whole(
         starts.push((head + k, (l, c), indent));
     }
     let line_rows: Vec<usize> = (0..lines.len()).map(|l| head + r.rows[l]).collect();
-    let titled: Vec<usize> = (0..lines.len())
-        .map(|l| if title == Some(l) { 0 } else { line_rows[l] })
-        .collect();
-    let spans = row_span::spans(lines, 0, &starts, &titled);
+    let spans = row_span::spans(lines, 0, &starts, &line_rows);
     let over = over_limit(&r.words, limit).map(|row| row + head);
     Whole {
         lines: r.lines,
@@ -228,14 +211,7 @@ fn check(
     kept.update(&src, width, limit);
     let cursor = at.0;
     fit(&mut kept, cursor, scroll, height);
-    let title = title_line(&lines);
-    // The head has the rows of the title, as the head of a note has.
-    let head = title.map_or(head, |i| {
-        head.max(editor::wrap_line(&lines[i], width).len())
-    });
-    let live = kept
-        .live(cursor, title != Some(cursor))
-        .expect("a live block");
+    let live = kept.live(cursor, true).expect("a live block");
     let decor = filled(&kept);
     let of = WindowOf {
         kept: &kept,
@@ -247,7 +223,7 @@ fn check(
         decor: &decor,
     };
     let w = window(&of).expect("a window");
-    let all = whole(&lines, cursor, (head, title), width, word_limit);
+    let all = whole(&lines, cursor, head, width, word_limit);
     // The rows of the view that are current: the run of current blocks around the block of the
     // cursor, whose end moves by its gain. Above it are the blocks that a jump skimmed, below it
     // the blocks after the limit, which the fit keeps below the screen and half of the margin.
@@ -272,18 +248,14 @@ fn check(
     }
     // The rows above the run that are not rendered count as their source lines (D16-8): the rows of
     // the run are the rows of the whole, moved by the same rows.
-    let shift = if title == Some(cursor) {
-        0
-    } else {
-        w.line_rows[cursor - w.line0] as isize - all.line_rows[cursor] as isize
-    };
+    let shift = w.line_rows[cursor - w.line0] as isize - all.line_rows[cursor] as isize;
     let (lo, end) = (
         run.start.max(w.first),
         (w.first + w.body.len()).min(run.end),
     );
     check_rows(&w, &all, (lo, end), (shift, head))?;
     let rows = (lo, end, scroll, height);
-    check_spans(&w, &all, (&lines, title, width), rows, (shift, at))?;
+    check_spans(&w, &all, &lines, rows, (shift, at))?;
     check_over(&w, &all, &run, shift)?;
     if kept.stale().is_none() {
         check_total(&w, &all, head, (scroll, height, cursor_block.row))?;
@@ -348,20 +320,13 @@ fn check_rows(
 fn check_spans(
     w: &Window,
     all: &Whole,
-    (lines, title, width): (&[String], Option<usize>, usize),
+    lines: &[String],
     (lo, end, scroll, height): (usize, usize, usize, usize),
     (shift, at): (isize, (usize, usize)),
 ) -> Result<(), TestCaseError> {
     let moved = |row: usize| row.saturating_add_signed(shift);
     let n = w.line_rows.len();
-    let spans = spans_of(
-        &lines[w.line0..w.line0 + n],
-        w,
-        title,
-        at,
-        (scroll, height),
-        width,
-    );
+    let spans = spans_of(&lines[w.line0..w.line0 + n], w, at, (scroll, height));
     let all_spans: Vec<RowSpan> = all
         .spans
         .iter()
@@ -370,20 +335,12 @@ fn check_spans(
             ..s.clone()
         })
         .collect();
-    // The spans of the lines of the window on its current rows; the title is in the head, and the
-    // whole puts a title below the rows of the window into the row before it.
-    let titled: Vec<usize> = all_spans
-        .iter()
-        .filter(|s| title.is_some_and(|i| s.end.0 == i || s.chars.iter().any(|c| c.0.0 == i)))
-        .map(|s| s.row)
-        .collect();
-    // The rows that have a span: the screen with a screen above and below it (BUDGET-1).
+    // The spans of the lines of the window on its current rows. The rows that have a span: the screen with a screen above and below it (BUDGET-1).
     let near = scroll.saturating_sub(height)..scroll + 2 * height;
     let shown = |s: &&RowSpan| {
         (lo..end).contains(&s.row)
             && near.contains(&s.row)
             && s.chars.first().map_or(s.end, |c| c.0).0 >= w.line0
-            && !titled.contains(&s.row)
     };
     prop_assert_eq!(
         spans.iter().filter(shown).collect::<Vec<_>>(),
@@ -481,18 +438,18 @@ proptest! {
         let starts: Vec<(usize, (usize, usize), usize)> = all.starts.iter().enumerate().filter_map(|(k, s)| s.map(|s| (head + k, s, 0))).collect();
         let spans = row_span::spans(&lines, 0, &starts, &all.rows.iter().map(|r| head + r).collect::<Vec<_>>());
         let n = w.line_rows.len();
-        let near = spans_of(&lines[w.line0..w.line0 + n], &w, None, at, (scroll, height), width);
+        let near = spans_of(&lines[w.line0..w.line0 + n], &w, at, (scroll, height));
         prop_assert_eq!(cursor_of(&near, at), cursor_of(&spans, at), "the row and the column of the cursor");
     }
 }
 
-// DOC-10, NOTE-31: the cursor on the blank line under the title, which the model does not show,
-// shows it as a row of source: the rows after it move by that row, and so does the row of the
+// DOC-10, NOTE-31: the cursor on the blank line under a line of only tags, which the model does not
+// show, shows it as a row of source: the rows after it move by that row, and so does the row of the
 // word after the limit.
 #[test]
 fn the_rows_after_the_cursor_block_move_by_its_gain() {
     let lines: Vec<String> = [
-        "# T",
+        "#tag",
         "",
         "one two three four five six seven eight nine ten eleven twelve",
         "",
@@ -500,10 +457,7 @@ fn the_rows_after_the_cursor_block_move_by_its_gain() {
     ]
     .map(str::to_string)
     .to_vec();
-    let (all, model) = (
-        whole(&lines, 1, (2, Some(0)), 12, 1),
-        whole(&lines, 0, (2, Some(0)), 12, 1),
-    );
+    let (all, model) = (whole(&lines, 1, 2, 12, 1), whole(&lines, 4, 2, 12, 1));
     assert_eq!(
         all.lines.len(),
         model.lines.len() + 1,

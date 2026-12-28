@@ -1,13 +1,19 @@
-//! The head of a note: its title rows and its recap.
+//! The head of a note: the name of its file and its recap.
 use super::{App, Line, Modifier, Span, Style, Theme, markdown};
 use crate::core::app::query;
+use std::path::Path;
 
-/// The title of a note, bold, wrapped to the width.
-pub(in crate::core) fn title_rows(title: &str, width: usize, t: &Theme) -> Vec<Line<'static>> {
+/// The name of the file `path` at the top of the head, as plain text wrapped to the width; no
+/// heading of the text shows there (NOTE-52). A note with no file yet, the float before its first
+/// save, shows `new note` in dim colors (FLOAT-22).
+pub(in crate::core) fn name_rows(path: &Path, width: usize, t: &Theme) -> Vec<Line<'static>> {
+    let Some(name) = path.file_name() else {
+        return vec![Line::styled("new note", Style::new().fg(t.dim))];
+    };
     markdown::wrap(
         vec![Span::styled(
-            title.to_string(),
-            Style::new().fg(t.fg).add_modifier(Modifier::BOLD),
+            name.to_string_lossy().into_owned(),
+            Style::new().fg(t.fg),
         )],
         width,
         "",
@@ -15,7 +21,7 @@ pub(in crate::core) fn title_rows(title: &str, width: usize, t: &Theme) -> Vec<L
     )
 }
 
-/// The recap block under the title of the file `rel` whose text has the hash `hash`, when there is
+/// The recap block in the head of the file `rel` whose text has the hash `hash`, when there is
 /// one; `recap_rows` gives the rows of the text of a recap with the colors of the theme.
 pub(super) fn recap_lines(
     app: &App,

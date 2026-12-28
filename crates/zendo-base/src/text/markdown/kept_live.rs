@@ -6,8 +6,7 @@ use super::{BlockState, Inked, Kept, render_from};
 /// The block of the cursor line with that line as source, and its place in the blocks.
 #[derive(Clone)]
 pub struct Live {
-    /// The source line of the cursor, and whether it shows as source: not on the title, which the
-    /// head shows.
+    /// The source line of the cursor, and whether it shows as source.
     pub cursor: usize,
     pub raw: bool,
     /// The first source line of the live part, its first row in the blocks, the rows that it has

@@ -1,6 +1,6 @@
 //! The read view as data: where it is on the screen, the key of its rows in the model, and its
 //! words. The editor draws the rows (`Docs::draw`).
-use super::{App, Facts, Line, Rect, code_column, column, note_head, shows_code, title_rows};
+use super::{App, Facts, Line, Rect, code_column, column, note_head, shows_code};
 use crate::core::app::query;
 use crate::core::app::{DEFAULT_WORDS, info};
 use crate::text::memo;
@@ -56,7 +56,7 @@ pub fn doc_lines<'a>(app: &'a App, note: &Facts<'_>) -> Cow<'a, [String]> {
 /// of the view is shared by the models of one thread, whose versions can be equal.
 pub fn read_key(app: &App, note: &Facts<'_>, width: usize) -> (u64, Vec<String>) {
     let t = info::theme(app);
-    let head = note_head(app, note, width, t, title_rows(note.title, width, t));
+    let head = note_head(app, note, width, t);
     read_key_of(app, note, width, &head)
 }
 

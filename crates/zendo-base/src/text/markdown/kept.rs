@@ -217,8 +217,8 @@ pub struct Kept {
 }
 
 impl Kept {
-    pub fn new(skip_title: bool) -> Self {
-        let first = Parse::start(skip_title).light();
+    pub fn new(hide_tags: bool) -> Self {
+        let first = Parse::start(hide_tags).light();
         Kept {
             first,
             lang: String::new(),

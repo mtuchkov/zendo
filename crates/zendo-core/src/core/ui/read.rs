@@ -1,11 +1,11 @@
 //! Read mode: the note formatted for the pane, with its recap and the cursor line.
-use super::read_head::recap_lines;
+use super::read_head::{name_rows, recap_lines};
 use super::read_hints::draw_no_notes;
 use super::read_marks::spec_button_on;
 use super::{
     App, Cache, Facts, Focus, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme,
     UnicodeWidthStr, code, confusing_lines, date_label, draw_over_limit, held_lines, markdown,
-    read_area, read_key_of, review_lines, say_arrow, title_rows,
+    read_area, read_key_of, review_lines, say_arrow,
 };
 use crate::core::app::code_nav::occurrences;
 use crate::core::app::query;
@@ -18,16 +18,16 @@ use crate::text::worktree;
 use std::path::Path;
 use std::rc::Rc;
 
-/// The head of a note in both modes: the title rows, the date and the tags, and the recap.
+/// The head of a note in both modes, the one place that makes it: the name of its file, the date
+/// and the tags, and the recap. No heading of the text shows in it (NOTE-31, NOTE-52).
 pub(in crate::core) fn note_head(
     app: &App,
     note: &Facts,
     width: usize,
     t: &Theme,
-    title: Vec<Line<'static>>,
 ) -> Vec<Line<'static>> {
-    let mut lines = title;
-    // FILES-34: a file of a worktree names its worktree at the right end of the title.
+    let mut lines = name_rows(note.path, width, t);
+    // FILES-34: a file of a worktree names its worktree at the right end of the row of the name.
     if let Some((wt, _)) = worktree::split(&info::rel(app, note.path)) {
         let name = format!("worktree {}", &wt[".worktrees/".len()..]);
         if let Some(first) = lines.first_mut() {
@@ -94,7 +94,7 @@ pub(in crate::core) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &T
     };
     fr.regions.push((Region::Note, col));
     let width = usize::from(col.width);
-    let head = note_head(app, &note, width, t, title_rows(note.title, width, t));
+    let head = note_head(app, &note, width, t);
     let (key, head_text) = read_key_of(app, &note, width, &head);
     let word_limit = info::word_limit_for(app, note.path);
     let (words, over) = query::docs(app).read_words(key, head.len(), word_limit);

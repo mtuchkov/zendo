@@ -415,9 +415,9 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// NOTE-30, NOTE-32 (#74): in a document with front matter, up from the text above the title goes to
-// the blank line above it, not into the title; a new heading typed there shows as the title in the
-// head, the old one as a heading of the text, only the cursor row as source, and the file keeps
+// NOTE-30, NOTE-32, NOTE-52 (#74): in a document with front matter, up from the text walks the rows
+// of the source in order, through the title, to the blank line above it; a new heading typed there
+// shows in its place above the old one, only the cursor row as source, and the file keeps
 // `# zendo` on one line.
 #[test]
 fn a_new_heading_above_the_title_after_front_matter() {
@@ -430,28 +430,28 @@ fn a_new_heading_above_the_title_after_front_matter() {
     key(&mut a, KeyCode::Char('i'));
     a.editor(docs::Msg::editor_cursor(6, 2));
     draw(&mut a, 100, 24);
-    key(&mut a, KeyCode::Up);
-    draw(&mut a, 100, 24);
+    for line in [5, 4, 3] {
+        key(&mut a, KeyCode::Up);
+        draw(&mut a, 100, 24);
+        assert_eq!(query::docs(&a).edit_cursor().0, line, "up goes row by row");
+    }
     assert_eq!(
         query::docs(&a).edit_cursor(),
         (3, 0),
-        "up goes to the blank line above the title"
+        "the blank line above the title"
     );
     typ(&mut a, "# this is a new title");
     let screen = draw(&mut a, 100, 24);
-    let sources = |screen: &[String], s: &str| screen.iter().filter(|r| r.contains(s)).count();
-    assert_eq!(
-        sources(&screen, "# this is a new title"),
-        1,
-        "the cursor row on the title of the head, once: {screen:#?}"
+    let rows = |screen: &[String], s: &str| screen.iter().filter(|r| r.trim() == s).count();
+    assert!(
+        rows(&screen, "# this is a new title") == 1 && rows(&screen, "zendo") == 1,
+        "the cursor row as source, the old title as a heading: {screen:#?}"
     );
     key(&mut a, KeyCode::Down);
     let screen = draw(&mut a, 100, 24);
     assert!(
-        screen.iter().any(|r| r.trim() == "this is a new title")
-            && screen.iter().any(|r| r.trim() == "zendo")
-            && sources(&screen, "# ") == 0,
-        "both headings, as read mode shows them: {screen:#?}"
+        rows(&screen, "this is a new title") == 1 && rows(&screen, "# zendo") == 1,
+        "both headings in their places, the cursor row as source: {screen:#?}"
     );
     key(&mut a, KeyCode::Esc);
     let saved = fs::read_to_string(root.join(DOC)).unwrap();

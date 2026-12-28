@@ -75,18 +75,14 @@ impl Writer {
     }
 
     /// The first and the last source line, from 0, of the rows `a` to `b` of the read view, in the
-    /// source lines `src`: of the lines that share a row, the first with text that is not the
-    /// title.
+    /// source lines `src`: of the lines that share a row, the first with text.
     pub fn read_source_lines(
         &self,
         key: Option<u64>,
         src: &[String],
         (a, b): (usize, usize),
     ) -> (usize, usize) {
-        let text_at = |i: usize| {
-            src.get(i)
-                .is_some_and(|l| !(l.trim().is_empty() || (i == 0 && l.starts_with("# "))))
-        };
+        let text_at = |i: usize| src.get(i).is_some_and(|l| !l.trim().is_empty());
         let rows = &self.read_rows(key).rows;
         let lo = rows.iter().rposition(|r| *r <= a).unwrap_or(0);
         let row = rows.get(lo).copied().unwrap_or(0);

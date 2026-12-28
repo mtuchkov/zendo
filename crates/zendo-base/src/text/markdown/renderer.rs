@@ -41,14 +41,6 @@ impl Renderer {
         if self.fence {
             return self.code_line(i, raw, mark);
         }
-        if !self.title_skipped && !trimmed.is_empty() {
-            self.title_skipped = true;
-            if trimmed.starts_with("# ") {
-                // The caller draws the title and meta line itself.
-                self.skip_blank = true;
-                return;
-            }
-        }
         if trimmed.is_empty() {
             if self.skip_blank {
                 self.skip_blank = false;
@@ -59,7 +51,7 @@ impl Renderer {
         }
         self.skip_blank = false;
         // In read mode the meta line shows the tags, so a line of only tags is hidden.
-        if self.skip_title && mark == Mark::None && only_tags(trimmed) {
+        if self.hide_tags && mark == Mark::None && only_tags(trimmed) {
             self.skip_blank = true;
             return;
         }

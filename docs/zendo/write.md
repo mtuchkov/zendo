@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "notes-syntaxes.md"
 next: "say.md"
 level: "write mode: the live view, hard wrap, the cursor between modes, edit keys"
-note: "Draft, split from notes.md. Not reviewed by the user. On 2026-12-01 the text of NOTE-19 and 20 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Draft, split from notes.md. Not reviewed by the user. On 2026-12-01 the text of NOTE-19 and 20 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-27 the head of NOTE-31 names the file in place of the title, from the decision of the user of that day (relayed); the new text waits for the review of the user."
 ---
 
 # Write mode
@@ -15,8 +15,9 @@ Write mode looks as read mode does: the same colors, headings, lists, quotes, co
 the source line with the cursor shows as it is in the file, so the user edits the real text; in a
 table, only the row with the cursor shows its source, and the rest of the table keeps its borders.
 Write mode joins and wraps a paragraph as read mode does; only the cursor line stands alone. The
-head of the note (the title, the date and the tags, the recap) stays where read mode shows it, so
-the text does not move when the mode changes.
+head of the note (the name of its file, the date and the tags, the recap) stays where read mode
+shows it, so the text does not move when the mode changes. Each heading, the `# ` title too, stays
+in its place in the text (NOTE-52).
 
 zendo breaks a line at a word when it gets longer than the text column (76 chars by default; `width`
 in the config, and `alt-=` and `alt--` for a repository). A list item goes on under
@@ -48,7 +49,7 @@ nothing else. The note pane and read mode are in [Notes](notes.md).
 | NOTE-28 | Event      | When the user switches between read mode and write mode, the system shall keep the cursor on the same char of the text, at the same height on the screen. | User, 2026-11-12 |
 | NOTE-29 | Event      | When the user types a line that gets longer than the text column, the system shall break it at a word, under the list marker or with the `>` of a quote; headings, table rows, code and front matter keep their length. | User, 2026-11-12 |
 | NOTE-30 | State      | While write mode is on, the system shall show the note as read mode does, and show only the row with the cursor as source; in a table, only that row. | User, 2026-11-12 |
-| NOTE-31 | State      | While write mode is on, the system shall wrap the text and show the head of the note (title, date, recap) as read mode does; only the cursor row differs. | User, 2026-11-12 |
+| NOTE-31 | State      | While write mode is on, the system shall wrap the text and show the head of the note (the name of its file, the date and the tags, the recap) as read mode does; only the cursor row differs. | User, 2026-11-12; User (relayed), 2026-12-27 |
 | NOTE-32 | Event      | When the cursor moves to a row in write mode, the system shall keep the wrap of the paragraph: the row shows the source of its own words, and up and down go by the rows on the screen. | User, 2026-11-12 |
 
 NOTE-9 (focus dimming) is retired: write mode now has the colors of read mode.
@@ -61,5 +62,9 @@ NOTE-23), `the_same_char_in_both_views`, `hidden_lines_do_not_shift_the_cursor`,
 `list_items_and_quotes_go_on_under_their_marker`, `headings_tables_and_code_keep_their_length`,
 `a_line_does_not_start_with_a_block_marker`, `typing_past_the_column_breaks_the_line` (NOTE-29),
 `write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source` (NOTE-28, NOTE-30),
-`write_mode_wraps_as_read_mode_and_keeps_the_head` (NOTE-31), `rows_know_their_start_in_the_source`,
+`write_mode_wraps_as_read_mode_and_keeps_the_head` (NOTE-31),
+`write_mode_shows_each_heading_in_its_place`,
+`leaving_write_mode_on_a_heading_keeps_the_head_in_sight` (NOTE-31, NOTE-52),
+`entering_write_mode_from_the_head_keeps_the_head_in_sight` (NOTE-28, NOTE-31),
+`rows_know_their_start_in_the_source`,
 `a_row_spans_two_source_lines`, `the_cursor_row_keeps_its_words` (NOTE-32).

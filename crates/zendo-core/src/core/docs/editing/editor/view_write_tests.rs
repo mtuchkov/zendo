@@ -53,7 +53,7 @@ fn drawn(w: &Writer, head: &[&str], cursor_shows: bool) -> (Buffer, Position) {
     let buf = term
         .draw(|f| {
             let areas = (area, Rect::default(), col, false);
-            let rows = ((KEY, at), head.as_slice(), None);
+            let rows = ((KEY, at), head.as_slice());
             let style = (t, t, Decor::none());
             w.draw_write(f, Pass::Front, areas, rows, style, (cursor_shows, &[], &[]));
         })
@@ -185,17 +185,12 @@ fn before_the_model_has_the_rows_the_pane_shows_the_head_alone() {
 fn the_editor_tells_the_rows_and_the_words_of_write_mode() {
     let w = writing("one two\n\nthree");
     let key = (KEY, (0, true));
-    let rows = w.written_rows_in(Pass::Front, key, (1, None), (usize::from(H), 36));
+    let rows = w.written_rows_in(Pass::Front, key, 1, usize::from(H));
     assert_eq!(rows.total, 4, "a head row and three rows");
     assert_eq!(rows.line_row(2), Some(3));
     assert_eq!(rows.spans[0].text(), "one two");
     assert_eq!(w.written_words_in(Pass::Front, key, (1, 2)), (3, Some(3)));
     let other = (KEY + 1, (0, true));
     assert_eq!(w.written_words_in(Pass::Front, other, (1, 2)), (0, None));
-    assert_eq!(
-        w.written_rows_in(Pass::Front, other, (1, None), (6, 36))
-            .total,
-        1
-    );
-    assert_eq!(w.title_line_in(Pass::Front), None);
+    assert_eq!(w.written_rows_in(Pass::Front, other, 1, 6).total, 1);
 }

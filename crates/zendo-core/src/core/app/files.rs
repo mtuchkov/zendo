@@ -84,8 +84,8 @@ pub(in crate::core) fn start_write(app: &mut App, cmds: &mut Commands, new: bool
         };
         files_apply::docs_msg(app, cmds, start);
         undo::resume_log(app, cmds);
+        // The editor cursor on the char of the read cursor, at the same height on the screen.
         cursor_map::cursor_to_editor(app, cmds);
-        files_apply::docs_msg(app, cmds, docs::Msg::read_keep_screen_row());
     } else {
         return start_write(app, cmds, true);
     }

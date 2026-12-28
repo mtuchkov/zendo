@@ -611,29 +611,35 @@ async fn the_rows_of_the_float_have_its_ink() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// FLOAT-22: until the note has a title, `new note` stands in its place, in dim colors.
+// FLOAT-22, NOTE-52 (#74): until the note has a file, `new note` stands in the head in place of the
+// name of the file, in dim colors; the title is a heading of the text, under the date, and never
+// in the head.
 #[tokio::test]
-async fn the_float_shows_new_note_until_the_title() {
+async fn the_float_shows_new_note_in_the_head_and_the_title_in_the_text() {
     let root = repo("float-new-note", &files());
     let mut a = app(&root);
-    let in_place = |screen: &[String]| {
+    let rows = |screen: &[String]| -> Vec<String> {
         screen
             .iter()
-            .any(|l| l.contains('│') && l.replace('│', "").trim() == "new note")
+            .filter(|l| l.contains('│'))
+            .map(|l| l.replace('│', "").trim().to_string())
+            .collect()
     };
     alt(&mut a, 'n');
     typ(&mut a, "Leaf");
+    let before = rows(&draw(&mut a, 120, 40));
     assert!(
-        in_place(&draw(&mut a, 120, 40)),
-        "`new note` in place of the title"
+        before.iter().any(|r| r == "new note"),
+        "`new note` in the head: {before:#?}"
     );
     title(&mut a, "Tea");
     key(&mut a, KeyCode::Down);
-    let screen = draw(&mut a, 120, 40);
+    let after = rows(&draw(&mut a, 120, 40));
+    let at = |s: &str| after.iter().position(|r| r == s);
+    let date = after.iter().position(|r| r.contains(" · "));
     assert!(
-        !in_place(&screen),
-        "the title in its place:\n{}",
-        screen.join("\n")
+        at("new note").is_some_and(|k| Some(k + 1) == date) && at("Tea") > date,
+        "`new note` over the date, the title in the text: {after:#?}"
     );
     let _ = fs::remove_dir_all(&root);
 }

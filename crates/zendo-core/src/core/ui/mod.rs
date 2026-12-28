@@ -84,7 +84,7 @@ pub(in crate::core) use layout::{column, date_label, draw_left, draw_top};
 use overlays::draw_themes;
 pub(in crate::core) use paint::draw_over_limit;
 pub(in crate::core) use read::{HEAD_ROWS, draw_read, draw_spec_button, note_head, shows_code};
-pub(in crate::core) use read_head::title_rows;
+pub(in crate::core) use read_head::name_rows;
 pub(in crate::core) use read_marks::spec_button_on;
 pub use read_plan::{
     ReadPlan, doc_lines, held_lines, read_area, read_body, read_key, read_key_in, read_key_of,
