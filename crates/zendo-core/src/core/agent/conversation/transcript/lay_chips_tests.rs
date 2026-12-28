@@ -79,3 +79,22 @@ fn a_moved_chip_leaves_no_cell_of_its_color_behind() {
         "the whole chip starts the second row"
     );
 }
+
+// CLAUDE-62, CLAUDE-70: only the space before the label of a chip that goes on in the next row
+// leaves the chip; the last space of a chip at the end of a message, on a row of its own, stays a
+// place of the chip, as it does when a text follows.
+#[test]
+fn the_last_space_of_a_chip_at_the_end_stays_its_place() {
+    let long = "abcdefghijklmnopq";
+    let (_, alone) = lay::user_inked(&format!("⟦{long}⟧"), 12);
+    let (_, followed) = lay::user_inked(&format!("⟦{long}⟧ ⟦x⟧"), 12);
+    let of_long = |places: &MessageChips| -> Vec<(usize, u16, u16)> {
+        places
+            .iter()
+            .filter(|p| p.3 == long)
+            .map(|p| (p.0, p.1, p.2))
+            .collect()
+    };
+    assert_eq!(of_long(&alone), [(1, 3, 8), (2, 3, 8), (3, 3, 1)]);
+    assert_eq!(of_long(&alone), of_long(&followed));
+}

@@ -38,15 +38,21 @@ pub(in crate::core) fn message_pieces(
     (out, contents)
 }
 
-/// The rows of a wrapped message with no lone space of a chip at the end of a row: the wrap breaks
-/// after the space before the label of a chip that does not fit the rest of the row, and that
-/// space would stay behind as one cell in the color of the chip (CLAUDE-70). It takes the ink
-/// `base` of the text and is no place of the chip.
+/// The rows of a wrapped message with no lone space of a chip at the end of a row before the rest
+/// of that chip: the wrap breaks after the space before the label of a chip that does not fit the
+/// rest of the row, and that space would stay behind as one cell in the color of the chip
+/// (CLAUDE-70). It takes the ink `base` of the text and is no place of the chip. The last space
+/// of a chip stays its place.
 pub(in crate::core) fn drop_lone_pads(rows: &mut [Vec<Piece>], base: Ink) {
-    rows.iter_mut()
-        .filter_map(|row| row.last_mut())
-        .filter(|(text, tone)| tone.ink.chip.is_some() && text.trim().is_empty())
-        .for_each(|(_, tone)| tone.ink = base);
+    for below in 1..rows.len() {
+        let (above, rest) = rows.split_at_mut(below);
+        let goes_on = |chip: u32| rest[0].iter().any(|(_, tone)| tone.ink.chip == Some(chip));
+        if let Some((_, tone)) = above[below - 1].last_mut().filter(|(text, tone)| {
+            !text.is_empty() && text.chars().all(|c| c == ' ') && tone.ink.chip.is_some_and(goes_on)
+        }) {
+            tone.ink = base;
+        }
+    }
 }
 
 /// The places of the chips in the wrapped rows of a message: each piece that `message_pieces`
