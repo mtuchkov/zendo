@@ -8,12 +8,12 @@ use std::path::{Path, PathBuf};
 
 const RECAP_PROMPT: &str = "Write a recap of this file, for me to read tomorrow morning.\n\
     Rules: at most 4 short markdown bullets, no preamble, no heading. Do not use tools and do not edit files.\n\
-    1) What the file is about as a whole: what it decides, proposes or does.\n\
-    2) What the changes below do and why they matter: the changes against git HEAD, or else the last commit of the file. Say which one.\n\
+    1) What the file is: its subject, and what it decides, proposes or does.\n\
+    2) What changed: the changes against git HEAD, or else the last commit of the file. Say which one, and say what was added, removed or changed.\n\
+    Describe, do not judge: no opinion on the file or on its changes, no guess at why they were made, and nothing about the parts that did not change.\n\
     No open questions.\n\n";
 pub const GIT_CHANGES: &str = "--- changes against git HEAD, not committed ---";
 pub const LAST_COMMIT: &str = "--- no changes against git HEAD; the last commit of the file ---";
-/// The last commit goes to the agent up to this many chars.
 /// Recap the note on screen now.
 pub(in crate::core) fn recap_now(app: &mut App, cmds: &mut Commands) {
     let Some(path) = app.docs.library_view().current.cloned() else {
@@ -192,3 +192,7 @@ fn recap_prompt(path: &Path, input: &RecapInput) -> String {
     }
     prompt
 }
+
+#[cfg(test)]
+#[path = "work_recap_tests.rs"]
+mod tests;
