@@ -51,7 +51,7 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     let open = overlays::open_now(app);
     app.overlays.update(overlays::Msg::Follow(open.to_vec()));
     app.side.update(side::Msg::Follow(overlays::sides_now(app)));
-    // While the quit waits, the input of the user is dropped but for a question on top (WRITE-7).
+    // While the quit waits, the input of the user is dropped but for a question on top (WRITE-55).
     if quit_wait::drops(app, &msg) {
         return;
     }

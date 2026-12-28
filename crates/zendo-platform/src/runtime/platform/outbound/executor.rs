@@ -19,7 +19,7 @@ use std::{mem, thread};
 #[doc(hidden)]
 pub type Perform<R> = fn(<R as Route>::Cmd, &<R as Route>::Context) -> Vec<<R as Route>::Msg>;
 
-/// The time that the exit gives to the commands in order that wait (WRITE-7).
+/// The time that the exit gives to the commands in order that wait (WRITE-53).
 pub const EXIT_LIMIT: Duration = Duration::from_secs(2);
 
 pub struct Executor<R: Route> {
@@ -44,7 +44,7 @@ pub struct Executor<R: Route> {
     minutes: RefCell<super::digest::Minutes>,
     /// `finish` ended the services.
     finished: bool,
-    /// The exit gave up the commands that did not end in its time limit (WRITE-7).
+    /// The exit gave up the commands that did not end in its time limit (WRITE-53).
     given_up: bool,
     /// The abort handles of the tasks of requests with a ticket (TICKET-8).
     aborts: super::abort::Aborts<R::Key>,
@@ -297,20 +297,20 @@ impl<R: Route> Executor<R> {
     }
 
     /// The exit ends at its time limit: the drop does not wait for a command that still runs
-    /// (WRITE-7).
+    /// (WRITE-53).
     pub fn give_up(&mut self) {
         self.given_up = true;
     }
 }
 
 /// Each way out of the loop but a panic ends the executor: also an error of the draw does the
-/// writes and the events of the log that end within the time limit (WRITE-7, TELEM-9). A panic
+/// writes and the events of the log that end within the time limit (WRITE-53, TELEM-9). A panic
 /// ends the program in its hook, and no thread unwinds to here (FAIL-9).
 impl<R: Route> Drop for Executor<R> {
     fn drop(&mut self) {
         // The exit gave up already, and a way out with no exit (an error of the draw) waits only
         // to the time limit too: a write in place that stops keeps its backup, which
-        // the next start reconciles (WRITE-7, FAIL-7, S76-2).
+        // the next start reconciles (WRITE-53, FAIL-7, S76-2).
         if !self.given_up {
             let _ = self.finish(EXIT_LIMIT);
         }

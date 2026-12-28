@@ -111,7 +111,7 @@ fn the_window_opens_after_10_s_with_no_answer() {
     );
 }
 
-// WRITE-44, COMP-4: the forced close ends the wait at once, also for a failed write, and the
+// WRITE-44, WRITE-54, COMP-4: the forced close ends the wait at once, also for a failed write, and the
 // words after the exit name the failed file once: an error that starts with the name of its file,
 // as the runtime gives it, does not say the name again.
 #[test]

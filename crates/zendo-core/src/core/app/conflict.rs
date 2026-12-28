@@ -86,7 +86,7 @@ pub(in crate::core) fn exit_words(app: &App) -> Option<String> {
     // The moves that the disk refused during the quit, which no screen showed (FAIL-6, B4B-90).
     let refused = app.docs.moves_refused();
     let refused = (!refused.is_empty()).then(|| refused.join("; "));
-    // The writes of the window of the quit when the user forced the close (WRITE-44, FAIL-6).
+    // The writes of the window of the quit when the user forced the close (WRITE-54, FAIL-6).
     let failed = app.leaving.failed_words();
     let failed = (!failed.is_empty()).then(|| failed.join("; "));
     let words: Vec<String> = again.into_iter().chain(refused).chain(failed).collect();

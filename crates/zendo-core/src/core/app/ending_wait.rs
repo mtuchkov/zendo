@@ -35,7 +35,7 @@ pub struct Failed {
 
 impl Failed {
     /// The error, without the name of its file at its start, which the runtime puts there: the
-    /// row of the window and the words after the exit name the file once (WRITE-43, WRITE-44).
+    /// row of the window and the words after the exit name the file once (WRITE-43, WRITE-54).
     fn why(&self) -> &str {
         let prefix = format!("{}: ", name(&self.file));
         self.error.strip_prefix(&prefix).unwrap_or(&self.error)
@@ -316,7 +316,7 @@ impl Wait {
         }
     }
 
-    /// The words of each failed write, for the terminal after a forced close (WRITE-44, FAIL-6).
+    /// The words of each failed write, for the terminal after a forced close (WRITE-54, FAIL-6).
     pub(super) fn failed_words(&self) -> Vec<String> {
         self.failures
             .iter()

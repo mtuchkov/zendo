@@ -1200,7 +1200,7 @@ fn the_quit_waits_for_a_large_save_past_the_old_limit() {
     assert!(app.quit && !query::exit_waits(&app), "zendo closes");
 }
 
-// WRITE-7: while the quit waits, keys and pastes are dropped, not typed and not kept for later:
+// WRITE-55: while the quit waits, keys and pastes are dropped, not typed and not kept for later:
 // the save of the quit is the last one, and the document shows no dropped key.
 #[test]
 fn keys_while_the_quit_waits_are_dropped() {
@@ -1277,7 +1277,7 @@ fn no_window_before_10_s_with_no_answer() {
     );
 }
 
-// WRITE-42, WRITE-44, FAIL-6: after 10 s with no answer, the window of the quit names the file and
+// WRITE-42, WRITE-44, WRITE-54, FAIL-6: after 10 s with no answer, the window of the quit names the file and
 // its seconds, and its buttons; force close ends the wait, and the file is among the writes that
 // the exit names with its backup.
 #[test]

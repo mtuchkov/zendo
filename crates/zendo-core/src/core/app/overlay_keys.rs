@@ -16,7 +16,7 @@ use crate::keys::GlobalAct;
 /// the font recipe (CMD-31), the window of the quit (WRITE-44, WRITE-45, WRITE-49), and the find
 /// panel and the questions of a file action after a few global keys.
 pub(super) fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
-    // While a quit is asked no global key works: a question on top takes its keys (WRITE-7).
+    // While a quit is asked no global key works: a question on top takes its keys (WRITE-55).
     if !app.quit && global_over(app, cmds, top, &k) {
         return;
     }

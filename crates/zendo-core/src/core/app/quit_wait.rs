@@ -42,7 +42,7 @@ pub(in crate::core) fn window(app: &App) -> Option<Window> {
 /// While a quit is asked, a paste is dropped, not kept for later; a key or a click goes on only to
 /// a question on top of the one stack of the overlays: the window of the quit, the question of a
 /// backup, or a question that opens with no input, such as the limit of the watches. The rest is
-/// dropped (WRITE-7, OVERLAY-2, OVERLAY-5). True when the message is dropped.
+/// dropped (WRITE-55, OVERLAY-2, OVERLAY-5). True when the message is dropped.
 pub(in crate::core) fn drops(app: &App, msg: &Msg) -> bool {
     let question = app.overlays.top().is_some_and(|top| {
         matches!(

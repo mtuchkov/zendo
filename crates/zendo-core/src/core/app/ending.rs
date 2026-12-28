@@ -218,7 +218,7 @@ impl Ending {
         self.wait.is_some()
     }
 
-    /// The words of the writes that failed, for the terminal after a forced close (WRITE-44).
+    /// The words of the writes that failed, for the terminal after a forced close (WRITE-54).
     pub fn failed_words(&self) -> Vec<String> {
         self.wait
             .as_ref()

@@ -353,8 +353,8 @@ enum Left {
 
 /// The wait for the writes of the exit, as the loop waits while the quit waits (WRITE-7): `step`
 /// gives each answer to the model, and `draw` draws a frame at the start and after each answer. A
-/// write that fails takes the quit back. At `limit` the user gives up: the quit key after the offer
-/// of WRITE-42 ends the wait (`give_up`).
+/// write that fails opens the window of the quit, and the wait stops there (WRITE-43). At `limit`
+/// the user gives up: the force close of the window ends the wait (`give_up`, WRITE-44).
 async fn leave(
     app: &mut Engine,
     answers: &mut UnboundedReceiver<Msg>,
@@ -484,7 +484,7 @@ fn later(app: &mut Engine, executor: &Executor, msg: Msg, secs: u64) {
 
 #[tokio::test]
 async fn the_exit_waits_for_the_writes() {
-    // WRITE-7, WRITE-41, WRITE-42, WRITE-44, FAIL-6, FAIL-7: the exit waits for the write with no
+    // WRITE-7, WRITE-41, WRITE-42, WRITE-44, WRITE-54, FAIL-6, FAIL-7: the exit waits for the write with no
     // time limit, while the loop goes on and the screen names the file; it ends after the write. A
     // write that never answers holds the exit past the old limit; after 10 s with no answer the
     // window of the quit names it, and its force close ends zendo and names the file with its
@@ -538,7 +538,7 @@ async fn the_exit_waits_for_the_writes() {
 
 #[test]
 fn a_drop_with_no_exit_waits_only_to_the_limit() {
-    // WRITE-7 (S76-2): a way out of the loop with no exit, as an error of the draw, waits for a
+    // WRITE-53 (S76-2): a way out of the loop with no exit, as an error of the draw, waits for a
     // write that never ends only to the time limit.
     // The limit is a time: a run over it runs again, with a document of its own.
     let mut run = 0;
@@ -640,7 +640,7 @@ async fn back_in_the_window_of_the_quit_keeps_the_services() {
 }
 
 /// The answers of the executor go to the model until the window of the quit shows a failed write
-/// (WRITE-43), and then back ends the quit, as `esc` does in the window (WRITE-45): the stop of a
+/// (WRITE-43), and then back ends the quit, as `esc` does in the window (WRITE-49): the stop of a
 /// quit, before the model goes into the engine, for the steps after it that no message asks for.
 async fn stopped(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>) {
     use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
@@ -789,7 +789,7 @@ async fn a_failed_write_holds_the_exit_after_the_steps_of_the_quit() {
 
 #[tokio::test]
 async fn the_exit_names_what_it_gave_up() {
-    // WRITE-42, FAIL-6, FAIL-7: the user gives up a write that never ends; the steps of the quit
+    // WRITE-54, FAIL-6, FAIL-7: the user gives up a write that never ends; the steps of the quit
     // run once, and the exit names the file whose write did not end, with its backup.
     let (mut app, mut executor, mut answers) = quitting("never\n");
     let (exit, settled, _) = exit_now(&mut app, &mut executor, &mut answers, Duration::ZERO).await;
@@ -3376,7 +3376,7 @@ async fn engine_until(
 
 #[tokio::test]
 async fn a_forced_close_after_a_failed_write_claims_no_backup() {
-    // WRITE-44, FAIL-6, FAIL-7: the text of the float fails to save at the quit; try again fails
+    // WRITE-44, WRITE-54, FAIL-6, FAIL-7: the text of the float fails to save at the quit; try again fails
     // too; back, and a quit again that fails; the force close names the text as not saved, and no
     // words claim a write that zendo cut off with its backup.
     use crate::keys::{KeyCode, KeyEvent, KeyModifiers};

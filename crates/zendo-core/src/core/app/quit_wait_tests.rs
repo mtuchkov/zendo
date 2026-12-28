@@ -44,7 +44,7 @@ fn key(c: char) -> Msg {
     Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE))
 }
 
-// WRITE-43, WRITE-44, WRITE-45, FAIL-6: a write in order that fails while the quit waits keeps
+// WRITE-43, WRITE-44, WRITE-45, WRITE-54, FAIL-6: a write in order that fails while the quit waits keeps
 // zendo open with the window of the quit, a row for each file with its error; try again sends the
 // state and the file operation again, and the config and the keymap, which the core cannot build
 // again, stay; after a forced close the words after the exit name each file and its error. A
