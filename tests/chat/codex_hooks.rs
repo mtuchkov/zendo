@@ -185,6 +185,11 @@ async fn a_record_that_fails_opens_the_review_of_codex() {
     ctrl(&mut a, 'o');
     wait(&mut a, "the question of the trust", popup);
     typ(&mut a, "y");
+    // The words of the failure stay for their reading time only: the test sees them when they come,
+    // not after the start of the session, which can take longer on a loaded machine.
+    wait(&mut a, "the words of the failed record", |a| {
+        flash(a).contains("could not record")
+    });
     wait(&mut a, "the start of the session", |a| {
         a.terminal_printed(0).contains("resume s1")
     });
@@ -194,7 +199,6 @@ async fn a_record_that_fails_opens_the_review_of_codex() {
         "{}",
         a.terminal_printed(0)
     );
-    assert!(flash(&a).contains("could not record"), "{}", flash(&a));
     let f5 = terminal::shell(0);
     // The mock command line itself prints its options: the line that the shell echoes does not count.
     wait(&mut a, "the hooks in the F5 terminal", |a| {
