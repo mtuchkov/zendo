@@ -173,6 +173,10 @@ impl Program for Engine {
         query::in_order(&self.app)
     }
 
+    fn in_order_wanted(&self) -> bool {
+        query::in_order_wanted(&self.app)
+    }
+
     fn moves(&self, change: Option<&'static str>) -> Vec<String> {
         moves_of(&self.app, change)
     }

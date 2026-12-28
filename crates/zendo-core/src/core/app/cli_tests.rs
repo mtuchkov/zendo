@@ -376,3 +376,34 @@ fn a_given_up_write_does_not_hold_the_quit_after_the_question_of_the_sessions() 
         "the quit again within 5 s stops the shell"
     );
 }
+
+// WRITE-7, WRITE-42: while zendo keeps a give up, the core asks the runtime for the fact of the
+// changes in order also with no quit asked; the change given up ends while zendo stays open, and a
+// later quit while a new change in order runs waits for it.
+#[test]
+fn a_new_change_after_the_given_up_one_ended_holds_the_quit() {
+    let mut app = tests::app();
+    let open = core_agent::Msg::term_open_shell(0, "/repo".into());
+    step::run(&mut app, |app, cmds| events::agent_msg(app, cmds, open));
+    let t0 = app.now.instant;
+    let fact = |busy| Msg::leaving(leaving_group::Msg::in_order(busy));
+    assert!(
+        !query::in_order_wanted(&app),
+        "no quit, nothing given up: no fact"
+    );
+    at_secs(&mut app, t0, 0, quit_key());
+    at_secs(&mut app, t0, 0, fact(true));
+    at_secs(&mut app, t0, 10, quit_key());
+    assert!(!settle_with_a_busy_shell(&mut app, t0, 10), "the question");
+    assert!(
+        !app.quit && query::in_order_wanted(&app),
+        "zendo stays open and wants the fact while it keeps the give up"
+    );
+    at_secs(&mut app, t0, 20, fact(false));
+    at_secs(&mut app, t0, 60, quit_key());
+    at_secs(&mut app, t0, 60, fact(true));
+    assert!(
+        app.quit && query::exit_waits(&app),
+        "the quit waits for a new change in order"
+    );
+}

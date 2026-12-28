@@ -74,7 +74,7 @@ fn what_the_user_gave_up_stays_given_up_until_the_writes_end() {
     );
     ending.update(Msg::QuitKey(Pressed(secs(10))));
     assert!(!ending.holds(false), "the user gave a.md up");
-    ending.update(follow(false, &[], false, secs(10)));
+    ending.update(follow(false, &["a.md"], false, secs(10)));
     ending.update(follow(true, &["a.md"], false, secs(11)));
     assert!(
         !ending.holds(false),
@@ -109,4 +109,20 @@ fn a_change_in_order_given_up_stays_given_up() {
         ending.holds(true),
         "a new change after its end holds the quit"
     );
+}
+
+// WRITE-42, WRITE-7: a file given up stays given up only while its write still waits: once it
+// answered, also with no quit asked, a new write of that file at a later quit holds the quit.
+#[test]
+fn a_new_write_of_a_given_up_file_holds_the_quit() {
+    let t0 = times::now().instant;
+    let secs = |n: u64| t0 + Duration::from_secs(n);
+    let mut ending = Ending::default();
+    ending.update(follow(true, &["a.md"], false, t0));
+    ending.update(Msg::InOrder(true));
+    ending.update(Msg::QuitKey(Pressed(secs(10))));
+    ending.update(follow(false, &[], false, secs(10)));
+    ending.update(follow(false, &[], true, secs(20)));
+    ending.update(follow(true, &["a.md"], false, secs(60)));
+    assert!(ending.holds(false), "the new write of a.md holds the quit");
 }

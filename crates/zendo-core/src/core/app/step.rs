@@ -164,7 +164,7 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::Mouse(msg) => pointer::outside_msg(app, cmds, msg),
         Msg::Agent(msg) => events::agent_msg(app, cmds, msg),
         // The answers to the commands that read or write the disk and git.
-        Msg::Wrote { file, failure } => wrote(app, file, failure),
+        Msg::Wrote { file, failure } => wrote(app, cmds, file, failure),
         Msg::Status(msg) => app.status.update(msg, app.now.instant),
         Msg::WatchLimit(msg) => watch_limit::watch_limit_msg(app, cmds, msg),
         Msg::WasRead { why, text } => was_read(app, cmds, why, text),
@@ -172,7 +172,7 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::Codex(msg) => codex_hooks::trust_msg(app, cmds, msg),
         Msg::Docs(news) => docs_news(app, cmds, news),
         Msg::FileDone { op, result } => files_apply::file_done(app, cmds, op, result),
-        Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),
+        Msg::ConfigSet { setting, failure } => config_set(app, cmds, setting, failure),
         Msg::Rekey(msg) => rekey::rekey_msg(app, cmds, msg),
         Msg::StateLoaded(saved) => new::state_loaded(app, cmds, saved),
         Msg::Tips(msg) => tips::tips_msg(app, cmds, msg),
@@ -245,13 +245,17 @@ fn was_read(app: &mut App, cmds: &mut Commands, why: Why, text: Option<String>) 
     }
 }
 
-/// FAIL-1: a write of a file of zendo that fails shows once, until a write passes again.
-fn wrote(app: &mut App, file: Own, failure: Option<String>) {
+/// FAIL-1: a write of a file of zendo that fails shows once, until a write passes again; at the
+/// quit the terminal after the exit names it too (WRITE-43).
+fn wrote(app: &mut App, cmds: &mut Commands, file: Own, failure: Option<String>) {
     let failed = failure.is_some();
     let name = match file {
         Own::State => "the state of zendo",
         Own::Logs => "the undo history",
     };
+    if let Some(error) = &failure {
+        quit_wait::failed(app, cmds, || format!("{name} is not saved: {error}"));
+    }
     if let Some(error) = failure.filter(|_| !app.write_failed.contains(&file)) {
         info::flash(app, format!("{name} is not saved: {error}"));
     }
@@ -261,8 +265,15 @@ fn wrote(app: &mut App, file: Own, failure: Option<String>) {
     }
 }
 
-/// The status bar says what the button changed, and whether the config has it (CMD-19).
-fn config_set(app: &mut App, setting: Setting, failure: Option<String>) {
+/// The status bar says what the button changed, and whether the config has it (CMD-19); a failure
+/// at the quit is named after the exit too (WRITE-43).
+fn config_set(app: &mut App, cmds: &mut Commands, setting: Setting, failure: Option<String>) {
+    if let Some(error) = &failure {
+        let key = setting.key();
+        quit_wait::failed(app, cmds, || {
+            format!("the config ({key}) is not saved: {error}")
+        });
+    }
     let word = match &setting {
         Setting::Sound(on) => format!("sound {}", if *on { "on" } else { "off" }),
         Setting::Music { word, .. } => word.clone(),

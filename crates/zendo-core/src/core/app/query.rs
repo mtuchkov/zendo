@@ -176,6 +176,12 @@ pub fn exit_waits(app: &App) -> bool {
     quit_wait::exit_waits(app)
 }
 
+/// The core wants the fact of the changes in order: while a quit is asked, and while it keeps
+/// writes that the user gave up, until they end (WRITE-7, WRITE-42).
+pub fn in_order_wanted(app: &App) -> bool {
+    app.quit || app.leaving.gave_up()
+}
+
 /// The fact of the changes in order that the core has: one waits or runs (WRITE-7).
 pub fn in_order(app: &App) -> bool {
     app.leaving.in_order()
