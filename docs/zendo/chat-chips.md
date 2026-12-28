@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "chat-settings.md"
 next: "chat-tools.md"
 level: "what the user sees of a chip before a question goes: the chip window and images"
-note: "Draft of the requests of the user on 2026-11-17, with the answers of the user to the open questions in the chat on 2026-11-17. Approved by the user on 2026-11-17. On 2026-12-01 the text of CLAUDE-50 (the actions of `chip` are new: the chip window has no actions in the keymap yet) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2: on the request of the user on 2026-12-10 the choice of the open document moved to chat-tools.md; CLAUDE-54 to CLAUDE-56 retired; approved by the user on 2026-12-10. Revision 3, a draft for issue #145: CLAUDE-70, a chip wraps as one unit in the chat input and in the transcript; it waits for the review of the user."
+note: "Draft of the requests of the user on 2026-11-17, with the answers of the user to the open questions in the chat on 2026-11-17. Approved by the user on 2026-11-17. On 2026-12-01 the text of CLAUDE-50 (the actions of `chip` are new: the chip window has no actions in the keymap yet) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2: on the request of the user on 2026-12-10 the choice of the open document moved to chat-tools.md; CLAUDE-54 to CLAUDE-56 retired; approved by the user on 2026-12-10. Revision 3, a draft for issue #145: CLAUDE-70, a chip wraps as one unit in the chat input and in the transcript. CLAUDE-70 accepted by the user on 2026-12-27 (\"145, good, I like it\", relayed)."
 ---
 
 # Chips of the chat input
@@ -53,7 +53,7 @@ This document has no architecturally significant requirement of its own.
 | CLAUDE-53 | Unwanted   | If the file of a chip is gone, or the program of the system does not start, then the system shall show the error in the chip window. | User, 2026-11-17 |
 | CLAUDE-57 | Event      | When the user sends a question with a red chip (CLAUDE-46), the system shall send the question and its label without the gone file. | User, 2026-11-17 |
 | CLAUDE-58 | Ubiquitous | The system shall name in the header of the chat the agent, and `ALL NOTES` for a question across all notes, and no open document. | User, 2026-11-17 |
-| CLAUDE-70 | Ubiquitous | The system shall wrap each chip of the chat input and of a question in the transcript as one unit: a chip that does not fit the rest of a row shall start the next row whole, in its color, and leave no cell of it on the row before; a chip wider than a row shall break inside its label and keep its color in each part. | Issue #145 |
+| CLAUDE-70 | Ubiquitous | The system shall wrap each chip of the chat input and of a question in the transcript as one unit: a chip that does not fit the rest of a row shall start the next row whole, in its color, and leave no cell of it on the row before; a chip wider than a row shall break inside its label and keep its color in each part. | Issue #145; User, 2026-12-27 |
 
 Retired in revision 2: CLAUDE-54, CLAUDE-55 and CLAUDE-56, replaced by TOOLS-1 to TOOLS-5 of
 [Chat tools](chat-tools.md) (User, 2026-12-10).
