@@ -8,7 +8,7 @@ use super::Proc;
 use libc::{c_int, pid_t};
 use std::ffi::c_void;
 use std::mem::MaybeUninit;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{mem, ptr};
 
 /// The most processes that one list gives.
@@ -62,6 +62,11 @@ pub fn name(pid: u32) -> Option<String> {
             .collect();
         String::from_utf8_lossy(&bytes).into_owned()
     })
+}
+
+/// The time when the process `pid` started.
+pub fn started(pid: u32) -> Option<SystemTime> {
+    start(pid).map(|micros| UNIX_EPOCH + Duration::from_micros(micros))
 }
 
 /// The start of the process `pid` in microseconds since the Unix epoch.

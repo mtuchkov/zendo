@@ -7,6 +7,7 @@ use rustix::process::{Pid, Signal, getpgrp, kill_process_group};
 use std::path::Path;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use std::process as std_process;
+use std::time::SystemTime;
 
 mod linux;
 #[cfg(target_os = "macos")]
@@ -68,6 +69,23 @@ pub fn name(pid: u32) -> Option<String> {
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub fn name(_pid: u32) -> Option<String> {
+    None
+}
+
+/// The time when the process `pid` started, from `/proc` or libproc; none where zendo cannot read
+/// it.
+#[cfg(target_os = "linux")]
+pub fn started(pid: u32) -> Option<SystemTime> {
+    linux::started(Path::new("/proc"), pid)
+}
+
+#[cfg(target_os = "macos")]
+pub fn started(pid: u32) -> Option<SystemTime> {
+    macos::started(pid)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+pub fn started(_pid: u32) -> Option<SystemTime> {
     None
 }
 

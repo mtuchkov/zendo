@@ -96,6 +96,48 @@ pub fn proc_there(pid: u32) -> Option<bool> {
     }
 }
 
+/// Whether a zendo of the number `pid` runs that may have moved a folder aside for its delete at
+/// `aside`, the change time of that folder (FILES-151): see `owns`.
+pub fn zendo_runs(pid: u32, aside: Option<SystemTime>) -> bool {
+    owns(proc_there(pid), || Owner {
+        name: procs::name(pid),
+        own: procs::name(std_process::id()),
+        started: procs::started(pid),
+        aside,
+    })
+}
+
+/// What zendo reads of the process of a folder of a delete: the name of its program, the name of
+/// the program of this zendo, when it started, and the change time of the folder.
+struct Owner {
+    name: Option<String>,
+    own: Option<String>,
+    started: Option<SystemTime>,
+    aside: Option<SystemTime>,
+}
+
+/// A process that may still delete its folder: there, of a program named zendo or of the name of
+/// this program (a renamed zendo), and started before the folder went aside; also a process of
+/// another user (`there` none), whom zendo may not signal, and a process whose name or start zendo
+/// cannot read. A program, also a later zendo, that took the number after the crash does not count.
+fn owns(there: Option<bool>, owner: impl FnOnce() -> Owner) -> bool {
+    let Some(there) = there else {
+        return true;
+    };
+    let owner = there.then(owner);
+    owner.is_some_and(|o| {
+        let zendo = o
+            .name
+            .as_ref()
+            .is_none_or(|n| n.contains("zendo") || o.own.as_ref() == Some(n));
+        let before = o
+            .started
+            .zip(o.aside)
+            .is_none_or(|(started, aside)| started <= aside);
+        zendo && before
+    })
+}
+
 /// The process `pid` runs, and started at `start` when that is known.
 pub fn proc_alive(pid: u32, start: Option<u64>) -> bool {
     let Some(p) = Pid::from_raw(pid as i32) else {

@@ -5,6 +5,7 @@
 use super::Proc;
 use std::fs;
 use std::path::Path;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// The clock ticks per second of `/proc/<pid>/stat` (`USER_HZ`), 100 on Linux.
 const TICKS: f64 = 100.0;
@@ -37,6 +38,16 @@ pub fn leader_runs(base: &Path, pid: u32) -> bool {
 pub fn name(base: &Path, pid: u32) -> Option<String> {
     let comm = fs::read_to_string(base.join(format!("{pid}/comm"))).ok()?;
     Some(comm.trim_end().to_string())
+}
+
+/// The time when the process `pid` started: the boot time `btime` of the `stat` of the system and
+/// the start of the process in clock ticks after boot.
+pub fn started(base: &Path, pid: u32) -> Option<SystemTime> {
+    let stat = fs::read_to_string(base.join("stat")).ok()?;
+    let btime = stat.lines().find_map(|line| line.strip_prefix("btime "))?;
+    let boot = UNIX_EPOCH + Duration::from_secs(btime.trim().parse().ok()?);
+    let ticks = start(base, pid)?;
+    Some(boot + Duration::from_secs_f64(ticks as f64 / TICKS))
 }
 
 /// The start of the process `pid` in clock ticks after boot, the field 22 of its `stat`.

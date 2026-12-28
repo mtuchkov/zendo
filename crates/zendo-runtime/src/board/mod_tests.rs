@@ -1,8 +1,10 @@
-use super::{Beat, Journal, PathBuf, dir_of, journal, proc_alive, proc_start, repo_of, tools};
+use super::{
+    Beat, Journal, Owner, PathBuf, dir_of, journal, owns, proc_alive, proc_start, repo_of, tools,
+};
 use crate::core::shared::board::How;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use std::{env, fs, process, thread};
 use zendo_test_support::test_folder;
 
@@ -164,4 +166,64 @@ fn the_board_folder_is_a_full_path() {
             "ZENDO_BOARD_DIR={board}: a relative folder is no fallback to the home folder"
         );
     }
+}
+
+/// The process of a folder of a delete: its program `name`, the program of this zendo `own`, and
+/// whether it `started` before the folder went aside.
+fn owner(name: &str, own: &str, started_before: bool) -> Owner {
+    let aside = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+    let started = if started_before {
+        aside - Duration::from_secs(60)
+    } else {
+        aside + Duration::from_secs(60)
+    };
+    Owner {
+        name: Some(name.into()),
+        own: Some(own.into()),
+        started: Some(started),
+        aside: Some(aside),
+    }
+}
+
+// FILES-151: a zendo of the number that started before the folder went aside may still delete it;
+// another program with the number does not, nor a later zendo that took the number after a crash.
+#[test]
+fn only_the_zendo_that_moved_the_folder_aside_owns_it() {
+    assert!(owns(Some(true), || owner("zendo", "zendo", true)));
+    assert!(
+        !owns(Some(true), || owner("bash", "zendo", true)),
+        "another program"
+    );
+    assert!(
+        !owns(Some(true), || owner("zendo", "zendo", false)),
+        "a later zendo"
+    );
+    assert!(
+        !owns(Some(false), || owner("zendo", "zendo", true)),
+        "no process"
+    );
+}
+
+// FILES-151: a zendo whose program has another name, as a renamed binary or a link, counts by the
+// name of the program of this zendo.
+#[test]
+fn a_renamed_zendo_owns_its_folder() {
+    assert!(owns(Some(true), || owner("my-editor", "my-editor", true)));
+}
+
+// FILES-151: a process of another user, whom zendo may not signal (EPERM), and a process whose name
+// and start zendo cannot read count as the owner: the delete may still run.
+#[test]
+fn an_unknown_process_owns_its_folder() {
+    assert!(
+        owns(None, || owner("bash", "zendo", false)),
+        "a process of another user"
+    );
+    let unread = || Owner {
+        name: None,
+        own: None,
+        started: None,
+        aside: None,
+    };
+    assert!(owns(Some(true), unread));
 }
