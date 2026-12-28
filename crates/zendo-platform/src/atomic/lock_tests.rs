@@ -8,6 +8,7 @@ use crate::atomic::in_place;
 use crate::atomic::pauses;
 use rustix::{fs as rustix_fs, io as rustix_io};
 use std::os::unix::fs as unix_fs;
+use std::sync::mpsc;
 use std::thread;
 use std::time::Instant;
 use zendo_test_support::test_folder;
@@ -614,4 +615,40 @@ fn too_many_open_files_names_the_limit() {
     let why = error.to_string();
     assert!(why.starts_with("zendo has too many files open"), "{why}");
     assert!(!why.contains("lock folder"), "{why}");
+}
+
+// WRITE-17: a check that removes the lock file that it made while a writer waits on that file
+// leaves the writer with the lock of the name: the lock file is there for a reader, and a second
+// writer still waits.
+#[test]
+fn a_writer_that_waited_on_a_removed_lock_file_still_holds_the_lock() {
+    let (d, locks) = dirs("check-unlink");
+    let file = d.join("f.md");
+    fs::write(&file, "a").unwrap();
+    let (held, holds) = mpsc::channel();
+    let (go, goes) = mpsc::channel::<()>();
+    let (path, folder) = (file.clone(), locks.clone());
+    let checker = thread::spawn(move || {
+        check_locked(&folder, &path, || {
+            held.send(()).unwrap();
+            goes.recv().unwrap();
+        })
+    });
+    holds.recv().unwrap();
+    let (path, folder) = (file.clone(), locks.clone());
+    let writer = waits(move || lock(&folder, &path));
+    go.send(()).unwrap();
+    checker.join().unwrap().unwrap();
+    let first = writer.end().unwrap();
+    let name = lock_file(&locks, &file).0;
+    assert!(
+        fs::symlink_metadata(&name).is_ok(),
+        "the lock file is there"
+    );
+    let second = try_lock(&locks, &file).unwrap();
+    assert!(
+        second.is_none(),
+        "a second writer waits while the first holds the lock"
+    );
+    drop(first);
 }

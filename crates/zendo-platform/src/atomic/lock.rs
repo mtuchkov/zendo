@@ -6,6 +6,7 @@
 //! reader can tell a file that zendo never wrote from a file that zendo writes now.
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{env, io, thread};
@@ -151,47 +152,43 @@ impl Drop for Held {
 /// The shared lock of `path` in `locks`; none when a write of zendo holds the lock of the file
 /// longer than the tries of the lock. A lock folder that does not work is an error (FAIL-1).
 pub fn hold(locks: &Path, path: &Path) -> io::Result<Option<Held>> {
-    let file = open_lock(locks, &lock_file(locks, path).0)?;
-    match take(&file, File::try_lock_shared, LOCK_TRIES) {
-        Ok(()) => Ok(Some(Held { _lock: file })),
+    let name = lock_file(locks, path).0;
+    match take_named(locks, &name, File::try_lock_shared, LOCK_TRIES) {
+        Ok(file) => Ok(Some(Held { _lock: file })),
         Err(error) if error.kind() == io::ErrorKind::WouldBlock => Ok(None),
         Err(error) => Err(error),
     }
 }
 
-/// `check` of the file `path` under the lock of zendo (WRITE-17), with one open lock file at a
-/// time. A lock file that the check made goes again after it: a check is no write of zendo, so a
-/// file that zendo never wrote keeps no lock file in `locks`.
-pub fn check_locked<T>(locks: &Path, path: &Path, check: impl FnOnce() -> T) -> io::Result<T> {
-    let (name, _) = lock_file(locks, path);
-    let had = fs::symlink_metadata(&name).is_ok();
-    let held = lock(locks, path)?;
-    let seen = check();
-    drop(held);
-    if !had {
-        let _ = fs::remove_file(&name);
+/// The lock file `name` in `locks`, taken with `try_lock`. A check removes a lock file that it made
+/// (`check_locked`), also while another zendo waits on it: that zendo then holds the lock of a
+/// file with no name, and takes the lock again on the file that the name names now, so that a
+/// second writer waits and a reader sees the lock file (WRITE-17).
+fn take_named(
+    locks: &Path,
+    name: &Path,
+    try_lock: impl Fn(&File) -> Result<(), TryLockError> + Copy,
+    tries: u32,
+) -> io::Result<File> {
+    for _ in 0..LOCK_TRIES {
+        let file = open_lock(locks, name)?;
+        take(&file, try_lock, tries)?;
+        if names(name, &file) {
+            return Ok(file);
+        }
     }
-    Ok(seen)
+    Err(io::Error::new(
+        io::ErrorKind::WouldBlock,
+        "the lock file of zendo kept going away",
+    ))
 }
 
-/// The error number of a process that has as many open files as the system lets it have, on
-/// Linux and on macOS.
-const EMFILE: i32 = 24;
-
-/// The error of the lock folder `locks` from `error`: it names the folder, or the limit of open
-/// files of the process when that is the cause (FAIL-6, S71-18).
-fn open_failed(locks: &Path, error: io::Error) -> io::Error {
-    let why = match error.raw_os_error() {
-        Some(EMFILE) => format!(
-            "zendo has too many files open ({error}): close files or programs, or raise the limit \
-             of open files of the system"
-        ),
-        _ => format!(
-            "the lock folder {} does not work ({error}): make it a folder that zendo can write",
-            locks.display()
-        ),
-    };
-    io::Error::new(error.kind(), why)
+/// The name `name` names the open file `file`: the same file of the same disk.
+fn names(name: &Path, file: &File) -> bool {
+    match (fs::metadata(name), file.metadata()) {
+        (Ok(named), Ok(open)) => named.dev() == open.dev() && named.ino() == open.ino(),
+        _ => false,
+    }
 }
 
 /// The lock file `name` in the folder `locks`, made when it is not there. The message of a folder
@@ -213,8 +210,7 @@ fn lock_tries(locks: &Path, path: &Path, tries: u32) -> io::Result<Locked> {
     // FAIL-9: no write starts while zendo ends by a panic, and each write takes this lock.
     super::stop::alive()?;
     let (name, real) = lock_file(locks, path);
-    let file = open_lock(locks, &name)?;
-    take(&file, File::try_lock, tries)?;
+    let file = take_named(locks, &name, File::try_lock, tries)?;
     let near = path.parent().and_then(|p| {
         fs::canonicalize(if p.as_os_str().is_empty() {
             Path::new(".")
@@ -405,6 +401,13 @@ fn pause() {
     }
     thread::sleep(LOCK_PAUSE);
 }
+
+#[path = "lock_check.rs"]
+mod check;
+#[cfg(test)]
+use check::EMFILE;
+pub use check::check_locked;
+use check::open_failed;
 
 #[cfg(test)]
 #[path = "lock_tests.rs"]
