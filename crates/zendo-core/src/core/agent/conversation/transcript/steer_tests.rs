@@ -2,6 +2,7 @@
 //! the commands and the out-messages, with no other component.
 use super::super::{Item, Msg, Out, Outgoing, Threads, update};
 use super::ANSWER_WITHIN;
+use crate::core::shared::ToolUse;
 use crate::core::shared::agent::{Priority, SteerOutcome, Steering, Way, ZendoMeta, wire_id};
 use crate::core::times;
 
@@ -637,4 +638,35 @@ fn each_steering_request_has_a_ticket_of_its_own() {
     );
     answer(&mut th, &urgent[0], SteerOutcome::Injected);
     assert!(waiting(&th).is_empty());
+}
+
+// CLAUDE-81 (C-10 of #132): Codex read a message when it shows a new step or a new message after
+// it, not with the next part of the message that streams already.
+#[test]
+fn codex_reads_a_message_at_a_new_step_not_at_the_next_part() {
+    let mut th = running(Steering::NextStep);
+    let text = |t: &str| Msg::Text {
+        key: K.into(),
+        text: t.into(),
+    };
+    update(&mut th, text("start"), times::now());
+    let outs = ask(&mut th, "a", Way::Send);
+    answer(&mut th, &tickets(&outs)[0], SteerOutcome::Injected);
+    update(&mut th, text(" more"), times::now());
+    assert_eq!(
+        waiting(&th),
+        [("a".into(), true)],
+        "the same message streams"
+    );
+    let tool = Msg::Tool {
+        key: K.into(),
+        tool: ToolUse {
+            id: "t1".into(),
+            title: "Read a".into(),
+            kind: "read".into(),
+            ..Default::default()
+        },
+    };
+    update(&mut th, tool, times::now());
+    assert!(waiting(&th).is_empty(), "a new step");
 }

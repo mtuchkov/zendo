@@ -280,8 +280,11 @@ fn event(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
             return session(threads, key, id, resumed).into_iter().collect();
         }
         Msg::Tool { key, tool } => {
-            let kind = threads.steering;
-            steer::stepped(threads.entry(&key), kind, now);
+            // A new tool call is a new step; an update of one is not (CLAUDE-81, C-10 of #132).
+            let (kind, t) = (threads.steering, threads.entry(&key));
+            if t.items.tool(&tool.id).is_none() {
+                steer::stepped(t, kind, now);
+            }
             return tools::tool_call(threads, &key, tool, now)
                 .into_iter()
                 .collect();

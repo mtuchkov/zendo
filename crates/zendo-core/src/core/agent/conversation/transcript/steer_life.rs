@@ -140,14 +140,16 @@ pub(in crate::core::agent::conversation::transcript) fn text(
 ) {
     let kind = threads.steering;
     let t = threads.entry(key);
-    steer::stepped(t, kind, now);
     t.thinking = false;
     let outside = t.busy.is_none() && !t.dropped;
     let last = t.items.len().saturating_sub(1);
-    let joins = !(outside && t.outside.is_none())
-        && t.items
+    let last_agent = matches!(t.items.last(), Some(Item::Agent(_)));
+    if last_agent && !(outside && t.outside.is_none()) {
+        t.items
             .append(last, |it| matches!(it, Item::Agent(_)), text);
-    if !joins {
+    } else {
+        // A new message is a new step: Codex read what it held (CLAUDE-81, C-10 of #132).
+        steer::stepped(t, kind, now);
         t.push(Item::Agent(text.trim_start().to_string()), now);
     }
     if outside && t.outside.is_none() {
