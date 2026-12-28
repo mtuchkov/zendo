@@ -208,10 +208,10 @@ impl Msg {
         Msg::Connection(connection::Msg::down(why))
     }
 
-    /// The agent process told its name `name`, whether it takes images and whether it forks a
-    /// session (CLAUDE-37, FORK-1).
-    pub fn agent_ready(name: String, images: bool, fork: bool) -> Msg {
-        Msg::Connection(connection::Msg::ready(name, images, fork))
+    /// The agent process told its name `name`, whether it takes images, whether it forks a session
+    /// and whether it takes start instructions (CLAUDE-37, FORK-1, CLAUDE-84).
+    pub fn agent_ready(name: String, images: bool, fork: bool, instructions: bool) -> Msg {
+        Msg::Connection(connection::Msg::ready(name, (images, fork, instructions)))
     }
 
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).

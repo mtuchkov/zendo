@@ -556,6 +556,7 @@ fn scenario(root: &Path, start: core_app::At, notes: core_app::Ticket) -> Vec<(M
             can_load: false,
             can_image: false,
             can_fork: false,
+            can_instructions: false,
         }),
         after(2700),
     ));

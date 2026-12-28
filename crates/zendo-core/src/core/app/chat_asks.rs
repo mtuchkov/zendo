@@ -142,6 +142,7 @@ fn ask_checked(app: &mut App, cmds: &mut Commands, q: Question, scope: &str, fre
         command,
         n: 0,
         fresh,
+        instructions: None,
     };
     events::agent_msg(app, cmds, agent::Msg::view_to_end());
     events::say_sent(app, cmds, key.clone());
@@ -191,5 +192,11 @@ pub(in crate::core) fn send_now(
     out: Outgoing,
     known: Option<String>,
 ) {
+    // The start instructions as the file is when the question goes (CLAUDE-9, CLAUDE-83).
+    let instructions = super::instructions(app);
+    let out = Outgoing {
+        instructions,
+        ..out
+    };
     events::agent_msg(app, cmds, agent::Msg::thread_send(key, out, known));
 }

@@ -219,6 +219,7 @@ pub(super) async fn live_prompt(
         text: "This is a connection test. Reply with the single word OK.".into(),
         attach: vec![],
         reads: vec![],
+        instructions: None,
     });
     let mut text = String::new();
     let mut error = None;

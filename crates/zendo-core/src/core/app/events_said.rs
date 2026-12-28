@@ -265,10 +265,16 @@ pub(in crate::core::app) fn jobs_said(app: &mut App, cmds: &mut Commands, out: J
 }
 
 /// Ask the agent to open the session of the thread `key`, with the session that the repository
-/// keeps for it.
+/// keeps for it and the start instructions as the file is now (CLAUDE-9).
 fn open_session(app: &mut App, cmds: &mut Commands, key: String) {
     let known = app.state.session(&app.cfg.threads_key(), &key);
-    to_agent(app, cmds, agent::Cmd::Open { key, known });
+    let instructions = chat::instructions(app);
+    let open = agent::Cmd::Open {
+        key,
+        known,
+        instructions,
+    };
+    to_agent(app, cmds, open);
 }
 
 /// The turn of the thread `key` ended: the attention, the board and the files hear of it, and the

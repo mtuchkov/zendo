@@ -667,6 +667,7 @@ fn running_turn_app() -> (App, At, String) {
         command: false,
         n: 2,
         fresh: false,
+        instructions: None,
     };
     // The next question waits in the queue while the turn runs (CLAUDE-66).
     let ask = core_agent::Msg::thread_ask(k.clone(), next);

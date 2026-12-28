@@ -15,8 +15,6 @@ pub struct Thread {
     pub(in crate::core::agent) news: Option<Instant>,
     pub(in crate::core::agent) session: Option<String>,
     pub(in crate::core::agent) thinking: bool,
-    /// Context was sent once in this run.
-    pub(in crate::core::agent) primed: bool,
     /// For each question of this run, the file that went with it.
     pub(in crate::core::agent) files: Vec<Option<String>>,
     /// zendo asked the agent to open the session of this thread.
@@ -73,14 +71,6 @@ impl Thread {
             .iter()
             .rposition(|o| o.fresh)
             .map(|i| &self.queue[i..])
-    }
-
-    /// The thread that the next question goes to has its first words (CLAUDE-9): this thread, or
-    /// the new thread of a `/new` in the queue when a question goes to it before.
-    pub fn primed_for_next(&self) -> bool {
-        self.after_new().map_or(self.primed, |q| {
-            q.iter().any(|o| !o.command && !o.text.is_empty())
-        })
     }
 
     /// The file went with one of the last questions of the thread that the next question goes to.
@@ -156,11 +146,6 @@ impl Thread {
     /// The id of the session of the agent of this thread.
     pub fn session(&self) -> Option<&str> {
         self.session.as_deref()
-    }
-
-    /// Context was sent once in this run.
-    pub fn primed(&self) -> bool {
-        self.primed
     }
 
     /// zendo asked the agent to open the session of this thread.

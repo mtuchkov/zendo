@@ -23,6 +23,7 @@ fn question(q: &str) -> Outgoing {
         command: false,
         n: 0,
         fresh: false,
+        instructions: None,
     }
 }
 
@@ -96,6 +97,7 @@ fn with_side() -> (Agent, String, usize) {
         name: "claude".into(),
         images: true,
         fork: true,
+        instructions: true,
     };
     g.update(Msg::Connection(connection::Msg::Link(ready)), now());
     let opened = g.update(Msg::side_open(0), now());

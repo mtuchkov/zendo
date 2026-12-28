@@ -2391,18 +2391,59 @@ fn the_library_tells_each_change_of_the_load_that_waits() {
     fake_disk::remove_dir_all(&root);
 }
 
-// CLAUDE-9, COMP-4: a new thread starts with the prompt file of the repository as the last look
-// found it; with no file it starts with no words of zendo (issue #78).
+// CLAUDE-9, CLAUDE-85, FAIL-1, COMP-4: the start instructions are the file of the repository as the
+// last look found it; with no file, or only blanks in it, there are none: zendo has no words of its
+// own for them. The old name alone is not read, and the library says so; a file of the new name
+// that does not read is there, with its error (issue #78).
 #[test]
-fn a_thread_starts_with_the_prompt_file_or_with_nothing() {
-    let (root, mut f) = repo("first_words");
+fn the_start_instructions_come_from_their_file_and_not_from_the_old_name() {
+    let (root, mut f) = repo("start_instructions");
     let mine = Seen {
-        prompt: Some("my words".into()),
+        instructions: Some(Ok("my words".into())),
+        old_prompt: true,
         ..Seen::default()
     };
     f.seen(mine, 0);
-    assert_eq!(f.view().prompt_text, Some("my words"));
+    let v = f.view();
+    assert_eq!(
+        (v.instructions, v.only_old_prompt),
+        (Some("my words"), false)
+    );
+    let blank = Seen {
+        instructions: Some(Ok(" \n".into())),
+        ..Seen::default()
+    };
+    f.seen(blank, 0);
+    assert_eq!(f.view().instructions, None, "only blanks: no instructions");
     f.seen(Seen::default(), 0);
-    assert_eq!(f.view().prompt_text, None, "no file: no first words");
+    let v = f.view();
+    assert_eq!(
+        (v.instructions, v.only_old_prompt),
+        (None, false),
+        "no file"
+    );
+    let old = Seen {
+        old_prompt: true,
+        ..Seen::default()
+    };
+    f.seen(old, 0);
+    let v = f.view();
+    assert_eq!(
+        (v.instructions, v.only_old_prompt),
+        (None, true),
+        "only the old name"
+    );
+    let unread = Seen {
+        instructions: Some(Err("not UTF-8".into())),
+        old_prompt: true,
+        ..Seen::default()
+    };
+    f.seen(unread, 0);
+    let v = f.view();
+    assert_eq!(
+        (v.instructions, v.only_old_prompt, v.instructions_error),
+        (None, false, Some("not UTF-8")),
+        "a file that does not read is there"
+    );
     fake_disk::remove_dir_all(&root);
 }

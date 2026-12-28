@@ -36,6 +36,7 @@ children:
   - "language-server-choice.md"
   - "work.md"
   - "claude.md"
+  - "claude-start-instructions.md"
   - "agent-env.md"
   - "envrc.md"
   - "agent-profiles.md"

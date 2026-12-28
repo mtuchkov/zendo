@@ -35,6 +35,7 @@ fn question() -> Outgoing {
         command: false,
         n: 0,
         fresh: false,
+        instructions: None,
     }
 }
 

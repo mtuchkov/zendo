@@ -19,6 +19,7 @@ fn up() -> Agent {
         name: "claude".into(),
         images: true,
         fork: true,
+        instructions: true,
     };
     g.update(Msg::Connection(connection::Msg::Link(ready)), times::now());
     g
@@ -83,6 +84,7 @@ fn ready(fork: bool) -> Msg {
         name: "claude".into(),
         images: true,
         fork,
+        instructions: true,
     };
     Msg::Connection(connection::Msg::Link(ready))
 }

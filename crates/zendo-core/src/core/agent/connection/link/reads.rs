@@ -69,6 +69,11 @@ impl AgentLink {
         self.images
     }
 
+    /// The agent takes start instructions (CLAUDE-84).
+    pub fn takes_instructions(&self) -> bool {
+        self.instructions
+    }
+
     /// The light model of the names, once zendo checked it (NAMES-15, NAMES-21).
     pub(super) fn api(&self) -> Option<Api> {
         self.api.checked().cloned()

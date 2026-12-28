@@ -34,6 +34,8 @@ pub struct AgentLink {
     down: Option<String>,
     /// The agent takes images in a prompt (from its ACP capabilities).
     images: bool,
+    /// The agent takes start instructions (from its ACP capabilities, CLAUDE-84).
+    instructions: bool,
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     name_model: Option<String>,
     /// The light model that names sessions and images, or the check of the `claude` login (NAMES-15,
@@ -75,11 +77,13 @@ pub enum Msg {
     },
     /// The agent process is gone, for the reason `why`.
     Down(String),
-    /// The agent is ready: its name, and whether it takes images in a prompt.
+    /// The agent is ready: its name, whether it takes images in a prompt, whether it forks a
+    /// session and whether it takes start instructions (CLAUDE-84).
     Ready {
         name: String,
         images: bool,
         fork: bool,
+        instructions: bool,
     },
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     NameModel(Option<String>),
@@ -205,26 +209,27 @@ impl AgentLink {
                 env,
                 root,
                 log,
-            } => {
-                // The agent runs already: one process serves all (ZENDO-2).
-                if self.running {
-                    return vec![];
-                }
-                (self.running, self.down, self.asked_at) = (true, None, Some(now));
-                vec![Out::Cmd(Cmd::StartAgent(Launch {
+            } => self.start(
+                Launch {
                     command,
                     env,
                     root,
                     log,
-                }))]
-            }
+                },
+                now,
+            ),
             Msg::Down(why) => {
                 (self.running, self.down) = (false, Some(why));
                 vec![]
             }
             // Whether the agent copies a session goes up: the group keeps it (ASIDE-6).
-            Msg::Ready { name, images, fork } => {
-                (self.name, self.images) = (Some(name), images);
+            Msg::Ready {
+                name,
+                images,
+                fork,
+                instructions,
+            } => {
+                (self.name, self.images, self.instructions) = (Some(name), images, instructions);
                 vec![Out::Forks(fork)]
             }
             Msg::NameModel(model) => {
@@ -268,6 +273,16 @@ impl AgentLink {
         }
     }
 
+    /// Ask the runtime for the agent process `launch` at `now`, unless it runs already: one process
+    /// serves all (ZENDO-2). What made the last one go down is past.
+    fn start(&mut self, launch: Launch, now: Instant) -> Vec<Out> {
+        if self.running {
+            return vec![];
+        }
+        (self.running, self.down, self.asked_at) = (true, None, Some(now));
+        vec![Out::Cmd(Cmd::StartAgent(launch))]
+    }
+
     /// A command for the agent goes only while it runs.
     fn send(&self, cmd: agent::Cmd) -> Option<Out> {
         self.running.then_some(Out::Cmd(Cmd::Agent(cmd)))
@@ -286,6 +301,7 @@ impl AgentLink {
             text,
             attach,
             reads: Vec::new(),
+            instructions: None,
         };
         let cmds = model.into_iter().chain([prompt]);
         cmds.filter_map(|cmd| self.send(cmd)).collect()

@@ -31,6 +31,7 @@ pub(in crate::core::agent) fn busy(g: &mut Agent, key: &str, question: &str, at:
         command: false,
         n: 0,
         fresh: false,
+        instructions: None,
     };
     drop(g.update(Msg::thread_hold(key.to_string(), out), at));
 }

@@ -89,6 +89,7 @@ impl Agent {
                         text,
                         attach: vec![],
                         reads: vec![],
+                        instructions: None,
                     };
                     self.route(Msg::send(prompt), at, out);
                 }

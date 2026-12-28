@@ -205,6 +205,9 @@ pub struct Outgoing {
     /// `/new`: a new thread first; an empty `text` sends nothing (HISTORY-8, HISTORY-9). `question`
     /// keeps `/new`, for the queue and for the way back into the chat input (CLAUDE-34).
     pub fresh: bool,
+    /// The start instructions of the repository as they were when the question went, for a session
+    /// that it starts (CLAUDE-9).
+    pub instructions: Option<String>,
 }
 
 /// A chip in the chat input: a selection that goes as context, or a file or an image that goes

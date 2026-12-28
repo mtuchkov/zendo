@@ -41,6 +41,7 @@ fn question(text: &str) -> Box<Outgoing> {
         command: false,
         n: 0,
         fresh: false,
+        instructions: None,
     })
 }
 

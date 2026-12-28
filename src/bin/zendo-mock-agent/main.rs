@@ -8,6 +8,7 @@
 
 mod files;
 mod forks;
+mod starts;
 mod tasks;
 mod turn;
 
@@ -170,7 +171,7 @@ fn initialized(init: InitializeRequest) -> InitializeResponse {
     let caps = AgentCapabilities::new()
         .load_session(true)
         .prompt_capabilities(PromptCapabilities::new().image(true))
-        .session_capabilities(sessions);
+        .session_capabilities(starts::capable(sessions));
     InitializeResponse::new(init.protocol_version)
         .agent_capabilities(caps)
         .agent_info(Implementation::new(

@@ -40,6 +40,7 @@ fn busy(g: &mut Agent, n: usize) {
             command: false,
             n: 1,
             fresh: false,
+            instructions: None,
         },
         known: None,
     };

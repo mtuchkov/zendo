@@ -1,5 +1,6 @@
 //! A fork of a session (ADR 0032): `session/fork` of the agent, and the read-only mode of a side
 //! chat (ASIDE-1, ASIDE-2, ASIDE-6, ASIDE-17).
+use super::start::Start;
 use super::{Agent, Arc, Cmd, Event, HashMap, SessionId, Shared, close_session};
 use crate::mcp;
 use agent_client_protocol::v1::ConnectionTo;
@@ -18,13 +19,16 @@ pub(super) struct Fork {
     pub servers_of: String,
     /// The fork may not change anything (a side chat).
     pub read_only: bool,
+    /// The start instructions of the fork (CLAUDE-9).
+    pub instructions: Option<String>,
 }
 
-/// What the connection can do with a fork: whether the agent forks and closes sessions, and the
-/// folder of the sessions.
+/// What the connection can do with a fork: whether the agent forks and closes sessions and takes
+/// start instructions, and the folder of the sessions.
 pub(super) struct Can<'a> {
     pub fork: bool,
     pub close: bool,
+    pub takes: bool,
     pub cwd: &'a Path,
 }
 
@@ -61,8 +65,14 @@ pub(super) async fn fork(
         refuse("this agent cannot copy a session, so it has no side chats or forks");
         return None;
     }
+    let start = Start {
+        cwd: can.cwd,
+        text: f.instructions.as_deref(),
+        takes: can.takes,
+    };
     let req = ForkSessionRequest::new(SessionId::new(f.from.clone()), can.cwd.to_path_buf())
-        .mcp_servers(mcp::acp_servers(&f.servers_of));
+        .mcp_servers(mcp::acp_servers(&f.servers_of))
+        .system_prompt(start.system_prompt());
     let r = match cx.send_request(req).block_task().await {
         Ok(r) => r,
         Err(e) => {
@@ -84,7 +94,7 @@ pub(super) async fn fork(
     shared.state().forks.insert(f.key.clone());
     shared.options(&id, &r.config_options.unwrap_or_default());
     shared.emit(Event::Session {
-        key: f.key,
+        key: f.key.clone(),
         id: id.0.to_string(),
         resumed: false,
     });

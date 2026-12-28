@@ -24,6 +24,7 @@ fn up() -> Agent {
         name: "claude".into(),
         images: true,
         fork: true,
+        instructions: true,
     };
     g.update(Msg::Connection(connection::Msg::Link(ready)), times::now());
     g
@@ -64,6 +65,7 @@ fn busy(g: &mut Agent, n: usize) {
             command: false,
             n: 1,
             fresh: false,
+            instructions: None,
         },
         known: None,
     };

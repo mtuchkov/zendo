@@ -171,15 +171,24 @@ pub(in crate::core) fn split_document(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The warning of a failure that holds now, the first by its weight: a text in no file, the parse
-/// of `project-structure.toml`, the agent that does not answer. The view takes it from the model,
-/// so it stays while its cause holds and goes with it (FAIL-4, WRITE-34).
+/// of `project-structure.toml`, the start instructions that do not read, the agent that does not
+/// answer. The view takes it from the model, so it stays while its cause holds and goes with it
+/// (FAIL-4, WRITE-34, FAIL-1).
 pub fn warning(app: &App) -> Option<String> {
     let late =
         || agent_late(app).then(|| format!("{} does not answer · zendo doctor", agent_label(app)));
+    let instructions = || {
+        let error = app.docs.library_view().instructions_error?;
+        let file = ".zendo/instructions_on_session_start.md";
+        Some(format!(
+            "cannot read {file}: {error} · the agent gets no start instructions"
+        ))
+    };
     app.docs
         .quit_warning()
         .or_else(|| app.docs.large_warning())
         .or_else(|| app.docs.structure_warning())
+        .or_else(instructions)
         .or_else(late)
 }
 

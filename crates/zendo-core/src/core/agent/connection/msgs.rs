@@ -109,9 +109,16 @@ impl Msg {
         Msg::Link(link::Msg::Down(why))
     }
 
-    /// The agent told its name, whether it takes images and whether it forks a session.
-    pub(in crate::core::agent) fn ready(name: String, images: bool, fork: bool) -> Msg {
-        Msg::Link(link::Msg::Ready { name, images, fork })
+    /// The agent told its name, whether it takes images, whether it forks a session and whether it
+    /// takes start instructions (CLAUDE-84).
+    pub(in crate::core::agent) fn ready(name: String, can: (bool, bool, bool)) -> Msg {
+        let (images, fork, instructions) = can;
+        Msg::Link(link::Msg::Ready {
+            name,
+            images,
+            fork,
+            instructions,
+        })
     }
 
     /// The model that names the agent sessions (NAMES-12).

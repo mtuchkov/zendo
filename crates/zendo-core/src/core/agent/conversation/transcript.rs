@@ -175,13 +175,15 @@ pub enum Out {
     Answered { key: String, n: Option<usize> },
     /// The questions `ns` of the thread `key` went back into the chat input: they do not run.
     Withdrawn { key: String, ns: Vec<usize> },
-    /// Send the prompt `text` with `attach` to the agent in the thread `key`.
+    /// Send the prompt `text` with `attach` to the agent in the thread `key`; a session that it
+    /// starts gets `instructions` (CLAUDE-9).
     Prompt {
         key: String,
         known: Option<String>,
         text: String,
         attach: Vec<Attachment>,
         reads: Vec<PathBuf>,
+        instructions: Option<String>,
     },
     /// The Claude Code session of the thread answered: its turn ended.
     CliAnswered(String),
@@ -275,7 +277,7 @@ fn event(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
         } => cli::to_cli(threads, &key, sent, shown, info, now),
         Msg::Exited => {
             for t in threads.values_mut() {
-                (t.busy, t.dropped, t.primed, t.opened) = (None, false, false, false);
+                (t.busy, t.dropped, t.opened) = (None, false, false);
             }
         }
         other => return life::life(threads, other, now),
@@ -302,7 +304,6 @@ fn send(
     let t = threads.entry(&key);
     t.push(Item::User(out.question), now);
     (t.busy, t.turn, t.news, t.dropped) = (Some(now), Some(out.n), Some(now), false);
-    t.primed |= !out.command;
     t.files.push(out.sent);
     let keep = t.session.is_some().then(|| Out::KeepSession(key.clone()));
     keep.into_iter()
@@ -312,6 +313,7 @@ fn send(
             text: out.text,
             attach: out.attach,
             reads: out.reads,
+            instructions: out.instructions,
         }])
         .collect()
 }

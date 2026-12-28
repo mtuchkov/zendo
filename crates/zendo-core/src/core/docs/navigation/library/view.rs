@@ -43,8 +43,12 @@ pub struct View<'a> {
     pub has_structure_file: bool,
     /// What the sync of the notes repository wants the user to know.
     pub sync_label: Option<&'a str>,
-    /// The text that starts each new thread: the prompt file of the repository, if any (CLAUDE-9).
-    pub prompt_text: Option<&'a str>,
+    /// The start instructions of each agent session of a thread, if any (CLAUDE-9).
+    pub instructions: Option<&'a str>,
+    /// Only the file of the old name of the start instructions is there (CLAUDE-85).
+    pub only_old_prompt: bool,
+    /// Why the file of the start instructions that is there does not read (FAIL-1).
+    pub instructions_error: Option<&'a str>,
     /// The paths that the screen names and that the last look did not find.
     pub absent: &'a BTreeSet<PathBuf>,
     /// The files that changed since the last visit that counted: the marks of the tree.
@@ -74,7 +78,9 @@ impl Library {
             structure_error: self.structure_error.as_deref(),
             has_structure_file: self.has_structure_file(),
             sync_label: self.sync.as_deref(),
-            prompt_text: self.prompt_text(),
+            instructions: self.instructions(),
+            only_old_prompt: self.only_old_prompt(),
+            instructions_error: self.instructions_error(),
             absent: &self.absent,
             marked: self.marked(),
         }

@@ -28,11 +28,8 @@ pub(in crate::core) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, 
         return board_send_cli(app, cmds, (n, &key), &shown, &tags);
     }
     chat::ensure_agent(app, cmds);
-    let mut text = String::new();
-    if !app.agent.threads().get(&key).is_some_and(|t| t.primed()) {
-        chat::first_words(app, &mut text);
-    }
-    text.push_str(&board::board_posts_context(app, r));
+    // The start instructions go apart, when the question goes, not in the text (CLAUDE-9).
+    let mut text = board::board_posts_context(app, r);
     text.push_str(&tags);
     let out = Outgoing {
         question: shown,
@@ -43,6 +40,7 @@ pub(in crate::core) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, 
         command: false,
         n: 0,
         fresh: false,
+        instructions: None,
     };
     // A fork with no session yet copies the thread of its parent first (FORK-1); while its first
     // question waits for the copy, or a turn runs, the message waits in its queue. A fork that

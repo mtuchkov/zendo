@@ -488,6 +488,7 @@ fn prompt(key: &str, reads: &[&str]) -> Cmd {
         text: "a question".into(),
         attach: Vec::new(),
         reads,
+        instructions: None,
     })
 }
 
@@ -587,6 +588,7 @@ async fn a_question_whose_note_was_not_saved_does_not_go() {
     executor.run(Cmd::agent(agent::Cmd::Open {
         key: "k".into(),
         known: None,
+        instructions: None,
     }));
     let_note_go("fails");
     woken(&executor).await;
@@ -654,6 +656,7 @@ async fn an_open_of_the_thread_waits_behind_its_question() {
     executor.run(Cmd::agent(agent::Cmd::Open {
         key: "k".into(),
         known: None,
+        instructions: None,
     }));
     assert!(
         sent(&mut asked).is_empty(),

@@ -37,6 +37,7 @@ pub(super) async fn claude_task(
         text: prompt,
         attach: vec![],
         reads: vec![],
+        instructions: None,
     });
     answer_of(&mut rx, &|c| h.send(c), allowed, rule, o).await
 }

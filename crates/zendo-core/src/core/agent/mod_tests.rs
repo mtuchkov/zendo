@@ -139,6 +139,7 @@ fn question(q: &str) -> Outgoing {
         command: false,
         n: 1,
         fresh: false,
+        instructions: None,
     }
 }
 
@@ -232,6 +233,7 @@ fn the_group_asks_the_agent_in_order() {
         name: "claude".into(),
         images: true,
         fork: true,
+        instructions: true,
     };
     let mut sent = agent_commands(g.update(
         Msg::Connection(connection::Msg::Link(images)),
@@ -343,6 +345,7 @@ fn a_throwaway_session_names_a_pasted_image_in_the_group() {
         name: "claude".into(),
         images: true,
         fork: true,
+        instructions: true,
     };
     g.update(Msg::Connection(connection::Msg::Link(ready)), times::at(t0));
     let sent = agent_commands(g.update(Msg::image_pasted(path), times::at(t0)));
@@ -448,6 +451,7 @@ fn the_input_of_a_recap_starts_it_only_while_the_agent_is_up() {
         name: "claude".into(),
         images: false,
         fork: false,
+        instructions: true,
     };
     g.update(
         Msg::Connection(connection::Msg::Link(ready)),
@@ -887,6 +891,7 @@ fn the_group_tells_when_the_agent_can_take_a_job() {
         name: "claude".into(),
         images: false,
         fork: false,
+        instructions: true,
     };
     g.update(
         Msg::Connection(connection::Msg::Link(ready)),
@@ -933,6 +938,7 @@ fn the_group_tells_whether_the_agent_takes_the_recap_of_a_worktree() {
         name: "claude".into(),
         images: false,
         fork: false,
+        instructions: true,
     };
     g.update(
         Msg::Connection(connection::Msg::Link(ready)),
@@ -988,6 +994,7 @@ fn the_group_tells_the_facts_of_the_agent_process() {
         name: "claude".into(),
         images: true,
         fork: false,
+        instructions: true,
     };
     g.update(
         Msg::Connection(connection::Msg::Link(ready)),
@@ -1053,6 +1060,7 @@ fn forks_told(fork: bool) -> Agent {
         name: "claude".into(),
         images: true,
         fork,
+        instructions: true,
     };
     g.update(Msg::Connection(connection::Msg::Link(ready)), times::now());
     g

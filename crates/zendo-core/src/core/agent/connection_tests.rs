@@ -43,7 +43,7 @@ fn the_start_and_the_commands_for_the_agent_go_up_in_their_order() {
         matches!(&sent[..], [Out::Send(agent::Cmd::Forget { .. })]),
         "{sent:?}"
     );
-    let ready = c.update(Msg::ready("Claude".into(), true, false), now);
+    let ready = c.update(Msg::ready("Claude".into(), (true, false, true)), now);
     assert!(
         matches!(&ready[..], [Out::Forks(false), Out::Up(true)]),
         "{ready:?}"

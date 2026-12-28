@@ -36,6 +36,7 @@ fn prompt(key: &str) -> Cmd {
         text: "a question".into(),
         attach: Vec::new(),
         reads: vec!["/notes/a.md".into()],
+        instructions: None,
     })
 }
 

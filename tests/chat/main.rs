@@ -16,6 +16,7 @@ mod claude_cli;
 mod codex_hooks;
 mod say_flow;
 mod side_chats;
+mod start_instructions;
 mod transcript_follow;
 mod transcript_frames;
 mod transcript_selection;
