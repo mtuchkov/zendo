@@ -391,6 +391,17 @@ async fn released(go: &Path, what: &str, done: impl Fn() -> bool) {
     common::waits::wait_for_async(what, || if done() { Ok(()) } else { Err(String::new()) }).await;
 }
 
+/// The test lets the rename of the mock agent go and waits on the disk until it is done. The mock
+/// writes the text under the new name first and deletes the old file then, so the rename is done
+/// only when the old file is gone: a look between the two sees both files.
+async fn renamed_by_the_mock(go: &Path, root: &Path) {
+    let (note, renamed) = (root.join(NOTE), root.join(RENAMED));
+    released(go, "the mock agent renamed the note", || {
+        renamed.exists() && !note.exists()
+    })
+    .await;
+}
+
 // SUB-3, UNDO-13, WRITE-12: a change that no tool call of the agent reports, such as a shell
 // command of the agent or another program, reaches write mode by the watch of the disk: the look
 // sees the notes changed, the documents load again, and the editor merges the change with the
@@ -432,7 +443,7 @@ async fn the_focus_brings_an_agent_rename_before_its_tool_call() {
     fs::write(root.join(OTHER), "# Other\n").unwrap();
     at_the_gate(&mut a, "rename the note").await;
     let renamed = root.join(RENAMED);
-    released(&go, "the mock agent renamed the note", || renamed.exists()).await;
+    renamed_by_the_mock(&go, &root).await;
     a.on_focus(false);
     a.on_focus(true);
     assert_eq!(
@@ -594,7 +605,7 @@ async fn a_held_load_that_answers_after_the_load_of_the_agent_changes_nothing() 
     fs::write(root.join(OTHER), "# Other\n").unwrap();
     at_the_gate(&mut a, "rename the note").await;
     let renamed = root.join(RENAMED);
-    released(&go, "the mock agent renamed the note", || renamed.exists()).await;
+    renamed_by_the_mock(&go, &root).await;
     let at = a.now();
     let held = a.commands_of(Msg::Focus(true), at);
     assert!(
