@@ -20,6 +20,9 @@ pub(crate) struct TestProgram {
     pub(crate) ends: bool,
     /// A change in order waits, as the exit told it.
     pub(crate) in_order: Option<bool>,
+    /// The next facts of the changes in order that a step of the program makes old at once, as a
+    /// step that returns a change in order of its own does.
+    pub(crate) forgets: usize,
     /// The programs that still stop, as the exit told it; none before the notice.
     pub(crate) stopping: Option<usize>,
     /// The writes whose answers did not come yet.
@@ -57,6 +60,10 @@ impl Program for TestProgram {
             }
             Msg::Did(text) if text.starts_with("told:InOrder") => {
                 self.in_order = Some(text == "told:InOrder(true)");
+                if self.forgets > 0 {
+                    self.forgets -= 1;
+                    self.in_order = None;
+                }
                 self.told.push(text);
             }
             Msg::Did(text) if text.starts_with("told:") => {

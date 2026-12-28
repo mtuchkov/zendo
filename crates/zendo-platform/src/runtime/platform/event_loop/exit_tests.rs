@@ -210,6 +210,37 @@ fn the_exit_tells_the_programs_that_stop_after_the_notice() {
     );
 }
 
+// WRITE-46, CORE-3: the step that the fact of the changes in order gives can return a change in
+// order of its own, which makes the fact of the program old again: the exit tells it that a change
+// runs, whose answer cannot have come yet, so that the quit does not end on an old fact; the next
+// round tells the fact again.
+#[test]
+fn the_exit_tells_the_fact_again_while_the_program_has_it_old() {
+    let mut executor = answers_now();
+    let (mut program, mut settled) = (quitting(0), 0);
+    program.forgets = 1;
+    assert_eq!(
+        exit_counted(&mut program, &mut executor, &mut settled),
+        Exit::Waits
+    );
+    assert_eq!(program.in_order, Some(true), "{:?}", program.told);
+    assert_eq!(
+        exit_counted(&mut program, &mut executor, &mut settled),
+        Exit::Ends(None)
+    );
+    let told = program
+        .told
+        .iter()
+        .filter(|told| told.starts_with("told:InOrder"))
+        .count();
+    assert_eq!(
+        (told, program.in_order),
+        (3, Some(false)),
+        "{:?}",
+        program.told
+    );
+}
+
 /// The save of the test of the end runs until the test lets it go.
 static HANGS: Mutex<bool> = Mutex::new(true);
 static LET_GO: Condvar = Condvar::new();
