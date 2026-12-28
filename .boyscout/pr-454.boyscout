@@ -1,0 +1,83 @@
+pr = 454
+reviewed = "60edc52f7f8a6200fac959ae322eec0556542b69"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "low"
+rule = "FORK-1"
+where = "description of the pull request, What was wrong, first item"
+summary = "The description said that the FORK-2 notice was the only text about fork 0-0 in the copy; the answer of session 0 that names the question of fork 0-0 is in the copy too, and the replay shows it."
+fix = "Name both texts: the notice, which the replay hides, and the answer of session 0, a part of the FORK-1 copy and the likely source of the report."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "issue #79, open point of the investigation"
+where = "description of the pull request"
+summary = "Closing #79 lost the open decision whether the replay of a fork shall mark where the copy of its parent ends."
+fix = "State in the description that the decision stays open for the owner, with #83."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Code"
+where = "tests/tree_worktrees/forks.rs:634"
+summary = "The new test repeated the body of fork_app."
+fix = "Add fork_app_with(name, vars), let fork_app call it, and use it in the test."
+outcome = "fixed"
+
+[performance]
+compared = "origin/main dd677c54e -> 60edc52f7f8a6200fac959ae322eec0556542b69 60edc52f7"
+table = """
+| test | step | reference | gate | origin/main | 60edc52f7f8a6200fac959ae322eec0556542b69 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.890 ms | 0.847 ms | -4.8 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.678 ms | 0.662 ms | -2.4 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.711 ms | 0.742 ms | +4.4 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.720 ms | 0.840 ms | +16.7 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.507 ms | 0.505 ms | -0.4 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.707 ms | 0.712 ms | +0.7 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.671 ms | 0.690 ms | +2.8 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.509 ms | 0.501 ms | -1.6 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.520 ms | 0.508 ms | -2.3 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.543 ms | 0.536 ms | -1.3 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.869 ms | 0.878 ms | +1.0 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.589 ms | 0.799 ms | +35.7 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.666 ms | 0.798 ms | +19.8 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.659 ms | 0.759 ms | +15.2 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.505 ms | 0.513 ms | +1.6 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.630 ms | 0.571 ms | -9.4 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.902 ms | 0.901 ms | -0.1 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.506 ms | 0.521 ms | +3.0 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.509 ms | 0.536 ms | +5.3 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.601 ms | 0.692 ms | +15.1 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 7.975 ms | 8.346 ms | +4.7 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 3.820 ms | 3.911 ms | +2.4 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.661 ms | 3.794 ms | +3.6 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.714 ms | 3.865 ms | +4.1 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 4.034 ms | 4.435 ms | +9.9 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.478 ms | 4.673 ms | +4.4 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.131 ms | 3.071 ms | -1.9 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.288 ms | 6.567 ms | +4.4 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.681 ms | 0.774 ms | +13.7 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.728 ms | 0.729 ms | +0.1 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.098 ms | 9.881 ms | -2.1 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.614 ms | 0.552 ms | -10.1 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.565 ms | 0.695 ms | +23.0 % | within |
+"""

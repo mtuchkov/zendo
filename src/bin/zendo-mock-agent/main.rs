@@ -9,6 +9,7 @@
 mod files;
 mod forks;
 mod tasks;
+mod threads;
 mod turn;
 
 use agent_client_protocol::v1::ConnectionTo;
@@ -196,18 +197,20 @@ fn new_session(req: &NewSessionRequest) -> NewSessionResponse {
         .config_options(settings(&id))
 }
 
-/// A loaded session: the mock agent remembers it with its folder and replays its thread and its
-/// slash commands.
+/// A loaded session: the mock agent remembers it with its folder and replays its thread (the kept
+/// one, else one fixed question and answer) and its slash commands.
 fn load_session(cx: &Cx, req: &LoadSessionRequest) -> Result<LoadSessionResponse> {
     let sid = &req.session_id;
     forks::remember(&sid.0, &req.cwd);
-    cx.send_notification(SessionNotification::new(
-        sid.clone(),
-        SessionUpdate::UserMessageChunk(ContentChunk::new(ContentBlock::Text(TextContent::new(
-            "(earlier question)",
-        )))),
-    ))?;
-    say(cx, sid, "(earlier answer, replayed by the mock agent)")?;
+    if !threads::replay(cx, sid)? {
+        cx.send_notification(SessionNotification::new(
+            sid.clone(),
+            SessionUpdate::UserMessageChunk(ContentChunk::new(ContentBlock::Text(
+                TextContent::new("(earlier question)"),
+            ))),
+        ))?;
+        say(cx, sid, "(earlier answer, replayed by the mock agent)")?;
+    }
     commands(cx, sid)?;
     Ok(LoadSessionResponse::new()
         .modes(forks::modes())
@@ -269,6 +272,7 @@ async fn main() -> Result<()> {
         .on_receive_request(
             async move |req: PromptRequest, responder, cx: Cx| {
                 forks::record_prompt(&req.session_id.0, &prompt_text(&req));
+                threads::record(&req.session_id.0, &prompt_text(&req));
                 let cx2 = cx.clone();
                 cx.spawn(async move {
                     match turn(cx2, req).await {

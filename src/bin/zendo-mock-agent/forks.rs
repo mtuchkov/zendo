@@ -45,9 +45,14 @@ pub(crate) fn remember(id: &str, cwd: &Path) {
         .insert(id.to_string(), cwd.to_path_buf());
 }
 
+/// The folder of session `id`, when the mock agent knows it.
+pub(crate) fn dir_of(id: &str) -> Option<PathBuf> {
+    DIRS.lock().unwrap().get(id).cloned()
+}
+
 /// Change the list `name` in `.zendo` of the folder of session `id`.
 fn change(id: &str, name: &str, f: impl FnOnce(&mut Vec<Value>)) {
-    let Some(dir) = DIRS.lock().unwrap().get(id).cloned() else {
+    let Some(dir) = dir_of(id) else {
         return;
     };
     let path = dir.join(".zendo").join(name);
@@ -74,6 +79,7 @@ pub(crate) fn fork(req: ForkSessionRequest) -> Result<ForkSessionResponse> {
         process::id() as u64 * 1000 + NEXT.fetch_add(1, Ordering::Relaxed)
     );
     remember(&id, &req.cwd);
+    super::threads::copy(&req.session_id.0, &id);
     let servers = serde_json::to_value(&req.mcp_servers).unwrap_or_default();
     change(&id, "mock-forks.json", |l| {
         l.push(json!({ "parent": req.session_id.0.as_ref(), "id": id, "mcp_servers": servers }))
