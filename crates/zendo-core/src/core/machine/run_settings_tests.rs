@@ -184,8 +184,8 @@ fn an_answer_with_no_mark_keeps_no_setting() {
     );
 }
 
-// KEEP-9, TICKET-1: the answer of a keep counts only while a keep waits; its failures go to the
-// status bar and stay for the words after the exit.
+// KEEP-9, TICKET-1: the answer of a keep counts only while a keep waits; each failure goes to the
+// root, for the status bar and the words after the exit.
 #[test]
 fn the_answer_of_a_keep_counts_while_a_keep_waits() {
     let mut s = run(76, 120);
@@ -196,10 +196,9 @@ fn the_answer_of_a_keep_counts_while_a_keep_waits() {
     let words = "text width is not kept: disk full".to_string();
     assert_eq!(
         s.update(Msg::Kept(vec![words.clone()])),
-        vec![Out::Tell(words.clone())]
+        vec![Out::Failed(words)]
     );
     assert!(!s.keeping());
-    assert_eq!(s.failed(), [words]);
 }
 
 // KEEP-13, KEEP-4: the question names the file that the answer profile writes for each of its

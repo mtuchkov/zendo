@@ -6,7 +6,7 @@ use crate::core::app::{query, run_settings};
 use crate::keys::Pane;
 
 /// The width of the question.
-const WIDTH: u16 = 56;
+const WIDTH: u16 = 60;
 
 /// The width of the first answer of a row of answers.
 const COLUMN: usize = 22;

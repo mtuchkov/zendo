@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::overlays::Overlay;
 use zendo::core::app::query;
-use zendo::core::app::{Config, info};
+use zendo::core::app::{Config, Focus, info};
 use zendo::core::shared::agent_env::RepoFile;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::Driver as App;
@@ -175,7 +175,7 @@ fn q_in_read_mode_asks_the_question() {
     let (root, file) = start("keep-read-q", Some("width = 60\n"));
     let mut a = app(&root, &file);
     a.open_file(root.join("docs/notes/2026-11-12-a.md"));
-    a.focus_on(zendo::core::app::Focus::Note);
+    a.focus_on(Focus::Note);
     wider(&mut a);
     press(&mut a, KeyCode::Char('q'), KeyModifiers::NONE);
     assert!(asks(&a) && !query::quit(&a), "the question before the quit");

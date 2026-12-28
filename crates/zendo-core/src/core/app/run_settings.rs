@@ -2,7 +2,7 @@
 //! keys, the quit key and the keys of the question at the quit as their messages, sends what an
 //! answer keeps to the runtime, and quits when they say so (COMP-3, COMP-5, KEEP-1 to KEEP-11).
 use super::{App, Cmd, Commands, KeyCode, KeyEvent, Pass};
-use crate::core::app::{info, input};
+use crate::core::app::{info, input, quit_wait};
 use crate::core::machine::run_settings::{Answer, Msg, Out, Shown};
 use crate::text::code;
 
@@ -12,6 +12,11 @@ pub(in crate::core) fn run_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
     for out in app.run_settings.update(msg) {
         match out {
             Out::Tell(words) => info::flash(app, words),
+            // The screen is gone after the exit: the terminal names the failure then (KEEP-9).
+            Out::Failed(words) => {
+                quit_wait::failed(app, cmds, || words.clone());
+                info::flash(app, words);
+            }
             Out::Keep(keep) => cmds.push(Cmd::KeepSettings {
                 config: app.cfg.user_config.clone(),
                 layers: app.cfg.agent_env.sources(),
@@ -59,7 +64,6 @@ pub fn shown(app: &App) -> Option<Shown> {
     app.run_settings.view()
 }
 
-/// The words of the writes of a keep that failed, for the words after the exit (KEEP-9).
-pub fn not_kept(app: &App) -> &[String] {
-    app.run_settings.failed()
-}
+#[cfg(test)]
+#[path = "run_settings_tests.rs"]
+mod tests;

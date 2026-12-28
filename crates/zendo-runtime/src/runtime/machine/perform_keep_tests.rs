@@ -209,7 +209,7 @@ fn a_setting_not_of_zendo_itself_never_goes_into_the_project() {
     let config = top.join("config.toml");
     let project = top.join("main/.zendo/overrides.toml");
     fs::create_dir_all(project.parent().unwrap()).unwrap();
-    fs::write(&project, "[lsp.rust]\ncommand = \"x\"\nsound = true\n").unwrap();
+    fs::write(&project, "sound = true\n\n[lsp.rust]\ncommand = \"x\"\n").unwrap();
     let lsp = file_for_path_in(&context.locks, &config, &sources, &["lsp", "rust"]);
     assert_eq!(lsp, config);
     let sound = file_for_path_in(&context.locks, &config, &sources, &["sound"]);
@@ -231,5 +231,29 @@ fn the_file_of_the_project_waits_for_the_line_that_hides_it() {
     assert_eq!(failed.len(), 1, "{failed:?}");
     assert!(failed[0].contains(".gitignore"), "{failed:?}");
     assert!(!top.join("main/.zendo/overrides.toml").exists());
+    let _ = fs::remove_dir_all(&top);
+}
+
+// KEEP-13, FAIL-1: the start reads no file to name that is not a regular file, as the loader of
+// the layers does: a fifo in the place of an overrides file does not hold the start.
+#[test]
+fn the_names_of_the_start_read_no_fifo() {
+    use crate::setup::config::layers::keep_files;
+    use std::sync::mpsc;
+    use std::thread;
+    use zendo_test_support::testing::waits::{WITHIN, fifo};
+    let (top, context, sources) = start("named-fifo", "width = 60\n");
+    let config = top.join("config.toml");
+    fifo(&top.join("config.overrides.toml"));
+    let (tx, rx) = mpsc::channel();
+    let locks = context.locks.clone();
+    let at = config.clone();
+    thread::spawn(move || {
+        let _ = tx.send(keep_files(&locks, &at, &sources));
+    });
+    let named = rx
+        .recv_timeout(WITHIN)
+        .expect("the names of the files of the answer profile, with no wait for the fifo");
+    assert_eq!(named.get("width").map(String::as_str), Some("config.toml"));
     let _ = fs::remove_dir_all(&top);
 }

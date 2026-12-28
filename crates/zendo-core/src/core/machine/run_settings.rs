@@ -95,6 +95,9 @@ pub enum Out {
     Tell(String),
     /// Keep the settings of an answer (KEEP-3 to KEEP-6).
     Keep(Keep),
+    /// A write of a keep failed: the words name the setting, the file and the error, for the
+    /// status bar and for the terminal after the exit (KEEP-9).
+    Failed(String),
     /// Go on with the quit.
     Quit,
 }
@@ -141,8 +144,6 @@ pub struct RunSettings {
     question: Option<Question>,
     /// The keeps that wait for their answer: the quit waits for them (KEEP-9).
     keeping: usize,
-    /// The words of the writes of a keep that failed, for the words after the exit (KEEP-9).
-    failed: Vec<String>,
     /// The files of the answer profile.
     files: Files,
 }
@@ -162,7 +163,6 @@ impl RunSettings {
             ask,
             question: None,
             keeping: 0,
-            failed: Vec::new(),
             files,
         }
     }
@@ -185,11 +185,6 @@ impl RunSettings {
     /// A keep waits for its answer: the quit waits for it (KEEP-9).
     pub fn keeping(&self) -> bool {
         self.keeping > 0
-    }
-
-    /// The words of the writes of a keep that failed (KEEP-9).
-    pub fn failed(&self) -> &[String] {
-        &self.failed
     }
 
     /// What the screen shows of the open question (VIEW-1).
@@ -233,8 +228,7 @@ impl RunSettings {
             Msg::Kept(_) if self.keeping == 0 => Vec::new(),
             Msg::Kept(words) => {
                 self.keeping -= 1;
-                self.failed.extend(words.iter().cloned());
-                words.into_iter().map(Out::Tell).collect()
+                words.into_iter().map(Out::Failed).collect()
             }
         }
     }

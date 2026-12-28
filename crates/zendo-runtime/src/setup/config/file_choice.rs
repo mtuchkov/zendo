@@ -38,8 +38,10 @@ pub fn file_kept_in(locks: &Path, config: &Path, sources: &Sources, key: &str) -
 }
 
 /// As `file_kept_in`, for the question to name it: it only reads, and records no choice (KEEP-13).
+/// As the loader of the layers, it reads only a regular file, so a fifo or a device in the place of
+/// a file of the settings cannot hold the start (FAIL-1).
 pub fn file_named_in(locks: &Path, config: &Path, sources: &Sources, key: &str) -> PathBuf {
-    let reads = |p: &Path| sets(&read_raw(&text_in(locks, p)).all, &[key]);
+    let reads = |p: &Path| p.is_file() && sets(&read_raw(&text_in(locks, p)).all, &[key]);
     file_with(locks, config, sources, &[key], false, &reads)
 }
 
