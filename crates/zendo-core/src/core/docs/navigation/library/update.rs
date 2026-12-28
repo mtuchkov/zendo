@@ -125,6 +125,7 @@ impl Library {
             } => self.tree_act(super::TreeAct::File(rel, what), works, at),
             Msg::Confirm { yes, at } => self.key_confirm(yes, at),
             Msg::Prompt { key, act, root } => self.prompt_key(key, act, &root, now),
+            Msg::PromptMoved { old, new } => self.prompt_moved(&old, &new),
             msg @ Msg::FolderCounted { .. } => self.counted_msg(msg, now),
             Msg::CleanTrash => Some(self.clean_trash()),
             Msg::TrashCleaned(Err(why)) => {
@@ -234,7 +235,6 @@ impl Library {
     fn change(&mut self, msg: Msg, now: At) -> Option<Out> {
         match msg {
             Msg::AskAgain(path) => self.ask_again(path),
-            Msg::PromptMoved { old, new } => self.prompt_moved(&old, &new),
             Msg::FollowAtLook => self.follow_at_look(),
             Msg::Session(n) => self.session = n,
             Msg::NotesView => self.notes_changed(),
@@ -275,6 +275,7 @@ impl Library {
             | Msg::Confirm { .. }
             | Msg::Prompt { .. }
             | Msg::FolderCounted { .. }
+            | Msg::PromptMoved { .. }
             | Msg::Undo { .. }
             | Msg::UndoChecked { .. }
             | Msg::Identified { .. }

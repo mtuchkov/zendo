@@ -82,9 +82,15 @@ impl Library {
         self.prompt_why = self.prompt.clone().map(|prompt| (prompt, path));
     }
 
-    /// The tree moved `old` to `new`: the paths of the open question follow (B4B-281).
-    pub(super) fn prompt_moved(&mut self, old: &Path, new: &Path) {
+    /// The tree moved `old` to `new`: the paths of the open question follow (B4B-281); a question
+    /// of the delete of a moved folder counts it again under its new name.
+    pub(super) fn prompt_moved(&mut self, old: &Path, new: &Path) -> Option<super::Out> {
+        let was = match &self.prompt {
+            Some(FilePrompt::DeleteAll { rel, .. }) => Some(rel.clone()),
+            _ => None,
+        };
         let prompt = self.prompt.iter_mut();
         prompt.for_each(|prompt| moved(prompt, old, new));
+        self.count_moved(was)
     }
 }

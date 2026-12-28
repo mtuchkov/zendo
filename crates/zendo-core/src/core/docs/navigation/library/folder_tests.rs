@@ -415,6 +415,38 @@ fn a_delete_that_waits_asks_the_second_question_again() {
     fake_disk::remove_dir_all(&root);
 }
 
+// COMP-4, TICKET-1, B4B-281: a move of the folder while its count runs counts it again under its
+// new name; the count of the new name opens the second question.
+#[test]
+fn a_moved_folder_is_counted_again_under_its_new_name() {
+    let (root, mut f) = library("moved");
+    let t0 = testing::now();
+    asked_and_counting(&mut f, &root, t0);
+    let moved = Msg::PromptMoved {
+        old: "docs".into(),
+        new: "papers".into(),
+    };
+    let out = f.update(moved, at(t0));
+    let count = Cmd::CountFolder {
+        ticket: 2,
+        root: root.clone(),
+        path: root.join("papers"),
+    };
+    assert_eq!(out, [Out::Do(count)]);
+    let msg = Msg::FolderCounted {
+        ticket: f.count_ticket(),
+        path: root.join("papers"),
+        count: Ok(FULL),
+        keep: NOT_KEPT,
+    };
+    assert!(f.update(msg, at(t0)).is_empty());
+    assert!(matches!(
+        f.prompt(),
+        Some(FilePrompt::DeleteAll { count: Some(_), rel, .. }) if rel == Path::new("papers")
+    ));
+    fake_disk::remove_dir_all(&root);
+}
+
 // COMP-4, FILES-130: a late refusal of a changed folder keeps a question that opened while the
 // delete ran, with its typed name, and says why nothing went.
 #[test]

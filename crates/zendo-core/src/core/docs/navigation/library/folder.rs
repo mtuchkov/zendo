@@ -67,6 +67,20 @@ impl Library {
             .collect()
     }
 
+    /// The tree moved the folder of a question that waits for its count, or that has it: the
+    /// question counts the folder again under its new name, and the count of the old name is
+    /// dropped (TICKET-1).
+    pub(super) fn count_moved(&mut self, was: Option<PathBuf>) -> Option<Out> {
+        let Some(FilePrompt::DeleteAll { rel, keep, .. }) = &self.prompt else {
+            return None;
+        };
+        let moved = was.is_some_and(|was| was != *rel);
+        let (rel, keep, root) = (rel.clone(), *keep, self.store.root.clone());
+        moved
+            .then(|| self.count_folder(&root, &rel, keep))
+            .flatten()
+    }
+
     /// The message of a count of a folder (`folder_counted`).
     pub(super) fn counted_msg(&mut self, msg: Msg, at: At) -> Option<Out> {
         let Msg::FolderCounted {
