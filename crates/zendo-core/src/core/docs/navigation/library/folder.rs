@@ -153,6 +153,20 @@ impl Library {
         }
     }
 
+    /// Why write mode does not start on the document that shows: the delete of its folder waits
+    /// for its answer (FILES-129).
+    pub(super) fn being_deleted(&self) -> Option<String> {
+        let current = self.current.as_ref()?;
+        let folder = self
+            .deleting
+            .iter()
+            .find(|folder| current.starts_with(folder))?;
+        let name = folder.file_name().unwrap_or_default().to_string_lossy();
+        Some(format!(
+            "{name}/ is being deleted: write mode waits for the answer"
+        ))
+    }
+
     /// A key while a question about a file is open: the second question of the delete of a
     /// folder takes it here, with the time (FILES-133); the other questions in `key_prompt`.
     pub(super) fn prompt_key(

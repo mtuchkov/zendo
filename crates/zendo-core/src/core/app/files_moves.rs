@@ -3,8 +3,8 @@
 use super::{docs_msg, docs_said};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
-    App, Cmd, Commands, FileOp, Path, PathBuf, SafeCmd, cmd, conflict, events, find, info, library,
-    shown, tree, version,
+    App, Cmd, Commands, FileOp, Path, PathBuf, SafeCmd, cmd, conflict, events, files, find, info,
+    library, shown, tree, version,
 };
 use crate::core::shared::file_op::Follow;
 use crate::core::{agent, docs};
@@ -81,6 +81,20 @@ pub(in crate::core) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path,
 pub(super) fn unsaved_in(app: &App, path: &Path) -> Vec<String> {
     let files = app.docs.unsaved_under(path);
     files.iter().map(|file| info::rel(app, file)).collect()
+}
+
+/// The delete of a folder goes to the runtime: until its answer no text in the folder changes:
+/// write mode on a document in it ends, after a save, and does not start (FILES-129).
+pub(super) fn folder_goes(app: &mut App, cmds: &mut Commands, op: FileOp) -> FileOp {
+    let (FileOp::DeleteAll { path, .. } | FileOp::DeleteFolder { path, .. }) = &op else {
+        return op;
+    };
+    let shown = info::note_facts(app).map(|note| note.path.to_path_buf());
+    if app.docs.writing() && shown.is_some_and(|shown| shown.starts_with(path)) {
+        files::leave_write(app, cmds);
+    }
+    library::deleting(app, cmds, path.clone());
+    op
 }
 
 /// The thread, the session and the history of a deleted file go with it: its name is free

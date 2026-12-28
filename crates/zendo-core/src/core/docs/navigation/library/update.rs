@@ -194,6 +194,9 @@ impl Library {
     ) -> Vec<Out> {
         // A file that opens in a renamed folder opens under its new name (B4B-262).
         let mut reopen = None;
+        if let FileOp::DeleteAll { path, .. } | FileOp::DeleteFolder { path, .. } = &op {
+            self.deleting.retain(|folder| folder != path);
+        }
         let undo: Vec<Out> = match &result {
             Ok(body) => self.remember(&op, body.as_deref()),
             Err(refusal) => self.refused_undo(&op, refusal).into_iter().collect(),
@@ -235,6 +238,7 @@ impl Library {
     fn change(&mut self, msg: Msg, now: At) -> Option<Out> {
         match msg {
             Msg::AskAgain(path) => self.ask_again(path),
+            Msg::Deleting(path) => self.deleting.push(path),
             Msg::Covered => self.wait_again(now),
             Msg::FollowAtLook => self.follow_at_look(),
             Msg::Session(n) => self.session = n,

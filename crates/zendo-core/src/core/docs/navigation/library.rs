@@ -48,6 +48,9 @@ pub struct Library {
     prompt_why: Option<(FilePrompt, PathBuf)>,
     /// The count of the folder of a delete that the question waits for (FILES-127, TICKET-1).
     counting: folder::Counting,
+    /// The folders whose delete the runtime has not answered: write mode does not start on a file
+    /// in them (FILES-129).
+    deleting: Vec<PathBuf>,
     /// The actions of the tree that `tree.undo` takes back (FILES-136).
     history: undo::History,
     /// The folders that the path of the question can go on with, as the runtime listed them.

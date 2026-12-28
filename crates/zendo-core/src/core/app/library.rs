@@ -235,6 +235,11 @@ pub(in crate::core) fn prompt_moved(
     send(app, cmds, docs::Msg::library_prompt_moved(old, new));
 }
 
+/// The delete of the folder `path` went to the runtime (FILES-129).
+pub(in crate::core) fn deleting(app: &mut App, cmds: &mut Commands, path: PathBuf) {
+    send(app, cmds, docs::Msg::library_deleting(path));
+}
+
 /// Another overlay took a key while a question about a file was open (FILES-133).
 pub(in crate::core) fn covered(app: &mut App, cmds: &mut Commands) {
     send(app, cmds, docs::Msg::library_covered());

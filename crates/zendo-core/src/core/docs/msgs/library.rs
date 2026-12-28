@@ -50,6 +50,12 @@ impl Msg {
         Msg::Navigation(navigation::Msg::library_prompt_moved(old, new))
     }
 
+    /// The delete of the folder `path` went to the runtime: until its answer, write mode does not
+    /// start on a file in it (FILES-129).
+    pub fn library_deleting(path: PathBuf) -> Msg {
+        Msg::Navigation(navigation::Msg::library_deleting(path))
+    }
+
     /// Another overlay took a key while the question about a file was open: the second question
     /// of the delete of a folder waits again (FILES-133).
     pub fn library_covered() -> Msg {

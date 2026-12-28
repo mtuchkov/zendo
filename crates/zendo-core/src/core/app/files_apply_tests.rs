@@ -2288,3 +2288,35 @@ fn an_empty_folder_with_unsaved_text_stays() {
         "{said}"
     );
 }
+
+// FILES-129: while the delete of a folder waits for its answer, write mode does not start on a
+// document in it, so that no text of it changes before the delete; after the answer it starts.
+#[test]
+fn write_mode_waits_for_the_delete_of_its_folder() {
+    let note = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
+    let (mut app, mut cmds) = one_note(&note);
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
+    let op = FileOp::DeleteAll {
+        path: "/r/docs/notes".into(),
+        count: core_shared::FolderCount::default(),
+        trash: None,
+    };
+    super::file_op(&mut app, &mut cmds, op.clone());
+    let commands = step::finish(&mut app, mem::take(&mut cmds));
+    assert_eq!(
+        folder_ops(&commands).len(),
+        1,
+        "the delete goes: {commands:?}"
+    );
+    files::start_write(&mut app, &mut cmds, false);
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
+    assert!(!app.docs.writing(), "write mode waits");
+    let said = app.status.view().said.unwrap_or_default();
+    assert!(said.contains("notes/ is being deleted"), "{said}");
+    let refused = Err(Refusal::Failed("busy".into()));
+    super::super::library::done(&mut app, &mut cmds, op, refused);
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
+    files::start_write(&mut app, &mut cmds, false);
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
+    assert!(app.docs.writing(), "write mode starts after the answer");
+}

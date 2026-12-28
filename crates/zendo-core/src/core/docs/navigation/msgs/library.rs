@@ -61,6 +61,11 @@ impl Msg {
         Msg::Library(library::Msg::PromptMoved { old, new })
     }
 
+    /// The delete of the folder `path` went to the runtime (FILES-129).
+    pub(in crate::core::docs) fn library_deleting(path: PathBuf) -> Msg {
+        Msg::Library(library::Msg::Deleting(path))
+    }
+
     /// Another overlay took a key while the question was open (FILES-133).
     pub(in crate::core::docs) fn library_covered() -> Msg {
         Msg::Library(library::Msg::Covered)

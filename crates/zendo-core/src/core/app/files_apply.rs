@@ -364,6 +364,7 @@ pub(in crate::core) fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
                 },
             );
         }
+        let op = moves::folder_goes(app, cmds, op);
         cmds.push(Cmd::File(op));
     }
 }

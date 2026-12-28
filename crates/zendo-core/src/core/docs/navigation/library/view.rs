@@ -49,6 +49,9 @@ pub struct View<'a> {
     pub absent: &'a BTreeSet<PathBuf>,
     /// The files that changed since the last visit that counted: the marks of the tree.
     pub marked: &'a BTreeSet<PathBuf>,
+    /// Why write mode does not start on the open document: the runtime deletes its folder and
+    /// has not answered yet (FILES-129).
+    pub being_deleted: Option<String>,
 }
 
 impl Library {
@@ -77,6 +80,7 @@ impl Library {
             prompt_text: self.prompt_text(),
             absent: &self.absent,
             marked: self.marked(),
+            being_deleted: self.being_deleted(),
         }
     }
 }

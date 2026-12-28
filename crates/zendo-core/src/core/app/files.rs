@@ -54,6 +54,11 @@ pub(in crate::core) fn when_open(app: &mut App, cmds: &mut Commands, place: Plac
 }
 
 pub(in crate::core) fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
+    // A file whose folder the runtime deletes stays as it is until the answer (FILES-129).
+    let deleting = app.docs.library_view().being_deleted;
+    if let Some(why) = (!new).then_some(deleting).flatten() {
+        return info::flash(app, why);
+    }
     if !new && write_large::start(app, cmds) {
         return;
     } // edits over windows (DOC-32)

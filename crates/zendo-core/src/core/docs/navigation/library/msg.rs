@@ -65,6 +65,9 @@ pub enum Msg {
     /// The operation of the last question waits for the move of this path: the question opens
     /// again with its text, and its line says why (B4B-245, B4B-261).
     AskAgain(PathBuf),
+    /// The delete of this folder went to the runtime: until its answer, write mode does not start
+    /// on a file in it (FILES-129).
+    Deleting(PathBuf),
     /// The tree moved `old` to `new`, both from the root of the repository: the paths of the open
     /// question follow (B4B-281), and a question of the delete of a moved folder counts it again.
     PromptMoved {
