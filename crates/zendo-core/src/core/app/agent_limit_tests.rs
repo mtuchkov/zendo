@@ -32,6 +32,29 @@ fn a_command_that_downloads_first_has_180_s() {
     }
 }
 
+// CLAUDE-69: the words of the command are those of `shell_words::split` 1.1.1, which the runtime
+// uses to start the agent: a backslash before a new line joins the lines, also in double quotes;
+// only a space, a tab and a new line part the words; a `#` at the start of a word starts a comment
+// up to the new line; a backslash at the end stays.
+#[test]
+fn the_words_are_those_of_the_split_of_the_runtime() {
+    let wrong: Vec<_> = [
+        ("\\\nnpx some-acp", 180),
+        ("npm \\\n exec some-acp", 180),
+        ("\"np\\\nx\" some-acp", 180),
+        ("n\\\npx some-acp", 180),
+        ("# a comment\nnpx some-acp", 180),
+        ("npx#1 some-acp", 10),
+        ("npx\u{a0}some-acp", 10),
+        ("npx\rsome-acp", 10),
+        ("npm exec\\", 10),
+    ]
+    .into_iter()
+    .filter(|(command, secs)| limit(command) != Duration::from_secs(*secs))
+    .collect();
+    assert!(wrong.is_empty(), "commands with the wrong limit: {wrong:?}");
+}
+
 // CLAUDE-69: any other command starts the agent at once, and has 10 s.
 #[test]
 fn a_command_that_starts_at_once_has_10_s() {

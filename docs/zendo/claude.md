@@ -76,8 +76,9 @@ Retired in revision 1: CLAUDE-2 (wait for the decision of the user on an edit), 
 Tests: `one_thread_for_every_file_and_the_file_goes_once` (CLAUDE-26) in `tests/chat/chat_flows.rs`.
 `the_agent_is_late_only_past_its_limit`, `an_agent_of_npx_has_time_to_download` and
 `the_warning_goes_when_the_late_agent_answers` (CLAUDE-69) in
-`crates/zendo-core/src/core/app/info_tests.rs`, `a_command_that_downloads_first_has_180_s` and
-`a_command_that_starts_at_once_has_10_s` (CLAUDE-69) in
+`crates/zendo-core/src/core/app/info_tests.rs`, `a_command_that_downloads_first_has_180_s`,
+`a_command_that_starts_at_once_has_10_s` and `the_words_are_those_of_the_split_of_the_runtime`
+(CLAUDE-69) in
 `crates/zendo-core/src/core/app/agent_limit_tests.rs`, `the_first_frame_does_not_wait` (CLAUDE-69) in
 `tests/sessions_term/core_messages.rs`, and `an_agent_that_does_not_answer_is_late_at_a_wake`
 (CLAUDE-69) in `tests/ui_panes/wakes.rs`.

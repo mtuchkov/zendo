@@ -1,6 +1,8 @@
 //! The time that the agent of the start of zendo has to answer before the status bar shows that it
 //! does not answer: 10 s, the limit of the attention of the user (Nielsen 1993), and 180 s for a
 //! command that downloads the agent before it starts it (ZENDO-2, CLAUDE-69).
+use std::iter::Peekable;
+use std::str::Chars;
 use std::time::Duration;
 
 /// The limit of a command that starts the agent at once.
@@ -44,8 +46,11 @@ fn base_name(word: &str) -> &str {
     word.rsplit(['/', '\\']).next().unwrap_or(word)
 }
 
-/// The words of `command` as a POSIX shell splits them, the same as the runtime that starts the
-/// agent (`shell_words::split`): white space parts the words, quotes group, a backslash escapes.
+/// The words of `command` as `shell_words::split` 1.1.1 gives them, which the runtime uses to start
+/// the agent: a space, a tab or a new line parts the words, quotes group, a backslash escapes, a
+/// backslash before a new line joins the lines, and a `#` at the start of a word starts a comment up
+/// to the new line. Where the runtime cannot split the command, as with a quote that does not end,
+/// it does not start the agent, and the words do not matter.
 fn shell_words(command: &str) -> Vec<String> {
     let (mut words, mut word, mut quote) = (Vec::new(), None::<String>, None);
     let mut chars = command.chars().peekable();
@@ -53,23 +58,41 @@ fn shell_words(command: &str) -> Vec<String> {
         match (quote, c) {
             (Some(q), _) if c == q => quote = None,
             (Some('\''), _) => word.get_or_insert_default().push(c),
-            // In double quotes a backslash escapes only `$`, a backtick, `"`, `\` and a new line.
-            (Some(_), '\\') => {
-                let kept = chars.next_if(|n| matches!(n, '$' | '`' | '"' | '\\' | '\n'));
-                word.get_or_insert_default().push(kept.unwrap_or('\\'));
-            }
+            (Some(_), '\\') => escape_in_double_quotes(&mut chars, word.get_or_insert_default()),
             (Some(_), _) => word.get_or_insert_default().push(c),
-            (None, '\\') => word.get_or_insert_default().extend(chars.next()),
+            (None, '\\') => escape(&mut chars, &mut word),
             (None, '\'' | '"') => {
                 word.get_or_insert_default();
                 quote = Some(c);
             }
-            (None, _) if c.is_whitespace() => words.extend(word.take()),
+            (None, ' ' | '\t' | '\n') => words.extend(word.take()),
+            (None, '#') if word.is_none() => {
+                chars.by_ref().take_while(|n| *n != '\n').for_each(drop)
+            }
             (None, _) => word.get_or_insert_default().push(c),
         }
     }
     words.extend(word);
     words
+}
+
+/// A backslash outside quotes: it keeps the next character, joins the lines before a new line, and
+/// stays at the end of the command.
+fn escape(chars: &mut Peekable<Chars>, word: &mut Option<String>) {
+    match chars.next() {
+        Some('\n') => {}
+        next => word.get_or_insert_default().push(next.unwrap_or('\\')),
+    }
+}
+
+/// A backslash in double quotes: it escapes only `$`, a backtick, `"` and `\`, joins the lines
+/// before a new line, and stays before any other character.
+fn escape_in_double_quotes(chars: &mut Peekable<Chars>, word: &mut String) {
+    match chars.next_if(|n| matches!(n, '$' | '`' | '"' | '\\' | '\n')) {
+        Some('\n') => {}
+        Some(c) => word.push(c),
+        None => word.push('\\'),
+    }
 }
 
 #[cfg(test)]
