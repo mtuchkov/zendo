@@ -232,11 +232,17 @@ fn app_with(root: &Path, dir: &Path, vars: &[(&str, &str)]) -> App {
 /// A repository with one file, an app whose mock agent records forks and prompts, and a board of
 /// its own.
 fn fork_app(name: &str) -> (PathBuf, PathBuf, App) {
+    fork_app_with(name, &[])
+}
+
+/// The repository, the board and the app of `fork_app`, whose mock agent also gets the variables
+/// `vars`.
+fn fork_app_with(name: &str, vars: &[(&str, &str)]) -> (PathBuf, PathBuf, App) {
     // No note: a question goes without a file, so the mock agent asks for no edit.
     let root = repo(name, &[("README.txt", "x\n")]);
     fs::create_dir_all(root.join(".zendo")).unwrap();
     let dir = board_dir(name);
-    let a = app_on(&root, &dir);
+    let a = app_with(&root, &dir, vars);
     (root, dir, a)
 }
 
@@ -573,11 +579,9 @@ async fn forks_come_back_after_a_restart() {
     remove(&[&root, &dir]);
 }
 
-/// The app of `app_on` whose mock agent keeps the thread of each session: a fork copies the thread
-/// of its parent, and a load replays the thread of the session, as Claude Code does.
-fn threads_app(root: &Path, dir: &Path) -> App {
-    app_with(root, dir, &[("ZENDO_MOCK_THREADS", "1")])
-}
+/// The mock agent keeps the thread of each session: a fork copies the thread of its parent, and a
+/// load replays the thread of the session, as Claude Code does.
+const THREADS: [(&str, &str); 1] = [("ZENDO_MOCK_THREADS", "1")];
 
 /// The questions of the thread `key`, without the context that zendo sent with them.
 fn questions(a: &App, key: &str) -> Vec<String> {
@@ -632,11 +636,7 @@ fn show_tab(a: &mut App, key: &str) {
 // parent, then its own questions, and no message of the other fork (issue #79).
 #[tokio::test]
 async fn each_fork_shows_its_own_thread_after_a_restart() {
-    let name = "fork-restart-two";
-    let root = repo(name, &[("README.txt", "x\n")]);
-    fs::create_dir_all(root.join(".zendo")).unwrap();
-    let dir = board_dir(name);
-    let mut a = threads_app(&root, &dir);
+    let (root, dir, mut a) = fork_app_with("fork-restart-two", &THREADS);
     a.open_panel();
     ask_in(&mut a, CHAT_KEY, "first").await;
     send(&mut a, "/fork zero");
@@ -655,7 +655,7 @@ async fn each_fork_shows_its_own_thread_after_a_restart() {
     })
     .await;
     drop(a);
-    let mut b = threads_app(&root, &dir);
+    let mut b = app_with(&root, &dir, &THREADS);
     b.open_panel();
     let mut restored = tabs(&b, 0);
     restored.sort();
