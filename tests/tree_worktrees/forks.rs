@@ -25,6 +25,9 @@ use zendo::text::select::Region;
 use zendo::text::session_ids as ids;
 use zendo::{board, mcp, runtime};
 
+#[path = "fork_parents.rs"]
+mod parents;
+
 /// A board folder of its own for each test.
 fn board_dir(name: &str) -> PathBuf {
     let d = env::temp_dir().join(format!("zendo-test-forks-{name}-{}", process::id()));
@@ -700,117 +703,6 @@ async fn forks_come_back_after_a_restart() {
         "{prompts:?}"
     );
     remove(&[&root, &dir]);
-}
-
-/// The mock agent keeps the thread of each session: a fork copies the thread of its parent, and a
-/// load replays the thread of the session, as Claude Code does.
-const THREADS: [(&str, &str); 1] = [("ZENDO_MOCK_THREADS", "1")];
-
-/// The questions of the thread `key`, without the context that zendo sent with them.
-fn questions(a: &App, key: &str) -> Vec<String> {
-    query::agent(a).threads().get(key).map_or(Vec::new(), |t| {
-        t.items()
-            .iter()
-            .filter_map(|i| match i {
-                Item::User(u) => u.rsplit("Question:").next().map(|q| q.trim().to_string()),
-                _ => None,
-            })
-            .collect()
-    })
-}
-
-/// The answers of the thread `key`.
-fn answers(a: &App, key: &str) -> Vec<String> {
-    query::agent(a).threads().get(key).map_or(Vec::new(), |t| {
-        t.items()
-            .iter()
-            .filter_map(|i| match i {
-                Item::Agent(s) => Some(s.clone()),
-                _ => None,
-            })
-            .collect()
-    })
-}
-
-/// The thread `key` answered its question `q`: no turn runs, and an answer comes after `q`.
-fn answered_to(a: &App, key: &str, q: &str) -> bool {
-    query::agent(a).threads().get(key).is_some_and(|t| {
-        let items = t.items().to_vec();
-        let asked = items
-            .iter()
-            .rposition(|i| matches!(i, Item::User(u) if u.ends_with(q)));
-        t.busy().is_none()
-            && asked.is_some_and(|at| items[at..].iter().any(|i| matches!(i, Item::Agent(_))))
-    })
-}
-
-/// The tab `key` of agent session 0 shows, after one `alt-l` for each tab before it.
-fn show_tab(a: &mut App, key: &str) {
-    for _ in tabs(a, 0) {
-        if shown(a) == key {
-            return;
-        }
-        alt(a, 'l');
-    }
-    assert_eq!(shown(a), key, "the tab shows");
-}
-
-// FORK-1, FORK-5: after a restart each fork shows its own thread: the copy of the thread of its
-// parent, then its own questions, and no message of the other fork (issue #79).
-#[tokio::test]
-async fn each_fork_shows_its_own_thread_after_a_restart() {
-    let (root, dir, mut a) = fork_app_with("fork-restart-two", &THREADS);
-    a.open_panel();
-    ask_in(&mut a, CHAT_KEY, "first").await;
-    send(&mut a, "/fork zero");
-    until(&mut a, "the answer of fork 0-0", |a| {
-        answered_to(a, "(fork 0-0)", "zero")
-    })
-    .await;
-    // A fork has no forks of its own: the second fork is one of the thread of the agent session.
-    alt(&mut a, 'h');
-    assert_eq!(shown(&a), CHAT_KEY);
-    alt(&mut a, 'f');
-    until(&mut a, "the tab of fork 0-1", |a| shown(a) == "(fork 0-1)").await;
-    send(&mut a, "one");
-    until(&mut a, "the answer of fork 0-1", |a| {
-        answered_to(a, "(fork 0-1)", "one")
-    })
-    .await;
-    drop(a);
-    let mut b = app_with(&root, &dir, &THREADS);
-    b.open_panel();
-    let mut restored = tabs(&b, 0);
-    restored.sort();
-    assert_eq!(restored, ["(fork 0-0)", "(fork 0-1)"]);
-    show_tab(&mut b, "(fork 0-1)");
-    until(&mut b, "the replayed thread of fork 0-1", |b| {
-        answers(b, "(fork 0-1)")
-            .iter()
-            .any(|s| s.contains("(replayed answer to: one)"))
-    })
-    .await;
-    alt(&mut b, 'h');
-    show_tab(&mut b, "(fork 0-0)");
-    until(&mut b, "the replayed thread of fork 0-0", |b| {
-        answers(b, "(fork 0-0)")
-            .iter()
-            .any(|s| s.contains("(replayed answer to: zero)"))
-    })
-    .await;
-    let (one, zero) = (questions(&b, "(fork 0-1)"), questions(&b, "(fork 0-0)"));
-    let (one_said, zero_said) = (answers(&b, "(fork 0-1)"), answers(&b, "(fork 0-0)"));
-    remove(&[&root, &dir]);
-    assert_eq!(one, ["first", "one"], "{one_said:?}");
-    assert_eq!(zero, ["first", "zero"], "{zero_said:?}");
-    assert!(
-        !one_said.iter().any(|s| s.contains("zero")),
-        "no answer of fork 0-0 in fork 0-1: {one_said:?}"
-    );
-    assert!(
-        !zero_said.iter().any(|s| s.contains("one)")),
-        "no answer of fork 0-1 in fork 0-0: {zero_said:?}"
-    );
 }
 
 // FORK-2, FORK-16: the parent hears of the start and the end of a fork with its next question, and
