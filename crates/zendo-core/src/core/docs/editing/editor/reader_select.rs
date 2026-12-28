@@ -1,9 +1,12 @@
 //! The selection of the read view: the rows and the text that it holds, and the stops of the
 //! cursor at the edges of the cells of a table (PANES-34, PANES-42). The rows come from a column or
-//! from a list; a table is looked for in the rows within its reach only (BUDGET-1).
-use super::super::{Flags, Texts};
+//! from a list; a table is looked for in the rows within its reach only (BUDGET-1). The text joins
+//! the rows that the wrap broke as the source holds them (PANES-70).
+use super::super::{Conts, Flags, Texts};
 use super::{Pos, Reader};
 use crate::text::boxtable::{self, Range};
+use crate::text::rejoin::{self, Cont, Part};
+use crate::text::select;
 use crate::text::softstop::Dir;
 use std::borrow::Cow;
 use std::time::Instant;
@@ -90,65 +93,85 @@ impl Reader {
         (a, b)
     }
 
-    /// The first row of the selection, and the selected text of each row.
-    pub fn selected_rows<T: Texts + ?Sized>(&self, text: &T) -> Option<(usize, Vec<String>)> {
-        let ((r1, c1), (r2, c2)) = self.selection()?;
-        let part = |(i, line): (usize, &String)| {
-            let r = r1 + i;
-            let chars: Vec<char> = line.trim_end().chars().collect();
-            let from = if r == r1 { c1.min(chars.len()) } else { 0 };
-            let to = if r == r2 {
-                (c2 + 1).min(chars.len())
-            } else {
-                chars.len()
-            };
-            chars[from..to.max(from)].iter().collect::<String>()
-        };
-        let lines = text.texts(r1..r2.min(text.count().saturating_sub(1)) + 1);
-        Some((r1, lines.iter().enumerate().map(part).collect()))
-    }
-
-    /// Each selected row that is no row of an annotation (`note`), with its selected text: an
-    /// annotation is no text (DOC-19).
-    pub fn selected_text<T: Texts + ?Sized, F: Flags + ?Sized>(
-        &self,
-        text: &T,
-        note: &F,
-    ) -> Option<Vec<(usize, String)>> {
-        let (r1, parts) = self.selected_rows(text)?;
-        Some(
-            parts
-                .into_iter()
-                .enumerate()
-                .map(|(i, p)| (r1 + i, p))
-                .filter(|(r, _)| note.flag(*r) != Some(true))
-                .collect(),
-        )
-    }
-
     /// The text of the selection; without a selection, of the paragraph under the cursor; no text
-    /// of an annotation (`note`).
-    pub fn selection_text<T: Texts + ?Sized, F: Flags + ?Sized>(
+    /// of an annotation (`note`). The rows that the wrap broke join as `cont` tells (PANES-70).
+    pub fn selection_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
         &self,
         text: &T,
         note: &F,
+        cont: &C,
     ) -> String {
         if let Some((_, rows, t)) = self.table_near(text) {
             return t.text(&rows).trim().to_string();
         }
-        if let Some(parts) = self.selected_text(text, note) {
-            return parts
-                .into_iter()
-                .map(|(_, p)| p)
-                .collect::<Vec<_>>()
-                .join("\n")
-                .trim()
-                .to_string();
-        }
-        let last = text.count().saturating_sub(1);
-        let (a, b) = self.selection_rows(text, note);
-        let rows = text.texts(a..b.min(last) + 1);
-        let rows: Vec<&str> = rows.iter().map(|s| s.trim_end()).collect();
-        rows.join("\n").trim().to_string()
+        let ends = self.selection().unwrap_or_else(|| {
+            let (a, b) = self.selection_rows(text, note);
+            ((a, 0), (b, usize::MAX - 1))
+        });
+        rows_text(text, note, |r| cont.cont(r), ends)
+            .trim()
+            .to_string()
     }
+}
+
+/// The text of a selection from `anchor` to `head`, both ends in it, that a drag of the mouse
+/// made: in a table with box borders, of the cells of its columns, unless the drag selects whole
+/// lines (`lines`, PANES-34, PANES-43); else as `rows_text`, with no common left margin of the
+/// lines after the first and no spaces at the end, as a drag elsewhere copies them. A start right
+/// of the text of its row starts on the next row.
+pub fn drag_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
+    (text, note, cont): (&T, &F, &C),
+    anchor: Pos,
+    head: Pos,
+    lines: bool,
+) -> String {
+    let (lo, rows) = near(text, anchor.0);
+    match boxtable::in_table(&rows, rel(lo, anchor), rel(lo, head)).filter(|_| !lines) {
+        Some(t) => t.text(&rows).trim().to_string(),
+        None => {
+            let (start, end) = (anchor.min(head), anchor.max(head));
+            let past = text
+                .text(start.0)
+                .is_some_and(|row| start.1 >= row.trim_end().chars().count());
+            let start = if past && start.0 < end.0 {
+                (start.0 + 1, 0)
+            } else {
+                start
+            };
+            let text = rows_text(text, note, |r| cont.cont(r), (start, end));
+            select::without_margin(&text.lines().collect::<Vec<_>>())
+        }
+    }
+}
+
+/// The text of the rows from `(r1, c1)` to `(r2, c2)`, both chars in it, with no row of an
+/// annotation (`note`, DOC-19): a row that the wrap continued joins the row above it as `cont`
+/// tells, and each other row starts a line (PANES-70). An end past the last row is the end of the
+/// last row.
+pub fn rows_text<T: Texts + ?Sized, F: Flags + ?Sized>(
+    text: &T,
+    note: &F,
+    cont: impl Fn(usize) -> Option<Cont>,
+    ((r1, c1), (r2, c2)): (Pos, Pos),
+) -> String {
+    let last = text.count().saturating_sub(1);
+    let (r2, c2) = if r2 > last {
+        (last, usize::MAX - 1)
+    } else {
+        (r2, c2)
+    };
+    let rows = text.texts(r1..r2 + 1);
+    let parts: Vec<Part> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, row)| (r1 + i, row))
+        .filter(|(r, _)| note.flag(*r) != Some(true))
+        .map(|(r, row)| Part {
+            text: row,
+            cont: cont(r),
+            from: if r == r1 { c1 } else { 0 },
+            to: if r == r2 { c2 + 1 } else { usize::MAX },
+        })
+        .collect();
+    rejoin::joined(&parts)
 }
