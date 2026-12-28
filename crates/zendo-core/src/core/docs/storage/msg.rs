@@ -175,9 +175,18 @@ impl Msg {
         Msg::Conflicts(conflicts::Msg::Seen(seen))
     }
 
-    /// A backup that stops the save of a large document waits, with its two files (A6W-110).
-    pub(in crate::core::docs) fn backup_waits(path: PathBuf, versions: Versions) -> Msg {
-        Msg::Conflicts(conflicts::Msg::Waits { path, versions })
+    /// A backup that stops the save of a large document waits, with its two files (A6W-110);
+    /// `ours`: the save kept the text of zendo in it (WRITE-19).
+    pub(in crate::core::docs) fn backup_waits(
+        path: PathBuf,
+        versions: Versions,
+        ours: bool,
+    ) -> Msg {
+        Msg::Conflicts(conflicts::Msg::Waits {
+            path,
+            versions,
+            ours,
+        })
     }
 
     /// `step` goes on when the writes of `path` are done (UNDO-12).

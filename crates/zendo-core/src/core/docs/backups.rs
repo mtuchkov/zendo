@@ -14,7 +14,12 @@ pub(super) fn large_said(docs: &mut Docs, out: LargeOut, at: core_shared::At) ->
     match out {
         LargeOut::Backup(waiting) => {
             let (path, versions) = (waiting.path.clone(), versions_of(&waiting));
-            docs.storage_update(storage::Msg::backup_waits(path, versions), at)
+            docs.storage_update(storage::Msg::backup_waits(path, versions, false), at)
+        }
+        // A backup that holds the text of zendo, which a save kept (WRITE-19).
+        LargeOut::Kept(waiting) => {
+            let (path, versions) = (waiting.path.clone(), versions_of(&waiting));
+            docs.storage_update(storage::Msg::backup_waits(path, versions, true), at)
         }
         // A command and a cancel go to the runtime after the commands of the root, as the group
         // sends the commands of its other children (COMP-3, TICKET-7).

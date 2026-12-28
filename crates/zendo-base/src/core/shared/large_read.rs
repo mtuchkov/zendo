@@ -233,6 +233,9 @@ pub enum Out {
     /// A save met a backup that waits for the choice of the user: the docs group, the parent of
     /// the large documents and of the backups, gives it to the backups (COMP-3, WRITE-26).
     Backup(Waiting),
+    /// A save kept the text of zendo in a new backup `name~~`, which waits for the choice of the
+    /// user: the backups ask about it as about the backup of a conflict of a note (WRITE-19).
+    Kept(Waiting),
     /// The view went to the line `line` of a place of an open that a later scan counted: the words
     /// that the file has no such line go (A6W-120).
     Reached(usize),

@@ -57,9 +57,14 @@ impl LargeDocs {
         // save ran: the answer of a cancelled save may still come (COMP-3, WRITE-26).
         let backup = match &msg {
             News::Saved {
-                answer: Ok(Saved::Waits(waiting) | Saved::Kept(waiting)),
+                answer: Ok(Saved::Waits(waiting)),
                 ..
             } => Some(Out::Backup(waiting.clone())),
+            // The backup holds the text of zendo that the save kept (WRITE-19).
+            News::Saved {
+                answer: Ok(Saved::Kept(waiting)),
+                ..
+            } => Some(Out::Kept(waiting.clone())),
             _ => None,
         };
         backup.into_iter().chain(self.answer_of(msg)).collect()

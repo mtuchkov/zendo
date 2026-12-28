@@ -1467,3 +1467,25 @@ fn a_quit_after_a_merge_with_keys_typed_during_it_saves_them() {
         flash(&app)
     );
 }
+
+// WRITE-19 (issue #72): the question of a backup that a save of a large document made with the text
+// of zendo says so, as for a note; it does not call it the backup of a write that did not end.
+#[test]
+fn a_kept_save_asks_with_the_words_of_a_conflict() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "mine ");
+    let grown = text.clone() + "OUTSIDE-APPEND\n";
+    let scan = asks(&run(&mut app, tests::touched));
+    let (saved, save) = save_of(&answer_all(&mut app, &grown, scan), &text);
+    step(
+        &mut app,
+        told(save, Saved::Kept(waiting_beside(&grown, &saved))),
+    );
+    let words = app.docs.conflicts_view().words;
+    assert!(
+        words.contains("changed outside zendo where zendo changed it too")
+            && !words.contains("did not end"),
+        "{words}"
+    );
+}
