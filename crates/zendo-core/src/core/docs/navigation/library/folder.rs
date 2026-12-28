@@ -83,9 +83,9 @@ impl Library {
             .flatten()
     }
 
-    /// Another overlay took a key while the second question of a delete of a folder was open: `y`
-    /// waits again from `at` on, so that a held `y` that closed the overlay does not answer the
-    /// question when it gets the keys back (FILES-133).
+    /// Another overlay took a key while the second question of a delete of a folder was open, or
+    /// the question opened again: `y` waits again from `at` on, so that a held `y` that closed the
+    /// overlay does not answer the question when it gets the keys back (FILES-133).
     pub(super) fn wait_again(&mut self, at: At) {
         if let Some(FilePrompt::DeleteAll {
             count: Some(_),

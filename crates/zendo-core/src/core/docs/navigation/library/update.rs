@@ -237,7 +237,7 @@ impl Library {
     /// The changes that tell the parent nothing.
     fn change(&mut self, msg: Msg, now: At) -> Option<Out> {
         match msg {
-            Msg::AskAgain(path) => self.ask_again(path),
+            Msg::AskAgain(path) => self.ask_again(path, now),
             Msg::Deleting(path) => self.deleting.push(path),
             Msg::Covered => self.wait_again(now),
             Msg::FollowAtLook => self.follow_at_look(),

@@ -1,6 +1,7 @@
 //! A question about a file, in the status bar: delete, rename, move, new file or folder. The
 //! question follows a move of the tree.
 use super::Library;
+use crate::core::shared::At;
 pub use crate::core::shared::file_prompt::FilePrompt;
 use crate::text::field::Field;
 use std::path::{Path, PathBuf};
@@ -76,9 +77,11 @@ fn follow_text(text: &mut Field, (old, new): (&str, &str), whole: bool) {
 
 impl Library {
     /// The operation of the last question waits for the move of `path`: the question opens again
-    /// with its text, and its line says why (B4B-245, B4B-261).
-    pub(super) fn ask_again(&mut self, path: PathBuf) {
+    /// with its text, and its line says why (B4B-245, B4B-261); the second question of the delete
+    /// of a folder waits 2 s again from `at` on before a `y` counts (FILES-133).
+    pub(super) fn ask_again(&mut self, path: PathBuf, at: At) {
         self.prompt = self.prompt.take().or_else(|| self.prompt_asked.take());
+        self.wait_again(at);
         self.prompt_why = self.prompt.clone().map(|prompt| (prompt, path));
     }
 

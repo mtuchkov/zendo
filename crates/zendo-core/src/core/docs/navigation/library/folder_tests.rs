@@ -399,8 +399,9 @@ fn second_question(name: &str, t0: Instant) -> (PathBuf, Library) {
     (root, f)
 }
 
-// COMP-4, B4B-245, FILES-127: when the answered delete waits for a move, the question that opens
-// again is the second question with its count, not the first one.
+// COMP-4, B4B-245, FILES-127, FILES-133: when the answered delete waits for a move, the question
+// that opens again is the second question with its count, not the first one, and its `y` waits
+// again.
 #[test]
 fn a_delete_that_waits_asks_the_second_question_again() {
     let t0 = testing::now();
@@ -416,6 +417,13 @@ fn a_delete_that_waits_asks_the_second_question_again() {
         matches!(f.prompt(), Some(FilePrompt::DeleteAll { count: Some(c), .. }) if *c == FULL),
         "{:?}",
         f.prompt()
+    );
+    // FILES-133: the question that opens again waits 2 s again before a `y` counts.
+    let out = key_at(&mut f, &root, down('y'), t0 + WAIT);
+    assert!(out.is_empty(), "a y at once: {out:?}");
+    assert!(
+        matches!(f.prompt(), Some(FilePrompt::DeleteAll { .. })),
+        "the question stays"
     );
     fake_disk::remove_dir_all(&root);
 }
