@@ -51,10 +51,21 @@ impl Msg {
         Msg::Ending(ending::Msg::Settled(ending::Decided(ends)))
     }
 
-    /// The end of a step: whether a quit is asked, the files that it waits for, and the time of
-    /// the step (WRITE-7, WRITE-41).
-    pub(in crate::core) fn follow(quit: bool, files: Vec<PathBuf>, now: Instant) -> Self {
-        Msg::Ending(ending::Msg::Follow(ending::Follow { quit, files, now }))
+    /// The end of a step: whether a quit is asked, the files that it waits for, whether no write
+    /// of user data waits, and the time of the step (WRITE-7, WRITE-41).
+    pub(in crate::core) fn follow(
+        quit: bool,
+        files: Vec<PathBuf>,
+        done: bool,
+        now: Instant,
+    ) -> Self {
+        let follow = ending::Follow {
+            quit,
+            files,
+            done,
+            now,
+        };
+        Msg::Ending(ending::Msg::Follow(follow))
     }
 
     /// While a quit is asked, the runtime tells whether a change in order waits or runs (WRITE-7).
@@ -96,7 +107,7 @@ impl Leaving {
         self.ending.waiting()
     }
 
-    /// A quit is asked, and the group keeps its wait.
+    /// The group keeps a wait of a quit, or writes that the user gave up.
     pub fn waits(&self) -> bool {
         self.ending.waits()
     }
@@ -106,9 +117,9 @@ impl Leaving {
         self.ending.in_order()
     }
 
-    /// The user gave the writes of the quit up at the offer (WRITE-42).
-    pub fn gave_up(&self) -> bool {
-        self.ending.gave_up()
+    /// The quit still waits for something that the user did not give up (WRITE-7, WRITE-42).
+    pub fn holds(&self, writes_done: bool) -> bool {
+        self.ending.holds(writes_done)
     }
 
     /// The time of the next change of the line of the wait (WRITE-41, WRITE-42).

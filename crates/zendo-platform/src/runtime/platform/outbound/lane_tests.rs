@@ -29,7 +29,7 @@ fn the_close_of_the_lane_keeps_its_limit() {
         let theirs = Arc::clone(&held);
         let mut lane = Lane::start(
             move |_| theirs.hold(),
-            TestRoute::change,
+            (TestRoute::change, TestRoute::awaited),
             TestRoute::write_of,
         );
         lane.push(Cmd::Load("/lane".into()));
@@ -61,7 +61,11 @@ fn the_close_names_the_write_that_still_runs() {
             Cmd::Save(_) => {}
             _ => theirs.hold(),
         };
-        let mut lane = Lane::start(work, TestRoute::change, TestRoute::write_of);
+        let mut lane = Lane::start(
+            work,
+            (TestRoute::change, TestRoute::awaited),
+            TestRoute::write_of,
+        );
         lane.push(Cmd::Load("/lane-names".into()));
         lane.push(Cmd::Save(String::new()));
         lane.push(Cmd::Move(String::new()));

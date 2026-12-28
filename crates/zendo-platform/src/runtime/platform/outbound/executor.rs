@@ -90,7 +90,7 @@ impl<R: Route> Executor<R> {
                 );
             }
         };
-        let lane = Lane::start(work, R::change, R::write_of);
+        let lane = Lane::start(work, (R::change, R::awaited), R::write_of);
         let services = RefCell::new(services);
         let gate = RefCell::new(R::gate(writer.clone(), services.borrow().wake()));
         let sources = RefCell::new(R::sources(results.clone()));

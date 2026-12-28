@@ -18,6 +18,20 @@ pub struct Ending {
     ends: bool,
     /// The wait of the quit for its writes, while a quit is asked (WRITE-7, WRITE-41).
     wait: Option<Wait>,
+    /// A change in order waits or runs, as the runtime told it at the last quit (WRITE-7).
+    in_order: bool,
+    /// What the user gave up at the offer: it stays given up across the steps of the quit, also
+    /// when they keep zendo open, until no write waits any more (WRITE-42).
+    given_up: Option<GivenUp>,
+}
+
+/// The writes that the user gave up at the offer (WRITE-42).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct GivenUp {
+    /// The files that the quit waited for then.
+    files: Vec<PathBuf>,
+    /// The changes in order are given up with them: they can wait behind a write given up.
+    in_order: bool,
 }
 
 /// The wait of a quit for its writes.
@@ -33,10 +47,6 @@ struct Wait {
     files: Vec<PathBuf>,
     /// Each file that the quit waited for since its start.
     seen: Vec<PathBuf>,
-    /// The user gave the writes up with the quit key of the offer (WRITE-42).
-    gave_up: bool,
-    /// A change in order waits or runs, as the runtime told it (WRITE-7).
-    in_order: bool,
 }
 
 /// What the screen shows of the wait of the quit (WRITE-41, WRITE-42).
@@ -54,11 +64,13 @@ pub struct Waiting {
 }
 
 /// The facts of a step for the wait of the quit: whether a quit is asked, the files that it waits
-/// for, and the time of the step. Only the core builds it (CORE-3).
+/// for, whether no write of user data waits, and the time of the step. Only the core builds it
+/// (CORE-3).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Follow {
     pub(in crate::core) quit: bool,
     pub(in crate::core) files: Vec<PathBuf>,
+    pub(in crate::core) done: bool,
     pub(in crate::core) now: Instant,
 }
 
@@ -137,15 +149,14 @@ impl Ending {
                 Vec::new()
             }
             Msg::InOrder(busy) => {
-                if let Some(wait) = self.wait.as_mut().filter(|wait| wait.in_order != busy) {
-                    (wait.in_order, wait.answered) = (busy, wait.answered.max(wait.at));
+                if let Some(wait) = self.wait.as_mut().filter(|_| self.in_order != busy) {
+                    wait.answered = wait.answered.max(wait.at);
                 }
+                self.in_order = busy;
                 Vec::new()
             }
             Msg::QuitKey(Pressed(now)) => {
-                if let Some(wait) = self.wait.as_mut() {
-                    wait.gave_up |= now >= wait.answered + NO_ANSWER;
-                }
+                self.quit_key(now);
                 Vec::new()
             }
         }
@@ -153,7 +164,18 @@ impl Ending {
 
     /// The wait follows the facts of a step: it starts at the quit, and each change of its files
     /// is an answer; the time of the wait only goes forward.
-    fn follow(&mut self, Follow { quit, files, now }: Follow) {
+    fn follow(
+        &mut self,
+        Follow {
+            quit,
+            files,
+            now,
+            done,
+        }: Follow,
+    ) {
+        if done && !self.in_order {
+            self.given_up = None;
+        }
         if !quit {
             (self.ends, self.wait) = (false, None);
             return;
@@ -164,8 +186,6 @@ impl Ending {
             answered: now,
             files: Vec::new(),
             seen: Vec::new(),
-            gave_up: false,
-            in_order: false,
         });
         wait.at = wait.at.max(now);
         if wait.files != files {
@@ -180,10 +200,43 @@ impl Ending {
         }
     }
 
-    /// The wait of the quit as the screen shows it; none with no quit, or once the user gave the
-    /// writes up (WRITE-41, WRITE-42).
+    /// The quit key after `NO_ANSWER` with no answer gives up the files that the quit waits for
+    /// now, with those given up before, and the changes in order, which can wait behind them;
+    /// before the offer it does nothing (WRITE-42).
+    fn quit_key(&mut self, now: Instant) {
+        let Some(wait) = self
+            .wait
+            .as_ref()
+            .filter(|wait| now >= wait.answered + NO_ANSWER)
+        else {
+            return;
+        };
+        let mut given = self.given_up.take().unwrap_or_default();
+        given.files.extend(
+            wait.files
+                .iter()
+                .filter(|file| !given.files.contains(file))
+                .cloned()
+                .collect::<Vec<_>>(),
+        );
+        given.in_order = true;
+        self.given_up = Some(given);
+    }
+
+    /// The quit still waits for something that the user did not give up: a change in order, or,
+    /// while `writes_done` is false, a file that was not given up (WRITE-7, WRITE-42).
+    pub fn holds(&self, writes_done: bool) -> bool {
+        let Some(given) = &self.given_up else {
+            return self.in_order || !writes_done;
+        };
+        let files = self.wait.as_ref().map_or(&[][..], |wait| &wait.files[..]);
+        let new_file = files.iter().any(|file| !given.files.contains(file));
+        (self.in_order && !given.in_order) || (!writes_done && new_file)
+    }
+
+    /// The wait of the quit as the screen shows it; none with no quit (WRITE-41, WRITE-42).
     pub fn waiting(&self) -> Option<Waiting> {
-        let wait = self.wait.as_ref().filter(|wait| !wait.gave_up)?;
+        let wait = self.wait.as_ref()?;
         let silent = wait.at.saturating_duration_since(wait.answered);
         Some(Waiting {
             seconds: wait.at.saturating_duration_since(wait.since).as_secs(),
@@ -194,25 +247,20 @@ impl Ending {
         })
     }
 
-    /// A quit is asked, and the ending keeps its wait.
+    /// The ending keeps a wait of a quit, or writes that the user gave up: it follows each step.
     pub fn waits(&self) -> bool {
-        self.wait.is_some()
+        self.wait.is_some() || self.given_up.is_some()
     }
 
-    /// A change in order waits or runs, as the runtime told it while the quit waits (WRITE-7).
+    /// A change in order waits or runs, as the runtime told it at the last quit (WRITE-7).
     pub fn in_order(&self) -> bool {
-        self.wait.as_ref().is_some_and(|wait| wait.in_order)
-    }
-
-    /// The user gave the writes of the quit up at the offer (WRITE-42).
-    pub fn gave_up(&self) -> bool {
-        self.wait.as_ref().is_some_and(|wait| wait.gave_up)
+        self.in_order
     }
 
     /// The time of the next change of the line of the wait: the next whole second of its count, or
     /// the offer (WRITE-41, WRITE-42).
     pub fn wake_at(&self) -> Option<Instant> {
-        let wait = self.wait.as_ref().filter(|wait| !wait.gave_up)?;
+        let wait = self.wait.as_ref()?;
         let seconds = wait.at.saturating_duration_since(wait.since).as_secs();
         let tick = wait.since + Duration::from_secs(seconds + 1);
         let offer = Some(wait.answered + NO_ANSWER).filter(|at| *at > wait.at);

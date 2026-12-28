@@ -9,9 +9,11 @@ use crate::core::shared::session;
 use crate::core::shared::session::Message;
 use crate::core::shared::session::TermCmd;
 use crate::core::shared::session::TermNews;
+use crate::core::times;
 use crate::core::{agent as core_agent, docs};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::text::terminal;
+use std::time::{Duration, Instant};
 
 /// An app with the Claude session `id` kept for agent session 0, and its thread with a question.
 fn kept(id: &str) -> App {
@@ -310,5 +312,67 @@ fn only_a_quit_that_asked_the_terminals_is_called_off_to_them() {
     assert!(
         !app.quit_asked && !app.agent.quit_waits(),
         "called off once"
+    );
+}
+
+/// A step of the quit test below at `secs` seconds after `t0`.
+fn at_secs(app: &mut App, t0: Instant, secs: u64, msg: Msg) -> Vec<Cmd> {
+    let at = times::at(t0 + Duration::from_secs(secs));
+    step::update(app, msg, at)
+}
+
+/// The steps of the quit at `secs` after `t0`, with the answer of the terminals, a busy shell:
+/// whether zendo ends.
+fn settle_with_a_busy_shell(app: &mut App, t0: Instant, secs: u64) -> bool {
+    let cmds = at_secs(app, t0, secs, Msg::leaving(leaving_group::Msg::settle()));
+    if let Some(ticket) = told_ticket(&cmds) {
+        let answer = TermNews::Told {
+            ticket,
+            news: shell_facts(true),
+        };
+        at_secs(app, t0, secs, Msg::agent(answer));
+        at_secs(app, t0, secs, Msg::leaving(leaving_group::Msg::settle()));
+    }
+    query::quits(app)
+}
+
+/// The quit key of the keymap.
+fn quit_key() -> Msg {
+    Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL))
+}
+
+// WRITE-42, SESSIONS-6: a change that never answers and a busy shell do not trap the user. The
+// quit key at the offer gives the change up; the steps of the quit ask about the shell and keep
+// zendo open; the quit again within 5 s does not wait for the change that the user gave up, and
+// stops the shell.
+#[test]
+fn a_given_up_write_does_not_hold_the_quit_after_the_question_of_the_sessions() {
+    let mut app = tests::app();
+    let open = core_agent::Msg::term_open_shell(0, "/repo".into());
+    step::run(&mut app, |app, cmds| events::agent_msg(app, cmds, open));
+    let t0 = app.now.instant;
+    let hung = || Msg::leaving(leaving_group::Msg::in_order(true));
+    at_secs(&mut app, t0, 0, quit_key());
+    at_secs(&mut app, t0, 0, hung());
+    assert!(app.quit && query::exit_waits(&app), "the quit waits");
+    at_secs(&mut app, t0, 10, quit_key());
+    assert!(
+        !query::exit_waits(&app),
+        "the user gave the change up at the offer"
+    );
+    assert!(
+        !settle_with_a_busy_shell(&mut app, t0, 10),
+        "the question of the shell"
+    );
+    assert!(!app.quit, "zendo stays open for the question");
+    at_secs(&mut app, t0, 11, quit_key());
+    at_secs(&mut app, t0, 11, hung());
+    assert!(
+        app.quit && !query::exit_waits(&app),
+        "the quit again does not wait for the change given up"
+    );
+    assert!(
+        settle_with_a_busy_shell(&mut app, t0, 11),
+        "the quit again within 5 s stops the shell"
     );
 }
