@@ -6,6 +6,7 @@ use super::Docs;
 use crate::core::shared::state::LastDoc;
 use crate::text::select;
 use chrono::{DateTime, Local};
+use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -114,7 +115,12 @@ impl Docs {
     /// each end is the char under its cell, or the end of its row right of its text; `lines`:
     /// whole lines, also in a table (PANES-43, PANES-70). None where the read view keeps no rows,
     /// as for a large document (DOC-27).
-    pub fn read_drag_text(&self, key: Option<u64>, cells: Ends, lines: bool) -> Option<String> {
+    pub fn read_drag_text(
+        &self,
+        key: Option<u64>,
+        cells: Ends,
+        (lines, past): (bool, Option<(Ordering, usize)>),
+    ) -> Option<String> {
         if self.large_shows() || self.read_row_text(key, 0).is_none() {
             return None;
         }
@@ -125,7 +131,8 @@ impl Docs {
             (row, select::char_at(text, x).unwrap_or(end))
         };
         let ends = (place(cells.0), place(cells.1));
-        Some(self.editing.read_drag_text(key, ends, lines))
+        let past = past.map(|(side, y)| (side, self.read_scroll() + y));
+        Some(self.editing.read_drag_text(key, ends, lines, past))
     }
 
     /// The selection of read mode is in a table (PANES-34).

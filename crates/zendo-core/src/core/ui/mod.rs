@@ -261,11 +261,10 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
 /// The mouse selection on top of the frame. A selection in the transcript is one of its rows:
 /// the transcript paints it (PANES-50).
 pub(super) fn draw_selection(f: &mut Frame, app: &App, fr: &Cache, t: &Theme) {
-    let Some(sel) = selection(app, fr.pass).filter(|_| {
-        !query::pointer(app)
-            .view(app_selection::pointer_context(app))
-            .rows
-    }) else {
+    let view = query::pointer(app).view(app_selection::pointer_context(app));
+    // A drag straight past the edge lights a cell only where it counts, as its copy (PANES-41).
+    let straight = |s: &Selection| s.is_empty() && s.past().is_some() && !view.selects;
+    let Some(sel) = selection(app, fr.pass).filter(|s| !view.rows && !straight(s)) else {
         return;
     };
     // The model has the selection in the cells of its region; the frame knows where the region is.

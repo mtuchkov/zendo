@@ -63,6 +63,51 @@ fn a_mouse_selection_in_a_table_keeps_to_the_column() {
     );
 }
 
+// PANES-41 (issue #91): the panel cuts the table; past the edge of the panel the pointer is past
+// the table, so the selection takes the column of the start to the end that the panel shows.
+#[test]
+fn a_drag_past_the_panel_takes_the_column_of_a_cut_table() {
+    let (_, buf) = table_buffer();
+    let mut down = Selection::start(Region::Note, Rect::new(0, 0, 30, 6), 9, 4);
+    down.drag(12, 9);
+    assert_eq!(down.text(&buf), "first\nwrapped", "below the panel");
+    let mut up = Selection::start(Region::Note, Rect::new(0, 2, 30, 5), 9, 5);
+    up.drag(12, 0);
+    assert_eq!(up.text(&buf), "Value\nfirst\nw", "above the panel");
+}
+
+// PANES-13, PANES-41 (issue #91): a drag straight down from a cell on the last row of the panel,
+// or straight up from one on its first row, keeps the head on the cell of the press; past the edge
+// it takes the column of the cell to that edge.
+#[test]
+fn a_drag_straight_past_the_edge_of_a_cut_table_takes_its_cell() {
+    let (_, buf) = table_buffer();
+    let mut down = Selection::start(Region::Note, Rect::new(0, 0, 30, 6), 9, 5);
+    down.drag(9, 9);
+    assert_eq!(down.text(&buf), "wrapped", "below the panel");
+    let mut up = Selection::start(Region::Note, Rect::new(0, 4, 30, 3), 13, 4);
+    up.drag(13, 0);
+    assert_eq!(up.text(&buf), "first", "above the panel");
+}
+
+// PANES-13 (issue #91): the same drag past the edge from plain text holds no text: it copies and
+// lights nothing.
+#[test]
+fn a_drag_straight_past_the_edge_from_plain_text_holds_nothing() {
+    let area = Rect::new(0, 0, 20, 3);
+    let mut buf = Buffer::empty(area);
+    Paragraph::new(vec![Line::raw("one"), Line::raw("two"), Line::raw("three")])
+        .render(area, &mut buf);
+    let mut s = Selection::start(Region::Note, area, 1, 2);
+    s.drag(1, 9);
+    assert_eq!(s.text(&buf), "", "no text");
+    s.paint(&mut buf, Color::Red, Color::Black);
+    assert!(
+        (0..20).all(|x| buf[(x, 2)].bg != Color::Red),
+        "no cell is lit"
+    );
+}
+
 #[test]
 fn a_mouse_selection_that_starts_before_a_table_goes_line_by_line() {
     // PANES-34

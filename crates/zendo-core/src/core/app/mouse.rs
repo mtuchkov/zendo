@@ -39,9 +39,10 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
     if overlay_mouse(app, cmds, &p) {
         return;
     }
-    // The float takes the mouse: only what happens over it counts.
+    // The float takes the mouse: only what happens over it counts, and the drag and the release of
+    // a selection that started in it (PANES-3, PANES-13).
     if app.shown.docs.float_open {
-        if !p.on(&Target::Float) {
+        if !p.on(&Target::Float) && !drags_on(app, &p) {
             return;
         }
     } else if terminal_mouse::mouse_to_program(app, cmds, &p) {
@@ -64,6 +65,16 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         }
         _ => {}
     }
+}
+
+/// A drag or the release of the left button while a selection grows: it goes on also off the
+/// panel where it started (PANES-3, PANES-13).
+fn drags_on(app: &App, p: &Pointed) -> bool {
+    let left = [
+        MouseEventKind::Drag(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ];
+    left.contains(&p.kind) && app.pointer.dragging()
 }
 
 /// The rows that a turn of the wheel moves a window: one, up or down; none for another event.
@@ -187,7 +198,8 @@ fn press(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     }
 }
 
-/// A click in the note in read mode: the cursor goes to the char under the pointer.
+/// A click in the note in read mode: the cursor goes to the char under the pointer, and the view
+/// stays, so that the text under the pointer does not move (PANES-73).
 fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
     work::interact(app, cmds, 1);
     let at = app.docs.read_scroll() + dy;
@@ -202,7 +214,7 @@ fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
     files_apply::docs_msg(
         app,
         cmds,
-        docs::Msg::read_place(at, select::col_at(&row, dx)),
+        docs::Msg::read_press(at, select::col_at(&row, dx)),
     );
     files_apply::docs_msg(app, cmds, docs::Msg::read_unselect());
 }

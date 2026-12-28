@@ -72,7 +72,10 @@ word wrap broke: [Text that the word wrap broke](wrapped-text.md).
 Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/boxtable_tests.rs` (PANES-34,
 PANES-35, PANES-36, PANES-40, PANES-41), `the_keys_of_read_mode_select_in_a_column`,
 `a_drag_from_before_a_table_goes_line_by_line` and
-`a_selection_in_a_table_of_the_transcript_keeps_to_the_column` (PANES-34, PANES-36), the tests of
+`a_selection_in_a_table_of_the_transcript_keeps_to_the_column` (PANES-34, PANES-36), `a_drag_from_a_cell_down_past_the_table_takes_its_column` (PANES-34, PANES-41), `a_drag_past_the_panel_takes_the_column_of_a_cut_table`,
+`a_drag_straight_past_the_edge_of_a_cut_table_takes_its_cell`, `a_drag_straight_past_the_edge_is_released`,
+`a_drag_straight_past_the_bottom_from_a_cell_is_a_selection` and
+`a_drag_straight_past_the_bottom_in_write_mode_lights_and_copies_nothing` (PANES-41), the tests of
 `crates/zendo-base/src/text/softstop_tests.rs`, `the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on` and
 `the_keys_of_the_transcript_stop_at_the_edge_of_a_cell` (PANES-42),
 `ctrl_or_shift_selects_whole_lines_in_a_table` (PANES-43), `alt_marks_the_selection_for_the_chat` and

@@ -9,6 +9,9 @@ pub struct Context {
     /// A click on the note places a cursor whose link opens: read mode, or a code file whose
     /// server runs (LINK-1, NAV-1).
     pub note: bool,
+    /// A drag straight past the edge of the region, whose head stays on the cell of the press,
+    /// holds the text of that cell: a cell of a table (PANES-41).
+    pub cell: bool,
 }
 
 /// A message of the pointer.
