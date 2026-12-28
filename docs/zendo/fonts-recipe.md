@@ -27,8 +27,9 @@ picker sets fonts by the recipe, without the agent.
 zendo asks whether it may start the agent for the recipe. On yes, it starts an interactive session
 of the agent in the same terminal: `claude` for Claude, `codex` for Codex. The first message tells
 the agent the terminal, the fonts, the file of
-the recipe and its format. The agent finds the config of the terminal and writes the recipe, in the
-approval mode of its own settings (CMD-45), and the user ends the session. Then zendo checks the recipe and names the
+the recipe and its format. The agent finds the config of the terminal and writes the recipe, and
+the user ends the session. zendo gives the agent the same first message as the session of doctor
+and no flag, so the agent follows its own approval mode (as CMD-45 states for doctor). Then zendo checks the recipe and names the
 result.
 
 **In `zendo doctor`.** Doctor checks the recipe of the current terminal. When the check fails,

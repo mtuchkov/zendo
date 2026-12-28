@@ -162,23 +162,29 @@ fn setup_fonts_starts_the_agent_for_the_recipe_after_yes() {
 
 // CMD-45: the first messages of the sessions of doctor, for the font recipe and for Node.js, give
 // the agent no instruction about approvals: the agent follows the approval mode of its settings.
+// The test reads the templates: the values of their placeholders hold no instruction.
 #[test]
 fn the_first_messages_give_no_approval_instruction() {
-    let d = folder("first-messages");
-    let recipes = d.join("terminal-fonts.toml");
-    let font = session(&d, &recipes).first_message();
+    let font = include_str!("../../../resources/font-recipe-prompt.md");
     let node = include_str!("../../../resources/node-install-prompt.md");
-    for (name, text) in [("font recipe", font.as_str()), ("Node.js", node)] {
+    let words = [
+        "ask me",
+        "ask the user",
+        "ask before",
+        "ask first",
+        "before you",
+        "check with me",
+        "wait for me",
+        "wait for my",
+        "without asking",
+        "approv",
+        "permission",
+        "confirm",
+        "bypass",
+        "skip",
+    ];
+    for (name, text) in [("font recipe", font), ("Node.js", node)] {
         let lower = text.to_lowercase();
-        let words = [
-            "ask me",
-            "ask the user",
-            "before you",
-            "approv",
-            "permission",
-            "confirm",
-            "without asking",
-        ];
         for w in words {
             assert!(
                 !lower.contains(w),
@@ -186,7 +192,6 @@ fn the_first_messages_give_no_approval_instruction() {
             );
         }
     }
-    let _ = fs::remove_dir_all(&d);
 }
 
 // FONT-33: without the command of the agent on the PATH, no session starts.
