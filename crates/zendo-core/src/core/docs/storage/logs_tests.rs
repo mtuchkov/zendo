@@ -218,7 +218,11 @@ fn each_workspace_keeps_its_own_lists() {
         at
     )));
     let file = logs.view();
-    assert_eq!((file.generation, file.base), (3, 2));
+    assert_eq!(
+        (file.generation, file.base),
+        (3, 0),
+        "the base is the write read at the start"
+    );
     let (_, ws) = file.into_workspaces(0);
     assert_eq!(ws.keys().copied().collect::<Vec<_>>(), [0, 2]);
     logs.update(Msg::Workspace(0), at);

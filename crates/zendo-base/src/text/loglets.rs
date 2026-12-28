@@ -86,10 +86,13 @@ pub struct Loglets {
     pub v: u32,
     #[serde(default, rename = "gen")]
     pub generation: u64,
-    /// The number of the write that this run last read or wrote: the write goes only over a file
-    /// of that number, or of none (FILES-146).
+    /// The number of the write that this run read at its start, and the run that wrote the text:
+    /// a write goes only over a file of that number, a file of the same run, or a file with no
+    /// number, so a failed write of this run makes no later one look like another run (FILES-146).
     #[serde(default)]
     pub base: u64,
+    #[serde(default)]
+    pub run: i64,
     #[serde(default)]
     ws: BTreeMap<usize, Lists>,
     /// The loglets of the file of an older zendo, by document: read, never written (UNDO-19).
@@ -113,16 +116,20 @@ impl Loglets {
             docs,
             tree: Vec::new(),
         };
-        Self::of_workspaces(BTreeMap::from([(0, lists)]), (0, 0))
+        Self::of_workspaces(BTreeMap::from([(0, lists)]), (0, 0, 0))
     }
 
-    /// The file of the lists `ws` of each workspace, as the write `generation` over the write
-    /// `base` (FILES-146).
-    pub fn of_workspaces(ws: BTreeMap<usize, Lists>, (generation, base): (u64, u64)) -> Self {
+    /// The file of the lists `ws` of each workspace, as the write `generation` of the run `run`,
+    /// which read the write `base` at its start (FILES-146).
+    pub fn of_workspaces(
+        ws: BTreeMap<usize, Lists>,
+        (generation, base, run): (u64, u64, i64),
+    ) -> Self {
         Self {
             v: VERSION,
             generation,
             base,
+            run,
             ws,
             docs: BTreeMap::new(),
         }

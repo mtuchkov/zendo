@@ -11,25 +11,33 @@ pub const FILE: &str = "db.log.json";
 
 pub use crate::text::loglets::ANOTHER;
 
-/// The name of the file, when the text `text` may go over it: the file holds the write that the
-/// text goes over (its `base`), or no file, or a text with no number. Another number in the file
-/// is of another run of zendo in the project: then nothing is written (FILES-146). The numbers
-/// are at the start of both texts (`Loglets`), so only that start is read.
+/// The name of the file, when the text `text` may go over it: no file, a file with no number, a
+/// file of the run of the text, or the file that the run read at its start (its `base`). A file of
+/// another run with another number: nothing is written (FILES-146). A failed write of this run
+/// leaves its file, which its next write still goes over. The numbers are at the start of both
+/// texts (`Loglets`), so only that start is read.
 pub fn writable(root: &Path, text: &str) -> io::Result<&'static str> {
     let mut start = [0u8; 128];
     let file = fs::File::open(zendo_dir::dir(root).join(FILE));
     let read = file.and_then(|mut file| file.read(&mut start)).unwrap_or(0);
-    let there = number(&String::from_utf8_lossy(&start[..read]), "gen");
-    match (there, number(text, "base")) {
-        (Some(there), Some(base)) if there != base => Err(io::Error::other(ANOTHER)),
-        _ => Ok(FILE),
+    let there = String::from_utf8_lossy(&start[..read]).into_owned();
+    let written = number(&there, "gen");
+    let own = number(&there, "run").is_some_and(|run| Some(run) == number(text, "run"));
+    let read = written.is_some_and(|n| Some(n) == number(text, "base"));
+    if written.is_none() || own || read {
+        Ok(FILE)
+    } else {
+        Err(io::Error::other(ANOTHER))
     }
 }
 
 /// The number `key` at the start of the text of the file: `{"v":1,"gen":7,"base":6,...`.
-fn number(text: &str, key: &str) -> Option<u64> {
+fn number(text: &str, key: &str) -> Option<i128> {
     let rest = text.split_once(&format!("\"{key}\":"))?.1;
-    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    let digits: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '-')
+        .collect();
     digits.parse().ok()
 }
 

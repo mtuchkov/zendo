@@ -30,8 +30,10 @@ pub struct Logs {
     active: usize,
     editing: Option<(String, usize)>,
     generation: u64,
-    /// The write that the next write goes over: the one that this run last read or wrote.
+    /// The write that this run read at its start, and the run, by the time of that read: a write
+    /// goes over that file or a file of this run (FILES-146).
     base: u64,
+    run: i64,
     /// Another run of zendo wrote the file: this run writes it no more (FILES-146).
     stopped: bool,
 }
@@ -116,6 +118,7 @@ impl Logs {
             }
             Msg::Loaded(saved, last) => {
                 self.loaded(*saved, last);
+                self.run = at.timestamp_nanos_opt().unwrap_or_default();
                 false
             }
             Msg::Remove(rel) => self.each(|docs| docs.remove(&rel).is_some()),
@@ -134,7 +137,6 @@ impl Logs {
         if !changed || self.stopped {
             return Vec::new();
         }
-        self.base = self.generation;
         self.generation += 1;
         vec![Out::Changed(OwnText::Logs(Box::new(self.view())))]
     }
@@ -144,7 +146,7 @@ impl Logs {
     pub fn view(&self) -> Loglets {
         let mut ws = self.ws.clone();
         ws.retain(|_, lists| !lists.docs.is_empty() || !lists.tree.is_empty());
-        Loglets::of_workspaces(ws, (self.generation, self.base))
+        Loglets::of_workspaces(ws, (self.generation, self.base, self.run))
     }
 
     /// The newest action of the list of the file tree of the workspace `ws` (FILES-136).

@@ -62,23 +62,55 @@ fn old_loglets_go_to_the_last_workspace() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// FILES-146: a write goes only over the write that this run last read or wrote, or over no file
-// or a file with no number; a file that another run of zendo wrote meanwhile stays, also for a
-// later write of this run.
+/// The text of the write `n` of the run `run`, which read the write `base` at its start.
+fn text(n: u64, base: u64, run: i64) -> String {
+    Loglets::of_workspaces(BTreeMap::new(), (n, base, run)).text()
+}
+
+// FILES-146: a write goes over no file, a file with no number, the file that the run read at its
+// start, or a file of the same run; a file that another run wrote after the start stays, also for
+// later writes of this run.
 #[test]
 fn a_later_write_of_another_run_stays() {
     let root = dir("gen");
     fs::create_dir_all(root.join(".zendo")).unwrap();
-    let text = |n: u64, base: u64| Loglets::of_workspaces(BTreeMap::new(), (n, base)).text();
-    assert!(super::writable(&root, &text(1, 0)).is_ok(), "no file");
-    fs::write(root.join(".zendo").join(FILE), text(5, 4)).unwrap();
-    assert!(super::writable(&root, &text(6, 5)).is_ok());
-    fs::write(root.join(".zendo").join(FILE), text(7, 6)).unwrap();
-    for later in [text(6, 5), text(8, 7 - 1), text(9, 8)] {
+    assert!(super::writable(&root, &text(1, 0, 11)).is_ok(), "no file");
+    fs::write(root.join(".zendo").join(FILE), text(5, 4, 22)).unwrap();
+    assert!(
+        super::writable(&root, &text(6, 5, 11)).is_ok(),
+        "the file read at the start"
+    );
+    fs::write(root.join(".zendo").join(FILE), text(7, 6, 22)).unwrap();
+    for later in [text(6, 5, 11), text(8, 5, 11), text(9, 5, 11)] {
         let refused = super::writable(&root, &later).unwrap_err();
         assert_eq!(refused.to_string(), super::ANOTHER);
     }
     fs::write(root.join(".zendo").join(FILE), r#"{"docs":{}}"#).unwrap();
-    assert!(super::writable(&root, &text(1, 0)).is_ok(), "an older form");
+    assert!(
+        super::writable(&root, &text(1, 0, 11)).is_ok(),
+        "an older form"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// FILES-146, FAIL-1: a write of this run that failed leaves the file as it was: the next write of
+// the run still goes over it, over its own earlier write, and over the file of its start.
+#[test]
+fn a_failed_write_is_no_other_run() {
+    let root = dir("failed");
+    fs::create_dir_all(root.join(".zendo")).unwrap();
+    fs::write(root.join(".zendo").join(FILE), text(5, 4, 22)).unwrap();
+    // Run 11 read 5; its write 6 went, its write 7 failed: the file holds 6.
+    fs::write(root.join(".zendo").join(FILE), text(6, 5, 11)).unwrap();
+    assert!(
+        super::writable(&root, &text(8, 5, 11)).is_ok(),
+        "after its own write"
+    );
+    // Its first write failed: the file holds what it read at its start.
+    fs::write(root.join(".zendo").join(FILE), text(5, 4, 22)).unwrap();
+    assert!(
+        super::writable(&root, &text(7, 5, 11)).is_ok(),
+        "after a failed first write"
+    );
     let _ = fs::remove_dir_all(&root);
 }
