@@ -42,6 +42,7 @@ impl Conversation {
             T::Withdrawn { key, ns } => Out::Withdrawn { key, ns },
             T::Queued { key, parts } => Out::Queued { key, parts },
             T::Unsent { key, parts } => Out::Unsent { key, parts },
+            T::Noted(out) => Out::Noted(out),
             T::Open(key) => Out::OpenSession(key),
             T::CliAnswered(key) => Out::CliAnswered(key),
             T::OpenStepFile { place, line } => Out::OpenStepFile {

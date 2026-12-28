@@ -198,3 +198,37 @@ fn the_first_question_of_a_side_chat_goes_back_when_the_agent_stops() {
         g.input_text(input)
     );
 }
+
+// BG-15, ASIDE-3, #94: the first question of a tab, held while its fork is made, goes when the
+// fork is there, with the notes for the agent of its thread before its text; it goes once.
+#[test]
+fn the_first_question_of_a_tab_takes_the_notes_of_its_thread() {
+    use crate::core::agent::Scan;
+    use crate::core::agent::background_work::background::{Bg, Msg as BgMsg};
+    let (mut g, key, _) = with_side();
+    let at = now();
+    let bg = Bg {
+        pgid: 7,
+        label: "job 7".into(),
+        started: at.instant,
+        key: key.clone(),
+        stopping: None,
+    };
+    g.update(Msg::Work(BgMsg::Found(vec![bg]).into()), at);
+    g.update(Msg::stop_process(7), at);
+    g.update(Msg::from(Scan::scanned(1, Vec::new(), Vec::new())), at);
+    g.update(Msg::thread_hold(key.clone(), question("first")), at);
+    let forking = Msg::side_forking(key.clone(), Box::new(question("first")), false);
+    g.update(forking, at);
+    let mut first = || {
+        let outs = g.update(Msg::Wish(Wish::SideFirst(key.clone())), at);
+        outs.into_iter().find_map(|o| match o {
+            Out::SidePending(first) => Some(first.text),
+            _ => None,
+        })
+    };
+    let note =
+        "The user stopped the background process `job 7` in zendo: it did not end by itself.";
+    assert_eq!(first(), Some(format!("{note}\n\nfirst")));
+    assert_eq!(first(), None, "the first question goes once");
+}

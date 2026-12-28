@@ -1,5 +1,6 @@
 //! The life of a thread of the transcript: it goes, starts again, opens, ends a late turn; its
-//! queue; and the first question of a tab that leaves its thread.
+//! queue; a question that goes, with the notes for the agent; and the first question of a tab that
+//! leaves its thread.
 use super::{Item, Msg, Out, Outgoing, Thread, Threads, ask};
 use crate::core::shared::Items;
 use std::time::Instant;
@@ -61,6 +62,8 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
             t.push(Item::Info("stopped".into()), now);
         }
         Msg::Undrop(key) => threads.entry(&key).dropped = false,
+        Msg::Note { key, text } => threads.entry(&key).note(text),
+        Msg::Noted { key, out } => return given(threads, key, out),
         Msg::Unsession(key) => {
             if let Some(t) = threads.get_mut(&key) {
                 (t.session, t.opened) = (None, false);
@@ -136,7 +139,7 @@ pub(super) fn unsend(threads: &mut Threads, key: String, question: String) -> Ve
 /// The question `out` comes to the thread `key` and gets its number: it waits in the queue while
 /// a turn runs (CLAUDE-66), else it goes now.
 pub(super) fn ask(threads: &mut Threads, key: String, out: Outgoing) -> Vec<Out> {
-    let out = super::numbered(threads, out);
+    let out = numbered(threads, out);
     let came = Out::Numbered {
         key: key.clone(),
         n: out.n,
@@ -148,4 +151,51 @@ pub(super) fn ask(threads: &mut Threads, key: String, out: Outgoing) -> Vec<Out>
         }
         None => vec![came, Out::Dispatch { key, out }],
     }
+}
+
+/// A question gets its number when it comes; 0 is no number yet (RESP-1).
+fn numbered(threads: &mut Threads, out: Outgoing) -> Outgoing {
+    let n = if out.n == 0 { threads.number() } else { out.n };
+    Outgoing { n, ..out }
+}
+
+/// The question shows in the thread and its turn runs; the session of the thread is kept with
+/// its first question (CLAUDE-40).
+pub(super) fn send(
+    threads: &mut Threads,
+    key: String,
+    out: Outgoing,
+    known: Option<String>,
+    now: Instant,
+) -> Vec<Out> {
+    let out = numbered(threads, out);
+    let t = threads.entry(&key);
+    t.push(Item::User(out.question), now);
+    (t.busy, t.turn, t.news, t.dropped) = (Some(now), Some(out.n), Some(now), false);
+    t.primed |= !out.command;
+    t.files.push(out.sent);
+    let keep = t.session.is_some().then(|| Out::KeepSession(key.clone()));
+    keep.into_iter()
+        .chain([Out::Prompt {
+            key,
+            known,
+            text: out.text,
+            attach: out.attach,
+            reads: out.reads,
+        }])
+        .collect()
+}
+
+/// The notes for the agent that wait in the thread `key` go before the text of `out`, a question
+/// whose prompt goes now (BG-15).
+pub(super) fn noted(threads: &mut Threads, key: &str, out: Outgoing) -> Outgoing {
+    let text = threads.entry(key).with_notes(out.text, out.command);
+    Outgoing { text, ..out }
+}
+
+/// `out` goes to the agent outside the transcript: it takes the notes of the thread `key`, which
+/// the parent reads (BG-15, ASIDE-3).
+fn given(threads: &mut Threads, key: String, out: Outgoing) -> Vec<Out> {
+    let out = noted(threads, &key, out);
+    vec![Out::Noted(out)]
 }

@@ -232,3 +232,41 @@ fn the_scans_skip_the_terminals_of_the_user() {
     assert!(!placed(&outs), "{outs:?}");
     assert!(g.process_groups().is_empty());
 }
+
+// COMP-7, BG-15, #94: a process that the user stopped ends: the group gives the note of the
+// background processes to the thread of the process, and the next question of that thread takes
+// it to the agent.
+#[test]
+fn the_next_question_tells_the_agent_of_a_stopped_process() {
+    use crate::core::agent::connection::{self, link};
+    use crate::core::shared::{Outgoing, agent};
+    let at = times::now();
+    let mut g = running(7, "s0", at);
+    let start = link::Msg::Start {
+        command: "agent".into(),
+        env: Default::default(),
+        root: "/r".into(),
+        log: "/r/log".into(),
+    };
+    g.update(Msg::Connection(connection::Msg::Link(start)), at);
+    g.update(Msg::stop_process(7), at);
+    g.update(Msg::from(Scan::scanned(1, Vec::new(), Vec::new())), at);
+    let why = Outgoing {
+        question: "why".into(),
+        text: "why".into(),
+        attach: Vec::new(),
+        reads: Vec::new(),
+        sent: None,
+        command: false,
+        n: 1,
+        fresh: false,
+    };
+    let outs = g.update(Msg::thread_send("s0".into(), why, None), at);
+    let note =
+        "The user stopped the background process `job 7` in zendo: it did not end by itself.";
+    let text = format!("{note}\n\nwhy");
+    assert!(
+        outs.iter().any(|o| matches!(o, Out::LinkAsk(Cmd::Send(agent::Cmd::Prompt { key, text: t, .. })) if key == "s0" && *t == text)),
+        "{outs:?}"
+    );
+}

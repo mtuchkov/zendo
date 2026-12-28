@@ -74,6 +74,8 @@ pub enum Out {
         key: String,
         parts: Vec<String>,
     },
+    /// The question with the notes of its thread before its text (BG-15).
+    Noted(Outgoing),
     OpenSession(String),
     CliAnswered(String),
     OpenStepFile {
