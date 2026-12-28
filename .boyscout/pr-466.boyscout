@@ -1,6 +1,6 @@
 pr = 466
-reviewed = "54ec1598022f09c5ca557a3b42e6e1288bda0827"
-date = "2026-12-27"
+reviewed = "b883d2bd902e39e27057cac629111c98b0cb0e01"
+date = "2026-12-28"
 
 [tea]
 rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
@@ -13,43 +13,43 @@ reviewer = "done"
 critic = "agreed"
 
 [performance]
-compared = "origin/main ef59f4c5b -> 54ec1598022f09c5ca557a3b42e6e1288bda0827 54ec15980"
+compared = "origin/main 6f74175d8 -> b883d2bd902e39e27057cac629111c98b0cb0e01 b883d2bd9"
 table = """
-| test | step | reference | gate | origin/main | 54ec1598022f09c5ca557a3b42e6e1288bda0827 | change | verdict |
+| test | step | reference | gate | origin/main | b883d2bd902e39e27057cac629111c98b0cb0e01 | change | verdict |
 |---|---|---|---|---|---|---|---|
-| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.905 ms | 0.869 ms | -4.0 % | within |
-| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.604 ms | 0.855 ms | +41.6 % | within |
-| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.762 ms | 0.863 ms | +13.3 % | within |
-| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.675 ms | 0.748 ms | +10.8 % | within |
-| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.511 ms | 0.515 ms | +0.8 % | within |
-| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.648 ms | 0.668 ms | +3.1 % | within |
-| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.834 ms | 0.782 ms | -6.2 % | within |
-| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.521 ms | 0.507 ms | -2.7 % | within |
-| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.532 ms | 0.519 ms | -2.4 % | within |
-| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.538 ms | 0.564 ms | +4.8 % | within |
-| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.860 ms | 0.847 ms | -1.5 % | within |
-| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.574 ms | 0.666 ms | +16.0 % | within |
-| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.732 ms | 0.720 ms | -1.6 % | within |
-| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.721 ms | 0.711 ms | -1.4 % | within |
-| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.527 ms | 0.533 ms | +1.1 % | within |
-| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.826 ms | 0.616 ms | -25.4 % | within |
-| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.681 ms | 0.745 ms | +9.4 % | within |
-| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.514 ms | 0.521 ms | +1.4 % | within |
-| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.528 ms | 0.509 ms | -3.6 % | within |
-| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.681 ms | 0.681 ms | +0.0 % | within |
-| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.039 ms | 8.118 ms | +1.0 % | within |
-| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.151 ms | 4.283 ms | +3.2 % | within |
-| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.845 ms | 3.744 ms | -2.6 % | within |
-| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.879 ms | 3.864 ms | -0.4 % | lower the reference |
-| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.559 ms | 3.848 ms | +8.1 % | within |
-| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.665 ms | 4.211 ms | -9.7 % | within |
-| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.391 ms | 3.140 ms | -7.4 % | within |
-| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.299 ms | 6.525 ms | +3.6 % | within |
-| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.720 ms | 0.700 ms | -2.8 % | within |
-| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.667 ms | 0.765 ms | +14.7 % | within |
-| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.558 ms | 10.247 ms | -2.9 % | lower the reference |
-| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.555 ms | 0.621 ms | +11.9 % | within |
-| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.604 ms | 0.616 ms | +2.0 % | within |
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.843 ms | 0.914 ms | +8.4 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.570 ms | 0.595 ms | +4.4 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.641 ms | 0.787 ms | +22.8 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.645 ms | 0.687 ms | +6.5 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.499 ms | 0.517 ms | +3.6 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.654 ms | 0.654 ms | +0.0 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.785 ms | 0.829 ms | +5.6 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.490 ms | 0.509 ms | +3.9 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.497 ms | 0.508 ms | +2.2 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.512 ms | 0.558 ms | +9.0 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.947 ms | 0.958 ms | +1.2 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.609 ms | 0.658 ms | +8.0 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.666 ms | 0.958 ms | +43.8 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.687 ms | 0.686 ms | -0.1 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.482 ms | 0.513 ms | +6.4 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.622 ms | 0.549 ms | -11.7 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.706 ms | 0.880 ms | +24.6 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.482 ms | 0.501 ms | +3.9 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.489 ms | 0.513 ms | +4.9 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.705 ms | 0.552 ms | -21.7 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.082 ms | 8.130 ms | +0.6 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.066 ms | 4.251 ms | +4.5 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.912 ms | 3.822 ms | -2.3 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.023 ms | 4.458 ms | +10.8 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 4.191 ms | 3.586 ms | -14.4 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.643 ms | 4.865 ms | +4.8 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.220 ms | 3.297 ms | +2.4 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 7.020 ms | 6.902 ms | -1.7 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.768 ms | 0.673 ms | -12.4 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.743 ms | 0.589 ms | -20.7 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.113 ms | 10.475 ms | +3.6 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.628 ms | 0.563 ms | -10.4 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.709 ms | 0.524 ms | -26.1 % | within |
 """
 
 [[finding]]
@@ -90,4 +90,64 @@ rule = "AGENTS.md: Tests (tests name the requirements that they verify)"
 where = "tests/editor/write_keys.rs:434"
 summary = "The comment of copy_copies_the_exact_text_of_a_drag named PANES-43 for the copy at the release; that copy is PANES-13."
 fix = "Name PANES-13 in the comment."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "NOTE-18; NOTE-6; PANES-70"
+where = "crates/zendo-core/src/core/app/read.rs:71"
+summary = "A key right after a drag mapped its cells with col_at, so a drag that starts right of the text of a row took the last char of that row, which the release does not copy."
+fix = "Take the places of the drag from one query of the documents (Docs::read_drag_places, drag_places) that the release uses too, with a test of a drag from right of the text of a row."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "tea"
+severity = "low"
+rule = "AGENTS.md: Architecture: Process (architecture note)"
+where = "PR #466 body, Architecture"
+summary = "The architecture note still said that no message is new and that the root sends existing messages."
+fix = "Name the message SelectDrag with its wrappers, the private Reader.drag, KeySeq::waited_in, the skip of the clear as coordination at the root, and places_text."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "low"
+rule = "NOTE-18; NAV-19"
+where = "crates/zendo-core/src/core/screen/pointer.rs:106"
+summary = "With add_to_chat bound to a sequence of two keys, the second key cleared the drag that the first key ended, and the action took the paragraph."
+fix = "The root does not clear the pointer for the second key of a sequence that waits in its pane (KeySeq::waited_in), with a test of `g a`."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "low"
+rule = "PANES-43; NOTE-6"
+where = "crates/zendo-core/src/core/app/read.rs:86"
+summary = "A key right after a drag with ctrl or shift in a table took the cells of a column, while the release copied whole lines; over indented lines it kept the common left margin that the release drops."
+fix = "The read view keeps that its selection is the one of a drag, and whether of whole lines (SelectDrag), and takes its text with places_text, as the release does."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "low"
+rule = "DOC-19; NOTE-6"
+where = "crates/zendo-core/src/core/app/read.rs:87"
+summary = "A drag that ended on the row of an annotation put the end of the selection there, and read mode moved it to the row below, out of the drag."
+fix = "drag_places moves an end on the row of an annotation into the drag, to the text next to it, with a test."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "requirements"
+severity = "low"
+rule = "NOTE-18"
+where = "crates/zendo-core/src/core/app/read.rs:81"
+summary = "A drag end in the padding right of the text of a row: the key had to keep the end of the text, as the release does."
+fix = "Covered by the places of B-5 (the end of the text of the row); a drag that ends right of the text of a row is a case of the exact drag tests."
 outcome = "fixed"
