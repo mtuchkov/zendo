@@ -73,6 +73,11 @@ impl Msg {
         Msg::Ending(ending::Msg::InOrder(busy))
     }
 
+    /// A write in order failed while the quit is asked, with the words of the failure (WRITE-43).
+    pub(in crate::core) fn failed(words: String) -> Self {
+        Msg::Ending(ending::Msg::Failed(ending::Failure(words)))
+    }
+
     /// The quit key at `now`, while the quit waits (WRITE-42).
     pub(in crate::core) fn quit_key(now: Instant) -> Self {
         Msg::Ending(ending::Msg::QuitKey(ending::Pressed(now)))
@@ -117,9 +122,19 @@ impl Leaving {
         self.ending.in_order()
     }
 
+    /// The group keeps writes that the user gave up, until they end (WRITE-42).
+    pub fn gave_up(&self) -> bool {
+        self.ending.gave_up()
+    }
+
     /// The quit still waits for something that the user did not give up (WRITE-7, WRITE-42).
     pub fn holds(&self, writes_done: bool) -> bool {
         self.ending.holds(writes_done)
+    }
+
+    /// The words of the writes in order that failed while the quit is asked (WRITE-43).
+    pub fn failed(&self) -> &[String] {
+        self.ending.failed()
     }
 
     /// The time of the next change of the line of the wait (WRITE-41, WRITE-42).

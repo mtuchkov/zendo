@@ -102,6 +102,8 @@ pub trait Program: Sized + 'static {
     fn exit_waits(&self) -> bool;
     /// The fact of the changes in order that the program has (`Told::InOrder`).
     fn in_order(&self) -> bool;
+    /// The program wants that fact, also with no quit asked (WRITE-7, WRITE-42).
+    fn in_order_wanted(&self) -> bool;
     /// The moves that the exit gives up, in words; only a held move when `change` is none (S76-38).
     fn moves(&self, change: Option<&'static str>) -> Vec<String>;
     /// The words of what the exit gave up: the writes, the `moves` and the `unsent` texts, or else

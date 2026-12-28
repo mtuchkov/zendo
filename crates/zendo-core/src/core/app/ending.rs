@@ -23,6 +23,9 @@ pub struct Ending {
     /// What the user gave up at the offer: it stays given up across the steps of the quit, also
     /// when they keep zendo open, until no write waits any more (WRITE-42).
     given_up: Option<GivenUp>,
+    /// The words of the writes in order that failed while the quit is asked, for the terminal
+    /// after the exit (WRITE-43, FAIL-6).
+    failed: Vec<String>,
 }
 
 /// The writes that the user gave up at the offer (WRITE-42).
@@ -74,6 +77,10 @@ pub struct Follow {
     pub(in crate::core) now: Instant,
 }
 
+/// The words of a write in order that failed while the quit is asked. Only the core builds it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failure(pub(in crate::core) String);
+
 /// The quit key at its time, while the quit waits. Only the core builds it (CORE-3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pressed(pub(in crate::core) Instant);
@@ -108,6 +115,9 @@ pub enum Msg {
     /// The quit key while the quit waits: after `NO_ANSWER` with no answer it gives the writes up;
     /// before, it does nothing (WRITE-42).
     QuitKey(Pressed),
+    /// A write in order failed while the quit is asked: the terminal after the exit names it
+    /// (WRITE-43, FAIL-6).
+    Failed(Failure),
     /// The runtime tells, while a quit is asked, whether a change in order waits or runs: a write
     /// of the config, a file operation, a write of a file of zendo (WRITE-7). Its end is an answer.
     InOrder(bool),
@@ -159,6 +169,10 @@ impl Ending {
                 self.quit_key(now);
                 Vec::new()
             }
+            Msg::Failed(Failure(words)) => {
+                self.failed.push(words);
+                Vec::new()
+            }
         }
     }
 
@@ -173,11 +187,18 @@ impl Ending {
             done,
         }: Follow,
     ) {
-        if done && !self.in_order {
+        // A file given up stays given up only while its write waits; the changes in order stay
+        // given up until the runtime tells that none waits (WRITE-42).
+        if let Some(given) = self.given_up.as_mut() {
+            given.files.retain(|file| files.contains(file));
+        }
+        let none_left = self.given_up.as_ref().is_some_and(|g| g.files.is_empty());
+        if !self.in_order && (done || none_left) {
             self.given_up = None;
         }
         if !quit {
             (self.ends, self.wait) = (false, None);
+            self.failed.clear();
             return;
         }
         let wait = self.wait.get_or_insert_with(|| Wait {
@@ -247,9 +268,20 @@ impl Ending {
         })
     }
 
+    /// The ending keeps writes that the user gave up: it wants the fact of the changes in order
+    /// also with no quit asked, until they end (WRITE-42).
+    pub fn gave_up(&self) -> bool {
+        self.given_up.is_some()
+    }
+
     /// The ending keeps a wait of a quit, or writes that the user gave up: it follows each step.
     pub fn waits(&self) -> bool {
         self.wait.is_some() || self.given_up.is_some()
+    }
+
+    /// The words of the writes in order that failed while the quit is asked (WRITE-43).
+    pub fn failed(&self) -> &[String] {
+        &self.failed
     }
 
     /// A change in order waits or runs, as the runtime told it at the last quit (WRITE-7).

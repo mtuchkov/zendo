@@ -64,14 +64,24 @@ fn waits<P: Program>(
     executor: &Executor<P::Route>,
     tell: &mut impl FnMut(&mut P, &Executor<P::Route>, Told),
 ) -> bool {
+    tell_fact(app, executor, tell);
+    app.exit_waits()
+}
+
+/// The program gets the fact of the changes in order when it changed (WRITE-7).
+fn tell_fact<P: Program>(
+    app: &mut P,
+    executor: &Executor<P::Route>,
+    tell: &mut impl FnMut(&mut P, &Executor<P::Route>, Told),
+) {
     let in_order = executor.changes_wait();
     if app.in_order() != in_order {
         tell(app, executor, Told::InOrder(in_order));
     }
-    app.exit_waits()
 }
 
-/// The exit as the loop calls it after each step (WRITE-7): none while no quit is asked.
+/// The exit as the loop calls it after each step (WRITE-7): none while no quit is asked; then, while
+/// the program wants it, it only gets the fact of the changes in order when it changed (WRITE-42).
 pub fn leaving<P: Program>(
     app: &mut P,
     executor: &mut Executor<P::Route>,
@@ -81,7 +91,14 @@ pub fn leaving<P: Program>(
     ),
     draw: impl FnMut(&mut P, &Executor<P::Route>),
 ) -> Option<Exit> {
-    app.quit().then(|| exit(app, executor, steps, draw))
+    if app.quit() {
+        return Some(exit(app, executor, steps, draw));
+    }
+    let (mut tell, _) = steps;
+    if app.in_order_wanted() {
+        tell_fact(app, executor, &mut tell);
+    }
+    None
 }
 
 /// The end of the executor, with the limit `limit`: a command in order that still runs then is

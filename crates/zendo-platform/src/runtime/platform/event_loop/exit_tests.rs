@@ -132,6 +132,37 @@ async fn the_exit_waits_for_a_change_in_order() {
     assert_eq!(settled, 1);
 }
 
+// WRITE-7, WRITE-42: with no quit asked, while the program wants the fact of the changes in order
+// (it keeps a give up), the exit tells it when it changed, and there is no exit.
+#[tokio::test]
+async fn the_fact_of_the_lane_goes_to_the_program_while_it_wants_it() {
+    let (results, _answers) = unbounded_channel();
+    let mut executor = Executor::start_with(held_too, (), results);
+    executor.run(Cmd::Save("state".into()));
+    let mut program = TestProgram {
+        wants_in_order: true,
+        ..TestProgram::default()
+    };
+    let tell = |program: &mut TestProgram, _: &Executor, told: Told| {
+        let msg = program.message(told);
+        drop(program.update(msg, clock::now()));
+    };
+    let steps = (tell, |_: &mut TestProgram, _: &Executor| {});
+    assert_eq!(leaving(&mut program, &mut executor, steps, |_, _| {}), None);
+    assert!(program.in_order, "the program got the fact");
+    *HELD_TOO.lock().unwrap() = false;
+    HELD_TOO_GOES.notify_all();
+}
+
+/// The change in order of the test of the fact runs until the test lets it go.
+static HELD_TOO: Mutex<bool> = Mutex::new(true);
+static HELD_TOO_GOES: Condvar = Condvar::new();
+
+fn held_too(command: Cmd, _: &()) -> Vec<Msg> {
+    drop(HELD_TOO_GOES.wait_timeout_while(HELD_TOO.lock().unwrap(), WITHIN * 2, |holds| *holds));
+    vec![Msg::Did(format!("{command:?}"))]
+}
+
 // WRITE-7, S76-6: the steps of the quit that keep zendo open, as a question about the running
 // sessions, end the exit with no end of the executor; steps that ended once do not run again
 // while the quit waits for the changes in order that they asked.

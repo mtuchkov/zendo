@@ -20,6 +20,8 @@ pub(crate) struct TestProgram {
     pub(crate) ends: bool,
     /// A change in order waits, as the exit told it.
     pub(crate) in_order: bool,
+    /// The program wants the fact of the changes in order also with no quit asked.
+    pub(crate) wants_in_order: bool,
     /// The writes whose answers did not come yet.
     pub(crate) waiting: usize,
     /// The answers that came, in their order.
@@ -142,6 +144,10 @@ impl Program for TestProgram {
 
     fn in_order(&self) -> bool {
         self.in_order
+    }
+
+    fn in_order_wanted(&self) -> bool {
+        self.quit || self.wants_in_order
     }
 
     fn moves(&self, _: Option<&'static str>) -> Vec<String> {

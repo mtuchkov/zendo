@@ -2,7 +2,7 @@
 //! ending the facts of each step, drops the input of the user while the quit waits, judges whether
 //! the exit still waits, and lays the line of the wait. The ending keeps the wait, with the fact of
 //! the runtime whether a change in order waits (CORE-3).
-use super::{App, Commands, KeyEvent, Msg};
+use super::{App, Commands, FileOp, KeyEvent, Msg, Refusal};
 use crate::core::app::leaving_group::{self, Waiting};
 use crate::core::app::{cli, leaving};
 use crate::keys::{GlobalAct, Pane};
@@ -14,11 +14,7 @@ pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
     if !app.quit && !app.leaving.waits() {
         return;
     }
-    let files = if app.quit {
-        app.docs.writes_waited()
-    } else {
-        Vec::new()
-    };
+    let files = app.docs.writes_waited();
     let done = cli::writes_done(app);
     let msg = leaving_group::Msg::follow(app.quit, files, done, app.now.instant);
     leaving::leaving_msg(app, cmds, msg);
@@ -38,6 +34,45 @@ pub(in crate::core) fn drops(app: &mut App, cmds: &mut Commands, msg: &Msg) -> b
         leaving::leaving_msg(app, cmds, pressed);
     }
     true
+}
+
+/// A write in order failed with the words `words`: while the quit is asked, the ending keeps them
+/// for the terminal after the exit, as the screen is gone then (WRITE-43, FAIL-6).
+pub(in crate::core) fn failed(app: &mut App, cmds: &mut Commands, words: impl FnOnce() -> String) {
+    if app.quit {
+        leaving::leaving_msg(app, cmds, leaving_group::Msg::failed(words()));
+    }
+}
+
+/// A file operation that fails at the quit is named after the exit too (WRITE-43); not a move,
+/// whose refusal the docs name (B4B-90), and not a backup that waits for the choice of the user.
+pub(in crate::core) fn op_failed<T>(
+    app: &mut App,
+    cmds: &mut Commands,
+    op: &FileOp,
+    result: &Result<T, Refusal>,
+) {
+    if let Err(refusal) = result
+        && let Some(words) = op_words(op, refusal)
+    {
+        failed(app, cmds, || words);
+    }
+}
+
+/// The words of a file operation that failed with `refusal`.
+fn op_words(op: &FileOp, refusal: &Refusal) -> Option<String> {
+    let why = match refusal {
+        Refusal::Exists => "a file with that name is there".to_string(),
+        Refusal::Failed(error) => error.clone(),
+        Refusal::Waits { .. } => return None,
+    };
+    let what = match op {
+        FileOp::Delete { path } => format!("the delete of {}", path.display()),
+        FileOp::Make { path, .. } => format!("the new file {}", path.display()),
+        FileOp::MakeFolder { path } => format!("the new folder {}", path.display()),
+        FileOp::Move { .. } => return None,
+    };
+    Some(format!("{what} failed: {why}"))
 }
 
 /// `key` is a key of the action quit of the keymap (KEYMAP-5).
@@ -115,3 +150,7 @@ fn name(path: &Path) -> String {
         .to_string_lossy()
         .into_owned()
 }
+
+#[cfg(test)]
+#[path = "quit_wait_tests.rs"]
+mod tests;
