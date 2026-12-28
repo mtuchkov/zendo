@@ -160,8 +160,10 @@ fn the_steps_of_the_quit_can_keep_the_program() {
     program.ends = true;
     // After the notice the program gets the count of the works that stop, once (WRITE-46).
     let again = (
-        |_: &mut TestProgram, _: &Executor, told: Told| {
+        |program: &mut TestProgram, _: &Executor, told: Told| {
             assert!(!matches!(told, Told::Settle), "the steps ran already");
+            let msg = program.message(told);
+            drop(program.update(msg, clock::now()));
         },
         |_: &mut TestProgram, _: &Executor| {},
     );
@@ -211,9 +213,8 @@ fn the_exit_tells_the_programs_that_stop_after_the_notice() {
 }
 
 // WRITE-46, CORE-3: the step that the fact of the changes in order gives can return a change in
-// order of its own, which makes the fact of the program old again: the exit tells it that a change
-// runs, whose answer cannot have come yet, so that the quit does not end on an old fact; the next
-// round tells the fact again.
+// order of its own, which makes the fact of the program old again: the exit does not ask whether
+// the quit waits on an old fact, and the next round tells the fact again.
 #[test]
 fn the_exit_tells_the_fact_again_while_the_program_has_it_old() {
     let mut executor = answers_now();
@@ -223,7 +224,7 @@ fn the_exit_tells_the_fact_again_while_the_program_has_it_old() {
         exit_counted(&mut program, &mut executor, &mut settled),
         Exit::Waits
     );
-    assert_eq!(program.in_order, Some(true), "{:?}", program.told);
+    assert_eq!(program.in_order, None, "{:?}", program.told);
     assert_eq!(
         exit_counted(&mut program, &mut executor, &mut settled),
         Exit::Ends(None)
@@ -235,7 +236,7 @@ fn the_exit_tells_the_fact_again_while_the_program_has_it_old() {
         .count();
     assert_eq!(
         (told, program.in_order),
-        (3, Some(false)),
+        (2, Some(false)),
         "{:?}",
         program.told
     );

@@ -65,7 +65,9 @@ fn waits<P: Program>(
     executor: &Executor<P::Route>,
     tell: &mut impl FnMut(&mut P, &Executor<P::Route>, Told),
 ) -> bool {
-    in_order(app, executor, tell);
+    if !in_order(app, executor, tell) {
+        return true;
+    }
     // After the notice the program gets the count once, also when no work stops: it knows then
     // that the services ended (WRITE-46).
     if let Some(stopping) = executor
@@ -73,27 +75,28 @@ fn waits<P: Program>(
         .filter(|count| app.stopping() != Some(*count))
     {
         tell(app, executor, Told::Stopping(stopping));
-        in_order(app, executor, tell);
+        if app.in_order().is_none() {
+            return true;
+        }
     }
     app.exit_waits()
 }
 
 /// The fact of the changes in order goes to the program when it changed, and at least once after
-/// the steps of the quit. When the step that the fact gave returned a change in order of its own,
-/// the fact of the program is old again, and the answer of that change cannot have come yet: the
-/// program gets that a change in order runs, and the next round tells it again (WRITE-46).
+/// the steps of the quit; true when the program has it then. A step that the fact gave can return
+/// a change in order of its own, whose answer the loop has not taken yet: the fact of the program
+/// is old again, so the exit does not ask whether the quit waits, and the next round tells the
+/// fact again (WRITE-46, CORE-3).
 fn in_order<P: Program>(
     app: &mut P,
     executor: &Executor<P::Route>,
     tell: &mut impl FnMut(&mut P, &Executor<P::Route>, Told),
-) {
+) -> bool {
     let in_order = executor.changes_wait();
     if app.in_order() != Some(in_order) {
         tell(app, executor, Told::InOrder(in_order));
     }
-    if app.in_order().is_none() {
-        tell(app, executor, Told::InOrder(true));
-    }
+    app.in_order().is_some()
 }
 
 /// The exit as the loop calls it after each step (WRITE-7): none while no quit is asked.
