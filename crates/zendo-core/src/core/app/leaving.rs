@@ -2,7 +2,7 @@
 //! quit key does, ends the actions that wait, and runs the steps of the quit.
 use super::{App, Commands};
 use crate::core::app::leaving_group::{self, Out};
-use crate::core::app::{cli, count, input};
+use crate::core::app::{cli, count, input, quit_wait};
 
 /// A message of the leaving group.
 ///
@@ -24,6 +24,9 @@ pub(in crate::core) fn leaving_msg(app: &mut App, cmds: &mut Commands, msg: leav
                 let ends = cli::settle_quit(app, cmds);
                 leaving_msg(app, cmds, leaving_group::Msg::settled(ends));
             }
+            // The window of the quit: its failed writes go again, or the quit ends (WRITE-45).
+            Out::Again(again) => quit_wait::again(app, cmds, again),
+            Out::Back => app.quit = false,
         }
     }
 }

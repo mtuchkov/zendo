@@ -42,6 +42,16 @@ impl Docs {
         self.editing.large_saving()
     }
 
+    /// The files of the large documents that closed and dropped edits, each time (WRITE-43).
+    pub fn large_dropped(&self) -> &[PathBuf] {
+        self.editing.large_dropped()
+    }
+
+    /// Each large document whose edits are in no file, with why (WRITE-43).
+    pub fn large_in_no_file(&self) -> Vec<(PathBuf, &'static str)> {
+        self.editing.large_in_no_file()
+    }
+
     /// The warning of the edits of a large document that kept the quit once, while they are in no
     /// file (WRITE-34, FAIL-4).
     pub fn large_warning(&self) -> Option<String> {

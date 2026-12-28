@@ -7,7 +7,7 @@ use crate::core::app::ending::{self, Ending};
 use std::path::PathBuf;
 use std::time::Instant;
 
-pub use crate::core::app::ending::{NO_ANSWER, Waiting};
+pub use crate::core::app::ending::{Again, Answer, NO_ANSWER, Waiting, Window};
 
 /// The models of the leaving group.
 #[derive(Default)]
@@ -51,21 +51,10 @@ impl Msg {
         Msg::Ending(ending::Msg::Settled(ending::Decided(ends)))
     }
 
-    /// The end of a step: whether a quit is asked, the files that it waits for, whether no write
-    /// of user data waits, and the time of the step (WRITE-7, WRITE-41).
-    pub(in crate::core) fn follow(
-        quit: bool,
-        files: Vec<PathBuf>,
-        done: bool,
-        now: Instant,
-    ) -> Self {
-        let follow = ending::Follow {
-            quit,
-            files,
-            done,
-            now,
-        };
-        Msg::Ending(ending::Msg::Follow(follow))
+    /// The end of a step: whether a quit is asked, the files that it waits for, and the time of
+    /// the step (WRITE-7, WRITE-41).
+    pub(in crate::core) fn follow(quit: bool, files: Vec<PathBuf>, now: Instant) -> Self {
+        Msg::Ending(ending::Msg::Follow(ending::Follow { quit, files, now }))
     }
 
     /// While a quit is asked, the runtime tells whether a change in order waits or runs (WRITE-7).
@@ -73,14 +62,15 @@ impl Msg {
         Msg::Ending(ending::Msg::InOrder(busy))
     }
 
-    /// A write in order failed while the quit is asked, with the words of the failure (WRITE-43).
-    pub(in crate::core) fn failed(words: String) -> Self {
-        Msg::Ending(ending::Msg::Failed(ending::Failure(words)))
+    /// The write of `file` failed with `error` while the quit waits; `again` says how it goes
+    /// again (WRITE-43, WRITE-45).
+    pub(in crate::core) fn failed(file: PathBuf, error: String, again: Again) -> Self {
+        Msg::Ending(ending::Msg::Failed(ending::Failed { file, error, again }))
     }
 
-    /// The quit key at `now`, while the quit waits (WRITE-42).
-    pub(in crate::core) fn quit_key(now: Instant) -> Self {
-        Msg::Ending(ending::Msg::QuitKey(ending::Pressed(now)))
+    /// The answer `answer` of the window of the quit at `now` (WRITE-44, WRITE-45).
+    pub(in crate::core) fn chosen(answer: Answer, now: Instant) -> Self {
+        Msg::Ending(ending::Msg::Chosen(ending::Chosen(answer, now)))
     }
 }
 
@@ -99,6 +89,10 @@ pub enum Out {
     EndActions,
     /// Run the steps of the quit, and give the group what they decided (`Msg::settled`).
     Settle,
+    /// Send the failed writes of the window of the quit again (WRITE-45).
+    Again(Vec<Again>),
+    /// The quit ends: zendo takes input again (WRITE-45).
+    Back,
 }
 
 impl Leaving {
@@ -112,29 +106,34 @@ impl Leaving {
         self.ending.waiting()
     }
 
-    /// The group keeps a wait of a quit, or writes that the user gave up.
+    /// The group keeps a wait of a quit.
     pub fn waits(&self) -> bool {
         self.ending.waits()
     }
 
-    /// A change in order waits or runs, as the runtime told it while the quit waits (WRITE-7).
+    /// A change in order waits or runs, as the runtime told it during the quit (WRITE-7).
     pub fn in_order(&self) -> bool {
         self.ending.in_order()
     }
 
-    /// The group keeps writes that the user gave up, until they end (WRITE-42).
-    pub fn gave_up(&self) -> bool {
-        self.ending.gave_up()
-    }
-
-    /// The quit still waits for something that the user did not give up (WRITE-7, WRITE-42).
+    /// The quit still waits (WRITE-7, WRITE-44).
     pub fn holds(&self, writes_done: bool) -> bool {
         self.ending.holds(writes_done)
     }
 
-    /// The words of the writes in order that failed while the quit is asked (WRITE-43).
-    pub fn failed(&self) -> &[String] {
-        self.ending.failed()
+    /// The user forced the close in the window of the quit (WRITE-44).
+    pub fn forced(&self) -> bool {
+        self.ending.forced()
+    }
+
+    /// The window of the quit at `now`, while it shows (WRITE-42, WRITE-43).
+    pub fn window(&self, now: Instant) -> Option<Window> {
+        self.ending.window(now)
+    }
+
+    /// The words of the writes that failed, for the terminal after a forced close (WRITE-44).
+    pub fn failed_words(&self) -> Vec<String> {
+        self.ending.failed_words()
     }
 
     /// The time of the next change of the line of the wait (WRITE-41, WRITE-42).
@@ -150,6 +149,8 @@ impl Leaving {
             ending::Out::Quit { again } => Out::Quit { again },
             ending::Out::EndActions => Out::EndActions,
             ending::Out::Settle => Out::Settle,
+            ending::Out::Again(again) => Out::Again(again),
+            ending::Out::Back => Out::Back,
         })
         .collect()
     }

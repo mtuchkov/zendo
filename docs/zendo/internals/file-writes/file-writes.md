@@ -65,7 +65,7 @@ quit waits for the writes (WRITE-7).
 | WRITE-4 | State | While a write runs or waits for longer than 300 ms, or while the quit waits for writes, the status bar shall show it. | User, 2026-11-20; User, 2026-12-08 |
 | WRITE-5 | Ubiquitous | A write shall keep the identity of the file: its links, its owner and its permissions; its backup shall have the permissions of the file. | User, 2026-11-20; User, 2026-11-28 |
 | WRITE-6 | Unwanted | If the write of the new content fails, then the executor shall restore the file from its backup. | User, 2026-11-20; FAIL-2 |
-| WRITE-7 | Event | When the user quits, the system shall drop the input of the user but the quit key of WRITE-42, shall complete the waiting writes of [The quit waits](quit-waits.md) with no time limit while the screen draws, and shall end when they end. | User, 2026-11-20; User, 2026-11-28; Issue #73 |
+| WRITE-7 | Event | When the user quits, the system shall drop the input of the user but the answers of the window of WRITE-42, shall complete the waiting writes of [The quit waits](quit-waits.md) with no time limit while the screen draws, and shall end when they end. | User, 2026-11-20; User, 2026-11-28; Issue #73 |
 
 ### Acceptance tests
 
@@ -99,7 +99,7 @@ quit waits for the writes (WRITE-7).
 - Given a fake disk that holds a write, and a second run whose disk never answers.
 - When the user quits.
 - Then the screen names the file; the first run ends after the write; the second waits past 3 s,
-  offers the quit key at 10 s with no answer and ends at it, naming the file and backup.
+  opens the window at 10 s with no answer and ends at its force close, naming the file and backup.
 
 ## Detailed requirements
 

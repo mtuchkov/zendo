@@ -1,12 +1,18 @@
-//! The quit waits for the writes (WRITE-7, WRITE-41 to WRITE-43, DOC-36): the root gives the
-//! ending the facts of each step, drops the input of the user while the quit waits, judges whether
-//! the exit still waits, and lays the line of the wait. The ending keeps the wait, with the fact of
-//! the runtime whether a change in order waits (CORE-3).
-use super::{App, Commands, FileOp, KeyEvent, Msg, Refusal};
-use crate::core::app::leaving_group::{self, Waiting};
-use crate::core::app::{cli, leaving};
-use crate::keys::{GlobalAct, Pane};
-use std::path::{Path, PathBuf};
+//! The quit waits for the writes (WRITE-7, WRITE-41 to WRITE-45, DOC-36): the root gives the
+//! ending the facts of each step and the writes that fail, drops the input of the user while the
+//! quit waits but the answers of the window of the quit, judges whether the exit still waits, and
+//! sends the failed writes again. The ending keeps the wait, with the fact of the runtime whether a
+//! change in order waits (CORE-3). The line and the window are laid in `quit_wait_view.rs`.
+use super::{App, Cmd, Commands, FileOp, KeyCode, KeyEvent, MouseButton, MouseEventKind, Msg};
+use super::{Pointed, Refusal, Target};
+use crate::core::app::leaving_group::{self, Again, Answer, Window};
+use crate::core::app::{cli, cmd, conflict, leaving};
+use crate::keys::QuestionAct;
+use std::path::PathBuf;
+
+#[path = "quit_wait_view.rs"]
+mod view;
+pub(in crate::core) use view::line;
 
 /// The end of each step: the wait of the quit follows the files that it waits for, at the time of
 /// the step; with no quit and no wait there is nothing to follow.
@@ -15,140 +21,145 @@ pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
         return;
     }
     let files = app.docs.writes_waited();
-    let done = cli::writes_done(app);
-    let msg = leaving_group::Msg::follow(app.quit, files, done, app.now.instant);
+    let msg = leaving_group::Msg::follow(app.quit, files, app.now.instant);
     leaving::leaving_msg(app, cmds, msg);
 }
 
-/// While the quit waits, a key, a paste or a click is dropped, not kept for later; the quit key
-/// goes to the ending, which gives the writes up only once the line offers it (WRITE-7, WRITE-42).
-/// True when the message is dropped.
+/// The window of the quit at the time of the step, while the quit waits: the rows of the ending,
+/// and a row for each text of a document whose write failed, until a write saves it (WRITE-42,
+/// WRITE-43).
+pub(in crate::core) fn window(app: &App) -> Option<Window> {
+    if !exit_waits(app) || app.leaving.forced() {
+        return None;
+    }
+    let mut window = app.leaving.window(app.now.instant).unwrap_or(Window {
+        rows: Vec::new(),
+        failed: 0,
+    });
+    for path in app.docs.writes_failed() {
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        if !window.rows.iter().any(|(row, _)| *row == name) {
+            window
+                .rows
+                .insert(window.failed, (name, "not saved".to_string()));
+            window.failed += 1;
+        }
+    }
+    (!window.rows.is_empty()).then_some(window)
+}
+
+/// While the quit waits, a key, a paste or a click is dropped, not kept for later; while the window
+/// of the quit shows, its keys and its buttons answer it (WRITE-7, WRITE-44, WRITE-45). True when
+/// the message is taken here.
 pub(in crate::core) fn drops(app: &mut App, cmds: &mut Commands, msg: &Msg) -> bool {
     if !app.quit || !matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_)) {
         return false;
     }
-    if let Msg::Key(key) = msg
-        && quits(app, key)
-    {
-        let pressed = leaving_group::Msg::quit_key(app.now.instant);
-        leaving::leaving_msg(app, cmds, pressed);
+    let answer = match msg {
+        _ if window(app).is_none() => None,
+        Msg::Key(key) => answer_of(app, key),
+        Msg::Pointer(p) => clicked(p),
+        _ => None,
+    };
+    if let Some(answer) = answer {
+        let chosen = leaving_group::Msg::chosen(answer, app.now.instant);
+        leaving::leaving_msg(app, cmds, chosen);
     }
     true
 }
 
-/// A write in order failed with the words `words`: while the quit is asked, the ending keeps them
-/// for the terminal after the exit, as the screen is gone then (WRITE-43, FAIL-6).
-pub(in crate::core) fn failed(app: &mut App, cmds: &mut Commands, words: impl FnOnce() -> String) {
-    if app.quit {
-        leaving::leaving_msg(app, cmds, leaving_group::Msg::failed(words()));
+/// The answer of a key of the window: `esc` goes back; try again and force the close are actions
+/// of the keymap (KEYMAP-5).
+fn answer_of(app: &App, key: &KeyEvent) -> Option<Answer> {
+    if key.code == KeyCode::Esc {
+        return Some(Answer::Back);
+    }
+    match app.keys.get::<QuestionAct>(key)? {
+        QuestionAct::Retry => Some(Answer::Again),
+        QuestionAct::Force => Some(Answer::Force),
+        _ => None,
     }
 }
 
-/// A file operation that fails at the quit is named after the exit too (WRITE-43); not a move,
-/// whose refusal the docs name (B4B-90), and not a backup that waits for the choice of the user.
+/// The answer of a click on a button of the window.
+fn clicked(p: &Pointed) -> Option<Answer> {
+    if p.kind != MouseEventKind::Down(MouseButton::Left) {
+        return None;
+    }
+    p.find(|target| {
+        if let Target::QuitAnswer(answer) = target {
+            Some(*answer)
+        } else {
+            None
+        }
+    })
+}
+
+/// The quit waits: for a write of user data, a failed write in the window, a text of a document
+/// whose write failed, or a change that the runtime does in order, as it told; not once the user
+/// forced the close (WRITE-7, WRITE-43, WRITE-44).
+pub(in crate::core) fn exit_waits(app: &App) -> bool {
+    let failed_text = !app.leaving.forced() && !app.docs.writes_failed().is_empty();
+    app.quit && (app.leaving.holds(cli::writes_done(app)) || failed_text)
+}
+
+/// Try again: each failed write goes again as `again` says; the texts and the large documents go
+/// through the saves of the quit, once (WRITE-45).
+pub(in crate::core) fn again(app: &mut App, cmds: &mut Commands, again: Vec<Again>) {
+    let mut texts = false;
+    for one in again {
+        match one {
+            Again::Text => texts = true,
+            Again::State => cmd::save_state(app, cmds),
+            Again::Op(op) => cmds.push(Cmd::File(op)),
+            Again::Cannot => {}
+        }
+    }
+    if texts {
+        conflict::quit(app, cmds);
+    }
+}
+
+/// The write of `file` failed with `error` while the quit waits: the window shows it, and zendo
+/// stays open (WRITE-43); `again` says how it goes again.
+pub(in crate::core) fn failed(
+    app: &mut App,
+    cmds: &mut Commands,
+    file: PathBuf,
+    error: impl FnOnce() -> String,
+    again: Again,
+) {
+    if app.quit {
+        let msg = leaving_group::Msg::failed(file, error(), again);
+        leaving::leaving_msg(app, cmds, msg);
+    }
+}
+
+/// A file operation that failed while the quit waits: the window shows it; not a move, whose
+/// refusal the docs name (B4B-90), and not a backup that waits for the choice of the user.
 pub(in crate::core) fn op_failed<T>(
     app: &mut App,
     cmds: &mut Commands,
     op: &FileOp,
     result: &Result<T, Refusal>,
 ) {
-    if let Err(refusal) = result
-        && let Some(words) = op_words(op, refusal)
-    {
-        failed(app, cmds, || words);
-    }
-}
-
-/// The words of a file operation that failed with `refusal`.
-fn op_words(op: &FileOp, refusal: &Refusal) -> Option<String> {
-    let why = match refusal {
+    let Err(refusal) = result else {
+        return;
+    };
+    let path = match op {
+        FileOp::Delete { path } | FileOp::Make { path, .. } | FileOp::MakeFolder { path } => path,
+        FileOp::Move { .. } => return,
+    };
+    let error = match refusal {
         Refusal::Exists => "a file with that name is there".to_string(),
         Refusal::Failed(error) => error.clone(),
-        Refusal::Waits { .. } => return None,
+        Refusal::Waits { .. } => return,
     };
-    let what = match op {
-        FileOp::Delete { path } => format!("the delete of {}", path.display()),
-        FileOp::Make { path, .. } => format!("the new file {}", path.display()),
-        FileOp::MakeFolder { path } => format!("the new folder {}", path.display()),
-        FileOp::Move { .. } => return None,
-    };
-    Some(format!("{what} failed: {why}"))
-}
-
-/// `key` is a key of the action quit of the keymap (KEYMAP-5).
-fn quits(app: &App, key: &KeyEvent) -> bool {
-    app.keys.get::<GlobalAct>(key) == Some(GlobalAct::Quit)
-}
-
-/// The quit waits: for a write of user data, or for a change that the runtime does in order, as it
-/// told; not for what the user gave up at the offer (WRITE-7, WRITE-42).
-pub(in crate::core) fn exit_waits(app: &App) -> bool {
-    app.quit && app.leaving.holds(cli::writes_done(app))
-}
-
-/// The line of the wait of the quit at the bottom of the screen: the files, that zendo closes when
-/// they are written, the files written of all, and the seconds; after `NO_ANSWER` with no answer,
-/// first the quit key that ends zendo without them, so that a narrow screen keeps it (WRITE-41,
-/// WRITE-42).
-pub(in crate::core) fn line(app: &App) -> Option<String> {
-    let wait = app.leaving.waiting().filter(|_| exit_waits(app))?;
-    let names = names(&wait.files);
-    let saving = match names.as_deref() {
-        Some(names) => format!("saving {names}…"),
-        None => "saving…".to_string(),
-    };
-    let Some(silent) = wait.offer else {
-        return Some(format!(
-            "{saving} zendo closes when {} · {}",
-            done(&wait),
-            count(&wait)
-        ));
-    };
-    let lost = names.map_or("what is not saved is lost".to_string(), |names| {
-        format!("the edits of {names} are lost")
-    });
-    let offer = app
-        .keys
-        .key(Pane::Global, "quit")
-        .map(|key| format!("{key}: quit now, {lost} · "))
-        .unwrap_or_default();
-    Some(format!("{offer}{saving} no answer for {silent} s"))
-}
-
-/// "it is done" for one file or none, "they are done" for more.
-fn done(wait: &Waiting) -> &'static str {
-    if wait.files.len() > 1 {
-        "they are done"
-    } else {
-        "it is done"
-    }
-}
-
-/// The seconds of the wait, after the files written of all when the quit waited for more than one.
-fn count(wait: &Waiting) -> String {
-    if wait.total > 1 {
-        format!("{} of {} · {} s", wait.written, wait.total, wait.seconds)
-    } else {
-        format!("{} s", wait.seconds)
-    }
-}
-
-/// The name of the first file, and how many more there are; none for no file.
-fn names(files: &[PathBuf]) -> Option<String> {
-    let first = files.first().map(|file| name(file))?;
-    Some(match files.len() - 1 {
-        0 => first,
-        1 => format!("{first} and 1 more file"),
-        more => format!("{first} and {more} more files"),
-    })
-}
-
-/// The name of the file of `path`.
-fn name(path: &Path) -> String {
-    path.file_name()
-        .unwrap_or(path.as_os_str())
-        .to_string_lossy()
-        .into_owned()
+    failed(app, cmds, path.clone(), || error, Again::Op(op.clone()));
 }
 
 #[cfg(test)]

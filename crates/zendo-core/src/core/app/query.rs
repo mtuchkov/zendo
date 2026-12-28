@@ -3,7 +3,8 @@
 //! a field of `App`. The keymap has no query of its name: the view and the tests get the labels and
 //! the sequences of the keys of an action, facts, and no keymap leaves the root (COMP-2, KEYMAP-11).
 use super::{App, Config, Facts, Focus, KeyHelp, TabRun, Update};
-use super::{At, Pointer, cli, conflict, count, find, overlays, quit_wait, rekey, status, tips};
+use super::{At, Pointer, cli, conflict, count, find, leaving_group, overlays, quit_wait, rekey};
+use super::{status, tips};
 use crate::core::agent::Agent;
 use crate::core::codenav::CodeNav;
 use crate::core::docs::Docs;
@@ -176,10 +177,10 @@ pub fn exit_waits(app: &App) -> bool {
     quit_wait::exit_waits(app)
 }
 
-/// The core wants the fact of the changes in order: while a quit is asked, and while it keeps
-/// writes that the user gave up, until they end (WRITE-7, WRITE-42).
-pub fn in_order_wanted(app: &App) -> bool {
-    app.quit || app.leaving.gave_up()
+/// The window of the quit, while it shows: the writes that failed or gave no answer for 10 s
+/// (WRITE-42, WRITE-43).
+pub fn quit_window(app: &App) -> Option<leaving_group::Window> {
+    quit_wait::window(app)
 }
 
 /// The fact of the changes in order that the core has: one waits or runs (WRITE-7).

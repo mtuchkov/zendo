@@ -132,6 +132,14 @@ fn quit_key_read(read: Instant) -> Input {
     }
 }
 
+/// The force close of the window of the quit, read at `read` (WRITE-44).
+fn force_key_read(read: Instant) -> Input {
+    Input {
+        event: Event::Key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::NONE)),
+        read,
+    }
+}
+
 /// The waits of the tests, shared with the other tests of the crate.
 pub(in crate::runtime) use zendo_test_support::testing::waits::{
     WITHIN, wait_until, wait_until_telling,
@@ -171,11 +179,11 @@ async fn timed<B: Backend<Error: 'static> + Send + 'static>(
     )
 }
 
-// WRITE-7, WRITE-42, R2C-8 (E3, Q2c): a quit of the loop with a write that never ends waits for it;
-// the quit key read 20 s later, once the line offers it, gives the write up, and the loop ends
-// within one time limit, though the steps of the quit make the loop call the exit twice: a terminal
-// of the model makes the quit ask the runtime for the facts of the terminals. The exit names what
-// it gave up.
+// WRITE-7, WRITE-42, WRITE-44, R2C-8 (E3, Q2c): a quit of the loop with a write that never ends
+// waits for it; the force close read 20 s later, once the window shows, ends the wait, and the loop
+// ends within one time limit, though the steps of the quit make the loop call the exit twice: a
+// terminal of the model makes the quit ask the runtime for the facts of the terminals. The exit
+// names what it gave up.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_quit_of_the_loop_ends_within_one_limit() {
@@ -187,7 +195,7 @@ async fn a_quit_of_the_loop_ends_within_one_limit() {
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
         keys_tx.send(quit_key()).unwrap();
         keys_tx
-            .send(quit_key_read(Instant::now() + NO_ANSWER * 2))
+            .send(force_key_read(Instant::now() + NO_ANSWER * 2))
             .unwrap();
         let (ended, took) = timed(
             ratatui::Terminal::new(TestBackend::new(80, 24)).unwrap(),
@@ -1024,9 +1032,9 @@ fn plain() -> Odd {
 
 /// The loop of `app` with `begin` on `terminal`, until `script` ends and sends the quit, also
 /// after a script that failed; what `script` saw. The script gets the keys and the frames of the
-/// terminal. A quit that waits for a command of slow services that never ends is given up by the
-/// quit key read twice `NO_ANSWER` later: the line offers it `NO_ANSWER` after the last answer,
-/// which can come a moment after the quit (WRITE-42).
+/// terminal. A quit that waits for a command of slow services that never ends is closed by force
+/// with the key read twice `NO_ANSWER` later: the window of the quit shows `NO_ANSWER` after the
+/// last answer, which can come a moment after the quit (WRITE-42, WRITE-44).
 async fn scripted<T: Send + 'static>(
     app: &mut Engine,
     start: &mut Start,
@@ -1039,7 +1047,7 @@ async fn scripted<T: Send + 'static>(
     let seen = thread::spawn(move || {
         let seen = panic::catch_unwind(AssertUnwindSafe(|| script(&keys_tx, &flushes)));
         let _ = keys_tx.send(quit_key());
-        let _ = keys_tx.send(quit_key_read(Instant::now() + NO_ANSWER * 2));
+        let _ = keys_tx.send(force_key_read(Instant::now() + NO_ANSWER * 2));
         seen
     });
     plays_nothing(start);

@@ -1,5 +1,5 @@
 //! The ending alone (COMP-4).
-use super::{Decided, Ending, Follow, Msg, NO_ANSWER, Out, Pressed, Shown};
+use super::{Again, Answer, Chosen, Decided, Ending, Failed, Follow, Msg, Out, Shown};
 use crate::core::times;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -47,82 +47,108 @@ fn a_quit_and_the_end_of_the_actions_go_to_the_parent() {
     assert_eq!(ending, Ending::default(), "neither changes the state");
 }
 
-/// The facts of a step: a quit asked or not, the files that it waits for, whether no write waits.
-fn follow(quit: bool, files: &[&str], done: bool, now: Instant) -> Msg {
+/// The facts of a step: a quit asked or not, and the files that it waits for.
+fn follow(quit: bool, files: &[&str], now: Instant) -> Msg {
     Msg::Follow(Follow {
         quit,
         files: files.iter().map(PathBuf::from).collect(),
-        done,
         now,
     })
 }
 
-// WRITE-42, SESSIONS-6, COMP-4: the quit key gives up only after the offer; what the user gave up
-// stays given up when the steps of the quit keep zendo open and the user quits again; a new file
-// holds the quit; once no write waits, nothing stays given up.
+/// The write of `file` failed with `error`; `again` says how it goes again.
+fn failed(file: &str, error: &str, again: Again) -> Msg {
+    Msg::Failed(Failed {
+        file: PathBuf::from(file),
+        error: error.into(),
+        again,
+    })
+}
+
+/// The rows of the window at `now`.
+fn rows(ending: &Ending, now: Instant) -> Vec<(String, String)> {
+    ending
+        .window(now)
+        .map(|window| window.rows)
+        .unwrap_or_default()
+}
+
+// WRITE-43, WRITE-7, COMP-4: a write that fails while the quit waits shows in the window with its
+// error, and holds the quit also when no write runs any more.
 #[test]
-fn what_the_user_gave_up_stays_given_up_until_the_writes_end() {
+fn a_failed_write_shows_in_the_window_and_holds_the_quit() {
     let t0 = times::now().instant;
-    let secs = |n: u64| t0 + Duration::from_secs(n);
     let mut ending = Ending::default();
-    ending.update(follow(true, &["a.md"], false, t0));
-    assert!(ending.holds(false), "the quit waits for a.md");
-    ending.update(Msg::QuitKey(Pressed(secs(9))));
-    assert!(
-        ending.holds(false),
-        "the quit key before the offer does nothing"
-    );
-    ending.update(Msg::QuitKey(Pressed(secs(10))));
-    assert!(!ending.holds(false), "the user gave a.md up");
-    ending.update(follow(false, &["a.md"], false, secs(10)));
-    ending.update(follow(true, &["a.md"], false, secs(11)));
-    assert!(
-        !ending.holds(false),
-        "a.md stays given up at the quit again"
-    );
-    ending.update(follow(true, &["a.md", "b.md"], false, secs(12)));
-    assert!(ending.holds(false), "a new file holds the quit");
-    ending.update(follow(false, &[], true, secs(13)));
-    ending.update(follow(true, &["a.md"], false, secs(14)));
-    assert!(
-        ending.holds(false),
-        "no write waited: nothing stays given up"
+    ending.update(follow(true, &["/r/a.md"], t0));
+    ending.update(failed("/r/a.md", "No space left on device", Again::Text));
+    ending.update(follow(true, &[], t0));
+    assert!(ending.holds(true), "the failed write holds the quit");
+    assert_eq!(
+        rows(&ending, t0),
+        [("a.md".to_string(), "No space left on device".to_string())]
     );
 }
 
-// WRITE-42, WRITE-7: a change in order that the user gave up stays given up too.
+// WRITE-42, COMP-4: a write with no answer for 10 s opens the window with its seconds; before, no
+// window shows, and its answers do nothing.
 #[test]
-fn a_change_in_order_given_up_stays_given_up() {
-    let t0 = times::now().instant;
-    let mut ending = Ending::default();
-    ending.update(follow(true, &[], true, t0));
-    ending.update(Msg::InOrder(true));
-    assert!(ending.holds(true), "the quit waits for the change in order");
-    ending.update(Msg::QuitKey(Pressed(t0 + NO_ANSWER)));
-    ending.update(follow(false, &[], true, t0 + NO_ANSWER));
-    ending.update(follow(true, &[], true, t0 + NO_ANSWER));
-    assert!(!ending.holds(true), "it stays given up while it runs");
-    ending.update(Msg::InOrder(false));
-    ending.update(follow(true, &[], true, t0 + NO_ANSWER));
-    ending.update(Msg::InOrder(true));
-    assert!(
-        ending.holds(true),
-        "a new change after its end holds the quit"
-    );
-}
-
-// WRITE-42, WRITE-7: a file given up stays given up only while its write still waits: once it
-// answered, also with no quit asked, a new write of that file at a later quit holds the quit.
-#[test]
-fn a_new_write_of_a_given_up_file_holds_the_quit() {
+fn the_window_opens_after_10_s_with_no_answer() {
     let t0 = times::now().instant;
     let secs = |n: u64| t0 + Duration::from_secs(n);
     let mut ending = Ending::default();
-    ending.update(follow(true, &["a.md"], false, t0));
-    ending.update(Msg::InOrder(true));
-    ending.update(Msg::QuitKey(Pressed(secs(10))));
-    ending.update(follow(false, &[], false, secs(10)));
-    ending.update(follow(false, &[], true, secs(20)));
-    ending.update(follow(true, &["a.md"], false, secs(60)));
-    assert!(ending.holds(false), "the new write of a.md holds the quit");
+    ending.update(follow(true, &["/r/big50.md"], t0));
+    assert_eq!(ending.window(secs(9)), None, "no window before 10 s");
+    assert!(
+        ending
+            .update(Msg::Chosen(Chosen(Answer::Back, secs(9))))
+            .is_empty()
+    );
+    assert_eq!(
+        rows(&ending, secs(12)),
+        [("big50.md".to_string(), "no answer for 12 s".to_string())]
+    );
+}
+
+// WRITE-44, COMP-4: the forced close ends the wait at once, also for a failed write, and the
+// words after the exit name the failed file.
+#[test]
+fn a_forced_close_ends_the_wait() {
+    let t0 = times::now().instant;
+    let mut ending = Ending::default();
+    ending.update(follow(true, &[], t0));
+    ending.update(failed("/r/a.md", "read-only", Again::Text));
+    assert!(
+        ending
+            .update(Msg::Chosen(Chosen(Answer::Force, t0)))
+            .is_empty()
+    );
+    assert!(!ending.holds(false), "the quit waits no more");
+    assert_eq!(ending.window(t0), None, "the window goes");
+    assert_eq!(ending.failed_words(), ["/r/a.md is not saved: read-only"]);
+}
+
+// WRITE-45, COMP-4: try again sends each failed write that the core can build again, and the wait
+// for an answer starts again; a write that it cannot build stays in the window. Back ends the
+// quit.
+#[test]
+fn try_again_sends_what_can_go_again_and_back_ends_the_quit() {
+    let t0 = times::now().instant;
+    let secs = |n: u64| t0 + Duration::from_secs(n);
+    let mut ending = Ending::default();
+    ending.update(follow(true, &["/r/b.md"], t0));
+    ending.update(failed("/r/a.md", "busy", Again::Text));
+    ending.update(failed("config (tips)", "full", Again::Cannot));
+    assert_eq!(
+        ending.update(Msg::Chosen(Chosen(Answer::Again, secs(11)))),
+        [Out::Again(vec![Again::Text])]
+    );
+    assert_eq!(
+        rows(&ending, secs(11)),
+        [("config (tips)".to_string(), "full".to_string())],
+        "the write that cannot go again stays; b.md waits 10 s again"
+    );
+    assert_eq!(
+        ending.update(Msg::Chosen(Chosen(Answer::Back, secs(11)))),
+        [Out::Back]
+    );
 }

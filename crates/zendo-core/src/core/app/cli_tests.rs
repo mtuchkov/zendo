@@ -341,69 +341,42 @@ fn quit_key() -> Msg {
     Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL))
 }
 
-// WRITE-42, SESSIONS-6: a change that never answers and a busy shell do not trap the user. The
-// quit key at the offer gives the change up; the steps of the quit ask about the shell and keep
-// zendo open; the quit again within 5 s does not wait for the change that the user gave up, and
-// stops the shell.
+/// The answer `key` of the window of the quit, as its key of the keymap.
+fn window_key(c: char) -> Msg {
+    Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE))
+}
+
+// WRITE-7, WRITE-42, WRITE-44, SESSIONS-6: a change that never answers and a busy shell do not
+// trap the user. The steps of the quit come first and ask about the shell; the quit again within
+// 5 s stops it; then the quit waits for the change, which opens the window after 10 s with no
+// answer, and the forced close ends the wait.
 #[test]
-fn a_given_up_write_does_not_hold_the_quit_after_the_question_of_the_sessions() {
+fn a_hung_write_and_a_busy_shell_do_not_trap_the_user() {
     let mut app = tests::app();
     let open = core_agent::Msg::term_open_shell(0, "/repo".into());
     step::run(&mut app, |app, cmds| events::agent_msg(app, cmds, open));
     let t0 = app.now.instant;
-    let hung = || Msg::leaving(leaving_group::Msg::in_order(true));
     at_secs(&mut app, t0, 0, quit_key());
-    at_secs(&mut app, t0, 0, hung());
-    assert!(app.quit && query::exit_waits(&app), "the quit waits");
-    at_secs(&mut app, t0, 10, quit_key());
     assert!(
-        !query::exit_waits(&app),
-        "the user gave the change up at the offer"
-    );
-    assert!(
-        !settle_with_a_busy_shell(&mut app, t0, 10),
+        !settle_with_a_busy_shell(&mut app, t0, 0),
         "the question of the shell"
     );
     assert!(!app.quit, "zendo stays open for the question");
-    at_secs(&mut app, t0, 11, quit_key());
-    at_secs(&mut app, t0, 11, hung());
+    at_secs(&mut app, t0, 1, quit_key());
     assert!(
-        app.quit && !query::exit_waits(&app),
-        "the quit again does not wait for the change given up"
-    );
-    assert!(
-        settle_with_a_busy_shell(&mut app, t0, 11),
+        settle_with_a_busy_shell(&mut app, t0, 1),
         "the quit again within 5 s stops the shell"
     );
-}
-
-// WRITE-7, WRITE-42: while zendo keeps a give up, the core asks the runtime for the fact of the
-// changes in order also with no quit asked; the change given up ends while zendo stays open, and a
-// later quit while a new change in order runs waits for it.
-#[test]
-fn a_new_change_after_the_given_up_one_ended_holds_the_quit() {
-    let mut app = tests::app();
-    let open = core_agent::Msg::term_open_shell(0, "/repo".into());
-    step::run(&mut app, |app, cmds| events::agent_msg(app, cmds, open));
-    let t0 = app.now.instant;
-    let fact = |busy| Msg::leaving(leaving_group::Msg::in_order(busy));
-    assert!(
-        !query::in_order_wanted(&app),
-        "no quit, nothing given up: no fact"
+    at_secs(
+        &mut app,
+        t0,
+        1,
+        Msg::leaving(leaving_group::Msg::in_order(true)),
     );
-    at_secs(&mut app, t0, 0, quit_key());
-    at_secs(&mut app, t0, 0, fact(true));
-    at_secs(&mut app, t0, 10, quit_key());
-    assert!(!settle_with_a_busy_shell(&mut app, t0, 10), "the question");
-    assert!(
-        !app.quit && query::in_order_wanted(&app),
-        "zendo stays open and wants the fact while it keeps the give up"
-    );
-    at_secs(&mut app, t0, 20, fact(false));
-    at_secs(&mut app, t0, 60, quit_key());
-    at_secs(&mut app, t0, 60, fact(true));
     assert!(
         app.quit && query::exit_waits(&app),
-        "the quit waits for a new change in order"
+        "the quit waits for the change"
     );
+    at_secs(&mut app, t0, 11, window_key('f'));
+    assert!(!query::exit_waits(&app), "the forced close ends the wait");
 }

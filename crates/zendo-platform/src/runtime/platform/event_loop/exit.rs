@@ -27,11 +27,12 @@ pub enum Exit {
 }
 
 /// The exit in its order (WRITE-7), as the loop calls it after each step while a quit is asked:
-/// `tell` gives the program a message in a step of the loop. The program gets the fact whether a
-/// change in order waits when it changed, and while it says that the quit waits, the loop goes
-/// on; then the steps of the quit, once, which can keep zendo open (S76-6); then the changes in
-/// order that they asked are waited for too; then `finish` ends the writer of the frames, and the
-/// executor gets one time limit for the rest (S76-2).
+/// `tell` gives the program a message in a step of the loop. First the steps of the quit, once,
+/// with the question about the sessions that run, which can keep zendo open (S76-6); then the
+/// program gets the fact whether a change in order waits when it changed, and while it says that
+/// the quit waits for the writes, the loop goes on and takes no input but the answers of the window
+/// of the quit; then `finish` ends the writer of the frames, and the executor gets one time limit
+/// for the rest (S76-2).
 pub fn exit<P: Program>(
     app: &mut P,
     executor: &mut Executor<P::Route>,
@@ -41,9 +42,6 @@ pub fn exit<P: Program>(
     ),
     draw: impl FnMut(&mut P, &Executor<P::Route>),
 ) -> Exit {
-    if waits(app, executor, &mut tell) {
-        return Exit::Waits;
-    }
     if !app.quits() {
         tell(app, executor, Told::Settle);
         if !app.quits() {
@@ -64,24 +62,14 @@ fn waits<P: Program>(
     executor: &Executor<P::Route>,
     tell: &mut impl FnMut(&mut P, &Executor<P::Route>, Told),
 ) -> bool {
-    tell_fact(app, executor, tell);
-    app.exit_waits()
-}
-
-/// The program gets the fact of the changes in order when it changed (WRITE-7).
-fn tell_fact<P: Program>(
-    app: &mut P,
-    executor: &Executor<P::Route>,
-    tell: &mut impl FnMut(&mut P, &Executor<P::Route>, Told),
-) {
     let in_order = executor.changes_wait();
     if app.in_order() != in_order {
         tell(app, executor, Told::InOrder(in_order));
     }
+    app.exit_waits()
 }
 
-/// The exit as the loop calls it after each step (WRITE-7): none while no quit is asked; then, while
-/// the program wants it, it only gets the fact of the changes in order when it changed (WRITE-42).
+/// The exit as the loop calls it after each step (WRITE-7): none while no quit is asked.
 pub fn leaving<P: Program>(
     app: &mut P,
     executor: &mut Executor<P::Route>,
@@ -91,14 +79,7 @@ pub fn leaving<P: Program>(
     ),
     draw: impl FnMut(&mut P, &Executor<P::Route>),
 ) -> Option<Exit> {
-    if app.quit() {
-        return Some(exit(app, executor, steps, draw));
-    }
-    let (mut tell, _) = steps;
-    if app.in_order_wanted() {
-        tell_fact(app, executor, &mut tell);
-    }
-    None
+    app.quit().then(|| exit(app, executor, steps, draw))
 }
 
 /// The end of the executor, with the limit `limit`: a command in order that still runs then is

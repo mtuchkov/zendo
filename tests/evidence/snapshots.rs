@@ -90,7 +90,7 @@ fn snap(scenario: &str, root: PathBuf, app: &mut App, w: u16, h: u16) {
 }
 
 /// The scenarios of EVID-30, by the name of their snapshot.
-const SCENARIOS: [&str; 21] = [
+const SCENARIOS: [&str; 22] = [
     "note",
     "tree",
     "chat",
@@ -112,6 +112,7 @@ const SCENARIOS: [&str; 21] = [
     "fork-blink",
     "fork-question-blink",
     "quit-waits",
+    "quit-window",
 ];
 
 // EVID-27, EVID-28, EVID-30: the note.
@@ -293,9 +294,9 @@ fn bars() {
 
 // EVID-27, EVID-28, EVID-30, WRITE-41, WRITE-42: the quit waits for the save of a note: the line
 // names the note, says that zendo closes when it is done and counts the seconds; after 10 s with no
-// answer it offers the quit key. The scenario keeps the command of the save (`commands_of`), so the
-// save never answers, and the clock of the driver stands still but for the time that the scenario
-// lets pass: the frames are 0 s, 1 s, 2 s and 10 s after the quit.
+// answer the window of the quit opens. The scenario keeps the command of the save (`commands_of`),
+// so the save never answers, and the clock of the driver stands still but for the time that the
+// scenario lets pass: the frames are 0 s, 1 s, 2 s and 10 s after the quit.
 #[test]
 fn quit_waits() {
     let (root, mut a) = scene("quit-waits", &[(NOTE, TEXT)], 100, 12);
@@ -314,6 +315,31 @@ fn quit_waits() {
     }
     let _ = fs::remove_dir_all(&root);
     evidence::check("quit-waits", &frames);
+}
+
+// EVID-27, EVID-28, EVID-30, WRITE-42, WRITE-43: the window of the quit with two files: a write of
+// the config that failed, and the save of a note with no answer for 12 s; the line of what a forced
+// close loses, and the three answers. The save never answers (`commands_of`), the failure is the
+// answer of the runtime, and the clock stands still but for the 12 s that the scenario lets pass.
+#[test]
+fn quit_window() {
+    let (root, mut a) = scene("quit-window", &[(NOTE, TEXT)], 100, 16);
+    a.open_file(root.join(NOTE));
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    key(&mut a, KeyCode::Char('x'));
+    a.freeze();
+    let at = a.now();
+    let save = a.commands_of(Msg::leaving(app::leaving_group::Msg::quit()), at);
+    assert!(!save.is_empty(), "the quit saves the note");
+    a.send(Msg::ConfigSet {
+        setting: app::Setting::TipsOff,
+        failure: Some("No space left on device (os error 28)".into()),
+    });
+    a.pass(Duration::from_secs(12));
+    let frames = vec![frame(&mut a, 100, 16)];
+    let _ = fs::remove_dir_all(&root);
+    evidence::check("quit-window", &frames);
 }
 
 // EVID-27, EVID-28, EVID-30: the find panel.

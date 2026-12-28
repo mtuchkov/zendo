@@ -3,6 +3,7 @@
 //! commands for the runtime, the keymap that a write left, and the float in the stack of the
 //! overlays (COMP-3, COMP-7).
 use super::{App, Cmd, Commands, Focus, KeyEvent, Overlay, Pointed, Target, overlays};
+use crate::core::app::leaving_group::Again;
 use crate::core::app::{info, quit_wait};
 use crate::core::screen::rekey::Msg as RekeyMsg;
 use crate::core::screen::rekey::Out as RekeyOut;
@@ -16,15 +17,15 @@ pub type Active = (Focus, bool, Option<super::overlays::Overlay>);
 /// and a click in the float get the names of the agent in the help of an action, with which a
 /// clash asks the light model (REKEY-3).
 pub(in crate::core) fn rekey_msg(app: &mut App, cmds: &mut Commands, msg: RekeyMsg<Active>) {
-    // A write of the keymap that fails at the quit is named after the exit too (WRITE-43).
+    // A write of the keymap that fails while the quit waits shows in the window of the quit; the
+    // core cannot send it again (WRITE-43).
     if let RekeyMsg::Written {
         word,
         result: Err(error),
     } = &msg
     {
-        quit_wait::failed(app, cmds, || {
-            format!("the keymap ({word}) is not saved: {error}")
-        });
+        let file = format!("keymap ({word})");
+        quit_wait::failed(app, cmds, file.into(), || error.clone(), Again::Cannot);
     }
     let asks = matches!(msg, RekeyMsg::Key(_) | RekeyMsg::Press(_));
     let names = asks.then(|| info::names(app));

@@ -134,7 +134,7 @@ pub async fn run_on<B: Backend<Error: 'static> + Send + 'static, P: Program>(
             _ = served.notified() => dirty = send_all(app, &executor, executor.service_messages()),
             // A change in order that the program waits for ended: its answer, sent before, goes to
             // the program first, and then the exit looks again (WRITE-7, WRITE-42, WRITE-43).
-            _ = change_ended.notified(), if app.in_order_wanted() => dirty = send_all(app, &executor, iter::from_fn(|| results.try_recv().ok())),
+            _ = change_ended.notified(), if app.quit() => dirty = send_all(app, &executor, iter::from_fn(|| results.try_recv().ok())),
             // A service writes at its time: the log, the digest of a minute (TELEM-8, ASYNC-1).
             _ = time::sleep_until(due.unwrap_or(ticked)), if due.is_some() => (kept, ()) = (time::Instant::now(), executor.housekeep()),
             // The model waits for this time: one timer message (VIEW-11, KEYMAP-9).

@@ -3,7 +3,7 @@
 //! from the bottom to the top (OVERLAY-2). An overlay that closes leaves the stack, and the one
 //! under it is active again (OVERLAY-3).
 use super::App;
-use crate::core::app::side_info;
+use crate::core::app::{quit_wait, side_info};
 use crate::core::screen::side;
 
 /// An overlay that takes every key and every click while it is open.
@@ -41,6 +41,9 @@ pub enum Overlay {
     RecipeQuestion,
     /// The question at start about the extensions that no syntax covers (SYNTAX-2).
     SyntaxQuestion,
+    /// The window of the quit: writes that failed or gave no answer for 10 s (WRITE-42,
+    /// WRITE-43).
+    QuitWindow,
 }
 
 /// The panel that has the keys (ACTIVE-1): the top overlay, else the pane in focus.
@@ -129,7 +132,7 @@ impl Overlays {
 /// Which overlays are open in `app` now. The state of each is in its part: the stack keeps their
 /// order. The key float and the music question open and close the stack with their messages
 /// (`rekey::Out`, `music::Out`).
-pub(in crate::core) fn open_now(app: &App) -> [(Overlay, bool); 12] {
+pub(in crate::core) fn open_now(app: &App) -> [(Overlay, bool); 13] {
     [
         (
             Overlay::ChipView,
@@ -149,6 +152,7 @@ pub(in crate::core) fn open_now(app: &App) -> [(Overlay, bool); 12] {
         (Overlay::CodexTrust, app.machine.codex.asking()),
         (Overlay::RecipeQuestion, app.machine.codex.asking_recipe()),
         (Overlay::SyntaxQuestion, app.syntaxes.asking()),
+        (Overlay::QuitWindow, quit_wait::window(app).is_some()),
     ]
 }
 

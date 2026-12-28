@@ -23,6 +23,7 @@ pub mod frame;
 mod hits;
 mod layers;
 mod layout;
+mod quit_window;
 use crate::core::app;
 use crate::core::app::query;
 use crate::text::decor::Decor;
@@ -164,6 +165,10 @@ fn draw_saving(f: &mut Frame, app: &App) {
     let area = f.area();
     // A write that runs or waits shows once it has run a moment (WRITE-4, S76-50); a move that
     // waits holds the exit too (S76-38).
+    // The window of the quit names the writes itself (WRITE-42, WRITE-43).
+    if app::quit_wait::window(app).is_some() {
+        return;
+    }
     let text = match app::quit_wait::line(app) {
         Some(line) => format!(" {line} "),
         None if app_cli::writes_done(app) || !wake::saving_shows(app) => return,

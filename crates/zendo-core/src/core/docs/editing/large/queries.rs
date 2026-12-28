@@ -43,6 +43,14 @@ impl LargeDocs {
             .collect()
     }
 
+    /// Each document whose edits are in no file, with why (WRITE-43, WRITE-34).
+    pub fn in_no_file_all(&self) -> Vec<(PathBuf, &'static str)> {
+        self.owners
+            .values()
+            .filter_map(|owner| owner.in_no_file().map(|why| (owner.path.clone(), why)))
+            .collect()
+    }
+
     /// The files whose save runs and has not answered: the exit names them when it gives them up
     /// (FAIL-6, DOC-36).
     pub fn saves_running(&self) -> Vec<PathBuf> {
@@ -66,7 +74,12 @@ impl LargeDocs {
     /// The times that edits of a document that closed were dropped, each with its words.
     #[cfg(test)]
     pub fn drops(&self) -> u64 {
-        self.drops
+        self.dropped.len() as u64
+    }
+
+    /// The files of the documents that closed and dropped edits, each time (WRITE-43).
+    pub fn dropped(&self) -> &[PathBuf] {
+        &self.dropped
     }
 
     /// Edits of the document of the view wait for their autosave (WRITE-9).

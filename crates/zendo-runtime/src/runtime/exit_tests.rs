@@ -344,9 +344,10 @@ fn screen(app: &App) -> String {
 /// What the wait of a test for the writes of the exit did.
 #[derive(Debug, PartialEq, Eq)]
 enum Left {
-    /// No write waits, or the user gave up the wait: the exit goes on.
+    /// No write waits, or the user forced the close: the exit goes on.
     Ends,
-    /// A write failed during the wait: zendo stays open.
+    /// A write failed during the wait: zendo stays open with the window of the quit, or the quit
+    /// ended.
     Stays,
 }
 
@@ -371,7 +372,7 @@ async fn leave(
                 break;
             }
         }
-        if !query::quit(app) {
+        if !query::quit(app) || query::quit_window(app).is_some_and(|w| w.failed > 0) {
             draw(app);
             return Left::Stays;
         }
@@ -380,12 +381,12 @@ async fn leave(
     Left::Ends
 }
 
-/// The quit key once the writes gave no answer for `NO_ANSWER`: the line offers it, and the wait
-/// ends without them (WRITE-42).
+/// The force close of the window of the quit, which shows once the writes gave no answer for
+/// `NO_ANSWER` or one failed: the wait ends without them (WRITE-42, WRITE-44).
 fn give_up(app: &mut Engine) {
     use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
-    let quit = Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
-    drop(app.update(quit, clock::at(Instant::now() + NO_ANSWER)));
+    let force = Msg::Key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::NONE));
+    drop(app.update(force, clock::at(Instant::now() + NO_ANSWER)));
 }
 
 /// Leave with the limit `limit`, drawing each frame; the result, the frames and the time.
@@ -483,10 +484,11 @@ fn later(app: &mut Engine, executor: &Executor, msg: Msg, secs: u64) {
 
 #[tokio::test]
 async fn the_exit_waits_for_the_writes() {
-    // WRITE-7, WRITE-41, WRITE-42, FAIL-6, FAIL-7: the exit waits for the write with no time limit,
-    // while the loop goes on and the screen names the file; it ends after the write. A write that
-    // never answers holds the exit past the old limit; after 10 s with no answer the screen offers
-    // the quit key, which ends zendo and names the file with its backup.
+    // WRITE-7, WRITE-41, WRITE-42, WRITE-44, FAIL-6, FAIL-7: the exit waits for the write with no
+    // time limit, while the loop goes on and the screen names the file; it ends after the write. A
+    // write that never answers holds the exit past the old limit; after 10 s with no answer the
+    // window of the quit names it, and its force close ends zendo and names the file with its
+    // backup.
     let (mut app, mut executor, mut answers) = quitting("held:exit-waits\n");
     let mut last = String::new();
     assert_eq!(
@@ -516,15 +518,16 @@ async fn the_exit_waits_for_the_writes() {
         Some(Exit::Waits),
         "past the old limit of 2 s"
     );
-    later(&mut app, &executor, Msg::Tick, 10);
+    // The last answer was the start of the changes in order of the steps of the quit, at 3 s.
+    later(&mut app, &executor, Msg::Tick, 14);
     let screen = shown(&mut app);
     assert!(
-        screen.contains("quit now, the edits of a.md are lost"),
+        screen.contains("Cannot save 1 file") && screen.contains("a.md   no answer for 1"),
         "{screen}"
     );
     give_up(&mut app);
     let Some(Exit::Ends(Some(why))) = leaving_now(&mut app, &mut executor, &mut last) else {
-        panic!("the quit key ends zendo")
+        panic!("the force close ends zendo")
     };
     assert!(
         why.contains("a.md") && why.contains("backup name~~"),
@@ -562,36 +565,45 @@ fn a_drop_with_no_exit_waits_only_to_the_limit() {
 
 #[tokio::test]
 async fn a_write_that_fails_at_the_exit_keeps_zendo_open() {
-    // WRITE-7, WRITE-3, FAIL-1: the write fails during the exit: zendo stays open, says so, and
-    // keeps the text not saved; a second quit leaves.
+    // WRITE-43, WRITE-45, WRITE-3, FAIL-1: the write fails during the exit: zendo stays open with
+    // the window of the quit, which names the file and its error, and keeps the text not saved;
+    // try again writes the text again, and its failure shows the window again.
     let (mut app, executor, mut answers) = quitting("fails\n");
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Stays);
-    let said = query::status(&app).view().said.unwrap_or_default();
-    assert!(
-        said.contains("not saved") && said.contains("quit again"),
-        "{said}"
-    );
-    // The second quit writes the text again: the model takes the answer of the failed write as
-    // the exit above gives it, and the write goes before the model goes into the engine.
-    let (results, mut answers) = unbounded_channel();
-    let executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = test_app::app();
-    write_of(&mut app, &executor, "a.md", "fails\n");
-    quit(&mut app, &executor);
-    stopped(&mut app, &executor, &mut answers).await;
-    quit(&mut app, &executor);
-    write_of(&mut app, &executor, "a.md", "fails\n");
-    let mut app = Engine::new(app);
+    let rows = query::quit_window(&app).map(|w| w.rows).unwrap_or_default();
+    assert_eq!(rows, [("a.md".to_string(), "a.md: no room".to_string())]);
+    assert!(query::quit(&app), "zendo stays open");
+    // The runtime ends the requests of the path: its text is failed (S76-21).
+    while query::docs(&app).writes_failed().is_empty() {
+        let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
+            panic!("not within {WITHIN:?}: the end of the requests of a.md")
+        };
+        run(&mut app, &executor, msg);
+    }
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
+    let again = Msg::Key(KeyEvent::new(KeyCode::Char('r'), KeyModifiers::NONE));
+    run(&mut app, &executor, again);
+    assert!(query::quit_window(&app).is_none(), "the write goes again");
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
-    assert_eq!(left, Left::Ends, "the second quit leaves");
+    assert_eq!(left, Left::Stays, "its failure shows the window again");
 }
 
-/// The answers of the executor go to the model until the quit is taken back, as the exit gives
-/// them to it when a write fails (WRITE-3): the stop of a quit, before the model goes into the
-/// engine, for the steps after it that no message asks for.
+/// The answers of the executor go to the model until the window of the quit shows a failed write
+/// (WRITE-43), and then back ends the quit, as `esc` does in the window (WRITE-45): the stop of a
+/// quit, before the model goes into the engine, for the steps after it that no message asks for.
 async fn stopped(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>) {
-    answers_until(app, executor, answers, |app| !query::quit(app)).await;
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
+    answers_until(app, executor, answers, |app| {
+        query::quit_window(app).is_some_and(|w| w.failed > 0)
+    })
+    .await;
+    run(
+        app,
+        executor,
+        Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+    );
+    assert!(!query::quit(app), "back ends the quit");
 }
 
 #[tokio::test]
@@ -702,13 +714,27 @@ async fn exit_now(
 }
 
 #[tokio::test]
-async fn the_exit_stays_before_the_steps_of_the_quit() {
-    // WRITE-7, FAIL-1 (S76-6, S76-8 X9): a write that fails at the exit keeps zendo open before
-    // the steps of the quit stop anything.
+async fn a_failed_write_holds_the_exit_after_the_steps_of_the_quit() {
+    // WRITE-7, WRITE-43, SESSIONS-6: the steps of the quit run first, before the wait; then a
+    // write that fails holds the exit with the window of the quit.
     let (mut app, mut executor, mut answers) = quitting("fails\n");
-    let (exit, settled, _) = exit_now(&mut app, &mut executor, &mut answers, WITHIN).await;
-    assert_eq!(exit, Exit::Stays);
-    assert_eq!(settled, 0, "the steps of the quit did not run");
+    let mut last = String::new();
+    assert_eq!(
+        leaving_now(&mut app, &mut executor, &mut last),
+        Some(Exit::Waits)
+    );
+    assert!(query::quits(&app), "the steps of the quit ran first");
+    let answer = time::timeout(WITHIN, answers.recv())
+        .await
+        .expect("not within WITHIN: the answer of the write")
+        .expect("the answers of the executor");
+    run(&mut app, &executor, answer);
+    assert_eq!(
+        leaving_now(&mut app, &mut executor, &mut last),
+        Some(Exit::Waits),
+        "the window holds the exit"
+    );
+    assert!(query::quit_window(&app).is_some_and(|w| w.failed == 1));
 }
 
 #[tokio::test]
@@ -740,12 +766,9 @@ fn quit(app: &mut impl Takes, executor: &Executor) {
 }
 
 #[tokio::test]
-async fn the_stop_of_the_exit_is_for_each_document() {
-    // WRITE-7, WRITE-3 (S76-3): after a stop for a.md, a failed write of b.md at a later exit stops
-    // it again; a write of b.md that ends does not clear the stop of a.md, whose same text then
-    // leaves. Each exit that a check names is the exit of the engine; a stop before it is the
-    // answer of the failed write, as the exit gives it, so that the writes after it go before the
-    // model goes into the engine.
+async fn each_failed_document_shows_in_the_window() {
+    // WRITE-43, WRITE-7: after the window for a.md and back, a failed write of b.md at a later
+    // exit shows in the window of the quit too, with its own row.
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
     let mut app = Engine::new(stopped_for_a_and_b(&executor, &mut answers).await);
@@ -754,24 +777,15 @@ async fn the_stop_of_the_exit_is_for_each_document() {
         Left::Stays,
         "b.md stops the exit too"
     );
-    let (results, mut answers) = unbounded_channel();
-    let executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = stopped_for_a_and_b(&executor, &mut answers).await;
-    stopped(&mut app, &executor, &mut answers).await;
-    write_of(&mut app, &executor, "b.md", "ok\n");
-    let answer = time::timeout(WITHIN, answers.recv())
-        .await
-        .expect("not within WITHIN: the answer of the write of b.md")
-        .expect("the answers of the executor");
-    run(&mut app, &executor, answer);
-    quit(&mut app, &executor);
-    write_of(&mut app, &executor, "a.md", "fails\n");
-    let mut app = Engine::new(app);
-    assert_eq!(
-        leave_now(&mut app, &executor, &mut answers, WITHIN).await.0,
-        Left::Ends,
-        "the stop of a.md stays"
-    );
+    let has_b = |app: &Engine| {
+        query::quit_window(app).is_some_and(|w| w.rows.iter().any(|(name, _)| name == "b.md"))
+    };
+    while !has_b(&app) {
+        let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
+            panic!("not within {WITHIN:?}: the row of b.md in the window")
+        };
+        run(&mut app, &executor, msg);
+    }
 }
 
 /// The model after the stop of a quit for the failed write of a.md, with the quit asked again and
@@ -1092,17 +1106,18 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
         2,
         "the quit wrote the text again"
     );
+    // The force close of the window ends zendo without the text (WRITE-44).
     run(
         &mut app,
         &executor,
-        Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)),
+        Msg::Key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::NONE)),
     );
     assert!(
         matches!(
             exit_settled(&mut app, &mut executor, &mut answers).await,
             Exit::Ends(_)
         ),
-        "the second quit leaves"
+        "the force close leaves"
     );
 }
 
@@ -1137,8 +1152,8 @@ async fn a_failed_write_is_no_write_that_runs() {
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
     let mut app = test_app::app();
-    // The failure of the write stops the first quit; the second quit tries the text again, and its
-    // failure stops nothing: the quit stays asked with a failed write (S76-3, S76-12).
+    // The failure of the write opens the window of the quit; a second quit tries the text again,
+    // and its failure shows the window again (WRITE-43, S76-12).
     write_of(&mut app, &executor, "failed.md", "fails\n");
     quit(&mut app, &executor);
     let mut app = Engine::new(app);
@@ -1150,8 +1165,8 @@ async fn a_failed_write_is_no_write_that_runs() {
     quit(&mut app, &executor);
     assert_eq!(
         leave_now(&mut app, &executor, &mut answers, WITHIN).await.0,
-        Left::Ends,
-        "the second failure stops nothing"
+        Left::Stays,
+        "the second failure shows the window again"
     );
     assert!(
         query::quit(&app) && !query::docs(&app).writes_failed().is_empty(),
@@ -1188,7 +1203,11 @@ async fn a_failed_write_is_no_write_that_runs() {
         height: 20,
     }));
     write_of(&mut app, &executor, "runs.md", "never\n");
-    assert!(screen(&app).contains("saving"));
+    let shown = screen(&app);
+    assert!(
+        shown.contains("Cannot save 1 file") && shown.contains("failed.md"),
+        "the window names the failed text: {shown}"
+    );
     let mut app = Engine::new(app);
     let why = end(
         &mut app,

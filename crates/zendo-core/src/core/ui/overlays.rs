@@ -207,6 +207,7 @@ fn draw_layer(
         }
         Overlay::Tips => super::tips::draw_tips(f, app, fr, &theme, r),
         Overlay::CodexTrust => fr.codex_answers = super::codex_trust::draw(f, app, &theme, r),
+        Overlay::QuitWindow => fr.quit_answers = super::quit_window::draw(f, app, &theme, r),
         Overlay::RecipeQuestion => {
             fr.recipe_answers = question(
                 f,

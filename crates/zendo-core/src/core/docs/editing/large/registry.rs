@@ -77,7 +77,9 @@ pub struct LargeDocs {
     /// The documents that the note pane left while their save ran: each stays, with its draft,
     /// until its saves and the scans after them end (A6W-131); the exit waits for them (WRITE-7).
     pub(super) leaving: BTreeSet<u64>,
-    pub(super) drops: u64,
+    /// The files of the documents that closed and dropped edits that could not be saved, each
+    /// time.
+    pub(super) dropped: Vec<PathBuf>,
     /// The margin of the windows of each document that a view opens.
     margin: usize,
 }
@@ -89,7 +91,7 @@ impl Default for LargeDocs {
             owners: BTreeMap::new(),
             view: None,
             leaving: BTreeSet::new(),
-            drops: 0,
+            dropped: Vec::new(),
             margin: windows::MARGIN,
         }
     }

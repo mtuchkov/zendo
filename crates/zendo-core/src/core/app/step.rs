@@ -6,6 +6,7 @@ use super::{App, At, Cmd, Commands, KeyEvent, Msg, Own, Pass, Setting, Why, held
 use crate::core::app::cli;
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::code_nav::hover;
+use crate::core::app::leaving_group::Again;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{
     at_keys, attention, base_pick, codenav, count, decor_ask, delta, events, field_keys, files,
@@ -243,16 +244,16 @@ fn was_read(app: &mut App, cmds: &mut Commands, why: Why, text: Option<String>) 
     }
 }
 
-/// FAIL-1: a write of a file of zendo that fails shows once, until a write passes again; at the
-/// quit the terminal after the exit names it too (WRITE-43).
+/// FAIL-1: a write of a file of zendo that fails shows once, until a write passes again; while the
+/// quit waits, the window of the quit shows it (WRITE-43).
 fn wrote(app: &mut App, cmds: &mut Commands, file: Own, failure: Option<String>) {
     let failed = failure.is_some();
-    let name = match file {
-        Own::State => "the state of zendo",
-        Own::Logs => "the undo history",
+    let (name, path, again) = match file {
+        Own::State => ("the state of zendo", ".zendo/db.json", Again::State),
+        Own::Logs => ("the undo history", ".zendo/db.log.json", Again::Cannot),
     };
     if let Some(error) = &failure {
-        quit_wait::failed(app, cmds, || format!("{name} is not saved: {error}"));
+        quit_wait::failed(app, cmds, path.into(), || error.clone(), again);
     }
     if let Some(error) = failure.filter(|_| !app.write_failed.contains(&file)) {
         info::flash(app, format!("{name} is not saved: {error}"));
@@ -263,14 +264,12 @@ fn wrote(app: &mut App, cmds: &mut Commands, file: Own, failure: Option<String>)
     }
 }
 
-/// The status bar says what the button changed, and whether the config has it (CMD-19); a failure
-/// at the quit is named after the exit too (WRITE-43).
+/// The status bar says what the button changed, and whether the config has it (CMD-19); while the
+/// quit waits, the window of the quit shows a failure, which the core cannot send again (WRITE-43).
 fn config_set(app: &mut App, cmds: &mut Commands, setting: Setting, failure: Option<String>) {
     if let Some(error) = &failure {
-        let key = setting.key();
-        quit_wait::failed(app, cmds, || {
-            format!("the config ({key}) is not saved: {error}")
-        });
+        let file = format!("config ({})", setting.key());
+        quit_wait::failed(app, cmds, file.into(), || error.clone(), Again::Cannot);
     }
     let word = match &setting {
         Setting::Sound(on) => format!("sound {}", if *on { "on" } else { "off" }),

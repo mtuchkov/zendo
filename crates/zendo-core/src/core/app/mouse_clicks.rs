@@ -64,6 +64,8 @@ fn click_question(app: &mut App, cmds: &mut Commands, question: Overlay, p: &Poi
         Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => {
             codex_keys::click(app, cmds, question, p)
         }
+        // The window of the quit takes its clicks before the overlays (`quit_wait::drops`).
+        Overlay::QuitWindow => {}
         _ => undo::click_external_question(app, cmds, p),
     }
 }

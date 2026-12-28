@@ -36,6 +36,8 @@ pub(super) fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: K
             key_question(app, cmds, top, k)
         }
         Overlay::BasePick => base_pick::key(app, cmds, k),
+        // The window of the quit takes its keys before the overlays (`quit_wait::drops`).
+        Overlay::QuitWindow => {}
     }
 }
 

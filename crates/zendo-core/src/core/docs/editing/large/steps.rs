@@ -5,6 +5,7 @@ use super::Step;
 use super::editing::CONFLICT;
 use super::registry::LargeDocs;
 use super::{Large, News, Out, Saved, Writing};
+use std::path::PathBuf;
 
 impl LargeDocs {
     /// A step of write mode on the document of the view: the cursor moves with an edit, and the
@@ -77,7 +78,7 @@ impl LargeDocs {
             }
             // Edits that cannot be saved over the file, or that wait for a scan that failed, go.
             if owner.writing().is_some_and(Writing::lost_on_close) {
-                outs.push(dropped(&mut self.drops, owner));
+                outs.push(dropped(&mut self.dropped, owner));
             }
         }
         outs.extend(self.close(doc));
@@ -149,8 +150,8 @@ pub(super) fn settled(owner: &Large) -> bool {
 }
 
 /// The words of edits of `owner` that are dropped: they could not be saved over the file.
-pub(super) fn dropped(drops: &mut u64, owner: &Large) -> Out {
-    *drops += 1;
+pub(super) fn dropped(dropped: &mut Vec<PathBuf>, owner: &Large) -> Out {
+    dropped.push(owner.path.clone());
     let name = owner
         .path
         .file_name()

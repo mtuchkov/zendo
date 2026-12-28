@@ -1,10 +1,12 @@
 //! The news of the disk and of the writes: files that changed, writes that ended or failed.
 use super::{before_look, look_now};
 use crate::core::app::chip_keys::tools;
+use crate::core::app::leaving_group::Again;
 use crate::core::app::shown;
 use crate::core::app::{
     App, Commands, Overlay, PathBuf, attention, branch, events, files_apply, find, info,
-    library as app_library, new, tips as app_tips, tree, undo, version, wake, work, worktree,
+    library as app_library, new, quit_wait, tips as app_tips, tree, undo, version, wake, work,
+    worktree,
 };
 use crate::core::screen::tips as core_tips;
 use crate::core::shared::AfterWrite;
@@ -19,11 +21,7 @@ pub(in crate::core) fn writes_news(app: &mut App, cmds: &mut Commands, news: doc
     for out in shown::docs(app, docs::Msg::News(news)) {
         match out {
             docs::Out::WritesGo(steps) => written(app, cmds, steps),
-            docs::Out::WriteFailed {
-                path,
-                error,
-                stopped,
-            } => not_written(app, cmds, path, error, stopped),
+            docs::Out::WriteFailed { path, error, .. } => not_written(app, cmds, path, error),
             docs::Out::NotePlaced { asked, at } => files_apply::note_placed(app, cmds, &asked, &at),
             out => files_apply::docs_said(app, cmds, out),
         }
@@ -38,25 +36,12 @@ fn written(app: &mut App, cmds: &mut Commands, steps: Vec<AfterWrite>) {
         .for_each(|step| undo::after_write(app, cmds, step));
 }
 
-/// The runtime could not write the document `path`: the user sees why once. `stopped`: an exit
-/// stopped for its text already.
-fn not_written(app: &mut App, cmds: &mut Commands, path: PathBuf, error: String, stopped: bool) {
-    // WRITE-7, FAIL-1: a write that fails during the exit keeps zendo open, once for its text
-    // (S76-3).
-    let stop = app.quit && !stopped;
-    if stop {
-        files_apply::docs_msg(app, cmds, docs::Msg::writes_exit_stopped(path));
-    }
+/// The runtime could not write the document `path`: the user sees why once. While the quit waits,
+/// the window of the quit shows it and zendo stays open; try again writes it again (WRITE-43,
+/// WRITE-45, FAIL-1).
+fn not_written(app: &mut App, cmds: &mut Commands, path: PathBuf, error: String) {
     info::flash(app, format!("not saved: {error}"));
-    if stop {
-        app.quit = false;
-        info::flash(
-            app,
-            format!(
-                "not saved: {error} · zendo stays open: copy the text, or quit again to leave without it"
-            ),
-        );
-    }
+    quit_wait::failed(app, cmds, path, || error, Again::Text);
 }
 
 /// What the runtime tells the library goes to it through the docs group (COMP-6). A look goes with

@@ -55,6 +55,7 @@ fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&
         }
         Overlay::Conflict => super::conflict::conflict_rect(app, &t, screen),
         Overlay::CodexTrust => super::codex_trust::rect(&t, screen),
+        Overlay::QuitWindow => super::quit_window::rect(app, &t, screen),
         Overlay::RecipeQuestion => {
             super::overlays::question_rect(&t, screen, &recipe_question(app))
         }

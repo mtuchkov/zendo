@@ -383,6 +383,8 @@ no = ["n", "N"]  # no: turn the music off, keep the change from outside, keep th
 permanent = ["p", "P"]  # raise the limit of the watches for good
 other = ["c", "C"]  # the third answer of a question: trust the hooks of zendo in Codex
 toggle = ["space"]  # a choice of a question of the agent with many answers
+retry = ["r", "R"]  # the window of the quit: try the writes again
+force = ["f", "F"]  # the window of the quit: close now, the edits of its files are lost
 
 [date]
 # The date selector: `//` at the start of a word gives the date of today; esc ends it too.

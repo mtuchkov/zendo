@@ -52,9 +52,10 @@ fn exit_counted(program: &mut TestProgram, executor: &mut Executor, settled: &mu
     })
 }
 
-// WRITE-7, CORE-3: while the program says that the quit waits for its writes, the exit does not run
-// the steps of the quit and the loop goes on; once no write waits, the steps of the quit run once,
-// the writer of the frames finishes, and the program ends.
+// WRITE-7, SESSIONS-6, CORE-3: the steps of the quit, with the question about the sessions that
+// run, come first, before the wait for the writes; while the program says that the quit waits,
+// the loop goes on; once no write waits, the steps do not run again, the writer of the frames
+// finishes, and the program ends.
 #[test]
 fn the_exit_waits_while_the_program_says_so() {
     let mut executor = answers_now();
@@ -63,7 +64,11 @@ fn the_exit_waits_while_the_program_says_so() {
         exit_counted(&mut program, &mut executor, &mut settled),
         Exit::Waits
     );
-    assert_eq!((settled, program.draws), (0, 0), "no step of the quit runs");
+    assert_eq!(
+        (settled, program.draws),
+        (1, 0),
+        "the steps of the quit run before the wait"
+    );
     program.waiting = 0;
     assert_eq!(
         exit_counted(&mut program, &mut executor, &mut settled),
@@ -97,9 +102,9 @@ fn held(command: Cmd, _: &()) -> Vec<Msg> {
     vec![Msg::Did(format!("{command:?}"))]
 }
 
-// WRITE-7: the exit waits for a change in order that runs, as a write of the config, which the
-// executor tells the program as a fact; when it ends, the lane wakes the loop, and the program
-// ends with the steps of the quit.
+// WRITE-7: after the steps of the quit, the exit waits for a change in order that runs, as a write
+// of the config, which the executor tells the program as a fact; when it ends, the lane wakes the
+// loop, and the program ends.
 #[tokio::test]
 async fn the_exit_waits_for_a_change_in_order() {
     let (results, _answers) = unbounded_channel();
@@ -112,7 +117,7 @@ async fn the_exit_waits_for_a_change_in_order() {
         exit_counted(&mut program, &mut executor, &mut settled),
         Exit::Waits
     );
-    assert_eq!(settled, 0);
+    assert_eq!(settled, 1, "the steps of the quit come first");
     assert!(program.in_order, "the exit told the program the fact");
     *HOLDS.lock().unwrap() = false;
     GOES.notify_all();
@@ -130,37 +135,6 @@ async fn the_exit_waits_for_a_change_in_order() {
         Exit::Ends(None)
     );
     assert_eq!(settled, 1);
-}
-
-// WRITE-7, WRITE-42: with no quit asked, while the program wants the fact of the changes in order
-// (it keeps a give up), the exit tells it when it changed, and there is no exit.
-#[tokio::test]
-async fn the_fact_of_the_lane_goes_to_the_program_while_it_wants_it() {
-    let (results, _answers) = unbounded_channel();
-    let mut executor = Executor::start_with(held_too, (), results);
-    executor.run(Cmd::Save("state".into()));
-    let mut program = TestProgram {
-        wants_in_order: true,
-        ..TestProgram::default()
-    };
-    let tell = |program: &mut TestProgram, _: &Executor, told: Told| {
-        let msg = program.message(told);
-        drop(program.update(msg, clock::now()));
-    };
-    let steps = (tell, |_: &mut TestProgram, _: &Executor| {});
-    assert_eq!(leaving(&mut program, &mut executor, steps, |_, _| {}), None);
-    assert!(program.in_order, "the program got the fact");
-    *HELD_TOO.lock().unwrap() = false;
-    HELD_TOO_GOES.notify_all();
-}
-
-/// The change in order of the test of the fact runs until the test lets it go.
-static HELD_TOO: Mutex<bool> = Mutex::new(true);
-static HELD_TOO_GOES: Condvar = Condvar::new();
-
-fn held_too(command: Cmd, _: &()) -> Vec<Msg> {
-    drop(HELD_TOO_GOES.wait_timeout_while(HELD_TOO.lock().unwrap(), WITHIN * 2, |holds| *holds));
-    vec![Msg::Did(format!("{command:?}"))]
 }
 
 // WRITE-7, S76-6: the steps of the quit that keep zendo open, as a question about the running
