@@ -480,3 +480,22 @@ fn a_late_refusal_keeps_a_newer_question() {
     );
     fake_disk::remove_dir_all(&root);
 }
+
+// COMP-4, FILES-133: a key that another overlay takes over the second question, such as a held
+// `y` that closes the help, starts the wait of `y` again.
+#[test]
+fn a_key_of_another_overlay_starts_the_wait_again() {
+    let t0 = testing::now();
+    let (root, mut f) = second_question("covered", t0);
+    let later = t0 + WAIT + WAIT;
+    assert!(f.update(Msg::Covered, at(later)).is_empty());
+    assert!(
+        key_at(&mut f, &root, down('y'), later).is_empty(),
+        "the next press of the held y"
+    );
+    assert!(
+        matches!(f.prompt(), Some(FilePrompt::DeleteAll { .. })),
+        "the question stays"
+    );
+    fake_disk::remove_dir_all(&root);
+}

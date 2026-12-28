@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use zendo::core::agent;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, fit, info, wake};
+use zendo::core::app::{Focus, Mode, fit, info, overlays, wake};
 use zendo::core::docs;
 use zendo::core::shared::agent::Event;
 use zendo::core::shared::file_prompt::FilePrompt;
@@ -256,6 +256,32 @@ fn a_folder_with_files_asks_twice_and_goes_whole() {
     key(&mut a, KeyCode::Char('y'));
     assert!(!root.join("docs/zendo").exists(), "the folder is gone");
     assert!(root.join(NOTE).is_file(), "the files beside stay");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// FILES-133 (issue #80): with the help open over a ready second question, a held `y` closes the
+// help and its next press, which a terminal sends for a held key, does not delete the folder.
+#[test]
+fn a_held_yes_that_closes_the_help_keeps_the_folder() {
+    let (root, mut a) = asked_twice("flow-del-help");
+    assert!(second_question(&a).is_some(), "the second question");
+    a.pass(Duration::from_secs(2));
+    key(&mut a, KeyCode::F(1));
+    assert!(
+        query::overlays(&a).has(overlays::Overlay::Help),
+        "the help opens over the question"
+    );
+    key(&mut a, KeyCode::Char('y'));
+    assert!(
+        !query::overlays(&a).has(overlays::Overlay::Help),
+        "y closes the help"
+    );
+    key(&mut a, KeyCode::Char('y'));
+    assert!(
+        root.join("docs/zendo/zendo.md").is_file(),
+        "the folder stays"
+    );
+    assert!(second_question(&a).is_some(), "the question stays");
     let _ = fs::remove_dir_all(&root);
 }
 

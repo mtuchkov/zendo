@@ -235,6 +235,11 @@ pub(in crate::core) fn prompt_moved(
     send(app, cmds, docs::Msg::library_prompt_moved(old, new));
 }
 
+/// Another overlay took a key while a question about a file was open (FILES-133).
+pub(in crate::core) fn covered(app: &mut App, cmds: &mut Commands) {
+    send(app, cmds, docs::Msg::library_covered());
+}
+
 /// The runtime did the file operation `op`, or refused it.
 pub(in crate::core) fn done(
     app: &mut App,

@@ -50,6 +50,12 @@ impl Msg {
         Msg::Navigation(navigation::Msg::library_prompt_moved(old, new))
     }
 
+    /// Another overlay took a key while the question about a file was open: the second question
+    /// of the delete of a folder waits again (FILES-133).
+    pub fn library_covered() -> Msg {
+        Msg::Navigation(navigation::Msg::library_covered())
+    }
+
     /// The folder of the typed path of the open question, when its folders are not known and not
     /// asked for: it counts as asked, and the runtime lists it.
     pub fn library_want_folders() -> Msg {

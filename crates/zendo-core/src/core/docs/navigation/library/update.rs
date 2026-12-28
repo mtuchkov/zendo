@@ -235,6 +235,7 @@ impl Library {
     fn change(&mut self, msg: Msg, now: At) -> Option<Out> {
         match msg {
             Msg::AskAgain(path) => self.ask_again(path),
+            Msg::Covered => self.wait_again(now),
             Msg::FollowAtLook => self.follow_at_look(),
             Msg::Session(n) => self.session = n,
             Msg::NotesView => self.notes_changed(),

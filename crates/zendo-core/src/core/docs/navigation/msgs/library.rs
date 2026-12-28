@@ -61,6 +61,11 @@ impl Msg {
         Msg::Library(library::Msg::PromptMoved { old, new })
     }
 
+    /// Another overlay took a key while the question was open (FILES-133).
+    pub(in crate::core::docs) fn library_covered() -> Msg {
+        Msg::Library(library::Msg::Covered)
+    }
+
     /// The folder of the typed path of the open question, when its folders are not known and not
     /// asked for: it counts as asked, and the runtime lists it.
     pub(in crate::core::docs) fn library_want_folders() -> Msg {

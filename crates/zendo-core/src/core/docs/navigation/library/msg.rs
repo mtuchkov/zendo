@@ -71,6 +71,9 @@ pub enum Msg {
         old: PathBuf,
         new: PathBuf,
     },
+    /// Another overlay took a key while the question was open: the second question of the delete
+    /// of a folder waits again (FILES-133).
+    Covered,
     /// The folder of the typed path of the open question, when its folders are not known and not
     /// asked for: it counts as asked, and the runtime lists it.
     WantFolders,

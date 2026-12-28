@@ -4,9 +4,10 @@ use super::{App, Commands, KeyEvent, KeyModifiers, Overlay, overlays};
 use super::{global_key, global_of, help_pane_now, open_help, quit};
 use crate::core::app::cli::codex_keys;
 use crate::core::app::{
-    base_pick, chip_keys, conflict, count, files_apply, find, float, rekey, sound, tips, undo,
-    watch_limit, worktree,
+    base_pick, chip_keys, conflict, count, files_apply, find, float, library, rekey, sound, tips,
+    undo, watch_limit, worktree,
 };
+use crate::core::shared::file_prompt::FilePrompt;
 use crate::keys::GlobalAct;
 
 /// A key for the top overlay, which takes every key (OVERLAY-2): the music question (LOFI-12), the
@@ -16,6 +17,15 @@ use crate::keys::GlobalAct;
 /// the font recipe (CMD-31), and the find panel and the questions of a
 /// file action after a few global keys.
 pub(super) fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
+    // A key that another overlay takes over the second question of the delete of a folder starts
+    // its wait again: a held `y` that closes the help does not answer it (FILES-133).
+    let delete_all = matches!(
+        app.docs.library_view().prompt,
+        Some(FilePrompt::DeleteAll { .. })
+    );
+    if delete_all && top != Overlay::FilePrompt {
+        library::covered(app, cmds);
+    }
     if global_over(app, cmds, top, &k) {
         return;
     }
