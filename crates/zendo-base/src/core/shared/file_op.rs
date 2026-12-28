@@ -234,7 +234,7 @@ pub enum TreeAct {
 impl TreeAct {
     pub fn name(&self) -> &'static str {
         match self {
-            TreeAct::File(_, 'd') => "delete",
+            TreeAct::File(_, 'd' | 'D') => "delete",
             TreeAct::File(_, 'r') => "rename",
             TreeAct::File(..) => "move",
             TreeAct::New { folder: true } => "new folder",
@@ -253,3 +253,7 @@ pub enum Follow {
     /// The runtime refused a move that the core asked for, and the model takes it back.
     Back,
 }
+
+#[cfg(test)]
+#[path = "file_op_tests.rs"]
+mod tests;
