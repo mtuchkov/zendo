@@ -124,7 +124,10 @@ pub(super) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Ou
         cmds,
         AgentMsg::side_forking(key.clone(), Box::new(out)),
     );
-    send_fork(app, cmds, &key);
+    // A fork went to the agent when its tab opened: its question waits for its session (FORK-13).
+    if !app.agent.side_fork_asked(&key) {
+        send_fork(app, cmds, &key);
+    }
 }
 
 /// Fork the session of the thread of the tab `key`: a side chat read-only with the MCP servers of
@@ -163,12 +166,18 @@ pub(super) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
         read_only: !fork,
     };
     events::to_agent(app, cmds, cmd);
+    sides_msg(app, cmds, AgentMsg::side_fork_asked(key.to_string()));
 }
 
 /// The fork of a side chat or a fork is there: its first question goes with the boundary, and the
 /// parent of a fork hears of it (ASIDE-3, FORK-2, FORK-11).
 pub(super) fn side_forked(app: &mut App, cmds: &mut Commands, key: &str) {
+    let asked = app.agent.side_fork_asked(key);
     let Some(out) = take_pending(app, cmds, key) else {
+        // A fork made with no question starts now; its parent hears of it (FORK-2, FORK-13).
+        if let Some(id) = fork_id(key).filter(|_| asked) {
+            forks::tell_parent(app, cmds, id, "started with no question yet.");
+        }
         return;
     };
     if let Some(id) = fork_id(key) {

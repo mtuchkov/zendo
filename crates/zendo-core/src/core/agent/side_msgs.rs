@@ -68,6 +68,11 @@ impl Msg {
         Msg::Sessions(sessions::Msg::side_take_pending(key))
     }
 
+    /// The fork of the session of the tab `key` went to the agent (FORK-13).
+    pub fn side_fork_asked(key: String) -> Msg {
+        Msg::Sessions(sessions::Msg::side_fork_asked(key))
+    }
+
     /// A question goes to the fork of the tab `key`: the first one takes the boundary.
     pub fn side_bound(key: String) -> Msg {
         Msg::Sessions(sessions::Msg::side_bound(key))

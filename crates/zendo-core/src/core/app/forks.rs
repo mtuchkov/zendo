@@ -110,8 +110,12 @@ fn number_told(
     side_chat::show_tab(app, cmds);
     // The tab shows the history of its thread at once, as it is now: the items that ended and the
     // question of a turn that runs, shared, once (FORK-1, FORK-13, FORK-24).
-    let share = AgentMsg::thread_share(session_key(parent), fork_key(ids::fork(parent, n)));
+    let fork = fork_key(ids::fork(parent, n));
+    let share = AgentMsg::thread_share(session_key(parent), fork.clone());
     events::agent_msg(app, cmds, share);
+    // The agent copies its session now, from the history that it holds now, also with no question
+    // (FORK-13); a question waits for that session.
+    side_chat::send_fork(app, cmds, &fork);
     let strip = |t: &str| strip_fork(t).unwrap_or_default().to_string();
     let (shown, text) = (strip(&q.shown), strip(&q.text));
     if !text.is_empty() {

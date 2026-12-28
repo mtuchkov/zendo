@@ -424,3 +424,50 @@ fn a_fork_with_a_saved_session_shows_only_its_own_messages() {
     parent_turn(&mut app, "second");
     assert_eq!(items_of(&app, &key), "[]");
 }
+
+/// The agent commands among `cmds` for the thread `key`: `F` for a fork, `P` for a prompt.
+fn sent_to(cmds: &[Cmd], key: &str) -> Vec<&'static str> {
+    cmds.iter()
+        .filter_map(|c| match c {
+            Cmd::Agent(c) => c.to_agent(),
+            _ => None,
+        })
+        .filter_map(|c| match c {
+            agent_types::Cmd::Fork { key: k, .. } if k == key => Some("F"),
+            agent_types::Cmd::Prompt { key: k, .. } if k == key => Some("P"),
+            _ => None,
+        })
+        .collect()
+}
+
+// FORK-13, FORK-2: a fork with no question is made at once, from the history that the agent holds
+// then; its first question, after its session came, goes to that session with no second fork.
+#[test]
+fn a_fork_with_no_question_is_made_at_once() {
+    let mut app = tests::app();
+    parent_thread(&mut app, false);
+    let q = Question {
+        shown: "/fork".into(),
+        text: "/fork".into(),
+        ..Question::default()
+    };
+    let (_, cmds) = step::run(&mut app, |app, cmds| open_tab(app, cmds, q, ALL_KEY.into()));
+    let ticket = number_asked(&cmds).expect("the number of the fork is asked");
+    let cmds = step::update(&mut app, number_told(0, ticket), times::now());
+    let key = fork_key(ids::fork(0, 0));
+    assert_eq!(
+        sent_to(&cmds, &key),
+        ["F"],
+        "the fork goes at once: {cmds:?}"
+    );
+    let forked = agent_types::Event::Session {
+        key: key.clone(),
+        id: "f".into(),
+        resumed: false,
+    };
+    heard(&mut app, forked);
+    let (_, cmds) = step::run(&mut app, |app, cmds| {
+        chat::ask(app, cmds, "go".into(), ALL_KEY.into())
+    });
+    assert_eq!(sent_to(&cmds, &key), ["P"], "{cmds:?}");
+}

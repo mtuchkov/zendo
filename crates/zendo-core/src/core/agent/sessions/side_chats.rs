@@ -42,6 +42,8 @@ pub struct Side {
     fork: Option<usize>,
     /// The session of a side chat whose agent stopped: its next question forks it again (ASIDE-24).
     refork: Option<String>,
+    /// The fork of its session went to the agent and its session did not come yet (FORK-13).
+    asked: bool,
 }
 
 impl Side {
@@ -128,8 +130,11 @@ pub enum Msg {
     TakeTells(usize),
     /// The first question of the tab `key` waits for its fork.
     Forking { key: String, out: Box<Outgoing> },
-    /// The first question of the tab `key` leaves it.
+    /// The first question of the tab `key` leaves it, and its fork waits no more: its session
+    /// came, or the fork failed or stopped.
     TakePending(String),
+    /// The fork of the session of the tab `key` went to the agent (FORK-13).
+    ForkAsked(String),
     /// A question goes to the fork of the tab `key`: the first one takes the boundary.
     Bound(String),
     /// The agent of the side chat `key` stopped: its next question forks the session `from`.
@@ -173,10 +178,10 @@ impl SideChats {
             Msg::TakeTells(session) => Some(Out::Tells(mem::take(
                 &mut self.tells[session.min(SESSIONS - 1)],
             ))),
-            Msg::TakePending(key) => self
-                .get_mut(&key)
-                .and_then(|side| side.pending.take())
-                .map(|out| Out::Pending(Box::new(out))),
+            Msg::TakePending(key) => self.get_mut(&key).and_then(|side| {
+                side.asked = false;
+                side.pending.take().map(|out| Out::Pending(Box::new(out)))
+            }),
             Msg::Bound(key) => self.get_mut(&key).and_then(|side| {
                 (!mem::replace(&mut side.bounded, true)).then(|| {
                     Out::Boundary(
@@ -233,6 +238,10 @@ impl SideChats {
                 }
             }
             Msg::Pressed { what, at } => self.confirm = Some((what, at)),
+            Msg::ForkAsked(key) => self
+                .get_mut(&key)
+                .into_iter()
+                .for_each(|side| side.asked = true),
             _ => {}
         }
     }
@@ -267,6 +276,12 @@ impl SideChats {
     }
 
     /// The agent session of the tab `key`.
+    /// The fork of the session of the tab `key` went to the agent, and its session did not come
+    /// yet (FORK-13).
+    pub fn fork_asked(&self, key: &str) -> bool {
+        self.of.iter().flatten().any(|x| x.key == key && x.asked)
+    }
+
     pub fn session_of(&self, key: &str) -> Option<usize> {
         self.of.iter().position(|l| l.iter().any(|x| x.key == key))
     }

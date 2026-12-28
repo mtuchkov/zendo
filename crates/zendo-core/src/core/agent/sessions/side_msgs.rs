@@ -70,6 +70,11 @@ impl Msg {
         Msg::Sides(Side::TakePending(key))
     }
 
+    /// The fork of the session of the tab `key` went to the agent (FORK-13).
+    pub(in crate::core::agent) fn side_fork_asked(key: String) -> Msg {
+        Msg::Sides(Side::ForkAsked(key))
+    }
+
     /// A question goes to the fork of the tab `key`: the first one takes the boundary.
     pub(in crate::core::agent) fn side_bound(key: String) -> Msg {
         Msg::Sides(Side::Bound(key))

@@ -421,8 +421,9 @@ async fn a_new_fork_shows_the_history_of_its_thread() {
     remove(&[&root, &dir]);
 }
 
-// FORK-1, FORK-6: `/fork` with no question opens the tab of the fork, and the tab shows the history
-// of its thread at once, before the first message of the user (issue #83).
+// FORK-1, FORK-6, FORK-13: `/fork` with no question opens the tab of the fork, and the tab shows the
+// history of its thread at once, before the first message of the user; the agent session of the
+// fork is made at once too (issue #83).
 #[tokio::test]
 async fn a_fork_with_no_question_shows_the_history_of_its_thread_at_once() {
     let (root, dir, mut a) = fork_app("fork-history-at-once");
@@ -441,10 +442,46 @@ async fn a_fork_with_no_question_shows_the_history_of_its_thread_at_once() {
         "the tab shows the copy before any message"
     );
     assert_eq!(items_of(&a, CHAT_KEY), parent, "the thread does not change");
-    assert!(
-        record(&root, "mock-forks.json").is_empty(),
-        "no question, no fork of the session yet"
+    until(
+        &mut a,
+        "the fork of the session with no question (FORK-13)",
+        |_| record(&root, "mock-forks.json").len() == 1,
+    )
+    .await;
+    remove(&[&root, &dir]);
+}
+
+// FORK-13, FORK-1: a fork with no question is made at once, from the history that the agent holds
+// then: the thread goes on before the first question of the fork, and the agent session of the
+// fork holds only the history up to the fork; its first question makes no second fork.
+#[tokio::test]
+async fn a_fork_with_no_question_holds_the_history_of_its_moment() {
+    let (root, dir, mut a) = fork_app("fork-moment");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    alt(&mut a, 'f');
+    assert_eq!(shown(&a), "(fork 0-0)");
+    until(&mut a, "the fork of the session at once", |_| {
+        record(&root, "mock-forks.json").len() == 1
+    })
+    .await;
+    alt(&mut a, 'h');
+    ask_in(&mut a, CHAT_KEY, "second").await;
+    alt(&mut a, 'l');
+    assert_eq!(shown(&a), "(fork 0-0)");
+    ask_in(&mut a, "(fork 0-0)", "go on").await;
+    let forks = record(&root, "mock-forks.json");
+    assert_eq!(forks.len(), 1, "one fork of the session: {forks:?}");
+    assert_eq!(
+        forks[0]["parent_prompts"],
+        json!(1),
+        "the fork holds the history of its moment"
     );
+    let prompts = record(&root, "mock-prompts.json");
+    let went = prompts.iter().any(|p| {
+        p["session"] == forks[0]["id"] && p["text"].as_str().is_some_and(|t| t.ends_with("go on"))
+    });
+    assert!(went, "the first question went to the fork: {prompts:?}");
     remove(&[&root, &dir]);
 }
 
@@ -462,8 +499,9 @@ fn panel_rows(a: &mut App) -> Vec<String> {
     screen[b.y as usize..b.bottom() as usize].to_vec()
 }
 
-// FORK-1, FORK-6: the action `chat.fork` opens the tab of the fork, and the chat pane draws the
-// history of its thread at once, before the first message of the user (issue #83).
+// FORK-1, FORK-6, FORK-13: the action `chat.fork` opens the tab of the fork, and the chat pane draws
+// the history of its thread at once, before the first message of the user; the agent session of
+// the fork is made at once too (issue #83).
 #[tokio::test]
 async fn the_action_chat_fork_draws_the_history_of_its_thread_at_once() {
     let (root, dir, mut a) = fork_app("fork-history-drawn");
@@ -488,10 +526,12 @@ async fn the_action_chat_fork_draws_the_history_of_its_thread_at_once() {
         rows.contains(&answer),
         "the answer of the parent, {answer:?}:\n{rows}"
     );
-    assert!(
-        record(&root, "mock-forks.json").is_empty(),
-        "no question, no fork of the session yet"
-    );
+    until(
+        &mut a,
+        "the fork of the session with no question (FORK-13)",
+        |_| record(&root, "mock-forks.json").len() == 1,
+    )
+    .await;
     remove(&[&root, &dir]);
 }
 
