@@ -143,7 +143,8 @@ pub(in crate::runtime) fn file_op_when(
             let trash = trash
                 .as_ref()
                 .map(|to| (to, &into as &dyn Fn(&Trashed) -> _));
-            super::perform_folder::delete_all(path, count, &atomic::alive, trash).map(|()| None)
+            let gate = (locks, &atomic::alive as &dyn Fn() -> io::Result<()>);
+            super::perform_folder::delete_all(path, count, gate, trash).map(|()| None)
         }
         // `remove_dir` deletes only an empty folder: what it holds stays (FILES-126); so does the
         // move into the trash.
