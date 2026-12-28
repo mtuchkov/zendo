@@ -227,3 +227,18 @@ fn an_unknown_process_owns_its_folder() {
     };
     assert!(owns(Some(true), unread));
 }
+
+// FILES-151: a zendo that started a few seconds after the change time of its folder still owns it:
+// the two times come from clocks that step, and a margin keeps a live delete from going back.
+#[test]
+fn a_start_within_the_margin_owns_the_folder() {
+    let aside = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+    let near = |secs| Owner {
+        name: Some("zendo".into()),
+        own: Some("zendo".into()),
+        started: Some(aside + Duration::from_secs(secs)),
+        aside: Some(aside),
+    };
+    assert!(owns(Some(true), || near(3)), "3 s after");
+    assert!(!owns(Some(true), || near(60)), "a minute after");
+}

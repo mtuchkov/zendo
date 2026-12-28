@@ -18,7 +18,7 @@ use crate::procs;
 use rustix::process::{Pid, test_kill_process};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{env, fs, io, process as std_process};
 
 /// The time now, in milliseconds since the Unix epoch.
@@ -107,6 +107,10 @@ pub fn zendo_runs(pid: u32, aside: Option<SystemTime>) -> bool {
     })
 }
 
+/// How much later than the change time of its folder a process may have started and still own it:
+/// the start and the change time come from the wall clock, which can step between them.
+const OWNER_MARGIN: Duration = Duration::from_secs(5);
+
 /// What zendo reads of the process of a folder of a delete: the name of its program, the name of
 /// the program of this zendo, when it started, and the change time of the folder.
 struct Owner {
@@ -117,9 +121,9 @@ struct Owner {
 }
 
 /// A process that may still delete its folder: there, of a program named zendo or of the name of
-/// this program (a renamed zendo), and started before the folder went aside; also a process of
-/// another user (`there` none), whom zendo may not signal, and a process whose name or start zendo
-/// cannot read. A program, also a later zendo, that took the number after the crash does not count.
+/// this program (a renamed zendo), and started before the folder went aside, within
+/// `OWNER_MARGIN`; also a process of another user (`there` none), whom zendo may not signal, and a
+/// process whose name or start zendo cannot read. A program, also a later zendo, that took the number after the crash does not count.
 fn owns(there: Option<bool>, owner: impl FnOnce() -> Owner) -> bool {
     let Some(there) = there else {
         return true;
@@ -133,7 +137,7 @@ fn owns(there: Option<bool>, owner: impl FnOnce() -> Owner) -> bool {
         let before = o
             .started
             .zip(o.aside)
-            .is_none_or(|(started, aside)| started <= aside);
+            .is_none_or(|(started, aside)| started <= aside + OWNER_MARGIN);
         zendo && before
     })
 }
