@@ -40,9 +40,20 @@ impl Writer {
     /// Write mode ended: the text as a save leaves it, its end trimmed in place, with the cursor kept
     /// in it. No line that stays is copied or hashed: the key of read mode comes from the version
     /// of the editor, or from the hash of before when the text is still the one of before; a
-    /// trimmed text is the saved text of the loglet, which it takes again (BUDGET-1).
+    /// trimmed text is the saved text of the loglet, which it takes again (BUDGET-1). A text that
+    /// is the saved text already, as one that no save wrote, keeps its end as its file has it, so
+    /// that the pane and the disk agree (NOTE-53); only a text with an end to trim is compared.
     fn keep_saved(&mut self) {
         let e = &mut self.draft.editor;
+        let end = e.lines.last().map_or("", String::as_str);
+        let trims = end.trim_end().len() < end.len() || (end.is_empty() && e.lines.len() > 1);
+        if !trims
+            || e.logged()
+                .split('\n')
+                .eq(e.lines.iter().map(String::as_str))
+        {
+            return;
+        }
         if e.trim_text_end(false) {
             e.logged_again();
             e.as_own_document();

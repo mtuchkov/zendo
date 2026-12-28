@@ -659,3 +659,43 @@ fn a_document_with_no_edit_gives_no_text_to_save() {
     update(&mut new, Msg::Mode(Mode::Write), at);
     assert!(gives(&mut new), "a new note has no file yet");
 }
+
+// NOTE-53: write mode that ends with nothing written keeps the text as its file has it, with the
+// spaces at its end; a text that a save wrote loses them, as its save did.
+#[test]
+fn write_mode_with_nothing_written_keeps_the_spaces_at_the_end() {
+    let at = times::now();
+    let path = PathBuf::from("/r/a.md");
+    let mut w = Writer::default();
+    let start = Msg::StartOn {
+        text: "# A\n\none  ".into(),
+        path: path.clone(),
+    };
+    update(&mut w, start, at);
+    update(&mut w, Msg::Mode(Mode::Write), at);
+    update(&mut w, Msg::Mode(Mode::Read), at);
+    assert_eq!(w.edit_text(), "# A\n\none  ", "nothing written");
+    let mut saved = Writer::default();
+    let start = Msg::StartOn {
+        text: "# A\n\none".into(),
+        path: path.clone(),
+    };
+    update(&mut saved, start, at);
+    update(&mut saved, Msg::Mode(Mode::Write), at);
+    update(&mut saved, Msg::Cursor { row: 2, col: 3 }, at);
+    let space = Msg::Key(Key::Char {
+        c: ' ',
+        width: 80,
+        dates: DateFormat::default(),
+    });
+    update(&mut saved, space, at);
+    let outs = update(&mut saved, Msg::SaveText, at);
+    let Some(Out::SaveText((body, whole))) = outs.into_iter().next() else {
+        panic!("a text to save");
+    };
+    let text = body.start(body.len() - 1);
+    update(&mut saved, Msg::Flush { text, whole }, at);
+    update(&mut saved, Msg::Saved { path }, at);
+    update(&mut saved, Msg::Mode(Mode::Read), at);
+    assert_eq!(saved.edit_text(), "# A\n\none", "the save trimmed the end");
+}
