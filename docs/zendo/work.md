@@ -21,7 +21,7 @@ counted, the git `HEAD`, or the last commit of `main` or `origin/main`. The defa
 base: the merge base of `HEAD` and the base of the
 [worktree changed view](files/files-worktree-base.md).
 
-A recap is a short summary of a file by Claude. The user asks for one, or zendo writes recaps itself
+A recap is a short summary of a file by Claude. The user asks for one, or zendo writes recaps
 while Claude and the user are idle; `auto_recap = false` in the settings turns that off. Recaps
 never go into the chat. What a recap says is in WORK-12.
 
