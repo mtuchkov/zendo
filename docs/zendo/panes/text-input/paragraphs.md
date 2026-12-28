@@ -12,15 +12,15 @@ note: "Draft for issue #86 (2026-12-27), from the study of the line ends that th
 # Paragraphs and line ends
 
 Read mode, write mode and GitHub join a single line end into the paragraph, the item or the quote
-above it ([Notes](../../notes.md), NOTE-1), and zendo's own wrap writes the same line end
-([Write mode](../../write.md), NOTE-29). So in write mode and in the float, `enter`
-(`write.newline`) parts the blocks: in prose it writes an empty line, so the text before the cursor
-and the text after it stay apart in read mode, in the file and on GitHub. The second key,
-`write.line_end` (`ctrl-j`, `shift-enter`), writes one line end that read mode joins: the line end of
-the wrap. The chat input keeps its keys ([Formatting](text-formatting.md)).
+above it ([Notes](../../notes.md), NOTE-1), and zendo's own wrap writes the same line end ([Write
+mode](../../write.md), NOTE-29). So in write mode and in the float, `enter` (`write.newline`) parts
+the blocks: in prose it writes an empty line, so the text before the cursor and the text after it
+stay apart in read mode, in the file and on GitHub. The second key, `write.line_end` (`ctrl-j`,
+`shift-enter`), writes one line end that read mode joins: the line end of the wrap. The chat input
+keeps its keys ([Formatting](text-formatting.md)).
 
-**What `enter` writes.** "One empty line" means: never a second empty line between the cursor line
-and text.
+**What `enter` writes.** "One empty line": never a second empty line between the cursor line and
+text.
 
 | Block | Start | Middle | End | On an empty line |
 | - | - | - | - | - |
@@ -33,14 +33,13 @@ and text.
 | Table row | one line end | one line end | last row: an empty line, the cursor under the table | as paragraph |
 
 `write.line_end` goes on with the paragraph with its indent, with an item with the indent of its
-text, and with a quote with `> `. Where read mode keeps the lines (code, front matter, a table, a
-heading), and at the start of the text of a line, it writes what `enter` writes. In a legacy
-terminal `shift-enter` arrives as `enter` and makes a paragraph, and `ctrl-shift-j` arrives as
-`ctrl-j` (`shift-down` still selects); `ctrl-j` arrives in every terminal, so the status bar names
-it. Old notes keep their single line ends and show as GitHub
-shows them. A document past the budget of DOC-35 shows as plain rows
-([Large documents](../../internals/document/large-documents.md)): there both keys write one line
-end.
+text, and with a quote with `> `. In code, the front matter, a table or a heading, and at the start
+of the text of a line, it writes what `enter` writes. A legacy terminal sends `shift-enter` as
+`enter` (a paragraph) and `ctrl-shift-j` as `ctrl-j` (`shift-down` still selects); `ctrl-j` arrives
+in every terminal, so the status bar names it. Old notes keep their single line ends, as GitHub
+shows them. In write mode of a large document
+([Large documents](../../internals/document/large-documents.md), DOC-32), both keys write one
+line end.
 
 ## Architecturally significant requirements
 
@@ -81,7 +80,7 @@ after a save, an undo and a redo, and in the file opened again.
 | TEXT-24 | Event      | When the user runs the action `write.newline` at the end of the last row of a table, the system shall put the cursor on a new line under the table after one empty line. | User, 2026-12-27 (relayed) |
 | TEXT-25 | Event      | When the user runs the action `write.newline` in a paragraph of an item after its first, the system shall start the next item after one empty line at the end of the paragraph, and split the paragraph inside the item at any other place. | User, 2026-12-27 (relayed) |
 | TEXT-26 | State      | While the cursor is in a code block, in the front matter, in HTML or in a table row but the end of the last, the system shall start one new line for `write.newline` and `write.line_end`. | User, 2026-12-27 (relayed) |
-| TEXT-27 | Event      | When the cursor leaves an empty line that `write.newline` made and the user left untouched, the system shall take away the empty lines that `write.newline` added, but the line of the cursor. | User, 2026-12-27 (relayed) |
+| TEXT-27 | Event      | When the cursor leaves an empty line that `write.newline` made and the user left untouched, the system shall take away the empty lines that `write.newline` made, and keep the line of the cursor and one empty line between two lines of text that were not next to each other before. | User, 2026-12-27 (relayed) |
 
 Tests that verify detailed requirements: the tests of
 `crates/zendo-base/src/text/editor/paragraph_tests.rs` (TEXT-20, TEXT-23 to TEXT-27).

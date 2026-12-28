@@ -1,21 +1,24 @@
-//! The empty lines that a line end of write mode added: when the cursor leaves the empty line of
-//! the line end untouched, they go, and the empty lines of the user stay (TEXT-27).
+//! The empty lines that a line end of write mode made: when the cursor leaves the empty line of
+//! the line end untouched, they go; the empty lines of the user stay, and so does one empty line
+//! between two lines of text that the line end parted (TEXT-27).
 use super::Editor;
 use super::block::blank;
 use std::iter;
 
-/// The empty line of the cursor after a line end, the version after it, and the count of the
-/// empty lines that it added.
+/// The empty line of the cursor after a line end, the version after it, the count of the empty
+/// lines that it made, and whether one empty line stays: the run of empty lines stands between
+/// two lines of text that were not next to each other before.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Made {
     row: usize,
     version: u64,
-    added: usize,
+    made: usize,
+    keep: bool,
 }
 
 /// The lines around the cursor before a line end: the first row, whether each line is empty, and
 /// the count of all lines.
-pub(super) struct Before {
+struct Before {
     first: usize,
     empty: Vec<bool>,
     lines: usize,
@@ -24,7 +27,7 @@ pub(super) struct Before {
 impl Editor {
     /// The lines around the cursor before a line end: the line above it, the cursor line, and the
     /// empty lines around them.
-    pub(super) fn before_line_end(&self) -> Before {
+    fn before_line_end(&self) -> Before {
         let (top, row) = (self.row.saturating_sub(1), self.row);
         let first = (0..top)
             .rev()
@@ -43,23 +46,25 @@ impl Editor {
     }
 
     /// The line end `f` of prose; when it changed the text and left the cursor on an empty line,
-    /// that line and the empty lines that `f` added are the lines of TEXT-27.
+    /// that line and the empty lines that `f` made are the lines of TEXT-27.
     pub(super) fn marking(&mut self, version: u64, f: impl FnOnce(&mut Self)) {
         let before = self.before_line_end();
         f(self);
         if self.version != version && blank(&self.lines[self.row]) {
-            let added = self.added(&before);
+            let (made, keep) = self.made_lines(&before);
             self.made = Some(Made {
                 row: self.row,
                 version: self.version,
-                added,
+                made,
+                keep,
             });
         }
     }
 
     /// The empty lines of the run of the cursor that were no empty lines before the line end: its
-    /// lines but the empty lines that stood between the same lines of text before.
-    fn added(&self, before: &Before) -> usize {
+    /// lines but the empty lines that stood between the same lines of text before; and whether
+    /// the run stands between two lines of text that were not next to each other before.
+    fn made_lines(&self, before: &Before) -> (usize, bool) {
         let (start, end) = self.run(self.row);
         // The line of text under the run, in the lines of before: the line end changed only lines
         // above it.
@@ -71,7 +76,8 @@ impl Editor {
                     == Some(&true)
             })
             .count();
-        (end + 1 - start).saturating_sub(kept)
+        let between = start > 0 && end + 1 < self.lines.len() && under > start;
+        ((end + 1 - start).saturating_sub(kept), between)
     }
 
     /// The first and the last line of the run of empty lines that holds the line `row`.
@@ -86,8 +92,9 @@ impl Editor {
     }
 
     /// The cursor left the empty line that `newline` made, with no change of the text since: the
-    /// empty lines that the line end added go, the line of the cursor and the empty lines of the
-    /// user stay (TEXT-27). True when a line went.
+    /// empty lines that the line end made go; the line of the cursor, the empty lines of the user
+    /// and one empty line between two lines of text that it parted stay (TEXT-27). True when a
+    /// line went.
     pub fn leave_made_line(&mut self) -> bool {
         let Some(made) = self.made else {
             return false;
@@ -104,7 +111,7 @@ impl Editor {
         let mut gone: Vec<usize> = iter::once(made.row)
             .chain((start..=end).rev().filter(|r| *r != made.row))
             .filter(|r| *r != self.row)
-            .take(made.added)
+            .take(made.made.min(end + 1 - start - usize::from(made.keep)))
             .collect();
         gone.sort_unstable_by(|a, b| b.cmp(a));
         for row in &gone {

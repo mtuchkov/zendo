@@ -263,7 +263,8 @@ fn quotes_part_their_paragraphs() {
 }
 
 // TEXT-27: when the cursor leaves an empty line that `write.newline` made, the empty lines that
-// it added go, but the line of the cursor.
+// it made go, but the line of the cursor and one empty line between two lines of text that were
+// not next to each other before.
 #[test]
 fn an_untouched_empty_line_goes_when_the_cursor_leaves() {
     let mut e = editor("one‸");
@@ -306,6 +307,28 @@ fn an_untouched_empty_line_goes_when_the_cursor_leaves() {
     e.row = 5;
     assert!(e.leave_made_line());
     assert_eq!(shown(&e), "a\n\n\n‸b");
+
+    // After the end of a list or a quote, one empty line keeps the next line out of it (#86).
+    for (row, after) in [
+        (1, "- a\n‸\nnext"),
+        (3, "- a\n‸\nnext"),
+        (4, "- a\n\n‸next"),
+    ] {
+        let mut e = editor("- a\n- ‸\nnext");
+        e.newline();
+        assert_eq!(shown(&e), "- a\n\n‸\n\nnext");
+        e.row = row;
+        assert!(e.leave_made_line());
+        assert_eq!(shown(&e), after, "the cursor to row {row}");
+    }
+    for before in ["> a\n>\n> ‸\nnext", "1. a\n2. ‸\n\nnext"] {
+        let mut e = editor(before);
+        e.newline();
+        e.row = 4;
+        assert!(e.leave_made_line());
+        let head = &before[..before.find('\n').expect("two lines")];
+        assert_eq!(shown(&e), format!("{head}\n\n‸next"), "{before:?}");
+    }
 }
 
 // TEXT-27: a line with a typed char, a line after another edit, and a line with no empty line

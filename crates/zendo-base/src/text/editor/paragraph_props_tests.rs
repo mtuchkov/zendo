@@ -10,8 +10,9 @@ use proptest::test_runner::RngSeed;
 use zendo_test_support::testing;
 
 /// The kinds of block: paragraph, heading, quote, bullet, numbered and task item, a later
-/// paragraph of an item, code, front matter, table.
-const KINDS: u8 = 10;
+/// paragraph of an item, code, front matter, table, a list that ends with an empty item, a quote
+/// that ends with an empty quote line.
+const KINDS: u8 = 12;
 
 /// The width of the text column while the user types: the line wraps (NOTE-29).
 const COLUMN: usize = 24;
@@ -39,6 +40,8 @@ fn block(kind: u8, words: &[String], per: usize) -> (Vec<String>, Vec<(usize, us
         7 => ("", "", vec!["```"], vec!["```"]),
         8 => ("key: ", "  ", vec!["---"], vec!["---"]),
         9 => ("| ", "| ", vec!["| h | i |", "| - | - |"], vec![]),
+        10 => ("- ", "  ", vec![], vec!["- "]),
+        11 => ("> ", "> ", vec![], vec![">", "> "]),
         _ => ("", "", vec![], vec![]),
     };
     let per = match kind {
@@ -93,13 +96,23 @@ fn doc(kind: u8, n: usize, per: usize, around: (u8, u8), gap: usize) -> Doc {
     lines.extend(body);
     let first = Some(target[0].clone());
     let last = target.last().cloned();
+    // The empty item or the empty quote line that ends the block is a place of the cursor too.
+    let ends = (kind >= 10).then(|| lines.len() - 1);
     if !before.is_empty() {
         gaps.push((start - gap, Some("b1x".to_string()), first));
     }
+    // The text after an empty item or an empty quote line may stand right under it.
+    let gap_after = if kind >= 10 { gap - 1 } else { gap };
     if !after.is_empty() {
-        gaps.push((lines.len(), last, Some("a0x".to_string())));
-        lines.extend(vec![String::new(); gap]);
-        lines.extend(after);
+        if gap_after > 0 {
+            gaps.push((lines.len(), last.clone(), Some("a0x".to_string())));
+        }
+        lines.extend(vec![String::new(); gap_after]);
+        lines.extend(after.iter().cloned());
+    }
+    if let Some(row) = ends {
+        let next = (!after.is_empty()).then(|| "a0x".to_string());
+        gaps.push((row, last, next));
     }
     let words = places
         .iter()
@@ -238,6 +251,7 @@ proptest! {
     #[test]
     fn a_left_empty_line_keeps_the_text_apart(
         gap in 1usize..3,
+        moved in 0u8..4,
         kind in 0..KINDS,
         n in 1usize..6,
         per in 1usize..4,
@@ -250,11 +264,13 @@ proptest! {
         let mut e = Editor::new(&d.lines.join("\n"));
         (e.row, e.col) = (row, col);
         e.newline();
-        let down = at_end && e.row + 1 < e.lines.len();
-        e.row = match (down, e.row) {
-            (true, row) => row + 1,
-            (false, 0) => e.lines.len() - 1,
-            (false, row) => row - 1,
+        // The cursor goes one line up or down, or to the first or the last line.
+        let last = e.lines.len() - 1;
+        e.row = match (moved, e.row) {
+            (0, row) if row > 0 => row - 1,
+            (1, row) if row < last => row + 1,
+            (2, row) if row > 0 => 0,
+            (_, row) => if row < last { last } else { 0 },
         };
         e.col = 0;
         e.leave_made_line();

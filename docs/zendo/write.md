@@ -22,18 +22,19 @@ zendo breaks a line at a word when it gets longer than the text column (76 chars
 in the config, and `alt-=` and `alt--` for a repository). A list item goes on under
 its marker and a quote with `>`, so read mode joins the lines again. Headings, table rows, code and
 front matter keep their length. This line end is the line end of `write.line_end` (`ctrl-j`,
-`shift-enter`); `enter` parts the paragraph ([Paragraphs and line ends](panes/text-input/paragraphs.md)).
+`shift-enter`); `enter` parts the paragraph
+([Paragraphs and line ends](panes/text-input/paragraphs.md)).
 
 The cursor stays on the same char when the mode changes, at the same height on the screen: zendo
 matches the chars of the formatted text with the chars of the source and skips the markup.
 
 `ctrl-shift-h j k l`, `ctrl-shift` and the arrows, and Shift and the arrows select (`alt-shift` and
 an arrow: a word); a terminal without the kitty keyboard protocol sends `ctrl-shift-j` as `ctrl-j`,
-the line end, so there `shift-down` and `alt-shift-j` select down; `ctrl-shift-s` or `alt-s` says it here, `ctrl-shift-a` or `alt-a` adds the
-selection or the line to the chat, `ctrl-shift-c` or `ctrl-g` (in any terminal) saves and opens the
-chat; `ctrl-c`, `ctrl-x` and `ctrl-v` copy, cut and paste with the system clipboard; `ctrl-b`,
-`ctrl-i`, `ctrl-u` and `alt-c` make the selection or the word bold, italic, underlined or code.
-Lists, numbered lists and code blocks go on by themselves
+the line end, so there `shift-down` and `alt-shift-j` select down; `ctrl-shift-s` or `alt-s` says it
+here, `ctrl-shift-a` or `alt-a` adds the selection or the line to the chat, `ctrl-shift-c` or
+`ctrl-g` (in any terminal) saves and opens the chat; `ctrl-c`, `ctrl-x` and `ctrl-v` copy, cut and
+paste with the system clipboard; `ctrl-b`, `ctrl-i`, `ctrl-u` and `alt-c` make the selection or the
+word bold, italic, underlined or code. Lists, numbered lists and code blocks go on by themselves
 ([Formatting](panes/text-input/text-formatting.md)). When the user leaves write mode, and the file
 has no `# ` title, or it is a doc outside the notes folder without front matter, the agent writes
 the missing part in a background session without tools; zendo adds only that part and changes
