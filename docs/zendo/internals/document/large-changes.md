@@ -1,11 +1,12 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-12-28"
 revision: "1"
 date: "2026-12-27"
 parent: "document.md"
 prev: "large-documents.md"
 level: "a change from outside of a large document while its edits are not saved: the copy of its base, the merge, the question, and the failures of the copy"
-note: "Draft for issue #72, from the decision of the user of 2026-12-27 (option B and design (a), ADR 0053): while write mode is on in a large document, zendo keeps a copy of the file from the first edit over a base, in the folder of zendo, with no limit of size; one contract gives the base of each document, from memory for a small one and from the copy for a large one. DOC-43 and DOC-44 hold the first part of the fix, the append rule, which needs no copy. The sentences of DOC-37 to DOC-44 are not reviewed by the user. The approved save of DOC-31 does not change."
+note: "The user approved DOC-37 to DOC-44 and ADR 0053 on 2026-12-28 with the answer \"Yes\" (relayed); the code implements them, and their acceptance is incomplete. For issue #72, from the decision of the user of 2026-12-27 (option B and design (a), ADR 0053): while write mode is on in a large document, zendo keeps a copy of the file from the first edit over a base, in the folder of zendo, with no limit of size; one contract gives the base of each document, from memory for a small one and from the copy for a large one. DOC-43 and DOC-44 hold the first part of the fix, the append rule, which needs no copy. The approved save of DOC-31 does not change."
 ---
 
 # The document: changes from outside of a large document

@@ -1,7 +1,8 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-12-28"
 date: "2026-12-27"
-note: "Draft for the review of the user, from two decisions of the user of 2026-12-27 on issue #72: zendo keeps the base of a large document in write mode as a copy of the file in the folder of zendo, with no limit of size (option B); and one contract gives the base of each document, from memory for a small one and from the copy for a large one, chosen once at the open (design a). The requirements are DOC-37 to DOC-44 in docs/zendo/internals/document/large-changes.md, a draft too."
+note: "The user approved this decision record on 2026-12-28 with the answer \"Yes\" (relayed), together with DOC-37 to DOC-44; the code implements it, and its acceptance is incomplete. It comes from two decisions of the user of 2026-12-27 on issue #72: zendo keeps the base of a large document in write mode as a copy of the file in the folder of zendo, with no limit of size (option B); and one contract gives the base of each document, from memory for a small one and from the copy for a large one, chosen once at the open (design a). The requirements are DOC-37 to DOC-44 in docs/zendo/internals/document/large-changes.md."
 sources:
   - "The user, 2026-12-27, issue #72: option B, a copy of the file in the folder of zendo, no limit of size."
   - "The user, 2026-12-27, issue #72: design (a), one contract for the base; no branch on the size in the save, the merge or the question."
