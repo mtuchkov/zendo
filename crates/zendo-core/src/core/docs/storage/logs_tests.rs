@@ -70,6 +70,21 @@ fn the_history_of_a_deleted_document_goes() {
     assert!(logs.get("docs/a.md").is_none());
 }
 
+// UNDO-4, FILES-127: the delete of a folder takes the histories of the files in it along, at any
+// depth, so that a new file with one of their names gets no old history; a file whose name only
+// starts with the name of the folder keeps its history. The undo of a delete brings no history
+// back, so none is kept for it.
+#[test]
+fn the_histories_of_a_deleted_folder_go() {
+    let mut logs = with("docs/x/a.md");
+    let at = testing::clock().1;
+    logs.update(put("docs/x/sub/b.md"), at);
+    logs.update(put("docs/xy.md"), at);
+    assert!(changed(logs.update(Msg::Remove("docs/x".into()), at)));
+    assert!(!logs.has("docs/x/a.md") && !logs.has("docs/x/sub/b.md"));
+    assert!(logs.has("docs/xy.md"), "a name that only starts so stays");
+}
+
 // UNDO-4: the history of a renamed document follows its new name; a document with no history
 // changes nothing.
 #[test]

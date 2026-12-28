@@ -62,7 +62,8 @@ pub enum Msg {
     },
     /// Give the history of `rel` back, when there is one (UNDO-4).
     Resume(String),
-    /// The history of `rel` goes; the history of `old` is the history of `new` now.
+    /// The history of `rel` goes, with the histories of the files in it when it is a folder; the
+    /// history of `old` is the history of `new` now.
     Remove(String),
     Rename {
         old: String,
@@ -125,8 +126,14 @@ impl Logs {
                 false
             }
             Msg::Remove(rel) => {
-                self.editing = self.editing.take().filter(|(r, _)| *r != rel);
-                self.each(|docs| docs.remove(&rel).is_some())
+                // A deleted folder takes the histories of the files in it along (FILES-127).
+                let gone = |key: &str| Path::new(key).starts_with(&rel);
+                self.editing = self.editing.take().filter(|(r, _)| !gone(r));
+                self.each(|docs| {
+                    let had = docs.len();
+                    docs.retain(|key, _| !gone(key));
+                    docs.len() != had
+                })
             }
             Msg::Rename { old, new } => {
                 if let Some((rel, _)) = self.editing.as_mut().filter(|(r, _)| *r == old) {
