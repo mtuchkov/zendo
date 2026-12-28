@@ -300,8 +300,8 @@ async fn a_new_width_while_a_document_loads_wakes_for_its_wrap() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// VIEW-11, ZENDO-2: an agent that was asked for and does not tell its name is late after its
-// time limit: the model asks for the wake, and the status bar says so.
+// VIEW-11, ZENDO-2, CLAUDE-69: an agent that was asked for and does not tell its name is late
+// after its time limit of 10 s: the model asks for the wake, and the status bar says so.
 #[test]
 fn an_agent_that_does_not_answer_is_late_at_a_wake() {
     let root = env::temp_dir().join("zendo-wakes-no-such-repository");
@@ -323,7 +323,7 @@ fn an_agent_that_does_not_answer_is_late_at_a_wake() {
     );
     let due = timer(&core, "agent late").expect("the agent was asked for");
     assert!(
-        due > at.instant + Duration::from_secs(59) && due < at.instant + Duration::from_secs(61),
+        due > at.instant + Duration::from_secs(9) && due < at.instant + Duration::from_secs(11),
         "{:?}",
         due.duration_since(at.instant)
     );
