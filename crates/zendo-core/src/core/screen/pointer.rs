@@ -49,7 +49,7 @@ struct Gesture {
     /// The pointer left the char of the press by more than one char or its row, or the view
     /// scrolled under it: a drag, not a shaky click (LINK-9, PANES-52).
     moved: bool,
-    /// The selection that the last clear ended, until the next press: a key ends a mouse
+    /// The selection that the last clear ended, until the next clear or press: a key ends a mouse
     /// selection first, and a key of read mode that acts on the selection takes it (NOTE-18).
     ended: Option<Selection>,
 }

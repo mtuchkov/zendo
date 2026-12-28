@@ -47,7 +47,7 @@ pub(in crate::core) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<
     if act.name().starts_with("select_") {
         files_apply::docs_msg(app, cmds, docs::Msg::read_select());
     }
-    if act == ReadAct::AddToChat {
+    if takes_selection(act) {
         drag_to_reader(app, cmds);
     }
     files_apply::docs_msg(app, cmds, docs::Msg::Wish(docs::Wish::ReadMark));
@@ -56,9 +56,18 @@ pub(in crate::core) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<
     files_apply::docs_msg(app, cmds, docs::Msg::Wish(stop));
 }
 
-/// `add_to_chat` right after a drag of the mouse over the note: the key ended the drag, which
-/// becomes the selection of read mode, so the chip holds the text that the drag selected, not the
-/// paragraph under the cursor (NOTE-18).
+/// The actions of read mode that act on the selection, or without one on the paragraph under the
+/// cursor (NOTE-5, NOTE-6, NOTE-18, NOTE-26).
+fn takes_selection(act: ReadAct) -> bool {
+    matches!(
+        act,
+        ReadAct::AddToChat | ReadAct::Ask | ReadAct::Say | ReadAct::Copy
+    )
+}
+
+/// A key that acts on the selection right after a drag of the mouse over the note: the key ended
+/// the drag, which becomes the selection of read mode, so the key takes the text that the drag
+/// selected, not the paragraph under the cursor (NOTE-5, NOTE-18).
 fn drag_to_reader(app: &mut App, cmds: &mut Commands) {
     let Some(s) = app.pointer.ended().filter(|s| s.region == Region::Note) else {
         return;

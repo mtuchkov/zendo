@@ -341,20 +341,18 @@ async fn add_to_chat_adds_the_rows_that_the_keys_selected() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// NOTE-18: in read mode, `add_to_chat` right after a drag of the mouse over two rows of a
-// paragraph adds the rows that the drag selected, not the whole paragraph.
-#[tokio::test]
-async fn add_to_chat_adds_the_rows_that_the_mouse_selected() {
-    let (root, mut a, at) = wrapped("flow-add-mouse-rows");
-    let screen = draw(&mut a, 50, 30);
-    let rows = common::shown(&a, read_place::Pass::Front).text.clone();
+/// A drag of the mouse from `two` of the row `Bravo two` to the end of the next row, and the
+/// release; the row of `Bravo` is `at`.
+fn drag_two_rows(a: &mut Driver, at: usize) {
+    let screen = draw(a, 50, 30);
+    let rows = common::shown(a, read_place::Pass::Front).text.clone();
     let y = screen.iter().position(|r| r.contains("Bravo two")).unwrap();
     let col = |row: &str, part: &str| row[..row.find(part).unwrap()].chars().count();
-    let x = col(&screen[y], "Bravo");
+    let x = col(&screen[y], "two");
     let next = rows[at + 1].trim_end();
     assert!(next.contains("Charlie"), "{rows:#?}");
     let to = col(&screen[y + 1], next) + next.chars().count() - 1;
-    let mouse = |a: &mut Driver, kind, x: usize, y: usize| {
+    let mut mouse = |kind, x: usize, y: usize| {
         a.on_mouse(MouseEvent {
             kind,
             column: x as u16,
@@ -362,20 +360,53 @@ async fn add_to_chat_adds_the_rows_that_the_mouse_selected() {
             modifiers: KeyModifiers::NONE,
         });
     };
-    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
-    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), to, y + 1);
-    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), to, y + 1);
-    draw(&mut a, 50, 30);
+    mouse(MouseEventKind::Down(MouseButton::Left), x, y);
+    mouse(MouseEventKind::Drag(MouseButton::Left), to, y + 1);
+    mouse(MouseEventKind::Up(MouseButton::Left), to, y + 1);
+    draw(a, 50, 30);
+}
+
+/// The text holds the rows of the drag of `drag_two_rows`, from `two`, and no other row.
+fn holds_the_drag(text: &str) -> bool {
+    text.contains("two is here")
+        && text.contains("Charlie")
+        && !["Alpha", "Bravo", "Delta"].iter().any(|w| text.contains(w))
+}
+
+// NOTE-18: in read mode, `add_to_chat` right after a drag of the mouse over two rows of a
+// paragraph adds the text that the drag selected, from the char of the press, not the whole
+// paragraph.
+#[tokio::test]
+async fn add_to_chat_adds_the_rows_that_the_mouse_selected() {
+    let (root, mut a, at) = wrapped("flow-add-mouse-rows");
+    drag_two_rows(&mut a, at);
     a.on_key(KeyEvent::new(KeyCode::Char('+'), KeyModifiers::SHIFT));
-    draw(&mut a, 50, 30);
     let chip = last_chip(&a);
-    assert!(
-        chip.contains("> Bravo two") && chip.contains("Charlie"),
-        "{chip}"
-    );
-    assert!(
-        !chip.contains("Alpha") && !chip.contains("Delta"),
-        "only the rows: {chip}"
-    );
+    assert!(chip.contains(":\n> two is here"), "from the press: {chip}");
+    assert!(holds_the_drag(&chip), "only the drag: {chip}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// NOTE-6: in read mode, `copy` right after a drag of the mouse copies the text of the drag, not
+// the paragraph under the cursor.
+#[tokio::test]
+async fn copy_after_a_drag_copies_the_drag() {
+    let (root, mut a, at) = wrapped("flow-copy-mouse-rows");
+    drag_two_rows(&mut a, at);
+    key(&mut a, KeyCode::Char('y'));
+    let clip = a.clip().unwrap_or_default().to_string();
+    assert!(clip.starts_with("two is here"), "{clip}");
+    assert!(holds_the_drag(&clip), "only the drag: {clip}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// NOTE-26: in read mode, `say` right after a drag of the mouse rewrites the text of the drag.
+#[tokio::test]
+async fn say_after_a_drag_rewrites_the_drag() {
+    let (root, mut a, at) = wrapped("flow-say-mouse-rows");
+    drag_two_rows(&mut a, at);
+    alt(&mut a, 's');
+    let input = common::input::text(&a);
+    assert!(input.starts_with("⟦rewrite this :"), "{input}");
     let _ = fs::remove_dir_all(&root);
 }
