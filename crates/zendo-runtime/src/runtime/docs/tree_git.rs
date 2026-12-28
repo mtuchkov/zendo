@@ -119,13 +119,30 @@ pub fn default_base(dir: &Path) -> Result<DefaultBase, String> {
         LIMIT,
     )?;
     let has = |[_, full]: [&str; 2]| refs.lines().any(|l| l == full);
-    let main_checkout = dir.join(".git").is_dir();
+    let main_checkout = main_checkout(dir)?;
     Ok(match (has(MAIN), has(ORIGIN)) {
         (_, true) if main_checkout => DefaultBase::Is(ORIGIN[1]),
         (true, _) => DefaultBase::Is(MAIN[1]),
         (false, true) => DefaultBase::MainFromOrigin,
         (false, false) => DefaultBase::Neither,
     })
+}
+
+/// Whether `dir` is the main checkout of its repository, not a linked worktree: its git folder is
+/// the common one, also when `.git` is a file, as with `--separate-git-dir` (FILES-81).
+fn main_checkout(dir: &Path) -> Result<bool, String> {
+    let dirs = git(
+        dir,
+        &[
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-dir",
+            "--git-common-dir",
+        ],
+        LIMIT,
+    )?;
+    let lines: Vec<&str> = dirs.lines().collect();
+    Ok(matches!(lines[..], [git_dir, common] if git_dir == common))
 }
 
 /// The name of the base of `dir`, for git: the chosen one `to` (FILES-100), else the full ref of the

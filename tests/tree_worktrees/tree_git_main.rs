@@ -8,7 +8,7 @@ use std::sync::{Arc, Barrier};
 use std::{env, fs, thread};
 use zendo::core::shared::tree::base::Rev;
 use zendo::core::shared::tree::{Scan, Scanned, Want};
-use zendo::runtime::docs::tree_git;
+use zendo::runtime::docs::tree_git::{self, DefaultBase};
 use zendo::runtime::docs::tree_git_base::make_main;
 use zendo::runtime::docs::tree_git_read::read_at;
 use zendo_test_support::test_folder;
@@ -284,5 +284,47 @@ fn the_default_base_counts_from_its_full_ref() {
     );
     let found = changed(&d);
     assert_eq!(names(&found), ["a.md"]);
+    remove(&d);
+}
+
+// FILES-81, FILES-97: a main checkout whose git folder is elsewhere (`--separate-git-dir`, a `.git`
+// file) is still the main checkout: it counts from `origin/main` and makes no `main`; a worktree of
+// it still needs the local `main`.
+#[test]
+fn a_main_checkout_with_a_git_file_counts_from_origin_main() {
+    let top = with_origin("git-file");
+    let d = top.join("repo");
+    let sep = top.join("sep.git").display().to_string();
+    out(
+        &top,
+        &[
+            "init",
+            "-q",
+            "-b",
+            "main",
+            "--separate-git-dir",
+            &sep,
+            "repo",
+        ],
+    );
+    assert!(d.join(".git").is_file());
+    fs::write(d.join("a.md"), "# a\n").unwrap();
+    out(&d, &["add", "."]);
+    out(&d, &["commit", "-q", "-m", "one"]);
+    out(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
+    out(
+        &d,
+        &["worktree", "add", "-q", ".worktrees/1", "-b", "agent"],
+    );
+    out(&d, &["checkout", "-q", "--detach"]);
+    out(&d, &["branch", "-D", "-q", "main"]);
+    assert_eq!(
+        tree_git::default_base(&d),
+        Ok(DefaultBase::Is("refs/remotes/origin/main"))
+    );
+    assert_eq!(
+        tree_git::default_base(&d.join(".worktrees/1")),
+        Ok(DefaultBase::MainFromOrigin)
+    );
     remove(&d);
 }
