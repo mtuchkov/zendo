@@ -164,7 +164,7 @@ frame 100 12 cursor 13 4
 |            По-русски: съешь же ещё этих мягких французских булок, да выпей чаю.                    |
 |                                                                                                    |
 |────────────────────────────────────────────────────────────────────────────────────────────────────|
-|   saving 2026-11-20-a.md… no answer for 10 s · ^q: quit now, the edits of 2026-11-20-a.md are lost |
+|   ^q: quit now, the edits of 2026-11-20-a.md are lost · saving 2026-11-20-a.md… no answer for 10 s |
 s 0 0 90 #8B8D94 #16171A - Reset
 s 0 91 97 #7FB4CA #16171A - Reset
 s 0 98 99 #8B8D94 #16171A - Reset

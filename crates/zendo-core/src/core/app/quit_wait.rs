@@ -19,7 +19,8 @@ pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
     } else {
         Vec::new()
     };
-    let msg = leaving_group::Msg::follow(app.quit, files, app.now.instant);
+    let done = cli::writes_done(app);
+    let msg = leaving_group::Msg::follow(app.quit, files, done, app.now.instant);
     leaving::leaving_msg(app, cmds, msg);
 }
 
@@ -45,14 +46,15 @@ fn quits(app: &App, key: &KeyEvent) -> bool {
 }
 
 /// The quit waits: for a write of user data, or for a change that the runtime does in order, as it
-/// told; not once the user gave the writes up (WRITE-7, WRITE-42).
+/// told; not for what the user gave up at the offer (WRITE-7, WRITE-42).
 pub(in crate::core) fn exit_waits(app: &App) -> bool {
-    app.quit && !app.leaving.gave_up() && (app.leaving.in_order() || !cli::writes_done(app))
+    app.quit && app.leaving.holds(cli::writes_done(app))
 }
 
 /// The line of the wait of the quit at the bottom of the screen: the files, that zendo closes when
 /// they are written, the files written of all, and the seconds; after `NO_ANSWER` with no answer,
-/// the quit key that ends zendo without them (WRITE-41, WRITE-42).
+/// first the quit key that ends zendo without them, so that a narrow screen keeps it (WRITE-41,
+/// WRITE-42).
 pub(in crate::core) fn line(app: &App) -> Option<String> {
     let wait = app.leaving.waiting().filter(|_| exit_waits(app))?;
     let names = names(&wait.files);
@@ -73,9 +75,9 @@ pub(in crate::core) fn line(app: &App) -> Option<String> {
     let offer = app
         .keys
         .key(Pane::Global, "quit")
-        .map(|key| format!(" · {key}: quit now, {lost}"))
+        .map(|key| format!("{key}: quit now, {lost} · "))
         .unwrap_or_default();
-    Some(format!("{saving} no answer for {silent} s{offer}"))
+    Some(format!("{offer}{saving} no answer for {silent} s"))
 }
 
 /// "it is done" for one file or none, "they are done" for more.

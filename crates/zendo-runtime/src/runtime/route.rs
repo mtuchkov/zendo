@@ -60,6 +60,10 @@ impl Route for Router {
         keys::change_of(command)
     }
 
+    fn awaited(command: &Cmd) -> bool {
+        keys::awaited(command)
+    }
+
     fn write_of(command: &Cmd) -> Option<&PathBuf> {
         keys::write_of(command)
     }

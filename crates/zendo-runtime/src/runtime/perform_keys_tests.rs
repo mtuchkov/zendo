@@ -13,7 +13,9 @@ use crate::core::shared::tree::{Scan, Want};
 use crate::core::shared::{Latest, library_io, tree_io};
 use crate::core::shared::{backup_io, writes_io};
 use crate::keys::{KeySeq, Pane};
+use crate::runtime::Router;
 use crate::runtime::platform::event_loop::Effect;
+use crate::runtime::platform::route::Route;
 use crate::runtime::platform::sources::Asked;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
@@ -122,6 +124,21 @@ fn the_router_names_what_a_command_of_the_lane_changes() {
     }
     for (command, name) in writes().into_iter().chain(others()) {
         assert_eq!(change_of(&command), Some(name), "{command:?}");
+    }
+}
+
+// WRITE-7: the quit waits for the writes in order of user data and of zendo, not for the signals and
+// the log of the agent or another command, which keep the time limit of the end of the exit.
+#[test]
+fn the_quit_waits_for_the_writes_in_order_and_not_for_the_agent() {
+    for (command, _) in writes().into_iter().chain(others().into_iter().take(2)) {
+        assert!(Router::awaited(&command), "{command:?}");
+    }
+    for (command, _) in others().into_iter().skip(2) {
+        assert!(!Router::awaited(&command), "{command:?}");
+    }
+    for command in answers_only() {
+        assert!(!Router::awaited(&command), "{command:?}");
     }
 }
 

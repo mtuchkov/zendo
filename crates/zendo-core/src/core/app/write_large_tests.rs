@@ -1258,7 +1258,9 @@ fn the_quit_key_after_the_offer_leaves_and_names_the_file() {
     let at = after(&app, 10);
     app_step::update(&mut app, Msg::Tick, at);
     let quit = app.keys.key(Pane::Global, "quit").expect("a quit key");
-    let offer = format!("no answer for 10 s · {quit}: quit now, the edits of big.log are lost");
+    let offer = format!(
+        "{quit}: quit now, the edits of big.log are lost · saving big.log… no answer for 10 s"
+    );
     assert!(bottom(&mut app).contains(&offer), "{}", bottom(&mut app));
     quit_key_at(&mut app, at);
     assert!(

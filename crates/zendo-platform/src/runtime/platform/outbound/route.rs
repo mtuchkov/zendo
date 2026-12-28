@@ -46,6 +46,10 @@ pub trait Route: Sized + 'static {
     /// What the user loses when `command` is not done at the exit; none when it only gives an
     /// answer (WRITE-7).
     fn change(command: &Self::Cmd) -> Option<&'static str>;
+    /// The quit waits for `command`, a change in order (WRITE-7); by default each change.
+    fn awaited(command: &Self::Cmd) -> bool {
+        Self::change(command).is_some()
+    }
     /// The path of the write of a document that `command` is.
     fn write_of(command: &Self::Cmd) -> Option<&PathBuf>;
     /// A command of a file that the end of a way out still does, with the writes (B4B-120).

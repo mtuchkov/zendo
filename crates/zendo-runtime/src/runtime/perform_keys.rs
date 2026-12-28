@@ -58,6 +58,24 @@ pub(in crate::runtime) fn change_of(command: &Cmd) -> Option<&'static str> {
     })
 }
 
+/// The quit waits for `command` in the lane: a write of user data or of a file of zendo, a choice
+/// of a version, a file operation, a write of the config or the keymap; not the signals and the log
+/// of the agent or another command, which keep the time limit of the end of the exit (WRITE-7).
+pub(in crate::runtime) fn awaited(command: &Cmd) -> bool {
+    matches!(
+        command,
+        Cmd::Write { .. }
+            | Cmd::Docs(docs::Cmd::Writes(_) | docs::Cmd::Conflicts(_))
+            | Cmd::Safe(SafeCmd::NoteFollowed { .. })
+            | Cmd::File(_)
+            | Cmd::SetConfig { .. }
+            | Cmd::Rekey {
+                ask: rekey::Cmd::Write { .. },
+                ..
+            }
+    )
+}
+
 /// The gate of the commands for the agent that wait for the writes of their step (COMMAND-7):
 /// over the writer of the documents `writer`; the loop wakes by `wake` when the writes end.
 pub(in crate::runtime) fn gate(
