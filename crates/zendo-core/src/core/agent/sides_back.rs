@@ -3,7 +3,7 @@
 //! the input (COMMAND-7, S72-10), the tab of a fork that the agent refuses (ASIDE-6), and the side
 //! chats when the agent stops (ASIDE-24). The group reads its own threads, tabs and inputs.
 use super::wish_input::drop_all;
-use super::{Agent, Heard, Msg, NotSent, Out};
+use super::{Agent, Heard, Msg, NotSent, Out, conversation};
 use crate::core::shared::agent::{Cmd, Event, session_key};
 use crate::core::shared::chip_text::{inline, shown_chip};
 use crate::core::shared::input_out::InputOut;
@@ -97,6 +97,22 @@ impl Agent {
                 self.answer(Msg::side_refork(key, old), at, out, drop_all);
             }
         }
+    }
+
+    /// The fork of the tab `key` is there: its first question leaves the tab and takes the notes
+    /// for the agent of its thread, as a question that goes through the transcript does (ASIDE-3,
+    /// BG-15).
+    pub(super) fn side_first(&mut self, key: String, at: At, out: &mut Vec<Out>) {
+        let pending = Msg::side_take_pending(key.clone());
+        let Some(first) = self.answer(pending, at, out, |o| match o {
+            Out::SidePending(first) => Some(*first),
+            _ => None,
+        }) else {
+            return;
+        };
+        // The conversation tells the question with the notes as `SidePending`.
+        let noted = Msg::Conversation(conversation::Msg::thread_noted(key, first));
+        self.route(noted, at, out);
     }
 
     /// The first question of the tab `key` leaves its thread, which waits no more: its text, then

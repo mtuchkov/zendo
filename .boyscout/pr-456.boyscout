@@ -1,0 +1,113 @@
+pr = 456
+reviewed = "4a00774823a8cdf409fa4c1e3a8313749ae3a008"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main ef59f4c5b -> 85394acf1b1a7e8e74b5f827bee6970fb4632fd5 85394acf1"
+table = """
+| test | step | reference | gate | origin/main | 85394acf1b1a7e8e74b5f827bee6970fb4632fd5 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.858 ms | 0.873 ms | +1.7 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.887 ms | 0.614 ms | -30.8 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.742 ms | 0.793 ms | +6.9 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.790 ms | 0.689 ms | -12.8 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.511 ms | 0.516 ms | +1.0 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.761 ms | 0.671 ms | -11.8 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.738 ms | 0.850 ms | +15.2 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.512 ms | 0.520 ms | +1.6 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.512 ms | 0.517 ms | +1.0 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.545 ms | 0.532 ms | -2.4 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.938 ms | 0.882 ms | -6.0 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.847 ms | 0.656 ms | -22.6 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.747 ms | 0.686 ms | -8.2 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.933 ms | 0.727 ms | -22.1 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.519 ms | 0.526 ms | +1.3 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.701 ms | 0.629 ms | -10.3 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.971 ms | 0.761 ms | -21.6 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.506 ms | 0.521 ms | +3.0 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.542 ms | 0.535 ms | -1.3 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.531 ms | 0.585 ms | +10.2 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.035 ms | 8.088 ms | +0.7 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.065 ms | 3.827 ms | -5.9 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.654 ms | 3.945 ms | +8.0 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.022 ms | 3.909 ms | -2.8 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.409 ms | 4.214 ms | +23.6 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.416 ms | 4.769 ms | +8.0 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.091 ms | 3.239 ms | +4.8 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.361 ms | 6.658 ms | +4.7 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.669 ms | 0.684 ms | +2.2 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.639 ms | 0.649 ms | +1.6 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.540 ms | 9.867 ms | -6.4 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.530 ms | 0.615 ms | +16.0 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.748 ms | 0.702 ms | -6.1 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "BG-15"
+where = "crates/zendo-core/src/core/agent/conversation/transcript.rs:265"
+summary = "The held first question of a fork tab (Msg::Hold) took the notes for the agent and dropped its prompt, so the notes never reached the agent."
+fix = "Take the notes only on Msg::Send (life::noted); Hold leaves them in the thread; test a_note_for_the_agent_waits_past_a_held_question."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Documentation and requirement authority; EARS"
+where = "docs/zendo/background.md:98"
+summary = "BG-15 had no condition, but a Claude Code session in a terminal never gets the note; the slash command and chat exclusions were not stated."
+fix = "BG-15 is Optional: where zendo sends the questions of a thread, before the next question that is not a slash command, not shown in the chat."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "BG-15"
+where = "crates/zendo-core/src/core/agent/place.rs:69"
+summary = "The thread of a process comes from the placement guess of ADR 0023, so the note can reach an agent that did not start the process."
+fix = "Listed in the known limits of the fix in the pull request."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "Failure default"
+where = "crates/zendo-core/src/core/agent/conversation/transcript/thread.rs:39"
+summary = "The notes live only in the model: a quit or restart before the next question loses them, and they survive Unsession."
+fix = "Listed in the known limits of the fix in the pull request."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "CLAUDE-71"
+where = "crates/zendo-runtime/src/agent/acp.rs:120"
+summary = "A session/load replay shows the question as sent, with the note before it, in the bubble of the user."
+fix = "Listed in the known limits of the fix in the pull request."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "low"
+rule = "BG-15"
+where = "crates/zendo-core/src/core/app/side_chat.rs:185"
+summary = "side_forked sent the held first question of a tab as a direct prompt, without the notes that wait in its thread."
+fix = "side_forked sends Wish::SideFirst; Agent::side_first takes the held question and the transcript puts the notes before it (Msg::Noted); test the_first_question_of_a_tab_takes_the_notes_of_its_thread."
+outcome = "fixed"

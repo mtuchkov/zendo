@@ -191,6 +191,35 @@ fn a_stop_that_does_not_end_goes_by_force() {
     assert_eq!(b.list.iter().map(|b| b.pgid).collect::<Vec<_>>(), [7]);
 }
 
+// BG-15, BG-7, #94: a group that the user stopped ends with its line in the chat and a note for
+// the agent of its thread; a group that ends by itself gives the agent no note.
+#[test]
+fn the_agent_learns_that_the_user_stopped_a_process() {
+    let (mut b, at) = (Background::default(), testing::now());
+    b.update(Msg::Found(vec![bg(7, "s0", at), bg(8, "s1", at)]), at, &[]);
+    b.update(Msg::Stop(7), at, &[]);
+    let ended = scan(&mut b, Vec::new(), Vec::new(), at);
+    let note =
+        "The user stopped the background process `job 7` in zendo: it did not end by itself.";
+    assert_eq!(
+        ended,
+        [
+            Out::Info {
+                key: "s0".into(),
+                text: "job 7 ended · 0 s".into()
+            },
+            Out::Note {
+                key: "s0".into(),
+                text: note.into()
+            },
+            Out::Info {
+                key: "s1".into(),
+                text: "job 8 ended · 0 s".into()
+            },
+        ]
+    );
+}
+
 // COMMAND-8, FAIL-1, COMP-3, #354: the log of a stop that zendo cannot append goes up to the
 // parent each time, which gives it to the one owner of the log file; the background processes
 // keep no state for it, and the stop itself went on.

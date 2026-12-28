@@ -1,6 +1,7 @@
 //! A chat thread and its items.
 use super::laid::Laid;
 use crate::core::shared::{Ask, Item, Items, Outgoing};
+use std::mem;
 use std::ops::Range;
 use std::time::Instant;
 
@@ -35,6 +36,8 @@ pub struct Thread {
     copied: usize,
     /// The rows of the items at the width of the chat pane (MODEL-7): `update` keeps them.
     pub(super) laid: Laid,
+    /// Words for the agent that go before the text of the next question (BG-15).
+    notes: Vec<String>,
 }
 
 impl Thread {
@@ -46,6 +49,21 @@ impl Thread {
     /// The first `n` items are the copy of the thread of the parent (FORK-1).
     pub(super) fn set_copied(&mut self, n: usize) {
         self.copied = n;
+    }
+
+    /// Words for the agent wait for the next question of the thread (BG-15).
+    pub(super) fn note(&mut self, text: String) {
+        self.notes.push(text);
+    }
+
+    /// The text of a question that goes to the agent, after the notes that wait, each once; a
+    /// slash command and an empty text go as they are, and the notes wait on (BG-15).
+    pub(super) fn with_notes(&mut self, text: String, command: bool) -> String {
+        if command || text.is_empty() || self.notes.is_empty() {
+            return text;
+        }
+        let notes = mem::take(&mut self.notes).join("\n");
+        format!("{notes}\n\n{text}")
     }
 
     /// The numbers of the questions that wait for an answer: the one of the turn, then the queue.

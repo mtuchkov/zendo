@@ -5,7 +5,7 @@
 use crate::core::shared::agent::{Attachment, Pick, ToolState};
 use crate::core::shared::session::Message;
 use crate::core::shared::{At, Item, Outgoing, ToolUse};
-use std::{ops::Range, path::PathBuf, time::Instant};
+use std::{ops::Range, path::PathBuf};
 mod chat_view;
 mod frozen;
 pub(in crate::core::agent) mod laid;
@@ -47,6 +47,11 @@ pub enum Msg {
     Tool { key: String, tool: ToolUse },
     /// An item that tells something: a blocked command, an error.
     Item { key: String, item: Item },
+    /// Words for the agent, which go before the text of the next question of the thread (BG-15).
+    Note { key: String, text: String },
+    /// `out` goes to the agent outside the transcript, as the first question of a tab whose fork
+    /// is there: it takes the notes of the thread (BG-15, ASIDE-3).
+    Noted { key: String, out: Outgoing },
     /// The turn ended with `stop`. `held`: the hold of the turn waits for its end.
     TurnEnd {
         key: String,
@@ -189,6 +194,8 @@ pub enum Out {
     Queued { key: String, parts: Vec<String> },
     /// The first question of the tab `key` and its queue left the thread (ASIDE-18).
     Unsent { key: String, parts: Vec<String> },
+    /// The question with the notes of its thread before its text (BG-15).
+    Noted(Outgoing),
     /// Ask the agent to open the session of the thread.
     Open(String),
     /// The answer to the question `request` of the agent; none: cancelled.
@@ -258,9 +265,13 @@ fn event(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
         Msg::Item { key, item } => threads.entry(&key).push(item, now),
         Msg::TurnEnd { key, stop, held } => return turn_end(threads, key, stop, held, at),
         Msg::Ask { key, out } => return life::ask(threads, key, out),
-        Msg::Send { key, out, known } => return send(threads, key, out, known, now),
-        // The session of the fork is kept when it comes (CLAUDE-40).
-        Msg::Hold { key, out } => drop(send(threads, key, out, None, now)),
+        Msg::Send { key, out, known } => {
+            let out = life::noted(threads, &key, out);
+            return life::send(threads, key, out, known, now);
+        }
+        // The session of the fork is kept when it comes (CLAUDE-40); the notes for the agent wait
+        // for a question whose prompt goes (BG-15).
+        Msg::Hold { key, out } => drop(life::send(threads, key, out, None, now)),
         Msg::Unsend { key, question } => return life::unsend(threads, key, question),
         Msg::Cli { key, message } => {
             return cli::cli_message(threads, key, message, now)
@@ -281,39 +292,6 @@ fn event(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
         other => return life::life(threads, other, now),
     }
     vec![]
-}
-
-/// A question gets its number when it comes; 0 is no number yet (RESP-1).
-fn numbered(threads: &mut Threads, out: Outgoing) -> Outgoing {
-    let n = if out.n == 0 { threads.number() } else { out.n };
-    Outgoing { n, ..out }
-}
-
-/// The question shows in the thread and its turn runs; the session of the thread is kept with
-/// its first question (CLAUDE-40).
-fn send(
-    threads: &mut Threads,
-    key: String,
-    out: Outgoing,
-    known: Option<String>,
-    now: Instant,
-) -> Vec<Out> {
-    let out = numbered(threads, out);
-    let t = threads.entry(&key);
-    t.push(Item::User(out.question), now);
-    (t.busy, t.turn, t.news, t.dropped) = (Some(now), Some(out.n), Some(now), false);
-    t.primed |= !out.command;
-    t.files.push(out.sent);
-    let keep = t.session.is_some().then(|| Out::KeepSession(key.clone()));
-    keep.into_iter()
-        .chain([Out::Prompt {
-            key,
-            known,
-            text: out.text,
-            attach: out.attach,
-            reads: out.reads,
-        }])
-        .collect()
 }
 
 /// A session without a question has no messages to resume: it is kept with its first one
