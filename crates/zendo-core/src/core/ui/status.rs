@@ -232,6 +232,17 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
     }
 }
 
+/// The keys of a question go after its words, or right after its badge when the line is too short
+/// for both, so that the answer stays in sight (FILES-127).
+fn place_keys<'a>(spans: &mut Vec<Span<'a>>, keys: Span<'a>, fits: bool) {
+    if fits {
+        spans.push(keys);
+    } else {
+        spans.insert(3, Span::raw("  "));
+        spans.insert(3, keys);
+    }
+}
+
 /// The line of the status bar while a question about a file is open: `delete a.md? y / n`, or a
 /// field for a name or a folder, with the folder that `tab` completes to.
 fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, (area, now): (Rect, Instant)) {
@@ -267,7 +278,8 @@ fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, (area, now): (Rect, Ins
     let Some(text) = p.field() else {
         let (yes, no) = (question_key(app, "yes"), question_key(app, "no"));
         let keys = status_delete::prompt_keys(p, (&yes, &no), now);
-        spans.push(Span::styled(keys, Style::new().fg(t.dim)));
+        let fits = used + keys.width() <= usize::from(area.width);
+        place_keys(&mut spans, Span::styled(keys, Style::new().fg(t.dim)), fits);
         return f.render_widget(Paragraph::new(Line::from(spans)), area);
     };
     let ghost = files_apply::complete_folder(app, text.text())

@@ -92,7 +92,7 @@ fn snap(scenario: &str, root: PathBuf, app: &mut App, w: u16, h: u16) {
 }
 
 /// The scenarios of EVID-30, by the name of their snapshot.
-const SCENARIOS: [&str; 23] = [
+const SCENARIOS: [&str; 24] = [
     "note",
     "tree",
     "chat",
@@ -116,6 +116,7 @@ const SCENARIOS: [&str; 23] = [
     "delete-folder-question",
     "undo-question",
     "delete-not-kept-question",
+    "delete-folder-question-narrow",
 ];
 
 // EVID-27, EVID-28, EVID-30: the note.
@@ -171,6 +172,45 @@ fn delete_folder_question() {
     let counts = frame_at(&mut a, ready);
     let _ = fs::remove_dir_all(&root);
     evidence::check("delete-folder-question", &[shown, counts]);
+}
+
+// EVID-27, EVID-28, EVID-30, FILES-127, FILES-133: on a screen of 80 columns the second question
+// of the delete of a folder with nested folders and a hidden file keeps its keys in sight: they
+// come before the count when the line is too short for both.
+#[test]
+fn delete_folder_question_narrow() {
+    let files = [
+        (NOTE, TEXT),
+        ("docs/zendo/a.md", "# A\n"),
+        ("docs/zendo/c.md", "# C\n"),
+        ("docs/zendo/.hidden.md", "# H\n"),
+        ("docs/zendo/deep/er/b.md", "# B\n"),
+    ];
+    let (root, mut a) = scene("delete-folder-question-narrow", &files, 80, 30);
+    a.toggle_tree();
+    a.settle();
+    a.tree(docs::Msg::tree_show_view(TreeView::Text));
+    a.tree(docs::Msg::tree_scan_again());
+    a.settle();
+    a.focus_on(Focus::Tree);
+    a.tree(docs::Msg::tree_reveal("docs/zendo".into()));
+    key(&mut a, KeyCode::Delete);
+    let at = a.now();
+    let yes = KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE);
+    a.send_at(Msg::Key(yes), at);
+    let narrow = |a: &mut App, at: app::At| {
+        let mut terminal = Terminal::new(TestBackend::new(80, 30)).unwrap();
+        terminal.draw(|f| a.draw_at(f, at)).unwrap();
+        Frame::of(&mut terminal)
+    };
+    let shown = narrow(&mut a, at);
+    let ready = app::At {
+        instant: at.instant + Duration::from_secs(2),
+        local: at.local,
+    };
+    let counts = narrow(&mut a, ready);
+    let _ = fs::remove_dir_all(&root);
+    evidence::check("delete-folder-question-narrow", &[shown, counts]);
 }
 
 /// The scene `name` with the tree in focus in its text view, and the row of `rel` selected.

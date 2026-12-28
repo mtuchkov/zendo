@@ -1,0 +1,355 @@
+zendo snapshot 1
+frame 80 30 cursor -
+|  main · docs/notes/2026-11-20-a.md                           [music]  [sound]  |
+|                             2026-11-20-a.md                                    |
+|   FILES · 4 text files · v │ A note                                            |
+|                    [+] [-] │ Fri 20 Nov · 10:30                    [ → spec ]  |
+|D  [-] docs/                │                                                   |
+|     [-] notes/             │ The first paragraph of the note, with a link and  |
+|T       •  2026-11-20-a.md  │ some bold text.                                   |
+|     [+] zendo/             │                                                   |
+|W                           │ По-русски: съешь же ещё этих мягких французских   |
+|                            │ булок, да выпей чаю.                              |
+|∆                           │                                                   |
+|                            │ • one item                                        |
+|─                           │ • another item                                    |
+|                            │                                                   |
+|N                           │  rust                                             |
+|                            │   fn main() {}                                    |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|────────────────────────────────────────────────────────────────────────────────|
+|   DELETE ALL   n  zendo/ holds 4 files and 2 folders, 1 not shown in the tree: |
+s 0 0 70 #8B8D94 #16171A - Reset
+s 0 71 77 #7FB4CA #16171A - Reset
+s 0 78 79 #8B8D94 #16171A - Reset
+s 1 0 27 #D6D3CB #16171A - Reset
+s 1 28 44 #16171A #E2B15B BOLD Reset
+s 1 45 79 #D6D3CB #16171A - Reset
+s 2 0 2 #D6D3CB #1C1E22 - Reset
+s 2 3 11 #8B8D94 #1C1E22 BOLD Reset
+s 2 12 12 #D6D3CB #1C1E22 - Reset
+s 2 13 26 #8B8D94 #1C1E22 - Reset
+s 2 27 27 #D6D3CB #1C1E22 - Reset
+s 2 28 28 #2A2D33 #16171A - Reset
+s 2 29 29 #D6D3CB #16171A - Reset
+s 2 30 35 #D6D3CB #16171A BOLD Reset
+s 2 36 79 #D6D3CB #16171A - Reset
+s 3 0 19 #D6D3CB #1C1E22 - Reset
+s 3 20 22 #8B8D94 #1C1E22 - Reset
+s 3 23 23 #D6D3CB #1C1E22 - Reset
+s 3 24 26 #8B8D94 #1C1E22 - Reset
+s 3 27 27 #D6D3CB #1C1E22 - Reset
+s 3 28 28 #2A2D33 #16171A - Reset
+s 3 29 29 #D6D3CB #16171A - Reset
+s 3 30 47 #8B8D94 #16171A - Reset
+s 3 48 67 #D6D3CB #16171A - Reset
+s 3 68 69 #8B8D94 #16171A - Reset
+s 3 70 75 #E2B15B #16171A - Reset
+s 3 76 77 #8B8D94 #16171A - Reset
+s 3 78 79 #D6D3CB #16171A - Reset
+s 4 0 0 #7FB4CA #1C1E22 - Reset
+s 4 1 2 #D6D3CB #1C1E22 - Reset
+s 4 3 11 #8B8D94 #1C1E22 - Reset
+s 4 12 27 #D6D3CB #1C1E22 - Reset
+s 4 28 28 #2A2D33 #16171A - Reset
+s 4 29 79 #D6D3CB #16171A - Reset
+s 5 0 4 #D6D3CB #1C1E22 - Reset
+s 5 5 14 #8B8D94 #1C1E22 - Reset
+s 5 15 27 #D6D3CB #1C1E22 - Reset
+s 5 28 28 #2A2D33 #16171A - Reset
+s 5 29 69 #D6D3CB #16171A - Reset
+s 5 70 73 #7FB4CA #16171A UNDERLINED Reset
+s 5 74 79 #D6D3CB #16171A - Reset
+s 6 0 0 #16171A #E2B15B BOLD Reset
+s 6 1 6 #D6D3CB #1C1E22 - Reset
+s 6 7 10 #E2B15B #1C1E22 - Reset
+s 6 11 22 #D6D3CB #1C1E22 BOLD Reset
+s 6 23 25 #7FB4CA #1C1E22 BOLD Reset
+s 6 26 27 #D6D3CB #1C1E22 - Reset
+s 6 28 28 #2A2D33 #16171A - Reset
+s 6 29 34 #D6D3CB #16171A - Reset
+s 6 35 38 #D6D3CB #16171A BOLD Reset
+s 6 39 79 #D6D3CB #16171A - Reset
+s 7 0 1 #D6D3CB #1C1E22 - Reset
+s 7 2 4 #D6D3CB #262A31 - Reset
+s 7 5 14 #8B8D94 #262A31 - Reset
+s 7 15 26 #D6D3CB #262A31 - Reset
+s 7 27 27 #D6D3CB #1C1E22 - Reset
+s 7 28 28 #2A2D33 #16171A - Reset
+s 7 29 79 #D6D3CB #16171A - Reset
+s 8 0 0 #8B8D94 #1C1E22 - Reset
+s 8 1 27 #D6D3CB #1C1E22 - Reset
+s 8 28 28 #2A2D33 #16171A - Reset
+s 8 29 79 #D6D3CB #16171A - Reset
+s 9 0 27 #D6D3CB #1C1E22 - Reset
+s 9 28 28 #2A2D33 #16171A - Reset
+s 9 29 45 #D6D3CB #16171A - Reset
+s 9 46 48 #D6D3CB #16171A ITALIC Reset
+s 9 49 79 #D6D3CB #16171A - Reset
+s 10 0 0 #7FB4CA #1C1E22 - Reset
+s 10 1 27 #D6D3CB #1C1E22 - Reset
+s 10 28 28 #2A2D33 #16171A - Reset
+s 10 29 79 #D6D3CB #16171A - Reset
+s 11 0 27 #D6D3CB #1C1E22 - Reset
+s 11 28 28 #2A2D33 #16171A - Reset
+s 11 29 29 #D6D3CB #16171A - Reset
+s 11 30 31 #8B8D94 #16171A - Reset
+s 11 32 79 #D6D3CB #16171A - Reset
+s 12 0 0 #8B8D94 #1C1E22 - Reset
+s 12 1 27 #D6D3CB #1C1E22 - Reset
+s 12 28 28 #2A2D33 #16171A - Reset
+s 12 29 29 #D6D3CB #16171A - Reset
+s 12 30 31 #8B8D94 #16171A - Reset
+s 12 32 79 #D6D3CB #16171A - Reset
+s 13 0 27 #D6D3CB #1C1E22 - Reset
+s 13 28 28 #2A2D33 #16171A - Reset
+s 13 29 79 #D6D3CB #16171A - Reset
+s 14 0 0 #7FB4CA #1C1E22 - Reset
+s 14 1 27 #D6D3CB #1C1E22 - Reset
+s 14 28 28 #2A2D33 #16171A - Reset
+s 14 29 29 #D6D3CB #16171A - Reset
+s 14 30 34 #8B8D94 #1C1E22 - Reset
+s 14 35 77 #D6D3CB #1C1E22 - Reset
+s 14 78 79 #D6D3CB #16171A - Reset
+s 15 0 27 #D6D3CB #1C1E22 - Reset
+s 15 28 28 #2A2D33 #16171A - Reset
+s 15 29 29 #D6D3CB #16171A - Reset
+s 15 30 31 #D6D3CB #1C1E22 - Reset
+s 15 32 33 #E2B15B #1C1E22 - Reset
+s 15 34 34 #D6D3CB #1C1E22 - Reset
+s 15 35 38 #7FB4CA #1C1E22 - Reset
+s 15 39 77 #D6D3CB #1C1E22 - Reset
+s 15 78 79 #D6D3CB #16171A - Reset
+s 16 0 27 #D6D3CB #1C1E22 - Reset
+s 16 28 28 #2A2D33 #16171A - Reset
+s 16 29 29 #D6D3CB #16171A - Reset
+s 16 30 77 #D6D3CB #1C1E22 - Reset
+s 16 78 79 #D6D3CB #16171A - Reset
+s 17 0 27 #D6D3CB #1C1E22 - Reset
+s 17 28 28 #2A2D33 #16171A - Reset
+s 17 29 79 #D6D3CB #16171A - Reset
+s 18 0 27 #D6D3CB #1C1E22 - Reset
+s 18 28 28 #2A2D33 #16171A - Reset
+s 18 29 79 #D6D3CB #16171A - Reset
+s 19 0 27 #D6D3CB #1C1E22 - Reset
+s 19 28 28 #2A2D33 #16171A - Reset
+s 19 29 79 #D6D3CB #16171A - Reset
+s 20 0 27 #D6D3CB #1C1E22 - Reset
+s 20 28 28 #2A2D33 #16171A - Reset
+s 20 29 79 #D6D3CB #16171A - Reset
+s 21 0 27 #D6D3CB #1C1E22 - Reset
+s 21 28 28 #2A2D33 #16171A - Reset
+s 21 29 79 #D6D3CB #16171A - Reset
+s 22 0 27 #D6D3CB #1C1E22 - Reset
+s 22 28 28 #2A2D33 #16171A - Reset
+s 22 29 79 #D6D3CB #16171A - Reset
+s 23 0 27 #D6D3CB #1C1E22 - Reset
+s 23 28 28 #2A2D33 #16171A - Reset
+s 23 29 79 #D6D3CB #16171A - Reset
+s 24 0 27 #D6D3CB #1C1E22 - Reset
+s 24 28 28 #2A2D33 #16171A - Reset
+s 24 29 79 #D6D3CB #16171A - Reset
+s 25 0 27 #D6D3CB #1C1E22 - Reset
+s 25 28 28 #2A2D33 #16171A - Reset
+s 25 29 79 #D6D3CB #16171A - Reset
+s 26 0 27 #D6D3CB #1C1E22 - Reset
+s 26 28 28 #2A2D33 #16171A - Reset
+s 26 29 79 #D6D3CB #16171A - Reset
+s 27 0 27 #D6D3CB #1C1E22 - Reset
+s 27 28 28 #2A2D33 #16171A - Reset
+s 27 29 79 #D6D3CB #16171A - Reset
+s 28 0 79 #2A2D33 #16171A - Reset
+s 29 0 1 #D6D3CB #16171A - Reset
+s 29 2 13 #16171A #7FB4CA BOLD Reset
+s 29 14 15 #D6D3CB #16171A - Reset
+s 29 16 16 #8B8D94 #16171A - Reset
+s 29 17 79 #D6D3CB #16171A - Reset
+end
+frame 80 30 cursor -
+|  main · docs/notes/2026-11-20-a.md                           [music]  [sound]  |
+|                             2026-11-20-a.md                                    |
+|   FILES · 4 text files · v │ A note                                            |
+|                    [+] [-] │ Fri 20 Nov · 10:30                    [ → spec ]  |
+|D  [-] docs/                │                                                   |
+|     [-] notes/             │ The first paragraph of the note, with a link and  |
+|T       •  2026-11-20-a.md  │ some bold text.                                   |
+|     [+] zendo/             │                                                   |
+|W                           │ По-русски: съешь же ещё этих мягких французских   |
+|                            │ булок, да выпей чаю.                              |
+|∆                           │                                                   |
+|                            │ • one item                                        |
+|─                           │ • another item                                    |
+|                            │                                                   |
+|N                           │  rust                                             |
+|                            │   fn main() {}                                    |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|                            │                                                   |
+|────────────────────────────────────────────────────────────────────────────────|
+|   DELETE ALL   y / n  zendo/ holds 4 files and 2 folders, 1 not shown in the tr|
+s 0 0 70 #8B8D94 #16171A - Reset
+s 0 71 77 #7FB4CA #16171A - Reset
+s 0 78 79 #8B8D94 #16171A - Reset
+s 1 0 27 #D6D3CB #16171A - Reset
+s 1 28 44 #16171A #E2B15B BOLD Reset
+s 1 45 79 #D6D3CB #16171A - Reset
+s 2 0 2 #D6D3CB #1C1E22 - Reset
+s 2 3 11 #8B8D94 #1C1E22 BOLD Reset
+s 2 12 12 #D6D3CB #1C1E22 - Reset
+s 2 13 26 #8B8D94 #1C1E22 - Reset
+s 2 27 27 #D6D3CB #1C1E22 - Reset
+s 2 28 28 #2A2D33 #16171A - Reset
+s 2 29 29 #D6D3CB #16171A - Reset
+s 2 30 35 #D6D3CB #16171A BOLD Reset
+s 2 36 79 #D6D3CB #16171A - Reset
+s 3 0 19 #D6D3CB #1C1E22 - Reset
+s 3 20 22 #8B8D94 #1C1E22 - Reset
+s 3 23 23 #D6D3CB #1C1E22 - Reset
+s 3 24 26 #8B8D94 #1C1E22 - Reset
+s 3 27 27 #D6D3CB #1C1E22 - Reset
+s 3 28 28 #2A2D33 #16171A - Reset
+s 3 29 29 #D6D3CB #16171A - Reset
+s 3 30 47 #8B8D94 #16171A - Reset
+s 3 48 67 #D6D3CB #16171A - Reset
+s 3 68 69 #8B8D94 #16171A - Reset
+s 3 70 75 #E2B15B #16171A - Reset
+s 3 76 77 #8B8D94 #16171A - Reset
+s 3 78 79 #D6D3CB #16171A - Reset
+s 4 0 0 #7FB4CA #1C1E22 - Reset
+s 4 1 2 #D6D3CB #1C1E22 - Reset
+s 4 3 11 #8B8D94 #1C1E22 - Reset
+s 4 12 27 #D6D3CB #1C1E22 - Reset
+s 4 28 28 #2A2D33 #16171A - Reset
+s 4 29 79 #D6D3CB #16171A - Reset
+s 5 0 4 #D6D3CB #1C1E22 - Reset
+s 5 5 14 #8B8D94 #1C1E22 - Reset
+s 5 15 27 #D6D3CB #1C1E22 - Reset
+s 5 28 28 #2A2D33 #16171A - Reset
+s 5 29 69 #D6D3CB #16171A - Reset
+s 5 70 73 #7FB4CA #16171A UNDERLINED Reset
+s 5 74 79 #D6D3CB #16171A - Reset
+s 6 0 0 #16171A #E2B15B BOLD Reset
+s 6 1 6 #D6D3CB #1C1E22 - Reset
+s 6 7 10 #E2B15B #1C1E22 - Reset
+s 6 11 22 #D6D3CB #1C1E22 BOLD Reset
+s 6 23 25 #7FB4CA #1C1E22 BOLD Reset
+s 6 26 27 #D6D3CB #1C1E22 - Reset
+s 6 28 28 #2A2D33 #16171A - Reset
+s 6 29 34 #D6D3CB #16171A - Reset
+s 6 35 38 #D6D3CB #16171A BOLD Reset
+s 6 39 79 #D6D3CB #16171A - Reset
+s 7 0 1 #D6D3CB #1C1E22 - Reset
+s 7 2 4 #D6D3CB #262A31 - Reset
+s 7 5 14 #8B8D94 #262A31 - Reset
+s 7 15 26 #D6D3CB #262A31 - Reset
+s 7 27 27 #D6D3CB #1C1E22 - Reset
+s 7 28 28 #2A2D33 #16171A - Reset
+s 7 29 79 #D6D3CB #16171A - Reset
+s 8 0 0 #8B8D94 #1C1E22 - Reset
+s 8 1 27 #D6D3CB #1C1E22 - Reset
+s 8 28 28 #2A2D33 #16171A - Reset
+s 8 29 79 #D6D3CB #16171A - Reset
+s 9 0 27 #D6D3CB #1C1E22 - Reset
+s 9 28 28 #2A2D33 #16171A - Reset
+s 9 29 45 #D6D3CB #16171A - Reset
+s 9 46 48 #D6D3CB #16171A ITALIC Reset
+s 9 49 79 #D6D3CB #16171A - Reset
+s 10 0 0 #7FB4CA #1C1E22 - Reset
+s 10 1 27 #D6D3CB #1C1E22 - Reset
+s 10 28 28 #2A2D33 #16171A - Reset
+s 10 29 79 #D6D3CB #16171A - Reset
+s 11 0 27 #D6D3CB #1C1E22 - Reset
+s 11 28 28 #2A2D33 #16171A - Reset
+s 11 29 29 #D6D3CB #16171A - Reset
+s 11 30 31 #8B8D94 #16171A - Reset
+s 11 32 79 #D6D3CB #16171A - Reset
+s 12 0 0 #8B8D94 #1C1E22 - Reset
+s 12 1 27 #D6D3CB #1C1E22 - Reset
+s 12 28 28 #2A2D33 #16171A - Reset
+s 12 29 29 #D6D3CB #16171A - Reset
+s 12 30 31 #8B8D94 #16171A - Reset
+s 12 32 79 #D6D3CB #16171A - Reset
+s 13 0 27 #D6D3CB #1C1E22 - Reset
+s 13 28 28 #2A2D33 #16171A - Reset
+s 13 29 79 #D6D3CB #16171A - Reset
+s 14 0 0 #7FB4CA #1C1E22 - Reset
+s 14 1 27 #D6D3CB #1C1E22 - Reset
+s 14 28 28 #2A2D33 #16171A - Reset
+s 14 29 29 #D6D3CB #16171A - Reset
+s 14 30 34 #8B8D94 #1C1E22 - Reset
+s 14 35 77 #D6D3CB #1C1E22 - Reset
+s 14 78 79 #D6D3CB #16171A - Reset
+s 15 0 27 #D6D3CB #1C1E22 - Reset
+s 15 28 28 #2A2D33 #16171A - Reset
+s 15 29 29 #D6D3CB #16171A - Reset
+s 15 30 31 #D6D3CB #1C1E22 - Reset
+s 15 32 33 #E2B15B #1C1E22 - Reset
+s 15 34 34 #D6D3CB #1C1E22 - Reset
+s 15 35 38 #7FB4CA #1C1E22 - Reset
+s 15 39 77 #D6D3CB #1C1E22 - Reset
+s 15 78 79 #D6D3CB #16171A - Reset
+s 16 0 27 #D6D3CB #1C1E22 - Reset
+s 16 28 28 #2A2D33 #16171A - Reset
+s 16 29 29 #D6D3CB #16171A - Reset
+s 16 30 77 #D6D3CB #1C1E22 - Reset
+s 16 78 79 #D6D3CB #16171A - Reset
+s 17 0 27 #D6D3CB #1C1E22 - Reset
+s 17 28 28 #2A2D33 #16171A - Reset
+s 17 29 79 #D6D3CB #16171A - Reset
+s 18 0 27 #D6D3CB #1C1E22 - Reset
+s 18 28 28 #2A2D33 #16171A - Reset
+s 18 29 79 #D6D3CB #16171A - Reset
+s 19 0 27 #D6D3CB #1C1E22 - Reset
+s 19 28 28 #2A2D33 #16171A - Reset
+s 19 29 79 #D6D3CB #16171A - Reset
+s 20 0 27 #D6D3CB #1C1E22 - Reset
+s 20 28 28 #2A2D33 #16171A - Reset
+s 20 29 79 #D6D3CB #16171A - Reset
+s 21 0 27 #D6D3CB #1C1E22 - Reset
+s 21 28 28 #2A2D33 #16171A - Reset
+s 21 29 79 #D6D3CB #16171A - Reset
+s 22 0 27 #D6D3CB #1C1E22 - Reset
+s 22 28 28 #2A2D33 #16171A - Reset
+s 22 29 79 #D6D3CB #16171A - Reset
+s 23 0 27 #D6D3CB #1C1E22 - Reset
+s 23 28 28 #2A2D33 #16171A - Reset
+s 23 29 79 #D6D3CB #16171A - Reset
+s 24 0 27 #D6D3CB #1C1E22 - Reset
+s 24 28 28 #2A2D33 #16171A - Reset
+s 24 29 79 #D6D3CB #16171A - Reset
+s 25 0 27 #D6D3CB #1C1E22 - Reset
+s 25 28 28 #2A2D33 #16171A - Reset
+s 25 29 79 #D6D3CB #16171A - Reset
+s 26 0 27 #D6D3CB #1C1E22 - Reset
+s 26 28 28 #2A2D33 #16171A - Reset
+s 26 29 79 #D6D3CB #16171A - Reset
+s 27 0 27 #D6D3CB #1C1E22 - Reset
+s 27 28 28 #2A2D33 #16171A - Reset
+s 27 29 79 #D6D3CB #16171A - Reset
+s 28 0 79 #2A2D33 #16171A - Reset
+s 29 0 1 #D6D3CB #16171A - Reset
+s 29 2 13 #16171A #7FB4CA BOLD Reset
+s 29 14 15 #D6D3CB #16171A - Reset
+s 29 16 20 #8B8D94 #16171A - Reset
+s 29 21 79 #D6D3CB #16171A - Reset
+end
