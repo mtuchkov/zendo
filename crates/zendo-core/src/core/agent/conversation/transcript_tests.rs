@@ -1,6 +1,6 @@
 //! The transcript without an app (COMP-4).
 use super::{At, Choice, Instant, Item, Msg, Out, Outgoing, Threads, ToolState, ToolUse, update};
-use crate::core::shared::agent::{self, name_prompt};
+use crate::core::shared::agent::{self, Way, name_prompt};
 use crate::core::times;
 use crate::core::{app, shared};
 use std::rc::Rc;
@@ -118,9 +118,9 @@ fn tool_calls_go_into_the_thread(th: &mut Threads, at: At) {
     assert_eq!(th.get("k").unwrap().items.len(), 3);
 }
 
-// COMP-4, CLAUDE-5, CLAUDE-40, CLAUDE-66, NOTE-27: a session with a question is kept; the end of a
-// turn tells the number of its question, times the tools and gives the next message of the queue;
-// a held turn ends its hold.
+// COMP-4, CLAUDE-5, CLAUDE-40, CLAUDE-34, NOTE-27: a session with a question is kept; the end of a
+// turn tells the number of its question and times the tools; a stopped turn puts its queue back
+// into the input; a held turn ends its hold.
 #[test]
 fn the_end_of_a_turn_gives_the_next_message() {
     let (mut th, at) = (Threads::default(), times::now());
@@ -163,8 +163,9 @@ fn the_end_of_a_turn_gives_the_next_message() {
         },
         end,
     );
+    // A stop puts the queue back into the input, and nothing goes by itself (CLAUDE-34).
     assert!(
-        matches!(&out[..], [Out::Answered { key, n: None }, Out::Ended { next: Some(o), follows: true, .. }] if key == "k" && o.text == "next"),
+        matches!(&out[..], [Out::Answered { key, n: None }, Out::Withdrawn { .. }, Out::Queued { parts, .. }, Out::Ended { next: None, follows: false, .. }] if key == "k" && parts == &["next"]),
         "no question ran: the turn has no number: {out:?}"
     );
     let t = th.get("k").unwrap();
@@ -193,7 +194,7 @@ fn the_end_of_a_turn_gives_the_next_message() {
 fn a_question_waits_or_goes_to_the_agent() {
     let (mut th, at) = (Threads::default(), times::now());
     assert!(
-        matches!(&update(&mut th, Msg::Ask { key: "k".into(), out: outgoing("one") }, at)[..], [Out::Numbered { key, n: 1 }, Out::Dispatch { out, .. }] if key == "k" && out.text == "one" && out.n == 1)
+        matches!(&update(&mut th, Msg::Ask { key: "k".into(), out: outgoing("one"), way: Way::Later }, at)[..], [Out::Numbered { key, n: 1 }, Out::Dispatch { out, .. }] if key == "k" && out.text == "one" && out.n == 1)
     );
     assert!(
         matches!(&update(&mut th, Msg::Send { key: "k".into(), out: outgoing("one"), known: None }, at)[..], [Out::Prompt { text, .. }] if text == "one"),
@@ -214,6 +215,7 @@ fn a_question_waits_or_goes_to_the_agent() {
                 n: 0,
                 ..outgoing("two")
             },
+            way: Way::Later,
         },
         at,
     );
@@ -507,6 +509,7 @@ fn each_question_gets_its_own_number_when_it_comes() {
         Msg::Ask {
             key: "k".into(),
             out: unnumbered("one"),
+            way: Way::Later,
         },
         at,
     ))
@@ -528,6 +531,7 @@ fn each_question_gets_its_own_number_when_it_comes() {
         Msg::Ask {
             key: "k".into(),
             out: unnumbered("two"),
+            way: Way::Later,
         },
         at,
     );
@@ -536,6 +540,7 @@ fn each_question_gets_its_own_number_when_it_comes() {
         Msg::Ask {
             key: "k".into(),
             out: unnumbered("three"),
+            way: Way::Later,
         },
         at,
     );

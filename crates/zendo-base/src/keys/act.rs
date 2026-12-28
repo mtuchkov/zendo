@@ -93,6 +93,7 @@ acts!(
         SelectWordLeft = "select_word_left", SelectWordRight = "select_word_right",
         SelectUp = "select_up", SelectDown = "select_down", SelectHome = "select_home",
         SelectEnd = "select_end", Copy = "copy", Send = "send", SendNow = "send_now",
+        SteerNow = "steer_now",
         Newline = "newline", Backspace = "backspace", Delete = "delete",
         DeleteWord = "delete_word", Clear = "clear", Paste = "paste", Cut = "cut", Undo = "undo",
         Redo = "redo", Bold = "bold", Italic = "italic", NewThread = "new_thread",

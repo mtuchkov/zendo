@@ -156,7 +156,9 @@ impl Conversation {
 
     /// Questions of the thread `key` wait in its queue (CLAUDE-66).
     pub(in crate::core::agent) fn queued(&self, key: &str) -> bool {
-        self.threads.get(key).is_some_and(|t| !t.queue.is_empty())
+        self.threads
+            .get(key)
+            .is_some_and(|t| !t.waiting_messages().is_empty())
     }
 
     /// The last question of the user in the thread `key`.

@@ -14,6 +14,7 @@ mod names_out;
 mod questions;
 mod review;
 mod side_out;
+mod steer;
 mod tab;
 mod tool;
 mod work_out;
@@ -32,6 +33,7 @@ pub use names_out::{NameMsg, NameOut, NamesOut};
 pub use questions::{Pick, Question};
 pub use review::{JobsView, Review, ReviewsView};
 pub use side_out::SideOut;
+pub use steer::{Priority, SteerOutcome, SteerText, Steering, Way, ZendoMeta, wire_id};
 pub use tab::{MOST_TABS, SidesView, TAB_CONFIRM, Tab};
 pub use tool::{ToolInfo, ToolState};
 pub use work_out::{JobsOut, ProcessesOut, TitlesOut};
@@ -88,6 +90,16 @@ pub enum Cmd {
     Model {
         key: String,
         model: String,
+    },
+    /// A message for the turn that runs in the thread of `key`, in the wire form that the core
+    /// decided: its priority, the part for the adapter of zendo, and the text; the answer comes
+    /// back with `ticket` (INTER-1, INTER-7, COMP-6).
+    Steer {
+        key: String,
+        ticket: String,
+        priority: Priority,
+        zendo: Option<ZendoMeta>,
+        prompt: Vec<SteerText>,
     },
 }
 
@@ -184,6 +196,29 @@ pub enum Event {
     /// The slash commands of the agent: name, description, and the hint of its input.
     Commands {
         list: Vec<Command>,
+    },
+    /// What the agent announced about the messages during a turn: the version of the hold of the
+    /// adapter of zendo, if any, and whether it takes a steering request at all (CLAUDE-78).
+    Steering {
+        zendo: Option<u32>,
+        steers: bool,
+    },
+    /// The answer of the agent to the steering request `ticket` (COMP-6).
+    Steered {
+        key: String,
+        ticket: String,
+        outcome: SteerOutcome,
+    },
+    /// The adapter of zendo handed the messages `ids` to the agent, in order (INTER-6).
+    HandedOver {
+        key: String,
+        ids: Vec<String>,
+    },
+    /// The turn that ends next dropped the held messages `ids`, in order: they were not read
+    /// (CLAUDE-75).
+    Dropped {
+        key: String,
+        ids: Vec<String>,
     },
 }
 

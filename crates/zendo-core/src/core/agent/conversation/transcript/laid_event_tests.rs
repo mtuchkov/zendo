@@ -123,6 +123,9 @@ fn thread(n: usize) -> Threads {
 #[test]
 fn a_burst_of_chunks_lays_its_message_once_in_the_next_cycle() {
     let (mut threads, at) = (thread(50), times::now());
+    // The chunks are of the turn that runs: an answer with no turn is an answer of its own
+    // (CLAUDE-77).
+    threads.entry_in_test(KEY).busy = Some(at.instant);
     cycle(&mut threads);
     let chunk = |key: &str| {
         Msg::Text { key: key.to_string(), text: "A line of the answer of about one hundred bytes, which the agent streams in a chunk of its own.\n\n".into() }

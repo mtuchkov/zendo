@@ -137,6 +137,17 @@ impl Agent {
                 let commands = Talk::chat_commands(list);
                 return self.route(Msg::Conversation(commands), at, out);
             }
+            Event::Steering { zendo, steers } => {
+                let steering = connection::Msg::steering(zendo, steers);
+                return self.route(Msg::Connection(steering), at, out);
+            }
+            Event::Steered {
+                key,
+                ticket,
+                outcome,
+            } => To::Thread(Talk::thread_steered(key, ticket, outcome)),
+            Event::HandedOver { key, ids } => To::Thread(Talk::thread_handed_over(key, ids)),
+            Event::Dropped { key, ids } => To::Thread(Talk::thread_dropped(key, ids)),
         };
         match to {
             To::Thread(msg) => self.route(Msg::Conversation(msg), at, out),
@@ -311,6 +322,9 @@ fn event_key(e: &Event) -> Option<String> {
         | Event::Question { key, .. }
         | Event::Blocked { key, .. }
         | Event::TurnEnd { key, .. }
+        | Event::Steered { key, .. }
+        | Event::HandedOver { key, .. }
+        | Event::Dropped { key, .. }
         | Event::Refused { key, .. } => Some(key.clone()),
         Event::Error { key, .. } => key.clone(),
         _ => None,

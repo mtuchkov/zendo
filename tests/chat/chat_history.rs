@@ -320,19 +320,26 @@ async fn a_queued_new_goes_back_into_the_input_as_new() {
     answering(&mut a);
     typ(&mut a, "/new after the turn");
     key(&mut a, KeyCode::Enter);
-    let queued: Vec<String> = query::agent(&a)
-        .threads()
-        .get(&info::key(&a))
-        .map_or(Vec::new(), |t| {
-            t.queue().iter().map(|o| o.question.clone()).collect()
-        });
+    let queued: Vec<String> =
+        query::agent(&a)
+            .threads()
+            .get(&info::key(&a))
+            .map_or(Vec::new(), |t| {
+                t.waiting_messages()
+                    .iter()
+                    .map(|o| o.question.clone())
+                    .collect()
+            });
     assert_eq!(
         queued,
         ["/new after the turn"],
         "the queue shows the command"
     );
     key(&mut a, KeyCode::Esc);
-    assert_eq!(input(&a), "/new after the turn");
+    until(&mut a, "the queued command back in the input", |a| {
+        input(a) == "/new after the turn"
+    })
+    .await;
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }

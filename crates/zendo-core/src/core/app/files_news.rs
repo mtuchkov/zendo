@@ -140,6 +140,7 @@ pub(in crate::core) fn settle(app: &mut App, cmds: &mut Commands) {
     worktree::worktree_recap_tick(app, cmds);
     work::agent_settle(app, cmds);
     events::agent_msg(app, cmds, agent::Msg::hold_tick(app.now.instant));
+    events::agent_msg(app, cmds, agent::Msg::steer_tick(app.now.instant));
     attention::attention_tick(app, cmds);
     tools::doc_msg(app, cmds, false);
     wake::settle_times(app, cmds);

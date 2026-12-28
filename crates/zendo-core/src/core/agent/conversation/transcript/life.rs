@@ -1,6 +1,6 @@
 //! The life of a thread of the transcript: it goes, starts again, opens, ends a late turn; its
 //! queue; and the first question of a tab that leaves its thread.
-use super::{Item, Msg, Out, Outgoing, Thread, Threads, ask};
+use super::{At, Item, Msg, Out, Outgoing, Thread, Threads, ask, steer};
 use crate::core::shared::Items;
 use std::rc::Rc;
 use std::time::Instant;
@@ -9,6 +9,9 @@ use std::{iter, mem};
 /// The life of a thread at the time `now`: it goes, starts again, opens, ends a late turn; its
 /// queue.
 pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
+    if steer_life::owns(&msg) {
+        return steer_life::life(threads, msg, now);
+    }
     match msg {
         Msg::Remove(key) => drop(threads.remove(&key)),
         Msg::Fresh { key, keep_queue } => {
@@ -27,21 +30,10 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
                 .into_iter()
                 .collect();
         }
+        // What zendo holds goes into the input; the agent keeps its own (HANDOFF-11, S72-10).
         Msg::TakeQueue(key) => {
-            let queue: Vec<_> = threads
-                .get_mut(&key)
-                .map(|t| mem::take(&mut t.queue))
-                .unwrap_or_default();
-            if queue.is_empty() {
-                return Vec::new();
-            }
-            let ns = queue.iter().map(|o| o.n).collect();
-            let parts = queue.into_iter().map(|o| o.question).collect();
-            let withdrawn = Out::Withdrawn {
-                key: key.clone(),
-                ns,
-            };
-            return vec![withdrawn, Out::Queued { key, parts }];
+            let held = threads.get_mut(&key).map(steer::zendo_held);
+            return put_back(&key, held.unwrap_or_default());
         }
         Msg::Open(key) => {
             let t = threads.entry(&key);
@@ -56,10 +48,13 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
                 t.items.new_conversation();
             }
         }
+        // A late turn is a stop: what the agent did not read goes back (CLAUDE-34, CLAUDE-75).
         Msg::Late { key } => {
             let t = threads.entry(&key);
             (t.busy, t.thinking, t.dropped) = (None, false, true);
             t.push(Item::Info("stopped".into()), now);
+            let report = t.report.take();
+            return put_back(&key, steer::not_read(t, report, true));
         }
         Msg::Undrop(key) => threads.entry(&key).dropped = false,
         Msg::Unsession(key) => {
@@ -104,7 +99,11 @@ fn share(threads: &mut Threads, from: &str, to: &str) {
 fn history(t: &Thread) -> Vec<Rc<Item>> {
     let asked = t.busy.and(t.turn).and(t.asked);
     let question = asked.and_then(|s| (0..t.items.len()).rev().find(|i| t.items.stamp(*i) == s));
-    let end = question.map_or(t.items.len(), |at| at + 1);
+    // An answer that came with no turn runs: none of it goes (CLAUDE-77, B-4 of #132).
+    let end = question
+        .map(|at| at + 1)
+        .or(t.outside)
+        .unwrap_or(t.items.len());
     (0..end)
         .filter(|i| !ask::waits(&t.items[*i]))
         .filter_map(|i| t.items.shared(i))
@@ -148,19 +147,77 @@ pub(super) fn unsend(threads: &mut Threads, key: String, question: String) -> Ve
     vec![withdrawn, Out::Unsent { key, parts }]
 }
 
-/// The question `out` comes to the thread `key` and gets its number: it waits in the queue while
-/// a turn runs (CLAUDE-66), else it goes now.
-pub(super) fn ask(threads: &mut Threads, key: String, out: Outgoing) -> Vec<Out> {
-    let out = super::numbered(threads, out);
-    let came = Out::Numbered {
-        key: key.clone(),
-        n: out.n,
-    };
-    match threads.get_mut(&key).filter(|t| t.busy.is_some()) {
-        Some(t) => {
-            t.queue.push(out);
-            vec![came]
-        }
-        None => vec![came, Out::Dispatch { key, out }],
+/// The turn ends: the runs of tools get their time, a stop says so; a held turn ends its hold,
+/// else the next message of the queue goes.
+pub(super) fn turn_end(
+    threads: &mut Threads,
+    key: String,
+    stop: String,
+    held: bool,
+    now: At,
+) -> Vec<Out> {
+    let t = threads.entry(&key);
+    (t.busy, t.thinking) = (None, false);
+    let running = |it: &Item| matches!(it, Item::Tools { took: None, .. });
+    for i in t.items.open_tools() {
+        t.items.change(i, running, |it| {
+            if let Item::Tools { took, started, .. } = it {
+                *took = Some(now.since(*started))
+            }
+        });
     }
+    if stop == "cancelled" {
+        t.push(Item::Info("stopped".into()), now.instant);
+    }
+    ask::close_in_turn(t);
+    t.outside = None;
+    let report = t.report.take();
+    // A stop, or a turn that failed, puts back what the agent did not read (CLAUDE-34,
+    // CLAUDE-75, HANDOFF-11); else the agent keeps what it got, and a dropped message waits in
+    // zendo (CLAUDE-82).
+    let stop_asked = mem::take(&mut t.stopping) || stop == "cancelled";
+    let stopped = stop_asked || stop == "error";
+    let back = stopped.then(|| steer::not_read(t, report.clone(), stop_asked));
+    if back.is_none() {
+        steer::ended(t, report);
+    }
+    let mut outs = vec![Out::Answered {
+        key: key.clone(),
+        n: t.turn,
+    }];
+    outs.extend(back.map(|b| put_back(&key, b)).unwrap_or_default());
+    if held {
+        outs.push(Out::Held(key));
+        return outs;
+    }
+    // `/new` alone sends nothing: the end of the answer rings as with an empty queue (ATTN-5).
+    let follows = t.question_waits();
+    let next = steer::next_question(t);
+    outs.push(Out::Ended {
+        key,
+        stop,
+        follows,
+        next,
+    });
+    outs
 }
+
+/// The messages `back` of the thread `key` go back into the chat input, in their order: they do
+/// not run (CLAUDE-34).
+pub(super) fn put_back(key: &str, back: Vec<Outgoing>) -> Vec<Out> {
+    if back.is_empty() {
+        return Vec::new();
+    }
+    let ns = back.iter().map(|o| o.n).collect();
+    let parts = back.into_iter().map(|o| o.question).collect();
+    let key = key.to_string();
+    let withdrawn = Out::Withdrawn {
+        key: key.clone(),
+        ns,
+    };
+    vec![withdrawn, Out::Queued { key, parts }]
+}
+
+#[path = "steer_life.rs"]
+mod steer_life;
+pub(super) use steer_life::{ask, exited, text};
