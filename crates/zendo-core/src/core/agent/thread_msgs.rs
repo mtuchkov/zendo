@@ -109,9 +109,9 @@ impl Msg {
         Msg::Conversation(conversation::Msg::question_cancel(key))
     }
 
-    /// The thread `to` shows the copy of the thread `from` (FORK-1).
-    pub fn thread_copy(from: String, to: String) -> Msg {
-        Msg::Conversation(conversation::Msg::thread_copy(from, to))
+    /// The thread `to` shows the history of the thread `from`, shared, once (FORK-1, FORK-24).
+    pub fn thread_share(from: String, to: String) -> Msg {
+        Msg::Conversation(conversation::Msg::thread_share(from, to))
     }
 
     /// The first question `question` of the tab `key` leaves its thread: the fork was not made.

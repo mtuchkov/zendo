@@ -40,8 +40,6 @@ pub struct Side {
     bounded: bool,
     /// The zendo session id of a fork; none: a side chat (FORK-1).
     fork: Option<usize>,
-    /// Its first question waits for the end of the turn of the thread (FORK-13).
-    waits: bool,
     /// The session of a side chat whose agent stopped: its next question forks it again (ASIDE-24).
     refork: Option<String>,
 }
@@ -56,13 +54,6 @@ impl Side {
     /// The zendo session id of a fork; none: a side chat.
     pub fn fork(&self) -> Option<usize> {
         self.fork
-    }
-
-    /// Its first question waits for the end of the turn of its thread (FORK-13). Only the tests
-    /// read it.
-    #[cfg(test)]
-    pub fn waits(&self) -> bool {
-        self.waits
     }
 
     /// The text of its tab: `side 1` or the id of the fork, and the first words of its first
@@ -135,20 +126,10 @@ pub enum Msg {
     Tell { session: usize, text: String },
     /// The notices that wait for the thread of agent session `session` go.
     TakeTells(usize),
-    /// The first question of the tab `key` waits for its fork; `waits`: for the end of the turn of
-    /// the thread too (FORK-13).
-    Forking {
-        key: String,
-        out: Box<Outgoing>,
-        waits: bool,
-    },
+    /// The first question of the tab `key` waits for its fork.
+    Forking { key: String, out: Box<Outgoing> },
     /// The first question of the tab `key` leaves it.
     TakePending(String),
-    /// The first question of the tab `key` waits for the end of the turn of the thread, or no more.
-    Waits { key: String, waits: bool },
-    /// The turn of the thread of agent session `session` ended: each tab of it whose first
-    /// question waited for that end waits no more, and goes (FORK-13).
-    TurnEnded(usize),
     /// A question goes to the fork of the tab `key`: the first one takes the boundary.
     Bound(String),
     /// The agent of the side chat `key` stopped: its next question forks the session `from`.
@@ -208,7 +189,6 @@ impl SideChats {
                 .get_mut(&key)
                 .and_then(|side| side.refork.take())
                 .map(Out::Refork),
-            Msg::TurnEnded(session) => Some(Out::Go(self.turn_ended(session))),
             Msg::AskNumber {
                 parent,
                 start,
@@ -241,16 +221,12 @@ impl SideChats {
     fn change(&mut self, msg: Msg) {
         match msg {
             Msg::Tell { session, text } => self.tells[session.min(SESSIONS - 1)].push(text),
-            Msg::Forking { key, out, waits } => {
+            Msg::Forking { key, out } => {
                 if let Some(side) = self.get_mut(&key) {
                     side.name_by(&out.question);
-                    (side.pending, side.waits) = (Some(*out), waits);
+                    side.pending = Some(*out);
                 }
             }
-            Msg::Waits { key, waits } => self
-                .get_mut(&key)
-                .into_iter()
-                .for_each(|side| side.waits = waits),
             Msg::Refork { key, from } => {
                 if let Some(side) = self.get_mut(&key) {
                     side.refork = Some(from);
@@ -259,18 +235,6 @@ impl SideChats {
             Msg::Pressed { what, at } => self.confirm = Some((what, at)),
             _ => {}
         }
-    }
-
-    /// The turn of the thread of agent session `s` ended: the tabs whose first question waited for
-    /// it wait no more (FORK-13). A session past the agent sessions has no tab.
-    fn turn_ended(&mut self, s: usize) -> Vec<String> {
-        let tabs = self.of.get_mut(s).into_iter().flatten();
-        tabs.filter(|x| x.waits)
-            .map(|side| {
-                side.waits = false;
-                side.key.clone()
-            })
-            .collect()
     }
 
     /// The tabs of agent session `s`.
@@ -332,17 +296,6 @@ impl SideChats {
             .iter()
             .flatten()
             .filter_map(|x| fork_id(&x.key))
-            .collect()
-    }
-
-    /// The keys of the forks of agent session `s` with no first question that waits for its fork
-    /// (FORK-1).
-    pub fn forks_not_pending(&self, s: usize) -> Vec<String> {
-        let free = |x: &&Side| x.fork.is_some() && x.pending.is_none();
-        self.of(s)
-            .iter()
-            .filter(free)
-            .map(|x| x.key.clone())
             .collect()
     }
 

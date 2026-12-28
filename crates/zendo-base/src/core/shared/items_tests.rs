@@ -480,3 +480,25 @@ fn the_size_needs_a_question_and_a_complete_agent_message() {
         "a tool call ends the message; its title counts"
     );
 }
+
+// FORK-24: an item that a fork shares is the item of its thread, with no copy; a change of it in
+// the fork changes a copy, and the thread keeps its item.
+#[test]
+fn a_shared_item_is_no_copy_until_it_changes() {
+    let mut thread = Items::default();
+    thread.push(Item::Agent("one".into()));
+    let mut fork = Items::new(1);
+    fork.push_shared(thread.shared(0).unwrap());
+    assert!(Rc::ptr_eq(
+        &thread.shared(0).unwrap(),
+        &fork.shared(0).unwrap()
+    ));
+    assert_eq!(
+        fork.told(false).size,
+        thread.told(false).size,
+        "it counts as its own"
+    );
+    assert!(fork.append(0, |_| true, " two"));
+    let texts = format!("{:?} {:?}", thread[0], fork[0]);
+    assert_eq!(texts, r#"Agent("one") Agent("one two")"#);
+}

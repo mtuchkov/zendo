@@ -2,6 +2,7 @@
 //! queue; and the first question of a tab that leaves its thread.
 use super::{Item, Msg, Out, Outgoing, Thread, Threads, ask};
 use crate::core::shared::Items;
+use std::rc::Rc;
 use std::time::Instant;
 use std::{iter, mem};
 
@@ -66,7 +67,7 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
                 (t.session, t.opened) = (None, false);
             }
         }
-        Msg::Copy { from, to } => copy(threads, &from, &to),
+        Msg::Share { from, to } => share(threads, &from, &to),
         Msg::Choose { key, choice } => {
             return ask::choose(threads, &key, choice).into_iter().collect();
         }
@@ -78,36 +79,41 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
     vec![]
 }
 
-/// The items of `from` go before the items of `to`, in their order, in the place of an earlier
-/// copy; a question of the agent that waits for an answer stays in `from` only (FORK-1). While a
-/// turn of `from` runs, the copy ends before its question: the copy has no half turn (FORK-13).
-fn copy(threads: &mut Threads, from: &str, to: &str) {
-    let items: Vec<Item> = threads.get(from).map(ended_turns).unwrap_or_default();
-    let (copied, earlier) = (items.len(), threads.get(to).map_or(0, Thread::copied));
-    if earlier == 0 {
-        let t = threads.entry(to);
-        items.into_iter().rev().for_each(|i| t.items.insert(0, i));
-    } else if let Some(mut t) = threads.remove(to) {
-        // A fork that failed kept its copy: the list starts again, with the new copy.
-        let rest: Vec<Item> = t.items.iter().skip(earlier).cloned().collect();
-        t.items = Items::new(threads.entry(to).items.number());
-        items.into_iter().chain(rest).for_each(|i| t.items.push(i));
-        *threads.entry(to) = t;
+/// The thread `to` shows the history of the thread `from` before its own items, once, in a new
+/// list of items: the tab lays its rows again (FORK-1, FORK-13, FORK-24).
+fn share(threads: &mut Threads, from: &str, to: &str) {
+    if threads.get(to).is_some_and(|t| t.shared() > 0) {
+        return;
     }
-    threads.entry(to).set_copied(copied);
+    let history = threads.get(from).map(history).unwrap_or_default();
+    if history.is_empty() {
+        return;
+    }
+    let mut t = threads.remove(to).unwrap_or_default();
+    let own: Vec<Rc<Item>> = (0..t.items.len())
+        .filter_map(|i| t.items.shared(i))
+        .collect();
+    let mut items = Items::new(threads.entry(to).items.number());
+    let shared = history.len();
+    history
+        .into_iter()
+        .chain(own)
+        .for_each(|it| items.push_shared(it));
+    t.items = items;
+    t.set_shared(shared);
+    *threads.entry(to) = t;
 }
 
-/// The items of the turns of `t` that ended, without a question of the agent that waits: a turn
-/// that runs starts at the item of its question, whose stamp `send` kept.
-fn ended_turns(t: &Thread) -> Vec<Item> {
+/// The history of `t` that a fork shows: the items of the turns that ended and the question of a
+/// turn that runs, whose stamp `send` kept, shared; a question of the agent that waits for an
+/// answer stays in `t` only (FORK-24).
+fn history(t: &Thread) -> Vec<Rc<Item>> {
     let asked = t.busy.and(t.turn).and(t.asked);
-    let started = asked.and_then(|s| (0..t.items.len()).rev().find(|i| t.items.stamp(*i) == s));
-    let end = started.unwrap_or(t.items.len());
-    t.items
-        .iter()
-        .take(end)
-        .filter(|i| !ask::waits(i))
-        .cloned()
+    let question = asked.and_then(|s| (0..t.items.len()).rev().find(|i| t.items.stamp(*i) == s));
+    let end = question.map_or(t.items.len(), |at| at + 1);
+    (0..end)
+        .filter(|i| !ask::waits(&t.items[*i]))
+        .filter_map(|i| t.items.shared(i))
         .collect()
 }
 
@@ -125,17 +131,20 @@ pub(super) fn unsend(threads: &mut Threads, key: String, question: String) -> Ve
     let parts = iter::once(question.clone())
         .chain(t.queue.drain(..).map(|o| o.question))
         .collect();
-    // Only the question that the tab sent goes, never an item of the copy of the thread.
-    let mut kept: Vec<Item> = t.items.iter().cloned().collect();
-    let copied = t.copied().min(kept.len());
-    if let Some(at) = kept[copied..]
+    // Only the question that the tab sent goes, never an item of the shared history; the rest
+    // stays shared (FORK-24).
+    let mut kept: Vec<Rc<Item>> = (0..t.items.len())
+        .filter_map(|i| t.items.shared(i))
+        .collect();
+    let shared = t.shared().min(kept.len());
+    if let Some(at) = kept[shared..]
         .iter()
-        .rposition(|i| matches!(i, Item::User(q) if *q == question))
+        .rposition(|i| matches!(&**i, Item::User(q) if *q == question))
     {
-        kept.remove(copied + at);
+        kept.remove(shared + at);
     }
     let mut items = Items::new(threads.entry(&key).items.number());
-    kept.into_iter().for_each(|i| items.push(i));
+    kept.into_iter().for_each(|i| items.push_shared(i));
     (t.items, t.busy, t.turn, t.news) = (items, None, None, None);
     *threads.entry(&key) = t;
     let withdrawn = Out::Withdrawn {

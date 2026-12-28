@@ -25,30 +25,31 @@ pub struct Thread {
     pub(in crate::core::agent) queue: Vec<Outgoing>,
     /// The number of the question of the turn (`Outgoing::n`).
     pub(in crate::core::agent) turn: Option<usize>,
-    /// The stamp of the item of the question of the turn: the copy of the thread ends before it,
-    /// also when a message that the agent tells goes after it (FORK-13).
+    /// The stamp of the item of the question of the turn: the history that a fork shows ends at
+    /// it, also when a message that the agent tells goes after it (FORK-13, FORK-24).
     pub(in crate::core::agent) asked: Option<u64>,
     /// Questions that the chat sent to Claude Code: the hook does not show them again (CLIMSG-4).
     pub(in crate::core::agent) sent_to_cli: Vec<String>,
     /// The chat ended a stopped turn that the agent did not end: the late messages of that turn do
     /// not show (HANDOFF-6).
     pub(in crate::core::agent) dropped: bool,
-    /// The first items that are the copy of the thread of the parent of a fork (FORK-1): a new
-    /// copy takes their place.
-    copied: usize,
+    /// The first items that are the shared history of the thread of the parent of a fork
+    /// (FORK-24).
+    shared: usize,
     /// The rows of the items at the width of the chat pane (MODEL-7): `update` keeps them.
     pub(super) laid: Laid,
 }
 
 impl Thread {
-    /// The number of the first items that are the copy of the thread of the parent (FORK-1).
-    pub(super) fn copied(&self) -> usize {
-        self.copied
+    /// The number of the first items that are the shared history of the thread of the parent
+    /// (FORK-24).
+    pub(super) fn shared(&self) -> usize {
+        self.shared
     }
 
-    /// The first `n` items are the copy of the thread of the parent (FORK-1).
-    pub(super) fn set_copied(&mut self, n: usize) {
-        self.copied = n;
+    /// The first `n` items are the shared history of the thread of the parent (FORK-24).
+    pub(super) fn set_shared(&mut self, n: usize) {
+        self.shared = n;
     }
 
     /// The numbers of the questions that wait for an answer: the one of the turn, then the queue.

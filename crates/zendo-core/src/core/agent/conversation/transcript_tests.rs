@@ -3,6 +3,7 @@ use super::{At, Choice, Instant, Item, Msg, Out, Outgoing, Threads, ToolState, T
 use crate::core::shared::agent::{self, name_prompt};
 use crate::core::times;
 use crate::core::{app, shared};
+use std::rc::Rc;
 use std::time::Duration;
 use zendo_test_support::testing;
 
@@ -1290,10 +1291,24 @@ fn the_file_of_a_step_goes_to_the_parent() {
     assert!(th.values().next().is_none(), "no thread");
 }
 
-// COMP-4, FORK-1: the copy of a thread goes before the items of the fork, in its order; a question
-// of the agent that waits for an answer stays in the thread only, and the thread does not change.
+/// The thread `to` shows the history of the thread `from` (FORK-24).
+fn share(from: &str, to: &str) -> Msg {
+    Msg::Share {
+        from: from.into(),
+        to: to.into(),
+    }
+}
+
+/// The items of the thread `key` as text.
+fn shown(th: &Threads, key: &str) -> String {
+    format!("{:?}", th.get(key).unwrap().items.to_vec())
+}
+
+// COMP-4, FORK-1, FORK-24: the history of a thread goes before the items of the fork, in its
+// order, with no copy: the fork refers to the items of the thread. A question of the agent that
+// waits for an answer stays in the thread only, and the thread does not change.
 #[test]
-fn a_fork_starts_with_the_copy_of_its_thread() {
+fn a_fork_shares_the_ended_items_of_its_thread() {
     let (mut th, now) = (Threads::default(), testing::now());
     let waits = Item::Question(Box::new(app::Ask::new(3, Vec::new())));
     let thread = [
@@ -1303,21 +1318,17 @@ fn a_fork_starts_with_the_copy_of_its_thread() {
     ];
     thread.into_iter().for_each(|i| th.entry("k").push(i, now));
     th.entry("f").push(Item::User("go".into()), now);
-    let msg = Msg::Copy {
-        from: "k".into(),
-        to: "f".into(),
-    };
-    assert!(update(&mut th, msg, times::now()).is_empty());
-    let shown = |key: &str| format!("{:?}", th.get(key).unwrap().items.to_vec());
+    assert!(update(&mut th, share("k", "f"), times::now()).is_empty());
     assert_eq!(
-        shown("f"),
+        shown(&th, "f"),
         r#"[User("first"), Agent("answer"), User("go")]"#
     );
-    assert_eq!(
-        th.get("k").unwrap().items.len(),
-        3,
-        "the thread does not change"
-    );
+    let (k, f) = (&th.get("k").unwrap().items, &th.get("f").unwrap().items);
+    for i in 0..2 {
+        let (a, b) = (k.shared(i).unwrap(), f.shared(i).unwrap());
+        assert!(Rc::ptr_eq(&a, &b), "item {i} is shared, not copied");
+    }
+    assert_eq!(k.len(), 3, "the thread does not change");
 }
 
 /// The question `q` goes to the thread `k` now.
@@ -1346,39 +1357,29 @@ fn end_k() -> Msg {
     }
 }
 
-/// The thread `k` is copied into the thread `f` (FORK-1).
-fn copy_k() -> Msg {
-    Msg::Copy {
-        from: "k".into(),
-        to: "f".into(),
-    }
-}
-
-// COMP-4, FORK-1, FORK-13: while a turn of the thread runs, its copy ends before the question of
-// that turn: the fork gets no half turn; after the turn, the copy has it whole.
+// COMP-4, FORK-13, FORK-24: a fork made while a turn of its thread runs shows the turns that
+// ended and the question of the running turn, not its half answer; the end of the turn and a
+// second share change nothing: the fork shows the history as it was when it was made.
 #[test]
-fn the_copy_of_a_thread_in_a_turn_ends_before_its_question() {
+fn a_fork_in_a_turn_shows_the_question_of_the_turn() {
     let (mut th, at) = (Threads::default(), times::now());
     let turn = [ask_k("first"), text_k("one"), end_k(), ask_k("second")];
     turn.into_iter()
-        .chain([text_k("tw")])
+        .chain([text_k("tw"), share("k", "f")])
         .for_each(|m| drop(update(&mut th, m, at)));
-    update(&mut th, copy_k(), at);
-    let shown = |th: &Threads| format!("{:?}", th.get("f").unwrap().items.to_vec());
-    assert_eq!(shown(&th), r#"[User("first"), Agent("one")]"#);
-    update(&mut th, end_k(), at);
-    update(&mut th, copy_k(), at);
-    assert_eq!(
-        shown(&th),
-        r#"[User("first"), Agent("one"), User("second"), Agent("tw")]"#
-    );
+    let made = r#"[User("first"), Agent("one"), User("second")]"#;
+    assert_eq!(shown(&th, "f"), made);
+    for m in [text_k("o"), end_k(), share("k", "f")] {
+        update(&mut th, m, at);
+    }
+    assert_eq!(shown(&th, "f"), made, "once");
 }
 
-// COMP-4, FORK-1, FORK-13 (review of #132, B-3): a message of the user that the agent tells in a
-// turn, after an info, goes after the question of the turn; the copy still ends before that
-// question, with no half turn.
+// COMP-4, FORK-13, FORK-24 (review of #132, B-3): a message of the user that the agent tells in a
+// turn, after an info, goes after the question of the turn; the fork still shows the history up
+// to that question.
 #[test]
-fn the_copy_in_a_turn_ends_before_its_question_also_after_a_told_message() {
+fn a_fork_in_a_turn_shows_its_question_also_after_a_told_message() {
     let (mut th, at) = (Threads::default(), times::now());
     let info = Msg::Item {
         key: "k".into(),
@@ -1389,51 +1390,46 @@ fn the_copy_in_a_turn_ends_before_its_question_also_after_a_told_message() {
         text: "told".into(),
     };
     let turn = [ask_k("first"), text_k("one"), end_k(), ask_k("second")];
-    let rest = [info, told, text_k("tw"), copy_k()];
+    let rest = [info, told, text_k("tw"), share("k", "f")];
     turn.into_iter()
         .chain(rest)
         .for_each(|m| drop(update(&mut th, m, at)));
-    let items = format!("{:?}", th.get("k").unwrap().items.to_vec());
-    assert!(items.ends_with(r#"User("told"), Agent("tw")]"#), "{items}");
+    assert!(
+        shown(&th, "k").ends_with(r#"User("told"), Agent("tw")]"#),
+        "{}",
+        shown(&th, "k")
+    );
     assert_eq!(
-        format!("{:?}", th.get("f").unwrap().items.to_vec()),
-        r#"[User("first"), Agent("one")]"#
+        shown(&th, "f"),
+        r#"[User("first"), Agent("one"), User("second")]"#
     );
 }
 
-// COMP-4, FORK-1, ASIDE-18, NOTE-27: the first question of a fork leaves its thread when the fork
-// fails, with its number, and the copy stays; a question of the parent with the same text stays in
-// the copy. A new copy takes the place of the old one: the thread of the parent as it is now, once.
+// COMP-4, FORK-24, ASIDE-18, NOTE-27: the first question of a fork leaves its thread when the fork
+// fails, with its number, and the shared history stays; a question of the parent with the same
+// text stays in it. A later share changes nothing: the fork shows its history once.
 #[test]
-fn a_new_copy_takes_the_place_of_the_old_one() {
+fn a_fork_keeps_its_shared_history_when_its_first_question_leaves() {
     let (mut th, now) = (Threads::default(), testing::now());
     let at = times::now();
     [Item::User("go".into()), Item::Agent("one".into())]
         .into_iter()
         .for_each(|i| th.entry("k").push(i, now));
     th.entry("f").push(Item::User("go".into()), now);
-    let copy = || Msg::Copy {
-        from: "k".into(),
-        to: "f".into(),
-    };
     let unsend = || Msg::Unsend {
         key: "f".into(),
         question: "go".into(),
     };
-    update(&mut th, copy(), at);
+    update(&mut th, share("k", "f"), at);
     th.entry("f").turn = Some(7);
     let gone = update(&mut th, unsend(), at);
     assert!(
         matches!(&gone[..], [Out::Withdrawn { ns, .. }, Out::Unsent { .. }] if ns == &[7]),
         "the number of the question that leaves goes up (NOTE-27): {gone:?}"
     );
-    let shown = |th: &Threads| format!("{:?}", th.get("f").unwrap().items.to_vec());
-    assert_eq!(shown(&th), r#"[User("go"), Agent("one")]"#);
+    assert_eq!(shown(&th, "f"), r#"[User("go"), Agent("one")]"#);
     th.entry("k").push(Item::Agent("two".into()), now);
     th.entry("f").push(Item::User("go".into()), now);
-    update(&mut th, copy(), at);
-    assert_eq!(
-        shown(&th),
-        r#"[User("go"), Agent("one"), Agent("two"), User("go")]"#
-    );
+    update(&mut th, share("k", "f"), at);
+    assert_eq!(shown(&th, "f"), r#"[User("go"), Agent("one"), User("go")]"#);
 }

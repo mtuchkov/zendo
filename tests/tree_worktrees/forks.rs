@@ -205,6 +205,11 @@ fn mock_cli() -> session::Command {
 /// The app of `root` whose mock agent records forks and prompts, with the board in `dir` and the
 /// mock command line for the terminals.
 fn app_on(root: &Path, dir: &Path) -> App {
+    app_with(root, dir, &[])
+}
+
+/// The app of `app_on`, whose mock agent also gets the variables `vars`.
+fn app_with(root: &Path, dir: &Path, vars: &[(&str, &str)]) -> App {
     let machine = core_app::Machine {
         board: Some((dir.to_path_buf(), board::repo_of(root))),
         ..runtime::terminal::machine()
@@ -219,6 +224,9 @@ fn app_on(root: &Path, dir: &Path) -> App {
     cfg.agent_env
         .vars
         .insert("ZENDO_MOCK_RECORD_PROMPTS".into(), "1".into());
+    for (k, v) in vars {
+        cfg.agent_env.vars.insert((*k).into(), (*v).into());
+    }
     App::on_machine(cfg, machine).unwrap()
 }
 
@@ -1350,49 +1358,23 @@ async fn ctrl_o_on_a_busy_fork_waits_for_its_turn() {
     remove(&[&root, &dir]);
 }
 
-// FORK-13, seam 6: a fork whose first question waits for the turn of its parent goes when that
-// turn ends: the fork sends its question, and its agent answers it.
+// FORK-13, seam 6: a fork made while its parent answers goes at once: the fork sends its question,
+// and its agent answers it while the turn of the parent still runs.
 #[tokio::test]
-async fn a_waiting_fork_goes_when_the_turn_of_its_parent_ends() {
-    let (root, dir, mut a) = fork_app("fork-wait-goes");
+async fn a_fork_during_a_turn_of_its_parent_answers_at_once() {
+    let name = "fork-at-once";
+    let root = repo(name, &[("README.txt", "x\n")]);
+    fs::create_dir_all(root.join(".zendo")).unwrap();
+    let (dir, slow) = (board_dir(name), root.join(".zendo").join("slow-ends"));
+    let slow_ends = slow.display().to_string();
+    let mut a = app_with(&root, &dir, &[("ZENDO_MOCK_SLOW_UNTIL", &slow_ends)]);
     a.open_panel();
     ask_in(&mut a, CHAT_KEY, "first").await;
     send(&mut a, "slow");
     send(&mut a, "/fork go on");
     assert_eq!(shown(&a), "(fork 0-0)");
-    let waits = query::agent(&a)
-        .threads()
-        .get("(fork 0-0)")
-        .is_some_and(|t| {
-            t.items()
-                .iter()
-                .any(|i| matches!(i, Item::Info(s) if s.contains("waits")))
-        });
-    assert!(
-        waits && !answered(&a, "(fork 0-0)"),
-        "the fork waits for the turn of its parent"
-    );
-    until(
-        &mut a,
-        "the answer of the fork after the turn of its parent",
-        |a| answered(a, CHAT_KEY) && answered(a, "(fork 0-0)"),
-    )
-    .await;
-    remove(&[&root, &dir]);
-}
-
-// FORK-13: a fork whose first question waits for the turn of its parent does not stay busy when
-// the agent stops; the question goes back into its input.
-#[tokio::test]
-async fn a_waiting_fork_gives_back_its_question_when_the_agent_stops() {
-    let (root, dir, mut a) = fork_app("fork-wait");
-    a.open_panel();
-    ask_in(&mut a, CHAT_KEY, "first").await;
-    send(&mut a, "slow");
-    send(&mut a, "/fork go on");
-    assert_eq!(shown(&a), "(fork 0-0)");
-    assert!(
-        query::agent(&a)
+    let waits = |a: &App| {
+        query::agent(a)
             .threads()
             .get("(fork 0-0)")
             .is_some_and(|t| {
@@ -1400,7 +1382,42 @@ async fn a_waiting_fork_gives_back_its_question_when_the_agent_stops() {
                     .iter()
                     .any(|i| matches!(i, Item::Info(s) if s.contains("waits")))
             })
+    };
+    assert!(
+        !waits(&a),
+        "the fork does not wait for the turn of its parent"
     );
+    until(
+        &mut a,
+        "the answer of the fork while its parent answers",
+        |a| answered(a, "(fork 0-0)"),
+    )
+    .await;
+    let busy = |a: &App| {
+        query::agent(a)
+            .threads()
+            .get(CHAT_KEY)
+            .is_some_and(|t| t.busy().is_some())
+    };
+    assert!(busy(&a), "the turn of the parent still runs");
+    fs::write(&slow, "").unwrap();
+    until(&mut a, "the end of the turn of the parent", |a| {
+        answered(a, CHAT_KEY)
+    })
+    .await;
+    remove(&[&root, &dir]);
+}
+
+// FORK-13, ASIDE-24: a fork whose first question waits for its fork does not stay busy when the
+// agent stops, also while its parent answers; the question goes back into its input.
+#[tokio::test]
+async fn a_fork_in_the_making_gives_back_its_question_when_the_agent_stops() {
+    let (root, dir, mut a) = fork_app("fork-wait");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "slow");
+    send(&mut a, "/fork go on");
+    assert_eq!(shown(&a), "(fork 0-0)");
     a.on_agent(zendo_agent::Event::Exited {
         text: "agent stopped".into(),
     });

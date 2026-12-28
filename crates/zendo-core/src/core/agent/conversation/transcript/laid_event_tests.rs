@@ -574,12 +574,11 @@ fn laid_as_now(threads: &mut Threads, key: &str) -> Vec<bool> {
         .collect()
 }
 
-// MODEL-7, FORK-1, FORK-13 (review of #132, B-1): a fork made while its thread answers shows the
-// turns that ended; its first question waits for the turn. The copy at the end of the turn takes
-// the place of the first one in a new list of items, and the tab lays the rows of the new items,
-// not the rows that it laid for the items of the old list at the same places.
+// MODEL-7, FORK-24 (review of #132, B-1): a fork that already laid rows of its own items gets the
+// history of its thread before them, in a new list of items; the tab lays the rows of the new
+// items, not the rows that it laid for the items of the old list at the same places.
 #[test]
-fn a_new_copy_of_the_thread_lays_the_rows_of_its_items() {
+fn a_shared_history_lays_the_rows_of_its_items() {
     let (mut th, at) = (Threads::default(), times::now());
     let text = |t: &str| Msg::Text {
         key: "k".into(),
@@ -590,32 +589,28 @@ fn a_new_copy_of_the_thread_lays_the_rows_of_its_items() {
         stop: "end_turn".into(),
         held: false,
     };
-    let copy = || Msg::Copy {
+    let share = Msg::Share {
         from: "k".into(),
         to: "f".into(),
     };
-    for msg in [asked("first", "k", false), text("one"), end.clone()] {
+    for msg in [asked("first", "k", false), text("one"), end] {
         update(&mut th, msg, at);
     }
-    for msg in [asked("second", "k", false), text("tw"), copy()] {
-        update(&mut th, msg, at);
-    }
-    assert!(laid_as_now(&mut th, "f").iter().all(|ok| *ok));
-    let waits = Msg::Item {
+    let note = Msg::Item {
         key: "f".into(),
-        item: Item::Info("waits for the end of the turn".into()),
+        item: Item::Info("a note of the fork".into()),
     };
-    for msg in [asked("go", "f", true), waits] {
+    for msg in [asked("go", "f", true), note] {
         update(&mut th, msg, at);
     }
     assert!(laid_as_now(&mut th, "f").iter().all(|ok| *ok));
-    for msg in [text("o"), end, copy()] {
+    for msg in [asked("second", "k", false), text("tw"), share] {
         update(&mut th, msg, at);
     }
     let items = format!("{:?}", th["f"].items().to_vec());
     assert_eq!(
         items,
-        r#"[User("first"), Agent("one"), User("second"), Agent("two"), User("go"), Info("waits for the end of the turn")]"#
+        r#"[User("first"), Agent("one"), User("second"), User("go"), Info("a note of the fork")]"#
     );
-    assert_eq!(laid_as_now(&mut th, "f"), vec![true; 6], "{items}");
+    assert_eq!(laid_as_now(&mut th, "f"), vec![true; 5], "{items}");
 }

@@ -182,11 +182,6 @@ impl Sessions {
         self.sides.fork_tabs()
     }
 
-    /// The forks of agent session `s` with no first question that waits for its fork (FORK-1).
-    pub(in crate::core::agent) fn forks_not_pending(&self, s: usize) -> Vec<String> {
-        self.sides.forks_not_pending(s)
-    }
-
     /// The size of the conversation of Claude session `id` at the last question for its name
     /// (NAMES-10).
     pub(in crate::core::agent) fn name_asked(&self, id: &str) -> Option<usize> {

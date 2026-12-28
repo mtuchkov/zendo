@@ -3,7 +3,7 @@
 //! runtime what the disk and git say of their worktrees; the root goes on with the action that
 //! waits for each answer (`pending`, `io`).
 use super::{App, Ask, Commands, Item, Path, PathBuf, Question, SESSIONS, agent, session_key};
-use crate::core::agent::{Msg as AgentMsg, Out as AgentOut, Wish as AgentWish};
+use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
 use crate::core::app::side_info::side_session;
 use crate::core::app::{chat, cli, cmd, events, info, questions, side_chat};
@@ -108,10 +108,10 @@ fn number_told(
         return info::flash(app, "this agent session has 5 forks: close one first");
     }
     side_chat::show_tab(app, cmds);
-    // The tab shows the history of its thread at once; the agent copies the session at the first
-    // question, and the copy of the tab goes again then (FORK-1).
-    let copy = AgentMsg::thread_copy(session_key(parent), fork_key(ids::fork(parent, n)));
-    events::agent_msg(app, cmds, copy);
+    // The tab shows the history of its thread at once, as it is now: the items that ended and the
+    // question of a turn that runs, shared, once (FORK-1, FORK-13, FORK-24).
+    let share = AgentMsg::thread_share(session_key(parent), fork_key(ids::fork(parent, n)));
+    events::agent_msg(app, cmds, share);
     let strip = |t: &str| strip_fork(t).unwrap_or_default().to_string();
     let (shown, text) = (strip(&q.shown), strip(&q.text));
     if !text.is_empty() {
@@ -217,47 +217,6 @@ pub(in crate::core) fn end_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     cmd::save_state(app, cmds);
     tell_parent(app, cmds, id, "closed; its worktree and its branch stay.");
     side_chat::close_side_key(app, cmds, key);
-}
-
-/// The forks of the parent `key` whose first question waited for the end of its turn go now: the
-/// side chats tell which (FORK-13); their keys.
-pub(in crate::core) fn forks_after_turn(
-    app: &mut App,
-    cmds: &mut Commands,
-    key: &str,
-) -> Vec<String> {
-    let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) else {
-        return Vec::new();
-    };
-    let outs = sides_msg(app, cmds, AgentMsg::side_turn_ended(s));
-    let go = outs.into_iter().flat_map(|o| match o {
-        AgentOut::SidesGo(keys) => keys,
-        _ => Vec::new(),
-    });
-    let go: Vec<String> = go.collect();
-    for k in &go {
-        side_chat::send_fork(app, cmds, k);
-    }
-    go
-}
-
-/// The turn of the thread `key` ended: its forks copy it again, those in `go`, whose first question
-/// went now, and those that asked nothing yet. The agent group chooses them; the root gives the
-/// forks whose sessions the repository keeps (FORK-1, FORK-5, FORK-13).
-pub(in crate::core) fn copy_after_turn(
-    app: &mut App,
-    cmds: &mut Commands,
-    key: &str,
-    go: Vec<String>,
-) {
-    let Some(session) = (0..SESSIONS).find(|n| session_key(*n) == key) else {
-        return;
-    };
-    let kept = app.state.threads.get(&app.cfg.threads_key());
-    let kept = kept.into_iter().flat_map(|m| m.keys());
-    let kept = kept.filter(|k| fork_id(k).is_some()).cloned().collect();
-    let wish = AgentWish::CopyForks { session, go, kept };
-    events::agent_msg(app, cmds, AgentMsg::Wish(wish));
 }
 
 /// The runtime told the number of the next fork: the action that waits for its ticket goes on

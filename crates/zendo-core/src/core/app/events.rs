@@ -4,7 +4,7 @@ use super::{App, Commands, Event, Item, agent};
 use crate::core::agent::{Heard, Out as AgentOut};
 use crate::core::app::shown;
 use crate::core::app::{
-    chat_keys, cmd, files_apply, forks, hold as app_hold, info, questions, side_chat, side_info,
+    chat_keys, cmd, files_apply, hold as app_hold, info, questions, side_chat, side_info,
 };
 use crate::core::shared::agent::{is_side, is_tab, session_of};
 use crate::core::{agent as core_agent, docs};
@@ -80,18 +80,11 @@ fn heard(app: &mut App, cmds: &mut Commands, heard: Heard) {
     }
 }
 
-/// The turn of the thread `key` ended with `stop`: the forks that waited for it go, the editor
-/// ends what the agent said into it, the thread ends its turn, and its forks that went now or asked
-/// nothing yet copy it again.
+/// The turn of the thread `key` ended with `stop`: the editor ends what the agent said into it,
+/// and the thread ends its turn.
 fn turn_end(app: &mut App, cmds: &mut Commands, key: String, stop: String) {
-    let go = forks::forks_after_turn(app, cmds, &key);
     let held = app_hold::holds(app, &key);
-    agent_msg(
-        app,
-        cmds,
-        core_agent::Msg::thread_turn_end(key.clone(), stop, held),
-    );
-    forks::copy_after_turn(app, cmds, &key, go);
+    agent_msg(app, cmds, core_agent::Msg::thread_turn_end(key, stop, held));
 }
 
 /// An error of the agent, in its thread or in the thread of the session. Only an error of a tab
