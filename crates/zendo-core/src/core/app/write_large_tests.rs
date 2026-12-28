@@ -407,7 +407,10 @@ fn a_written_save_scans_the_file_again_and_the_view_keeps_its_lines() {
     let mut app = writing(&text);
     typed(&mut app, "ab");
     let (saved, written) = save_of(&key(&mut app, KeyCode::Esc), &text);
-    let scan = asks(&step(&mut app, to_docs(written)));
+    let scan: Vec<large_read::Cmd> = asks(&step(&mut app, to_docs(written)))
+        .into_iter()
+        .filter(|ask| !matches!(ask, large_read::Cmd::Forget { .. }))
+        .collect();
     assert!(
         matches!(&scan[..], [large_read::Cmd::Index { .. }]),
         "a scan: {scan:?}"

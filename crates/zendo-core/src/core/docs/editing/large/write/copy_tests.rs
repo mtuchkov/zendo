@@ -19,12 +19,16 @@ fn a_copy_is_asked_once_renewed_by_a_save_and_goes_with_its_base() {
             next: key ^ 1
         }
     );
-    copy.saved(Some(true));
+    copy.saved(Some(true), true);
     assert_eq!(copy.for_save().map(|c| c.held), Some(key ^ 1), "renewed");
-    copy.saved(None);
+    copy.saved(None, true);
     let mut left = copy.left();
     assert!(!left.held());
-    assert_eq!(left.take_gone(), [key ^ 1], "the copy of the old base goes");
+    assert_eq!(
+        left.take_gone(),
+        [key, key ^ 1],
+        "the copies of the old bases go"
+    );
     assert!(left.take_gone().is_empty(), "once");
 }
 
@@ -57,7 +61,46 @@ fn a_refused_copy_waits_for_the_next_save() {
     let (ticket, key) = copy.ask(1).expect("the save asks again");
     assert!(copy.answered(ticket, true));
     copy.for_save();
-    copy.saved(Some(false));
+    copy.saved(Some(false), true);
     assert!(!copy.held());
     assert_eq!(copy.take_gone(), [key, key ^ 1]);
+}
+
+// DOC-37 (issue #72): a save that starts while the copy is still asked names that copy: the copy
+// runs before the save in the ordered lane, and the runtime reads it only while it holds the base.
+#[test]
+fn a_save_before_the_copy_answers_names_the_asked_copy() {
+    let mut copy = Copy::default();
+    let (ticket, key) = copy.ask(2).unwrap();
+    let sent = copy.for_save().expect("the asked copy");
+    assert_eq!(
+        sent,
+        large_draft::Copy {
+            held: key,
+            next: key ^ 1
+        }
+    );
+    assert!(copy.answered(ticket, true));
+    copy.saved(Some(true), true);
+    assert_eq!(
+        copy.for_save().map(|c| c.held),
+        Some(key ^ 1),
+        "the renewed copy"
+    );
+    assert_eq!(copy.take_gone(), [key], "the copy before the save goes");
+}
+
+// DOC-37, TICKET-1 (issue #72): a save over a copy that is still asked decides it: when the save
+// wrote without a copy, both keys go, and a late answer of the ask is old.
+#[test]
+fn a_save_over_an_asked_copy_makes_its_late_answer_old() {
+    let mut copy = Copy::default();
+    let (ticket, key) = copy.ask(4).unwrap();
+    copy.for_save();
+    copy.saved(Some(false), true);
+    assert_eq!(copy.take_gone(), [key, key ^ 1]);
+    assert!(
+        !copy.answered(ticket, true) && !copy.held(),
+        "the late answer is old"
+    );
 }

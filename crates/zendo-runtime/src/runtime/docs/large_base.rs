@@ -5,9 +5,9 @@
 //! the write of user data (`Locked::write`, ADR 0029) as a new file, with no backup, and is whole
 //! or not there; a save reads it only while it has the block sums of the base of its draft.
 //!
-//! Each zendo holds the shared lock of the name of its process in the folder from its start. At
-//! its start, zendo removes the copies of each process whose lock nobody holds: the copies that a
-//! crash left (DOC-41).
+//! Each zendo marks the folder with the name of its process and holds the shared lock of that name
+//! from its start. At its start, zendo removes the mark and the copies of each process whose lock
+//! nobody holds, the copies that a crash left, with their lock files (DOC-41).
 use std::collections::BTreeSet;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -75,26 +75,30 @@ pub fn read(locks: &Path, key: u64, base: &Base) -> Option<Vec<u8>> {
         .filter(|bytes| is_base(base, bytes))
 }
 
-/// The bytes that a save wrote go into the copy `next`, and then the copy `held` goes.
+/// The bytes that a save wrote go into the copy `next`; the core removes the copy `held` when the
+/// draft does not need it any more.
 pub fn renew(locks: &Path, copy: Copy, bytes: &[u8]) -> io::Result<()> {
-    put(locks, copy.next, bytes, &atomic::disk)?;
-    forget(locks, copy.held)
+    put(locks, copy.next, bytes, &atomic::disk)
 }
 
-/// Removes the copy `key`; a copy that is not there is no failure.
+/// Removes the copy `key` and its lock file; a copy that is not there is no failure.
 pub fn forget(locks: &Path, key: u64) -> io::Result<()> {
-    forget_file(&name(locks, key))
+    remove(locks, &name(locks, key))
 }
 
-/// The start of zendo: the copies that a crash left go, and this zendo holds the lock of its
-/// process while it runs (DOC-41).
-pub fn start(locks: &Path) -> io::Result<Option<Held>> {
-    clean(locks)?;
-    fs::create_dir_all(folder(locks))?;
-    atomic::hold(locks, &folder(locks).join(process::id().to_string()))
+/// The start of zendo: this zendo holds the lock of its process, with its mark in the folder, and
+/// then the copies that a crash left go; a copy that cannot go is told, and the next start tries
+/// again (DOC-41).
+pub fn start(locks: &Path) -> (Option<Held>, io::Result<()>) {
+    let mark = folder(locks).join(process::id().to_string());
+    let marked = fs::create_dir_all(folder(locks))
+        .and_then(|()| atomic::lock(locks, &mark)?.write(None, b""));
+    let held = atomic::hold(locks, &mark).ok().flatten();
+    (held, marked.and(clean(locks)))
 }
 
-/// Removes the copies of each process whose lock no running zendo holds (DOC-41).
+/// Removes the mark and the copies of each process whose lock no running zendo holds, with their
+/// lock files (DOC-41); the first failure is told after the others went.
 pub fn clean(locks: &Path) -> io::Result<()> {
     let folder = folder(locks);
     let names: Vec<String> = match fs::read_dir(&folder) {
@@ -106,19 +110,39 @@ pub fn clean(locks: &Path) -> io::Result<()> {
     };
     let processes: BTreeSet<&str> = names
         .iter()
-        .filter_map(|name| name.split_once('-').map(|(process, _)| process))
+        .map(|name| {
+            name.split_once('-')
+                .map_or(name.as_str(), |(process, _)| process)
+        })
         .collect();
-    for process in processes {
-        let Some(_free) = atomic::try_lock(locks, &folder.join(process))? else {
-            continue;
-        };
-        let mine = format!("{process}-");
-        names
-            .iter()
-            .filter(|name| name.starts_with(&mine))
-            .try_for_each(|name| forget_file(&folder.join(name)))?;
-    }
-    Ok(())
+    processes
+        .into_iter()
+        .map(|process| clean_process(locks, &folder, process, &names))
+        .fold(Ok(()), io::Result::and)
+}
+
+/// The copies of `process` among `names` go, and then its mark, when no running zendo holds its
+/// lock.
+fn clean_process(locks: &Path, folder: &Path, process: &str, names: &[String]) -> io::Result<()> {
+    let mark = folder.join(process);
+    let Some(free) = atomic::try_lock(locks, &mark)? else {
+        return Ok(());
+    };
+    let copies = format!("{process}-");
+    let gone = names
+        .iter()
+        .filter(|name| name.starts_with(&copies))
+        .map(|name| remove(locks, &folder.join(name)))
+        .fold(Ok(()), io::Result::and);
+    let marked = remove(locks, &mark);
+    drop(free);
+    gone.and(marked)
+}
+
+/// Removes the file `path` of zendo and its lock file.
+fn remove(locks: &Path, path: &Path) -> io::Result<()> {
+    let removed = forget_file(path);
+    removed.and(atomic::remove_lock(locks, path))
 }
 
 fn forget_file(path: &Path) -> io::Result<()> {

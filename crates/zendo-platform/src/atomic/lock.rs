@@ -159,6 +159,17 @@ pub fn hold(locks: &Path, path: &Path) -> io::Result<Option<Held>> {
     }
 }
 
+/// Removes the lock file of `path` in `locks`: only for a file of zendo itself that no zendo locks
+/// any more, as a copy of a base that goes (DOC-41), so that the folder of the locks does not grow
+/// with each such file. The lock file of a file of the user stays (WRITE-17). A lock file that is
+/// not there is no failure.
+pub fn remove_lock(locks: &Path, path: &Path) -> io::Result<()> {
+    match fs::remove_file(lock_file(locks, path).0) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        done => done,
+    }
+}
+
 /// The lock file `name` in the folder `locks`, made when it is not there. The message of a folder
 /// that does not work names it (FAIL-6, S71-18).
 fn open_lock(locks: &Path, name: &Path) -> io::Result<File> {

@@ -4,8 +4,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::{fs, io, process};
 
-use super::{clean, folder, keep, keep_with, read, start};
-use crate::atomic::{Step, backup_of, disk, hold};
+use super::{clean, folder, forget, keep, keep_with, read, start};
+use crate::atomic::{Step, backup_of, disk, hold, lock};
 use crate::core::shared::large_draft::{Copy, Draft, Saved};
 use crate::core::shared::large_read::Scan;
 use crate::runtime::docs::large_save::save;
@@ -80,8 +80,8 @@ fn a_copy_holds_the_base_and_only_the_base() {
     );
 }
 
-// DOC-37 (issue #72): a save that writes the file puts the same bytes into the next copy, and the
-// copy before it goes.
+// DOC-37 (issue #72): a save that writes the file puts the same bytes into the next copy; the copy
+// before it stays until the core removes it, as the keys typed during a merge still need it.
 #[test]
 fn a_save_renews_the_copy_with_the_bytes_that_it_wrote() {
     let (_, locks, path) = big_file("renews", &long_text(50_000));
@@ -96,7 +96,13 @@ fn a_save_renews_the_copy_with_the_bytes_that_it_wrote() {
         fs::read(folder(&locks).join(copy_name(1))).unwrap(),
         fs::read(&path).unwrap()
     );
-    assert_eq!(names(&folder(&locks)), [copy_name(1)], "the old copy goes");
+    let mut both = vec![copy_name(0), copy_name(1)];
+    both.sort();
+    assert_eq!(
+        names(&folder(&locks)),
+        both,
+        "the core removes the old copy"
+    );
 }
 
 // DOC-38, WRITE-12, WRITE-19 (issue #72): with a copy of the base, a change from outside that meets
@@ -172,13 +178,22 @@ fn the_start_removes_copies_that_a_crash_left() {
     for name in ["4000000001-3", "4000000002-7", "4000000002-8"] {
         fs::write(bases.join(name), "old").unwrap();
     }
-    let mine = start(&locks).unwrap().expect("this zendo holds its lock");
-    assert_eq!(names(&bases), ["4000000001-3"]);
+    let (mine, cleaned) = start(&locks);
+    cleaned.unwrap();
+    let mine = mine.expect("this zendo holds its lock");
+    let marker = process::id().to_string();
+    let sorted = |mut names: Vec<String>| {
+        names.sort();
+        names
+    };
+    assert_eq!(
+        names(&bases),
+        sorted(vec!["4000000001-3".into(), marker.clone()])
+    );
     fs::write(bases.join(copy_name(1)), "mine").unwrap();
     clean(&locks).unwrap();
-    let mut both = vec!["4000000001-3".to_string(), copy_name(1)];
-    both.sort();
-    assert_eq!(names(&bases), both);
+    let all = vec!["4000000001-3".into(), marker.clone(), copy_name(1)];
+    assert_eq!(names(&bases), sorted(all));
     drop((running, mine));
     clean(&locks).unwrap();
     assert!(names(&bases).is_empty(), "no zendo holds them now");
@@ -199,4 +214,42 @@ fn no_copy_goes_into_a_folder_of_the_user() {
     let mode = fs::metadata(folder(&locks)).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o700, "{mode:o}");
     assert!(!folder(&locks).starts_with(&folder_of_files));
+}
+
+// DOC-41 (issue #72): this zendo takes the lock of its process before the cleanup, also when the
+// cleanup cannot remove a left copy; the cleanup removes the others, and the lock files of what it
+// removes, so that the folder of the locks does not grow with each start or each copy.
+#[test]
+fn a_start_holds_its_lock_and_leaves_no_lock_file_behind() {
+    let (_, locks, path) = big_file("lock-files", &long_text(50_000));
+    let bases = folder(&locks);
+    fs::create_dir_all(bases.join("4000000003-9").join("inside")).unwrap();
+    for name in ["4000000003", "4000000003-2", "4000000004-1"] {
+        drop(lock(&locks, &bases.join(name)).unwrap());
+        fs::write(bases.join(name), "old").unwrap();
+    }
+    let (mine, cleaned) = start(&locks);
+    assert!(cleaned.is_err(), "a copy that cannot go is told");
+    assert!(
+        mine.is_some(),
+        "the lock of this zendo is held all the same"
+    );
+    let mut left = vec!["4000000003-9".to_string(), process::id().to_string()];
+    left.sort();
+    assert_eq!(names(&bases), left);
+    assert_eq!(
+        names(&locks).len(),
+        1,
+        "only the lock of this zendo: {:?}",
+        names(&locks)
+    );
+    let draft = Draft::new(&scanned(&path));
+    assert!(keep(&locks, &path, draft.base(), 6).unwrap());
+    let with_copy = names(&locks).len();
+    forget(&locks, 6).unwrap();
+    assert_eq!(
+        names(&locks).len(),
+        with_copy - 1,
+        "a removed copy leaves no lock file"
+    );
 }

@@ -71,11 +71,11 @@ fn services(app: &Engine, results: mpsc::UnboundedSender<Msg>) -> Executor {
     // file wait for each other (WRITE-17).
     let mut context = Context::new(app.root().to_path_buf());
     context.locks = atomic::user_locks();
-    // The copies of the bases that a crash left go; the lock of this zendo stays held while it
-    // runs, so that no other start takes its copies for left ones (DOC-41).
-    if let Ok(Some(held)) = large_base::start(&context.locks) {
-        mem::forget(held);
-    }
+    // The lock of this zendo stays held while it runs, so that no other start takes its copies
+    // of the bases for left ones; the copies that a crash left go, and a copy that cannot go now
+    // goes at the next start: no file of the user depends on it (DOC-41).
+    let (held, _cleaned) = large_base::start(&context.locks);
+    held.into_iter().for_each(mem::forget);
     Executor::start(context, results)
 }
 

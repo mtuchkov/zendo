@@ -43,17 +43,24 @@ impl Writing {
         if !self.save.resolve(ticket, ()) {
             return false;
         }
-        if let Told::Written(written) | Told::Merged(written) = &told {
-            self.copy.saved(Some(written.copied));
-        } else {
-            self.copy.saved(None);
+        // A merge with no key typed during it is a write: the view keeps its lines until the scan of
+        // the merge, and the draft starts over it (DOC-38).
+        let told = match told {
+            Told::Merged(written) if self.since.is_empty() => Told::Written(written),
+            told => told,
+        };
+        match &told {
+            Told::Written(written) => self.copy.saved(Some(written.copied), true),
+            Told::Merged(written) => self.copy.saved(Some(written.copied), false),
+            _ => self.copy.saved(None, true),
         }
         if matches!(told, Told::Kept | Told::Merged(_)) {
             self.kept();
             return false;
         }
-        // A failed save of a conflict goes again at the next save or quit (DOC-40, WRITE-7).
-        self.recover |= told == Told::Failed && self.conflict;
+        // A save of a conflict that failed, or that met a backup that waits, goes again at the next
+        // scan, save or quit (DOC-40, WRITE-7, WRITE-26).
+        self.recover |= matches!(told, Told::Failed | Told::Waits) && self.conflict;
         let (changed, refused) = (
             told == Told::Changed,
             match told {
@@ -96,9 +103,11 @@ impl Writing {
                     ..Self::new(scan)
                 }
             }
-            // The scan that makes the edits a conflict sends their save once (DOC-31, WRITE-18).
+            // The scan that makes the edits a conflict sends their save; a later scan keeps a retry
+            // that waits (DOC-44, DOC-40, WRITE-18).
             Saving::Idle => {
-                (self.over, self.conflict, self.recover) = (false, true, !self.conflict)
+                self.recover |= !self.conflict;
+                (self.over, self.conflict) = (false, true);
             }
         }
         let again = mem::take(&mut self.again) && self.changed_since_save();
@@ -142,13 +151,14 @@ impl Writing {
         }
     }
 
-    /// The save kept the edits that it sent in `name~~`, or merged them into the file (DOC-38,
-    /// DOC-43): they go from the draft, with their undo, and the draft starts over the next scan.
-    /// Edits made while the save ran are in no file: they stay, a conflict.
+    /// The save kept the edits that it sent in `name~~` (DOC-38, DOC-43): they go from the draft,
+    /// with their undo, and the draft starts over the next scan. Edits made while the save ran, or
+    /// while a save merged, are in no file: the whole draft goes again, over the copy of its base
+    /// (WRITE-18).
     fn kept(&mut self) {
         (self.saving, self.over) = (Saving::Idle, false);
         if !mem::take(&mut self.since).is_empty() {
-            self.conflict = true;
+            (self.conflict, self.recover) = (true, true);
             return;
         }
         let lines = self.draft.edits().file_lines();

@@ -226,5 +226,104 @@ fn a_scan_of_other_bytes_after_a_save_drops_the_copy() {
     assert!(writing.saved(ticket, Told::Written(wrote), (0, Vec::new())));
     writing.scanned(&scan_of(&saved.replace("line 9", "LINE 9")));
     assert!(!writing.copy().held(), "the copy is not of the new base");
-    assert_eq!(writing.copy().take_gone(), [key ^ 1]);
+    assert_eq!(writing.copy().take_gone(), [key, key ^ 1]);
+}
+
+// DOC-40, WRITE-7 (issue #72): a failed save of a conflict goes again also after the file changes
+// once more, as a log does: the next scan keeps the retry.
+#[test]
+fn a_failed_save_of_a_conflict_survives_a_second_scan() {
+    let text: String = (0..20).map(|n| format!("line {n}\n")).collect();
+    let mut writing = Writing::new(&scan_of(&text));
+    writing.apply(op(0, &["line 0"], &["zero"]));
+    writing.scanned(&scan_of(&(text.clone() + "one\n")));
+    let (ticket, _) = writing.start_save().expect("the save of the conflict");
+    assert!(!writing.saved(ticket, Told::Failed, (0, Vec::new())));
+    writing.scanned(&scan_of(&(text.clone() + "one\ntwo\n")));
+    assert!(writing.recovers() && writing.due, "the retry stays");
+    assert!(writing.start_save().is_some(), "the save goes again");
+}
+
+/// A writing over `text` with the edit of line 0 and a copy of its base that holds it, and the key
+/// of the copy.
+fn with_copy(text: &str) -> (Writing, u64) {
+    let mut writing = Writing::new(&scan_of(text));
+    writing.apply(op(0, &["line 0"], &["zero"]));
+    let (asked, key) = writing.copy().ask(1).expect("the copy of the base");
+    assert!(writing.copy().answered(asked, true));
+    (writing, key)
+}
+
+// DOC-38, WRITE-18 (issue #72): keys typed while a save merges the edits into a changed file are
+// saved again over the copy of the base that they are over, which stays; the copy of the merge
+// goes.
+#[test]
+fn keys_typed_during_a_merging_save_are_saved_again() {
+    let text: String = (0..20).map(|n| format!("line {n}\n")).collect();
+    let (mut writing, key) = with_copy(&text);
+    let (ticket, _) = writing.start_save().expect("a save");
+    assert_eq!(writing.copy().for_save().map(|c| c.held), Some(key));
+    assert!(writing.apply(op(5, &["line 5"], &["five"])));
+    let merged = text.replace("line 9", "theirs");
+    let mut wrote = written(&merged);
+    wrote.copied = true;
+    assert!(!writing.saved(ticket, Told::Merged(wrote), (0, Vec::new())));
+    assert!(writing.unsaved() && writing.recovers(), "the keys go again");
+    assert_eq!(
+        writing.copy().take_gone(),
+        [key ^ 1],
+        "the copy of the merge goes"
+    );
+    writing.scanned(&scan_of(&merged));
+    let (_, draft) = writing.start_save().expect("the save of the keys");
+    assert_eq!(writing.copy().for_save().map(|c| c.held), Some(key));
+    let mine = String::from_utf8(draft.edits().apply(text.as_bytes()).unwrap()).unwrap();
+    assert!(
+        mine.starts_with("zero\n") && mine.contains("\nfive\n"),
+        "{mine}"
+    );
+}
+
+// WRITE-18, WRITE-26 (issue #72): keys typed while a save keeps the edits in `name~~` go again over
+// the copy of the base; while the backup waits for the choice, the retry stays.
+#[test]
+fn keys_typed_during_a_kept_save_are_saved_again() {
+    let text: String = (0..20).map(|n| format!("line {n}\n")).collect();
+    let (mut writing, key) = with_copy(&text);
+    let (ticket, _) = writing.start_save().expect("a save");
+    writing.copy().for_save();
+    assert!(writing.apply(op(5, &["line 5"], &["five"])));
+    assert!(!writing.saved(ticket, Told::Kept, (0, Vec::new())));
+    assert!(writing.unsaved() && writing.recovers());
+    let (ticket, _) = writing.start_save().expect("the save of the keys");
+    assert_eq!(writing.copy().for_save().map(|c| c.held), Some(key));
+    assert!(!writing.saved(ticket, Told::Waits, (0, Vec::new())));
+    writing.scanned(&scan_of(&(text.clone() + "theirs\n")));
+    assert!(
+        writing.recovers() && writing.due,
+        "the retry waits for the choice"
+    );
+}
+
+// DOC-38 (issue #72): a save that merged the edits into a changed file, with no key typed during
+// it, keeps the lines of the view until the scan of the merge, and the draft starts over that scan
+// with the copy of the merge.
+#[test]
+fn a_merged_save_keeps_the_view_until_its_scan() {
+    let text: String = (0..20).map(|n| format!("line {n}\n")).collect();
+    let (mut writing, key) = with_copy(&text);
+    let (ticket, _) = writing.start_save().expect("a save");
+    writing.copy().for_save();
+    let merged = "zero\n".to_string() + &text["line 0\n".len()..].replace("line 9", "theirs");
+    let mut wrote = written(&merged);
+    wrote.copied = true;
+    assert!(writing.saved(ticket, Told::Merged(wrote), (0, vec!["zero".into()])));
+    assert_eq!(writing.snapshot(0), Some("zero"));
+    writing.scanned(&scan_of(&merged));
+    assert!(writing.over && !writing.unsaved() && !writing.conflict());
+    assert!(
+        writing.copy().held(),
+        "the copy of the merge is the new base"
+    );
+    assert_eq!(writing.copy().take_gone(), [key], "the copy before it goes");
 }

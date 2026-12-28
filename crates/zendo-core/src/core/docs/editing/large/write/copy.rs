@@ -58,29 +58,42 @@ impl Copy {
         true
     }
 
-    /// The copy of a save: the copy that holds the base, and the key of its renewal. A save asks
-    /// again for a copy that was refused.
+    /// The copy of a save: the copy that holds the base, or the copy that is asked, which runs
+    /// before the save in the ordered lane and is read only while it holds the base; and the key of
+    /// its renewal. A save asks again for a copy that was refused.
     pub(in crate::core::docs::editing::large) fn for_save(&mut self) -> Option<large_draft::Copy> {
         self.refused = false;
-        self.sent = self.held.map(|held| large_draft::Copy {
+        self.sent = self.held.or(self.asking).map(|held| large_draft::Copy {
             held,
             next: held ^ 1,
         });
         self.sent
     }
 
-    /// The answer of the save: a save that wrote and renewed the copy holds it in the next key;
-    /// one that wrote without it leaves no copy of the new base.
-    pub(in crate::core::docs::editing::large) fn saved(&mut self, wrote: Option<bool>) {
+    /// The answer of the save: a save that wrote and renewed the copy holds it in the next key,
+    /// and the copy before it goes; one that wrote without it leaves no copy of the new base. When
+    /// the base does not `move`, as for keys typed during a merge, the copy before it stays, and
+    /// the copy of the save goes.
+    pub(in crate::core::docs::editing::large) fn saved(
+        &mut self,
+        wrote: Option<bool>,
+        moves: bool,
+    ) {
         let (Some(sent), Some(copied)) = (self.sent.take(), wrote) else {
             return;
         };
-        if copied {
-            self.held = Some(sent.next);
-        } else {
-            self.held = None;
-            self.gone.extend([sent.held, sent.next]);
+        // A save over a copy that was still asked decides that copy: a late answer is old.
+        if self.asking == Some(sent.held) {
+            (self.asking, self.refused) = (None, false);
+            self.asked.cancel();
         }
+        let (held, gone) = match (copied, moves) {
+            (false, _) => (None, vec![sent.held, sent.next]),
+            (true, true) => (Some(sent.next), vec![sent.held]),
+            (true, false) => (Some(sent.held), vec![sent.next]),
+        };
+        self.held = held;
+        self.gone.extend(gone);
     }
 
     /// The draft leaves its base: its copies go, and the next edit asks for a copy of the new one.
