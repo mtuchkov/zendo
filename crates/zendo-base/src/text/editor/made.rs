@@ -2,6 +2,7 @@
 //! the line end untouched, they go, and the empty lines of the user stay (TEXT-27).
 use super::Editor;
 use super::block::blank;
+use std::iter;
 
 /// The empty line of the cursor after a line end, the version after it, and the count of the
 /// empty lines that it added.
@@ -100,7 +101,7 @@ impl Editor {
         }
         let (start, end) = self.run(made.row);
         // The made line first, then the other empty lines of the run, from the last.
-        let mut gone: Vec<usize> = std::iter::once(made.row)
+        let mut gone: Vec<usize> = iter::once(made.row)
             .chain((start..=end).rev().filter(|r| *r != made.row))
             .filter(|r| *r != self.row)
             .take(made.added)
