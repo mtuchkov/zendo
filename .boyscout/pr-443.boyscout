@@ -1,5 +1,5 @@
 pr = 443
-reviewed = "5ee91ea78df1c2e7a3c092592a8e73e017513646"
+reviewed = "6bb3855120e052861fa6665f81fa43c04165a39c"
 date = "2026-12-27"
 
 [tea]
@@ -13,41 +13,51 @@ reviewer = "done"
 critic = "agreed"
 
 [performance]
-compared = "origin/main ead30a9a -> HEAD 5ee91ea7"
+compared = "origin/main 31d3ae72 -> HEAD 6bb38551"
 table = """
 | test | step | reference | gate | origin/main | HEAD | change | verdict |
 |---|---|---|---|---|---|---|---|
-| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.911 ms | 0.971 ms | +6.6 % | within |
-| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.866 ms | 1.026 ms | +18.5 % | within |
-| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.901 ms | 1.160 ms | +28.7 % | within |
-| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.718 ms | 1.080 ms | +50.4 % | within |
-| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.514 ms | 0.640 ms | +24.5 % | within |
-| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.619 ms | 1.001 ms | +61.7 % | within |
-| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.929 ms | 1.127 ms | +21.3 % | within |
-| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.528 ms | 0.560 ms | +6.1 % | within |
-| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.598 ms | 0.567 ms | -5.2 % | within |
-| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.549 ms | 0.891 ms | +62.3 % | within |
-| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.919 ms | 0.984 ms | +7.1 % | within |
-| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.683 ms | 0.933 ms | +36.6 % | within |
-| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.854 ms | 1.111 ms | +30.1 % | within |
-| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.696 ms | 1.194 ms | +71.6 % | within |
-| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.538 ms | 0.553 ms | +2.8 % | within |
-| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.610 ms | 0.777 ms | +27.4 % | within |
-| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.841 ms | 1.190 ms | +41.5 % | within |
-| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.513 ms | 0.606 ms | +18.1 % | within |
-| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.518 ms | 0.638 ms | +23.2 % | within |
-| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.633 ms | 0.771 ms | +21.8 % | within |
-| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.127 ms | 8.354 ms | +2.8 % | within |
-| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 3.854 ms | 4.022 ms | +4.4 % | within |
-| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.699 ms | 3.722 ms | +0.6 % | within |
-| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.950 ms | 4.990 ms | +26.3 % | within |
-| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.547 ms | 4.102 ms | +15.6 % | within |
-| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.717 ms | 4.535 ms | -3.9 % | within |
-| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.107 ms | 3.123 ms | +0.5 % | within |
-| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 7.463 ms | 6.714 ms | -10.0 % | within |
-| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.823 ms | 0.819 ms | -0.5 % | within |
-| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.794 ms | 0.859 ms | +8.2 % | within |
-| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 11.284 ms | 10.540 ms | -6.6 % | lower the reference |
-| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.775 ms | 0.805 ms | +3.9 % | within |
-| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.988 ms | 0.890 ms | -9.9 % | within |
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.919 ms | 0.882 ms | -4.0 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.626 ms | 0.701 ms | +12.0 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.883 ms | 0.950 ms | +7.6 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.877 ms | 0.708 ms | -19.3 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.532 ms | 0.518 ms | -2.6 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.661 ms | 0.755 ms | +14.2 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.740 ms | 0.946 ms | +27.8 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.503 ms | 0.526 ms | +4.6 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.516 ms | 0.547 ms | +6.0 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.536 ms | 0.563 ms | +5.0 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.867 ms | 0.928 ms | +7.0 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.816 ms | 0.755 ms | -7.5 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.874 ms | 0.989 ms | +13.2 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.841 ms | 0.740 ms | -12.0 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.531 ms | 0.518 ms | -2.4 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.619 ms | 0.556 ms | -10.2 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.960 ms | 0.916 ms | -4.6 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.510 ms | 0.516 ms | +1.2 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.516 ms | 0.516 ms | +0.0 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.580 ms | 0.619 ms | +6.7 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.667 ms | 8.259 ms | -4.7 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.095 ms | 4.322 ms | +5.5 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.997 ms | 3.918 ms | -2.0 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.486 ms | 4.484 ms | -0.0 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 4.404 ms | 3.975 ms | -9.7 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 5.324 ms | 4.849 ms | -8.9 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.471 ms | 4.106 ms | +18.3 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.837 ms | 6.402 ms | -6.4 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.702 ms | 0.751 ms | +7.0 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.696 ms | 0.708 ms | +1.7 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.067 ms | 10.265 ms | +2.0 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.576 ms | 0.574 ms | -0.3 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.749 ms | 0.782 ms | +4.4 % | within |
 """
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Boyscout review; zendo-boyscout part III"
+where = ".boyscout/pr-443.boyscout:2"
+summary = "The commit of the test fix changed a Rust file after the reviewed commit and after the run of part III."
+fix = "Review the head again, run part III on the head, and record both here."
+outcome = "fixed"
