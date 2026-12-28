@@ -117,8 +117,8 @@ pub(in crate::core) fn question_of(s: &str) -> &str {
 pub(in crate::core::agent) fn user_inked(s: &str, w: usize) -> (Vec<Row>, MessageChips) {
     let (pieces, contents) = message_pieces(s, Ink::of(Hue::Fg), chip_inks());
     let width = w.saturating_sub(1);
-    let (mut wrapped, mut conts) = markdown::wrap_marked(pieces, width, " › ", "   ");
-    move_lone_pads(&mut wrapped, &mut conts, Ink::of(Hue::Fg), width);
+    let (mut wrapped, mut conts) = markdown::wrap_marked(pieces.clone(), width, " › ", "   ");
+    move_lone_pads(&mut wrapped, &mut conts, &pieces, Ink::of(Hue::Fg), width);
     if let Some(first) = wrapped.first_mut().and_then(|row| row.first_mut()) {
         first.1.ink = Ink::of(Hue::Acc).bold();
     }

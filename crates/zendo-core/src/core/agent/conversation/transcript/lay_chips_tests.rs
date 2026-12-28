@@ -155,3 +155,20 @@ fn the_copy_of_a_message_with_chips_is_the_same_at_each_width() {
         }
     }
 }
+
+// CLAUDE-70 (review): a chip that fits the next row with the space before its label moves whole,
+// with that space, also when the text after it would fill that row: the text goes on in the row
+// after it, and the copy stays the text of the message.
+#[test]
+fn a_moved_chip_keeps_its_space_when_the_text_after_it_fills_the_row() {
+    let message = "ask about it ⟦one two⟧ abcdefg";
+    let (rows, places) = lay::user_inked(message, 20);
+    assert_eq!(
+        places.iter().map(|p| (p.0, p.1, p.2)).collect::<Vec<_>>(),
+        [(1, 3, 1), (1, 4, 8)],
+        "the whole chip, with the space before its label, starts the second row"
+    );
+    let third: String = rows[2].pieces().iter().map(|(t, _)| t.as_str()).collect();
+    assert_eq!(third.trim(), "abcdefg", "the text after the chip goes on");
+    assert_eq!(copy_of(message, 20), copy_of(message, 300));
+}

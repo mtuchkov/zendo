@@ -2,8 +2,10 @@
 //! in the wrapped rows (CLAUDE-62 to CLAUDE-64, MODEL-7).
 use super::MessageChips;
 use crate::core::shared::{CHAT_MARK, chip_text};
-use crate::text::ink::{Hue, Ink, Piece, Row, Tone, piece, width_of};
+use crate::text::ink::{Hue, Ink, Piece, Row, Tone, piece};
+use crate::text::markdown;
 use crate::text::rejoin::Cont;
+use std::iter;
 use unicode_width::UnicodeWidthStr;
 
 /// The pieces of a message with its chips, and the text in the marks of each chip. A label keeps
@@ -39,48 +41,66 @@ pub(in crate::core) fn message_pieces(
     (out, contents)
 }
 
+/// The indent of each row of a message after its first.
+const INDENT: &str = "   ";
+
+/// The rows of a wrap and how each continues the row above it (PANES-70).
+type Wrapped = (Vec<Vec<Piece>>, Vec<Option<Cont>>);
+
 /// The rows of a wrapped message with no lone space of a chip at the end of a row before the rest
 /// of that chip: the wrap breaks after the space before the label of a chip that does not fit the
 /// rest of the row, and that space would stay behind as one cell in the color of the chip
-/// (CLAUDE-70). The space goes to the start of the next row, after its indent, while that row has
-/// room in `width`; it joins the lead of that row in `conts`, so that a copy keeps one space between
-/// the rows, and the text of that row grows by it for the row after it (PANES-70). Else it takes
-/// the ink `base` of the text and is no place of the chip. The last space of a chip stays where it
-/// is.
+/// (CLAUDE-70). The rows from that chip on are wrapped again from `pieces`, with the space at the
+/// start of its row after the indent, in the lead of that row for a copy (PANES-70); a chip that
+/// does not fit a row with that space leaves it behind in the ink `base` of the text, as no place
+/// of the chip. The last space of a chip stays where it is.
 pub(in crate::core) fn move_lone_pads(
-    rows: &mut [Vec<Piece>],
-    conts: &mut [Option<Cont>],
+    rows: &mut Vec<Vec<Piece>>,
+    conts: &mut Vec<Option<Cont>>,
+    pieces: &[Piece],
     base: Ink,
     width: usize,
 ) {
-    for below in 1..rows.len() {
-        let (above, rest) = rows.split_at_mut(below);
-        let (row, next) = (&mut above[below - 1], &mut rest[0]);
-        let goes_on = |chip: u32| next.iter().any(|(_, tone)| tone.ink.chip == Some(chip));
-        let lone = row.last().is_some_and(|(text, tone)| {
-            !text.is_empty() && text.chars().all(|c| c == ' ') && tone.ink.chip.is_some_and(goes_on)
-        });
-        match row.pop() {
-            Some(pad) if lone && width_of(next) + pad.0.width() <= width => {
-                lead_grows(conts, below, pad.0.chars().count());
-                next.insert(1.min(next.len()), pad);
+    let mut below = 1;
+    while below < rows.len() {
+        if let Some(chip) = lone_pad(&rows[below - 1], &rows[below]) {
+            let pad = rows[below - 1].pop().unwrap_or_default();
+            match wrap_from(pieces, chip, width) {
+                Some((again, more)) => {
+                    let lead = pad.0.chars().count();
+                    let cont = conts[below].map(|c| Cont {
+                        lead: c.lead + lead,
+                        ..c
+                    });
+                    rows.splice(below.., again);
+                    conts.splice(below.., iter::once(cont).chain(more.into_iter().skip(1)));
+                }
+                None => rows[below - 1].push((pad.0, Tone { ink: base, ..pad.1 })),
             }
-            Some((text, tone)) if lone => row.push((text, Tone { ink: base, ..tone })),
-            Some(other) => row.push(other),
-            None => {}
         }
+        below += 1;
     }
 }
 
-/// The marks of the rows after `n` chars go to the start of the row `row`, before its text: they
-/// are in its lead, and the row after it finds the end of its text `n` chars later (PANES-70).
-fn lead_grows(conts: &mut [Option<Cont>], row: usize, n: usize) {
-    if let Some(cont) = conts.get_mut(row).and_then(Option::as_mut) {
-        cont.lead += n;
-    }
-    if let Some(cont) = conts.get_mut(row + 1).and_then(Option::as_mut) {
-        cont.above += n;
-    }
+/// The rows of `pieces` from the chip `chip` on, and how each continues the row above it: the
+/// chip, with the space before its label, starts the first row after the indent. None when the
+/// chip does not fit a row with that space.
+fn wrap_from(pieces: &[Piece], chip: u32, width: usize) -> Option<Wrapped> {
+    let from = pieces
+        .iter()
+        .position(|(_, tone)| tone.ink.chip == Some(chip))?;
+    let (rows, conts) = markdown::wrap_marked(pieces[from..].to_vec(), width, INDENT, INDENT);
+    let next = rows.get(1).map_or(&[][..], Vec::as_slice);
+    lone_pad(&rows[0], next).is_none().then_some((rows, conts))
+}
+
+/// The chip whose space before its label ends `row` alone while the rest of the chip goes on in
+/// `next`.
+fn lone_pad(row: &[Piece], next: &[Piece]) -> Option<u32> {
+    let (text, tone) = row.last()?;
+    let chip = tone.ink.chip?;
+    let lone = !text.is_empty() && text.chars().all(|c| c == ' ');
+    (lone && next.iter().any(|(_, t)| t.ink.chip == Some(chip))).then_some(chip)
 }
 
 /// The places of the chips in the wrapped rows of a message: each piece that `message_pieces`
