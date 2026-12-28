@@ -27,6 +27,7 @@ fn written(text: &str) -> Written {
         len: scan.stamp.len,
         block: scan.index.block(),
         sums: scan.sums,
+        copied: false,
     }
 }
 
@@ -100,15 +101,15 @@ fn a_save_and_the_scans_after_it() {
     assert!(writing.conflict() && !writing.over && writing.due);
     let (ticket, _) = writing
         .start_save()
-        .expect("the save of the conflict, once (DOC-31)");
+        .expect("the save of the conflict, once (DOC-44)");
     assert!(!writing.saved(ticket, Told::Changed, (0, Vec::new())));
     writing.scanned(&scan_of(&saved.replace("line 9", "LINE 9")));
     assert!(writing.conflict() && !writing.due && writing.start_save().is_none());
 }
 
-// DOC-31, WRITE-19 (issue #72): the save of a conflict that the runtime kept in `name~~` takes the
-// edits that it sent from the draft, with their undo; the next scan starts the draft over the
-// file. Edits made while that save ran are in no file: they stay, a conflict.
+// DOC-38, DOC-43, WRITE-19 (issue #72): the save of a conflict that the runtime kept in `name~~`
+// takes the edits that it sent from the draft, with their undo; the next scan starts the draft over
+// the file. Edits made while that save ran are in no file: they stay, a conflict.
 #[test]
 fn edits_kept_beside_the_file_go_from_the_draft() {
     let text: String = (0..20).map(|n| format!("line {n}\n")).collect();
@@ -190,4 +191,40 @@ fn an_empty_last_line_saved_keeps_the_edits_made_during_the_save() {
             .unwrap()
             .starts_with("zero\nline 1\n")
     );
+}
+
+// DOC-40, WRITE-7 (issue #72): a save of a conflict that fails, as on a full disk, keeps the edits
+// and goes again: the quit retries it, and so does the next save, until one answers.
+#[test]
+fn a_failed_kept_save_tries_again() {
+    let text: String = (0..20).map(|n| format!("line {n}\n")).collect();
+    let mut writing = Writing::new(&scan_of(&text));
+    writing.apply(op(0, &["line 0"], &["zero"]));
+    writing.scanned(&scan_of(&(text.clone() + "theirs\n")));
+    let (ticket, _) = writing.start_save().expect("the save of the conflict");
+    assert!(!writing.saved(ticket, Told::Failed, (0, Vec::new())));
+    assert!(writing.conflict() && writing.unsaved() && writing.recovers());
+    let (ticket, _) = writing.start_save().expect("the save goes again");
+    assert!(!writing.saved(ticket, Told::Kept, (0, Vec::new())));
+    assert!(!writing.conflict() && !writing.unsaved());
+}
+
+// DOC-37: the copy holds the bytes that a save wrote; a scan of other bytes after the save, a
+// change from outside, leaves no copy of the new base, and the next edit asks for one.
+#[test]
+fn a_scan_of_other_bytes_after_a_save_drops_the_copy() {
+    let text: String = (0..20).map(|n| format!("line {n}\n")).collect();
+    let mut writing = Writing::new(&scan_of(&text));
+    writing.apply(op(0, &["line 0"], &["zero"]));
+    let (asked, key) = writing.copy().ask(1).expect("the copy of the base");
+    assert!(writing.copy().answered(asked, true));
+    let (ticket, draft) = writing.start_save().expect("a save");
+    assert!(writing.copy().for_save().is_some());
+    let saved = String::from_utf8(draft.edits().apply(text.as_bytes()).unwrap()).unwrap();
+    let mut wrote = written(&saved);
+    wrote.copied = true;
+    assert!(writing.saved(ticket, Told::Written(wrote), (0, Vec::new())));
+    writing.scanned(&scan_of(&saved.replace("line 9", "LINE 9")));
+    assert!(!writing.copy().held(), "the copy is not of the new base");
+    assert_eq!(writing.copy().take_gone(), [key ^ 1]);
 }

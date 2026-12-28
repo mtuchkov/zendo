@@ -120,6 +120,15 @@ fn answer(ask: &large_read::Cmd, text: &str) -> Option<Msg> {
                 grown: false,
             }
         }
+        large_read::Cmd::Keep {
+            doc, ticket, key, ..
+        } => large_read::News::Kept {
+            doc,
+            ticket,
+            key,
+            answer: Ok(true),
+        },
+        large_read::Cmd::Forget { doc, .. } => large_read::News::Forgot { doc },
         large_read::Cmd::Save { .. } => return None,
     }))
 }
@@ -248,6 +257,7 @@ fn save_of(cmds: &[Cmd], text: &str) -> (String, large_read::News) {
             ticket,
             path,
             draft,
+            ..
         },
     ] = &saves[..]
     else {
@@ -265,6 +275,7 @@ fn save_of(cmds: &[Cmd], text: &str) -> (String, large_read::News) {
         len: scan.stamp.len,
         block: scan.index.block(),
         sums: scan.sums,
+        copied: false,
     };
     (
         saved,
@@ -497,7 +508,7 @@ fn a_new_scan_with_unsaved_edits_is_a_conflict() {
     assert!(!app.docs.large_conflict().unwrap() && shows(&mut app, "mine line 000000"));
 }
 
-// DOC-31, WRITE-18, WRITE-19, WRITE-34 (issue #72): another program appends a line to the file
+// DOC-44, DOC-43, WRITE-18, WRITE-19, WRITE-34 (issue #72): another program appends a line to the file
 // while the edits are not saved. The scan that sees it sends their save at once, before any key;
 // the runtime keeps them in `name~~`, and the question of the two versions shows. The edits go from
 // the draft, the view shows the file on the disk, and esc and the quit lose nothing: the quit does
@@ -726,7 +737,9 @@ pub(super) fn doc_of(ask: &large_read::Cmd) -> u64 {
     match ask {
         large_read::Cmd::Index { doc, .. }
         | large_read::Cmd::Read { doc, .. }
-        | large_read::Cmd::Save { doc, .. } => *doc,
+        | large_read::Cmd::Save { doc, .. }
+        | large_read::Cmd::Keep { doc, .. }
+        | large_read::Cmd::Forget { doc, .. } => *doc,
     }
 }
 
@@ -1183,4 +1196,124 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
         cmds.iter().any(cancel),
         "the scan of the document that the note pane left is cancelled: {cmds:?}"
     );
+}
+
+/// The asks of a copy of the base among `cmds` (DOC-37).
+fn copy_asks(cmds: &[Cmd]) -> Vec<large_read::Cmd> {
+    asks(cmds)
+        .into_iter()
+        .filter(|ask| matches!(ask, large_read::Cmd::Keep { .. }))
+        .collect()
+}
+
+/// The backup that waits beside `/r/big.log` with the version from outside `theirs` and the text
+/// of zendo `mine`.
+fn waiting_beside(theirs: &str, mine: &str) -> large_doc::Waiting {
+    let sized = |text: &str| {
+        Some(large_doc::Sized {
+            len: text.len() as u64,
+            hash: BaseHash::of(text),
+        })
+    };
+    large_doc::Waiting {
+        path: PathBuf::from("/r/big.log"),
+        backup: PathBuf::from("/r/big.log~~"),
+        file: sized(theirs),
+        kept: sized(mine),
+    }
+}
+
+// DOC-39, DOC-37 (issue #72): the first edit over a base asks for its copy, off the loop; the keys
+// after it are edits at once, with no wait for the answer, and no second copy is asked meanwhile.
+#[test]
+fn keys_do_not_wait_for_the_copy() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    let asked = copy_asks(&typed(&mut app, "m"));
+    assert!(
+        matches!(&asked[..], [large_read::Cmd::Keep { path, .. }] if path == &PathBuf::from("/r/big.log")),
+        "one copy of the file: {asked:?}"
+    );
+    assert!(copy_asks(&typed(&mut app, "ine ")).is_empty(), "one copy");
+    assert!(shows(&mut app, "mine line 000000"), "the keys did not wait");
+}
+
+// DOC-40 (issue #72): a copy that fails, as on a full disk, keeps write mode and the edits; what it
+// wrote goes, a warning names the file, no copy is asked at each key, and the next save asks again.
+#[test]
+fn a_copy_that_fails_keeps_the_edits_and_warns() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    let Some(large_read::Cmd::Keep {
+        doc,
+        ticket,
+        key: copy,
+        ..
+    }) = copy_asks(&typed(&mut app, "mine ")).pop()
+    else {
+        panic!("the copy")
+    };
+    let failed = large_read::News::Kept {
+        doc,
+        ticket,
+        key: copy,
+        answer: Err("No space left on device".into()),
+    };
+    let cmds = step(&mut app, to_docs(failed));
+    assert!(
+        flash(&app).contains("big.log") && flash(&app).contains("No space left"),
+        "{}",
+        flash(&app)
+    );
+    assert!(
+        asks(&cmds)
+            .iter()
+            .any(|ask| matches!(ask, large_read::Cmd::Forget { key: gone, .. } if *gone == copy)),
+        "what the copy wrote goes: {cmds:?}"
+    );
+    assert!(write_large::writes(&app) && app.docs.large_unsaved().unwrap());
+    assert!(
+        copy_asks(&typed(&mut app, "x")).is_empty(),
+        "no ask at each key"
+    );
+    let cmds = key(&mut app, KeyCode::Esc);
+    assert!(
+        asks(&cmds)
+            .iter()
+            .any(|ask| matches!(ask, large_read::Cmd::Save { copy: None, .. })),
+        "the save goes with no copy: {cmds:?}"
+    );
+    let (saved, written) = save_of(&cmds, &text);
+    let scan = asks(&step(&mut app, to_docs(written)));
+    answer_all(&mut app, &saved, scan);
+    key(&mut app, KeyCode::Char('i'));
+    assert_eq!(
+        copy_asks(&typed(&mut app, "y")).len(),
+        1,
+        "the copy is asked again"
+    );
+}
+
+// WRITE-34 (issue #72): a save that finds the file changed and keeps the edits that it sent in
+// `name~~` leaves the keys typed during it in no file: a quit does not leave without a word about
+// them.
+#[test]
+fn a_kept_save_with_keys_typed_during_it_keeps_the_quit() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "mine ");
+    let (saved, save) = save_of(&key(&mut app, KeyCode::Esc), &text);
+    key(&mut app, KeyCode::Char('i'));
+    typed(&mut app, "more ");
+    run(&mut app, conflict::quit);
+    let grown = text.clone() + "OUTSIDE-APPEND\n";
+    step(
+        &mut app,
+        told(save, Saved::Kept(waiting_beside(&grown, &saved))),
+    );
+    assert!(
+        app.docs.large_unsaved().unwrap(),
+        "the keys typed during the save"
+    );
+    assert!(!app.quit, "the quit stays for them: {}", flash(&app));
 }

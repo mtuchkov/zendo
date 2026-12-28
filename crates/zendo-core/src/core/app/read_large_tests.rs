@@ -102,6 +102,16 @@ fn answer(ask: &large_read::Cmd, text: &str) -> Msg {
                 grown: false,
             }
         }
+        // A letter in write mode asks for the copy of the base (DOC-37).
+        large_read::Cmd::Keep {
+            doc, ticket, key, ..
+        } => large_read::News::Kept {
+            doc,
+            ticket,
+            key,
+            answer: Ok(true),
+        },
+        large_read::Cmd::Forget { doc, .. } => large_read::News::Forgot { doc },
         large_read::Cmd::Save { .. } => panic!("no save in read mode"),
     })
 }

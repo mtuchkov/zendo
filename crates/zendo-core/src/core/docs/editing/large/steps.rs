@@ -26,7 +26,7 @@ impl LargeDocs {
             Step::Stop | Step::Warn => {
                 owner.writing.iter_mut().for_each(|writing| {
                     if step == Step::Stop {
-                        writing.turn_off()
+                        writing.leave()
                     } else {
                         writing.warn()
                     }
@@ -54,6 +54,8 @@ impl LargeDocs {
                 Err(why) => vec![Out::Flash(why.into())],
             },
         };
+        // The first edit over a base asks for its copy; a copy that is not needed goes (DOC-37).
+        let cmds: Vec<Out> = cmds.into_iter().chain(owner.copies()).collect();
         let (doc, shown) = (view.doc(), view.lines());
         cmds.into_iter().chain(self.show(doc, shown)).collect()
     }
@@ -174,7 +176,7 @@ pub(super) fn saved_words(news: &News) -> Option<String> {
         .to_string_lossy()
         .into_owned();
     Some(match answer {
-        Ok(Saved::Written(_)) => return None,
+        Ok(Saved::Written(_) | Saved::Merged(_)) => return None,
         Ok(Saved::Waits(_)) => {
             format!("{name}: not saved: {name}~~ waits for the choice of the version that stays")
         }

@@ -12,8 +12,10 @@ pub(super) enum Told {
     Written(super::Written),
     /// The file changed: nothing is written.
     Changed,
-    /// The file only grew: it keeps its bytes, and the edits sent are in `name~~` (DOC-31).
+    /// The file changed: it keeps its bytes, and the edits sent are in `name~~` (DOC-38, DOC-43).
     Kept,
+    /// The file changed, and the edits merged with it: the file holds these bytes (DOC-38).
+    Merged(super::Written),
     /// A backup waits for the choice of the user: nothing is written (WRITE-26).
     Waits,
     /// The save failed: nothing is written, and one more try may write (WRITE-7).
@@ -24,14 +26,21 @@ impl Large {
     /// The save of the edits, off the loop, unless one runs, none is there, or they are a conflict.
     pub(super) fn save(&mut self) -> Vec<Out> {
         let (doc, path) = (self.doc, self.path.clone());
-        let Some((ticket, draft)) = self.writing.as_mut().and_then(Writing::start_save) else {
+        let Some(writing) = self.writing.as_mut() else {
             return Vec::new();
         };
+        let Some((ticket, draft)) = writing.start_save() else {
+            return Vec::new();
+        };
+        // The core names what the save does with a changed file: a merge over the copy of the
+        // base, or with no copy the append rule (DOC-38, DOC-43, ADR 0053).
+        let copy = writing.copy().for_save();
         vec![Out::Do(Cmd::Save {
             doc,
             ticket,
             path,
             draft,
+            copy,
         })]
     }
 
@@ -49,10 +58,11 @@ impl Large {
             Ok(Saved::Written(written)) => Told::Written(written.clone()),
             Ok(Saved::Changed) => Told::Changed,
             Ok(Saved::Kept(_)) => Told::Kept,
+            Ok(Saved::Merged(written)) => Told::Merged(written.clone()),
             Ok(Saved::Waits(_)) => Told::Waits,
             Err(_) => Told::Failed,
         };
-        let changed = matches!(told, Told::Changed | Told::Kept);
+        let changed = matches!(told, Told::Changed | Told::Kept | Told::Merged(_));
         let snapshot: Vec<String> = self
             .rows(view.clone())
             .into_iter()
@@ -91,7 +101,7 @@ impl Large {
         self.writing.as_ref().is_some_and(|writing| {
             writing.refused() == Some(true)
                 && !writing.saving()
-                && !writing.conflict()
+                && (!writing.conflict() || writing.recovers())
                 && writing.draft().edits().edited()
         })
     }

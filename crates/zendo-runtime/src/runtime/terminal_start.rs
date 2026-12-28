@@ -9,6 +9,7 @@ use crate::core::screen::tips as core_tips;
 use crate::core::shared::library_io;
 use crate::runtime::Engine;
 use crate::runtime::Executor;
+use crate::runtime::docs::large_base;
 use crate::runtime::perform::Context;
 use crate::runtime::platform::event_loop::executor_run;
 use crate::runtime::platform::program::Program;
@@ -70,6 +71,11 @@ fn services(app: &Engine, results: mpsc::UnboundedSender<Msg>) -> Executor {
     // file wait for each other (WRITE-17).
     let mut context = Context::new(app.root().to_path_buf());
     context.locks = atomic::user_locks();
+    // The copies of the bases that a crash left go; the lock of this zendo stays held while it
+    // runs, so that no other start takes its copies for left ones (DOC-41).
+    if let Ok(Some(held)) = large_base::start(&context.locks) {
+        mem::forget(held);
+    }
     Executor::start(context, results)
 }
 

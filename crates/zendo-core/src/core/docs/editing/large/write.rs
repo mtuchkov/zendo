@@ -83,22 +83,22 @@ pub struct Writing {
     over: bool,
     /// A scan of other bytes came while edits were not saved (A6W-102).
     conflict: bool,
-    /// That scan made the conflict: one save goes, for `name~~` of a grown file (DOC-31).
+    /// That scan made the conflict, or its save failed: a save goes (DOC-44, DOC-40).
     recover: bool,
-    /// The lines of the view when the save wrote the file, from its line `.0`, until the windows
-    /// of the new scan hold them: the view does not flicker to "loading".
+    /// The copy of the base on the disk (DOC-37).
+    copy: copy::Copy,
+    /// The lines of the view from its line `.0` when the save wrote, until the new scan holds them.
     snapshot: Option<(usize, Vec<String>)>,
     /// The changes made, and the changes that the last save asked for.
     changes: u64,
     asked: u64,
     /// The user was told that a second esc or quit drops edits that cannot be saved.
     warned: bool,
-    /// The last save did not write, and no save ran since: true for a failure, which one more
-    /// try can write (WRITE-7), false for a backup that waits for the choice of the user.
+    /// The last save did not write, and no save ran since: true for a failure (`refused()`).
     refused: Option<bool>,
 }
 
-/// The chars of a line of the snapshot: the view shows no more of a line.
+/// The chars of a line of the snapshot.
 const SNAPSHOT_CHARS: usize = 4096;
 
 impl Writing {
@@ -121,6 +121,7 @@ impl Writing {
             over: true,
             conflict: false,
             recover: false,
+            copy: copy::Copy::default(),
             snapshot: None,
             changes: 0,
             asked: 0,
@@ -145,11 +146,6 @@ impl Writing {
     /// Write mode starts again over the draft that stays.
     pub(super) fn turn_on(&mut self) {
         self.on = true;
-    }
-
-    /// Write mode stops; the draft stays while it is not saved.
-    pub(super) fn turn_off(&mut self) {
-        self.on = false;
     }
 
     /// The cursor goes to the char `col` of its line.
@@ -290,6 +286,7 @@ fn push(ops: &mut Vec<Op>, op: Op) {
     }
 }
 
+pub mod copy;
 mod save;
 
 #[cfg(test)]

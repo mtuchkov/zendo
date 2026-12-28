@@ -19,9 +19,22 @@ pub enum Saved {
     Changed,
     /// A backup `name~~` waits for the choice of the user: nothing is written (WRITE-26).
     Waits(Waiting),
-    /// The file only grew since the scan: it keeps the bytes from outside, and the edited text is
-    /// in a new backup `name~~`, which waits for the choice of the user (DOC-31, WRITE-19).
+    /// The file is not the base: it keeps the bytes from outside, and the edited text is in a new
+    /// backup `name~~`, which waits for the choice of the user (DOC-38, DOC-43, WRITE-19).
     Kept(Waiting),
+    /// The file is not the base: the edits merged with it by lines, and the file holds these bytes
+    /// (DOC-38, WRITE-12).
+    Merged(Written),
+}
+
+/// The copy of the base of a draft in the folder of the copies (DOC-37, ADR 0053): the save merges
+/// over the copy `held`, and puts the bytes that it writes into the copy `next`. A save with no copy
+/// keeps the edits beside a file only when it grew (DOC-43). The core names the copies; the runtime
+/// names their files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Copy {
+    pub held: u64,
+    pub next: u64,
 }
 
 /// The bytes that a save wrote, as a scan sees them: their length and the sum of each block of
@@ -32,6 +45,8 @@ pub struct Written {
     pub len: u64,
     pub block: u64,
     pub sums: Vec<u64>,
+    /// The copy `next` of the save holds these bytes (DOC-37).
+    pub copied: bool,
 }
 
 impl Written {

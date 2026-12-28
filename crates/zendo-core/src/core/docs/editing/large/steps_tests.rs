@@ -326,6 +326,7 @@ fn the_words_of_a_save_that_did_not_write() {
         len: 0,
         block: 64,
         sums: Vec::new(),
+        copied: false,
     });
     assert_eq!(super::saved_words(&saved(Ok(written))), None);
     assert_eq!(

@@ -1,6 +1,8 @@
 //! The save of the draft of a large document and the scans after it (DOC-31, A6W-102, A6W-132):
 //! the draft that a save sends, the answer of the save, and the draft over the scan of the file
-//! that the save wrote, with the ops made since.
+//! that the save wrote, with the ops made since. A draft that leaves its base leaves the copy of
+//! the base too (DOC-37).
+use super::copy::Copy;
 use super::{Draft, SNAPSHOT_CHARS, Saving, Scan, Told, Writing};
 use crate::core::shared::Ticket;
 use crate::text::windows::Edits;
@@ -8,8 +10,8 @@ use std::mem;
 
 impl Writing {
     /// The draft to save, with the ticket of its save: none while a save runs (it goes again after
-    /// it), with no edit, or in a conflict, but for the one save after the scan that made it, which
-    /// keeps the edits in `name~~` where the file only grew (DOC-31, WRITE-18).
+    /// it), with no edit, or in a conflict, but for the save after the scan that made it, and after
+    /// its failure, which merge the edits or keep them in `name~~` (DOC-44, DOC-40, WRITE-18).
     pub(in crate::core::docs::editing::large) fn start_save(
         &mut self,
     ) -> Option<(Ticket, Box<Draft>)> {
@@ -41,10 +43,17 @@ impl Writing {
         if !self.save.resolve(ticket, ()) {
             return false;
         }
-        if told == Told::Kept {
+        if let Told::Written(written) | Told::Merged(written) = &told {
+            self.copy.saved(Some(written.copied));
+        } else {
+            self.copy.saved(None);
+        }
+        if matches!(told, Told::Kept | Told::Merged(_)) {
             self.kept();
             return false;
         }
+        // A failed save of a conflict goes again at the next save or quit (DOC-40, WRITE-7).
+        self.recover |= told == Told::Failed && self.conflict;
         let (changed, refused) = (
             told == Told::Changed,
             match told {
@@ -83,6 +92,7 @@ impl Writing {
                 *self = Self {
                     on: self.on,
                     col: self.col,
+                    copy: self.copy.left(),
                     ..Self::new(scan)
                 }
             }
@@ -111,6 +121,10 @@ impl Writing {
                     .replace(op.at..op.at + op.removed.len(), op.added.clone())
             });
         self.saving = Saving::Idle;
+        // The copy holds the bytes that the save wrote: only a draft over them keeps it (DOC-37).
+        if !(wrote && replayed) {
+            self.copy = self.copy.left();
+        }
         if !replayed {
             (self.over, self.conflict) = (false, true);
             return;
@@ -122,11 +136,15 @@ impl Writing {
         } else {
             self.changes
         };
+        // Write mode ended with all edits saved: the copy goes (DOC-37).
+        if !self.on && !self.draft.edits().edited() {
+            self.copy = self.copy.left();
+        }
     }
 
-    /// The save kept the edits that it sent in `name~~` (DOC-31, WRITE-19): they go from the
-    /// draft, with their undo, and the draft starts over the next scan. Edits made while the save
-    /// ran are in no file: they stay, a conflict.
+    /// The save kept the edits that it sent in `name~~`, or merged them into the file (DOC-38,
+    /// DOC-43): they go from the draft, with their undo, and the draft starts over the next scan.
+    /// Edits made while the save ran are in no file: they stay, a conflict.
     fn kept(&mut self) {
         (self.saving, self.over) = (Saving::Idle, false);
         if !mem::take(&mut self.since).is_empty() {
@@ -144,7 +162,26 @@ impl Writing {
         *self = Self {
             on: self.on,
             col: self.col,
+            copy: self.copy.left(),
             ..Self::new(scan)
         };
+    }
+
+    /// A save of the conflict may go: after the scan that made it, or after its failure (DOC-40).
+    pub fn recovers(&self) -> bool {
+        self.recover
+    }
+
+    /// The copy of the base (DOC-37).
+    pub(in crate::core::docs::editing::large) fn copy(&mut self) -> &mut Copy {
+        &mut self.copy
+    }
+
+    /// Write mode ends: with all edits saved, the copy goes (DOC-37).
+    pub(in crate::core::docs::editing::large) fn leave(&mut self) {
+        self.on = false;
+        if !self.unsaved() {
+            self.copy = self.copy.left();
+        }
     }
 }

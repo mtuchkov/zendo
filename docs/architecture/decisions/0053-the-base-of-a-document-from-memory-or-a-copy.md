@@ -48,14 +48,14 @@ Option (a), the user, 2026-12-27; a copy has no limit of size.
    the file, and the core names in the command of the save what the save may do. To merge each
    size at one place, the merge of the notes must move off the loop too: a later step, not issue
    #72.
-4. **The copy follows the base.** The copy is taken when write mode starts, through a command with
-   a ticket; no key waits for it. The runtime reads the file whole, checks its block sums against
+4. **The copy follows the base.** The copy is taken at the first edit over a base, through a command
+   with a ticket; no key waits for it. The runtime reads the file whole, checks its block sums against
    the base, and writes the copy with the write of user data (`Locked::write`, ADR 0029), each
    copy under a new name, so no backup is kept; the copy before it goes after it. A save that
    writes the file writes the same bytes into the copy. Until a copy holds the base, only the
    append rule holds (DOC-43). The memory holds the whole text only during the copy and the save.
-5. **The copy lives as long as the edits need it.** The runtime holds each copy open with a lock of
-   the file system. The core removes it when write mode ends with all edits saved, or when the
+5. **The copy lives as long as the edits need it.** Each running zendo holds a lock of the file
+   system on the name of its process, which its copies carry. The core removes it when write mode ends with all edits saved, or when the
    document closes. At its start, zendo removes each copy that no running zendo holds.
 6. **A failure costs only the copy.** A copy or a `name~~` that is not written whole is removed;
    write mode and the edits stay, a warning names the file (FAIL-4), and the next save tries again.
@@ -69,8 +69,8 @@ Option (a), the user, 2026-12-27; a copy has no limit of size.
 - The disk holds each large document in write mode once more; the user accepts it.
 - The merge by lines has one more caller, off the loop. A later step can merge each size there.
 - The copies are written with `Locked::write` and removed with `fs::remove_file`: no item of the
-  lists of `tests/lists-baseline.toml`. The runtime holds a handle of each copy; no model holds one
-  (MODEL-2).
+  lists of `tests/lists-baseline.toml`. The runtime holds the lock of its process; no model holds a
+  handle (MODEL-2).
 
 ## Verification
 

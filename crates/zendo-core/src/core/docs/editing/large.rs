@@ -28,6 +28,7 @@ mod asks;
 mod draw;
 mod editing;
 mod owner;
+mod owner_copy;
 mod owner_save;
 mod place;
 mod queries;
