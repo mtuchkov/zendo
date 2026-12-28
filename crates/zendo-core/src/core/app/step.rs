@@ -47,14 +47,14 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
         return;
     };
     let msg = *msg;
-    // While the quit waits, the input of the user is dropped (WRITE-7).
-    if quit_wait::drops(app, cmds, &msg) {
-        return;
-    }
     // The stack follows the overlays that a step without a message opened or closed.
     let open = overlays::open_now(app);
     app.overlays.update(overlays::Msg::Follow(open.to_vec()));
     app.side.update(side::Msg::Follow(overlays::sides_now(app)));
+    // While the quit waits, the input of the user is dropped but for a question on top (WRITE-7).
+    if quit_wait::drops(app, &msg) {
+        return;
+    }
     let (timer, drawn, frame) = (
         matches!(msg, Msg::Tick),
         matches!(msg, Msg::Drawn { .. }),

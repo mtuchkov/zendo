@@ -8,7 +8,7 @@ use crate::core::app::cli::codex_keys;
 use crate::core::app::{
     App, Commands, Focus, MouseButton, MouseEventKind, Overlay, Pointed, PointerMsg, Target,
     base_pick, chip_keys, conflict, count, events, find, float, input, modes, note_tabs, overlays,
-    pointer, rekey, side_info, sound, tips, tree, undo, watch_limit,
+    pointer, quit_wait, rekey, side_info, sound, tips, tree, undo, watch_limit,
 };
 use crate::core::screen::look;
 use crate::keys::Pane;
@@ -64,8 +64,7 @@ fn click_question(app: &mut App, cmds: &mut Commands, question: Overlay, p: &Poi
         Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => {
             codex_keys::click(app, cmds, question, p)
         }
-        // The window of the quit takes its clicks before the overlays (`quit_wait::drops`).
-        Overlay::QuitWindow => {}
+        Overlay::QuitWindow => quit_wait::click(app, cmds, p),
         _ => undo::click_external_question(app, cmds, p),
     }
 }

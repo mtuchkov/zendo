@@ -4,8 +4,8 @@ use super::{App, Commands, KeyEvent, KeyModifiers, Overlay, overlays};
 use super::{global_key, global_of, help_pane_now, open_help, quit};
 use crate::core::app::cli::codex_keys;
 use crate::core::app::{
-    base_pick, chip_keys, conflict, count, files_apply, find, float, rekey, sound, tips, undo,
-    watch_limit, worktree,
+    base_pick, chip_keys, conflict, count, files_apply, find, float, quit_wait, rekey, sound, tips,
+    undo, watch_limit, worktree,
 };
 use crate::keys::GlobalAct;
 
@@ -13,10 +13,11 @@ use crate::keys::GlobalAct;
 /// tips (TIPS-3), the key float (REKEY-2, REKEY-14), the questions of an external change (UNDO-12)
 /// and of a backup (WRITE-29), the help (any key closes it), the float (FLOAT-10), the chip window
 /// (CLAUDE-50), the base window (FILES-91), the questions of the trust of Codex (CODEXCLI-6) and of
-/// the font recipe (CMD-31), and the find panel and the questions of a
-/// file action after a few global keys.
+/// the font recipe (CMD-31), the window of the quit (WRITE-44, WRITE-45, WRITE-49), and the find
+/// panel and the questions of a file action after a few global keys.
 pub(super) fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
-    if global_over(app, cmds, top, &k) {
+    // While a quit is asked no global key works: a question on top takes its keys (WRITE-7).
+    if !app.quit && global_over(app, cmds, top, &k) {
         return;
     }
     match top {
@@ -36,8 +37,7 @@ pub(super) fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: K
             key_question(app, cmds, top, k)
         }
         Overlay::BasePick => base_pick::key(app, cmds, k),
-        // The window of the quit takes its keys before the overlays (`quit_wait::drops`).
-        Overlay::QuitWindow => {}
+        Overlay::QuitWindow => quit_wait::key(app, cmds, &k),
     }
 }
 

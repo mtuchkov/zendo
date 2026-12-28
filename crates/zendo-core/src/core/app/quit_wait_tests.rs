@@ -144,3 +144,42 @@ fn try_again_writes_a_failed_note_again() {
     );
     assert!(query::exit_waits(&app), "the quit waits for the write");
 }
+
+// OVERLAY-2, OVERLAY-5, WRITE-49: while the quit waits, the keys go to the top overlay of the one
+// stack: a question of a backup that opens over the window of the quit takes `esc`, and the window
+// under it does not go back.
+#[test]
+fn a_question_over_the_window_of_the_quit_takes_its_keys() {
+    use crate::core::app::Overlay;
+    use crate::core::shared::backup::{Found, Version, Versions};
+    use crate::core::shared::backup_io;
+    let mut app = tests::app();
+    send(&mut app, Msg::leaving(leaving_group::Msg::quit()));
+    failures().into_iter().for_each(|msg| send(&mut app, msg));
+    send(&mut app, Msg::Tick);
+    assert_eq!(app.overlays.top(), Some(Overlay::QuitWindow));
+    let versions = Versions {
+        file: Version::Text("# theirs\n".into()),
+        backup: Version::Text("# mine\n".into()),
+    };
+    let path = app.cfg.root.join("docs/notes/2026-11-20-a.md");
+    let found = backup_io::News::Found {
+        path,
+        found: Found::Both(versions),
+    };
+    send(&mut app, Msg::docs(found));
+    send(&mut app, Msg::Tick);
+    assert_eq!(
+        app.overlays.top(),
+        Some(Overlay::Conflict),
+        "the question is on top"
+    );
+    send(
+        &mut app,
+        Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+    );
+    assert!(
+        query::quit(&app) && quit_wait::window(&app).is_some(),
+        "the window under the question does not go back"
+    );
+}

@@ -4,7 +4,7 @@
 //! sends the failed writes again. The ending keeps the wait, with the fact of the runtime whether a
 //! change in order waits (CORE-3). The line and the window are laid in `quit_wait_view.rs`.
 use super::{App, Cmd, Commands, FileOp, KeyCode, KeyEvent, MouseButton, MouseEventKind, Msg};
-use super::{Pointed, Refusal, Target};
+use super::{Overlay, Pointed, Refusal, Target};
 use crate::core::app::leaving_group::{self, Again, Answer, Window};
 use crate::core::app::{cli, cmd, conflict, leaving};
 use crate::keys::QuestionAct;
@@ -54,24 +54,48 @@ pub(in crate::core) fn window(app: &App) -> Option<Window> {
     (!window.rows.is_empty()).then_some(window)
 }
 
-/// While the quit waits, a key, a paste or a click is dropped, not kept for later; while the window
-/// of the quit shows, its keys and its buttons answer it (WRITE-7, WRITE-44, WRITE-45). True when
-/// the message is taken here.
-pub(in crate::core) fn drops(app: &mut App, cmds: &mut Commands, msg: &Msg) -> bool {
-    if !app.quit || !matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_)) {
-        return false;
+/// While a quit is asked, a paste is dropped, not kept for later; a key or a click goes on only to
+/// a question on top of the one stack of the overlays: the window of the quit, the question of a
+/// backup, or a question that opens with no input, such as the limit of the watches. The rest is
+/// dropped (WRITE-7, OVERLAY-2, OVERLAY-5). True when the message is dropped.
+pub(in crate::core) fn drops(app: &App, msg: &Msg) -> bool {
+    let question = app.overlays.top().is_some_and(|top| {
+        matches!(
+            top,
+            Overlay::QuitWindow
+                | Overlay::Conflict
+                | Overlay::WatchLimit
+                | Overlay::CodexTrust
+                | Overlay::RecipeQuestion
+                | Overlay::SyntaxQuestion
+                | Overlay::MusicQuestion
+        )
+    });
+    match msg {
+        Msg::Paste(_) => app.quit,
+        Msg::Key(_) | Msg::Pointer(_) => app.quit && !question,
+        _ => false,
     }
-    let answer = match msg {
-        _ if window(app).is_none() => None,
-        Msg::Key(key) => answer_of(app, key),
-        Msg::Pointer(p) => clicked(p),
-        _ => None,
-    };
-    if let Some(answer) = answer {
-        let chosen = leaving_group::Msg::chosen(answer, app.now.instant);
-        leaving::leaving_msg(app, cmds, chosen);
+}
+
+/// A key of the window of the quit, the top overlay: its answer (WRITE-44, WRITE-45, WRITE-49).
+pub(in crate::core) fn key(app: &mut App, cmds: &mut Commands, key: &KeyEvent) {
+    if let Some(answer) = answer_of(app, key) {
+        choose(app, cmds, answer);
     }
-    true
+}
+
+/// A click on the window of the quit, the top overlay: the answer of its button.
+pub(in crate::core) fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
+    if let Some(answer) = clicked(p) {
+        choose(app, cmds, answer);
+    }
+}
+
+/// The answer of the window goes to the ending, which takes it while the window offers it.
+fn choose(app: &mut App, cmds: &mut Commands, answer: Answer) {
+    let chosen = leaving_group::Msg::chosen(answer, app.now.instant);
+    leaving::leaving_msg(app, cmds, chosen);
 }
 
 /// The answer of a key of the window: `esc` goes back; try again and force the close are actions
