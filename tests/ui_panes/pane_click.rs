@@ -159,9 +159,9 @@ fn mouse(a: &mut App, kind: MouseEventKind, x: u16, y: u16) {
     });
 }
 
-// PANES-3, PANES-13, PANES-47 (issue #91): a drag that starts on the text of the float and leaves
-// the float selects to the edge of the float, and its release off the float copies the text and
-// keeps the float open.
+// PANES-3, PANES-13, PANES-47 (issue #91): a drag that starts on the text of the float and goes
+// onto the pane beside it selects to the edge of the float, and its release there copies the text,
+// keeps the float open and gives the pane nothing.
 #[tokio::test]
 async fn a_drag_out_of_the_float_selects_to_its_edge_and_copies() {
     let (root, mut a) = three_panes("pane-click-float-drag");
@@ -181,7 +181,9 @@ async fn a_drag_out_of_the_float_selects_to_its_edge_and_copies() {
         .chars()
         .count();
     let (x, y) = (x as u16, y as u16);
-    let off = (r.right() + 3, r.bottom() + 1);
+    // Over the chat pane beside the float: a terminal reports only cells of the screen.
+    let off = (r.right() + 3, y + 2);
+    assert!(off.0 < 160 && off.1 < 30, "{off:?} is on the screen");
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
     draw(&mut a, 160, 30);
     mouse(
@@ -206,6 +208,11 @@ async fn a_drag_out_of_the_float_selects_to_its_edge_and_copies() {
         "the release off the float copies"
     );
     assert!(query::docs(&a).float_open(), "the float stays open");
+    assert_eq!(
+        query::focus(&a),
+        Focus::Note,
+        "the pane under the drag gets nothing"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
