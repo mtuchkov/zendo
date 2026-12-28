@@ -37,6 +37,10 @@ impl Writing {
         if !self.save.resolve(ticket, ()) {
             return false;
         }
+        // The words of a late save named a save that runs. Where it ends, so does their warning:
+        // what follows, a failure, a backup, or the save of keys typed since, has its own words,
+        // and the next quit tries it again or stays for it (A6W-202, WRITE-34, DOC-36).
+        self.warned &= !mem::take(&mut self.late);
         let (changed, refused) = (
             told == Told::Changed,
             match told {
@@ -99,6 +103,8 @@ impl Writing {
                     .edits_mut()
                     .replace(op.at..op.at + op.removed.len(), op.added.clone())
             });
+        // The words of keys that waited for this scan end with it, as at the answer of a save.
+        self.warned &= !mem::take(&mut self.late);
         self.saving = Saving::Idle;
         if !replayed {
             (self.over, self.conflict) = (false, true);
@@ -111,6 +117,31 @@ impl Writing {
         } else {
             self.changes
         };
+    }
+
+    /// A save runs and has not answered.
+    pub fn sent(&self) -> bool {
+        self.saving == Saving::Sent
+    }
+
+    /// The time limit of the exit ended while the save ran, or while the edits made since waited
+    /// for the scan after it: they are in no file, and the user is told (DOC-36).
+    pub(in crate::core::docs::editing::large) fn outlast(&mut self) {
+        (self.late, self.warned) = (true, true);
+    }
+
+    /// The time limit of the exit ended while the save ran, or while the edits made since waited
+    /// for the scan after it, and that has not ended since: the edits are in no file (DOC-36).
+    pub fn late(&self) -> bool {
+        self.late
+    }
+
+    /// The scan of the file failed, and no scan runs any more: the words of keys that waited for
+    /// it at the time limit of the exit end, as at the end of a scan (A6W-180, DOC-36).
+    pub(in crate::core::docs::editing::large) fn scan_failed(&mut self) {
+        if self.saving == Saving::Written {
+            self.warned &= !mem::take(&mut self.late);
+        }
     }
 
     /// The edits go: the draft starts over `scan`, with no undo.

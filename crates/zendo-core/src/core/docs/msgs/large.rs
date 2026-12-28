@@ -24,6 +24,12 @@ impl Msg {
         Msg::Editing(editing::Msg::large_quit())
     }
 
+    /// The writes of the exit ended, or its time limit did: a save of edits in no file that still
+    /// runs keeps zendo open once, with the out `Stays` (DOC-36).
+    pub fn large_settle() -> Msg {
+        Msg::Editing(editing::Msg::large_settle())
+    }
+
     /// The note pane shows the large document at `path`, longer than `budget`, `height` lines
     /// high: its owner opens with the view at the top, unless the view shows that document
     /// already.
