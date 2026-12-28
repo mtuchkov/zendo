@@ -64,13 +64,13 @@ fn undo_words(undo: &Undo, root: &Path) -> String {
 /// The keys of a question of a delete or an undo: the key of yes shows when it counts: from
 /// `ready` on in the second question of a folder (FILES-133), and once the runtime found whether
 /// the trash keeps the item (FILES-139).
-pub(super) fn prompt_keys(prompt: &FilePrompt, yes: &str, now: Instant) -> String {
+pub(super) fn prompt_keys(prompt: &FilePrompt, (yes, no): (&str, &str), now: Instant) -> String {
     match prompt {
-        FilePrompt::DeleteAll { ready, .. } => keys(yes, *ready, now),
+        FilePrompt::DeleteAll { ready, .. } => keys(yes, no, *ready, now),
         FilePrompt::Delete { keep: None, .. } | FilePrompt::DeleteFolder { keep: None, .. } => {
-            "n".to_string()
+            no.to_string()
         }
-        _ => format!("{yes} / n"),
+        _ => format!("{yes} / {no}"),
     }
 }
 
@@ -100,11 +100,12 @@ pub(super) fn ask(name: &str, count: Option<&FolderCount>) -> (&'static str, Str
     ("DELETE ALL", ask)
 }
 
-/// The keys of the second question: `yes` shows only from `ready` on, when it counts (FILES-133).
-pub(super) fn keys(yes: &str, ready: Option<Instant>, now: Instant) -> String {
+/// The keys of the second question, as the keymap names `yes` and `no`: `yes` shows only from
+/// `ready` on, when it counts (FILES-133).
+pub(super) fn keys(yes: &str, no: &str, ready: Option<Instant>, now: Instant) -> String {
     match ready {
-        Some(ready) if now >= ready => format!("{yes} / n"),
-        _ => "n".to_string(),
+        Some(ready) if now >= ready => format!("{yes} / {no}"),
+        _ => no.to_string(),
     }
 }
 

@@ -265,7 +265,8 @@ fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, (area, now): (Rect, Ins
     ];
     let used = 2 + badge.width() + 2 + 2 + ask.width();
     let Some(text) = p.field() else {
-        let keys = status_delete::prompt_keys(p, &question_key(app, "yes"), now);
+        let (yes, no) = (question_key(app, "yes"), question_key(app, "no"));
+        let keys = status_delete::prompt_keys(p, (&yes, &no), now);
         spans.push(Span::styled(keys, Style::new().fg(t.dim)));
         return f.render_widget(Paragraph::new(Line::from(spans)), area);
     };

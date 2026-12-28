@@ -1,6 +1,7 @@
 //! The words of the questions of a delete and of an undo (FILES-127, FILES-133, FILES-135,
 //! FILES-139 to FILES-142).
 use super::{ask, keys, prompt_keys, words};
+
 use crate::core::shared::file_prompt::FilePrompt;
 use crate::core::shared::{FolderCount, Keep, Undo};
 use std::path::{Path, PathBuf};
@@ -43,15 +44,18 @@ fn the_second_question_names_the_count() {
 fn the_key_of_yes_shows_at_its_time() {
     let now = testing::now();
     let ready = now + Duration::from_secs(2);
-    assert_eq!(keys("y", Some(ready), now), "n");
-    assert_eq!(keys("y", None, now), "n");
-    assert_eq!(keys("y", Some(ready), ready), "y / n");
+    assert_eq!(keys("y", "n", Some(ready), now), "n");
+    assert_eq!(keys("y", "n", None, now), "n");
+    assert_eq!(keys("y", "n", Some(ready), ready), "y / n");
 }
 
 /// The words of the question `prompt` in the repository `/r`.
 fn said(prompt: FilePrompt) -> String {
     let (_, words) = words(&prompt, Path::new("/r")).expect("a question with no field");
-    format!("{words}{}", prompt_keys(&prompt, "y", testing::now()))
+    format!(
+        "{words}{}",
+        prompt_keys(&prompt, ("y", "n"), testing::now())
+    )
 }
 
 // FILES-139 to FILES-142: the question of a delete says why the trash cannot keep the item, before
@@ -121,4 +125,24 @@ fn the_question_of_an_undo_names_what_goes_back() {
     assert_eq!(undo(made), "remove the new n.md? y / n");
     let folder = Undo::MadeFolder { path: p("/r/new") };
     assert_eq!(undo(folder), "remove the new new/? y / n");
+}
+
+// FILES-133, FILES-139, PANES-48: the key hints of a question of a delete name the keys of the
+// keymap for yes and for no, not a fixed `n`.
+#[test]
+fn the_keys_of_no_come_from_the_keymap() {
+    let now = testing::now();
+    let ready = now + Duration::from_secs(2);
+    assert_eq!(keys("y", "x", Some(ready), now), "x");
+    assert_eq!(keys("y", "x", Some(ready), ready), "y / x");
+    let waits = FilePrompt::Delete {
+        rel: "a.md".into(),
+        keep: None,
+    };
+    assert_eq!(prompt_keys(&waits, ("y", "x"), now), "x");
+    let kept = FilePrompt::Delete {
+        rel: "a.md".into(),
+        keep: Some(Keep::Trash),
+    };
+    assert_eq!(prompt_keys(&kept, ("y", "x"), now), "y / x");
 }
