@@ -8,8 +8,8 @@ use std::path::Path;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Mode};
 use zendo::core::docs;
-use zendo::keys::KeyCode;
 use zendo::keys::Pane;
+use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 const NOTE: &str = "docs/notes/2026-12-23-say.md";
 
@@ -92,6 +92,60 @@ async fn say_with_a_selection_sends_the_text_around_and_takes_the_edit() {
     assert!(
         !screen.contains("two versions") && !screen.contains("waits for your answer"),
         "no question on the screen: {screen}"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// NOTE-5: in read mode, `ask` right after a drag of the mouse over two rows of a paragraph sends
+// the text of the drag, not the whole paragraph under the cursor.
+#[tokio::test]
+async fn ask_after_a_drag_sends_the_drag() {
+    let words = "Alpha one is here and it goes on for a while. Bravo two is here and it goes on \
+        for a while. Charlie three is here and it goes on for a while. Delta four is here and it \
+        goes on for a while.";
+    let root = repo("flow-ask-drag", &[(NOTE, &format!("# Ask\n\n{words}\n"))]);
+    let mut a = common::app(&root);
+    a.open_file(root.join(NOTE));
+    a.focus_on(Focus::Note);
+    let screen = draw(&mut a, 50, 30);
+    let y = screen.iter().position(|r| r.contains("Bravo two")).unwrap();
+    let col = |row: &str, part: &str| row[..row.find(part).unwrap()].chars().count();
+    let x = col(&screen[y], "two");
+    let to = screen[y + 1].trim_end().chars().count() - 1;
+    assert!(screen[y + 1].contains("Charlie"), "{screen:#?}");
+    let mut mouse = |kind, x: usize, y: usize| {
+        a.on_mouse(MouseEvent {
+            kind,
+            column: x as u16,
+            row: y as u16,
+            modifiers: KeyModifiers::NONE,
+        });
+    };
+    mouse(MouseEventKind::Down(MouseButton::Left), x, y);
+    mouse(MouseEventKind::Drag(MouseButton::Left), to, y + 1);
+    mouse(MouseEventKind::Up(MouseButton::Left), to, y + 1);
+    draw(&mut a, 50, 30);
+    a.on_key(key_of(&a, Pane::Read, "ask"));
+    a.focus_on(Focus::Claude);
+    typ(&mut a, "check it");
+    key(&mut a, KeyCode::Enter);
+    until(&mut a, "the end of the answer", |a| {
+        query::agent(a)
+            .threads()
+            .get(CHAT_KEY)
+            .is_some_and(|t| t.busy().is_none() && !t.items().is_empty())
+    })
+    .await;
+    let asked = prompts(&root).pop().expect("the prompt of the ask");
+    assert!(
+        asked.contains(":\n> two is here") && asked.contains("Charlie"),
+        "the drag: {asked}"
+    );
+    assert!(
+        !["Alpha", "Bravo", "Delta"]
+            .iter()
+            .any(|w| asked.contains(w)),
+        "only the drag: {asked}"
     );
     let _ = fs::remove_dir_all(&root);
 }
