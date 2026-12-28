@@ -72,6 +72,7 @@ fn the_chat_input_types_the_date_of_the_update() {
 fn a_typed_char_or_delete_takes_the_place_of_the_default_question() {
     let mut c = Composer::default();
     c.set_default("What changed?".into(), "the changes");
+    assert_eq!(c.input().selected_text().as_deref(), Some("What changed?"));
     update(&mut c, ty('*'), times::now());
     assert_eq!(c.input().text(), "*", "the char in place of the question");
     update(&mut c, ty('x'), times::now());
@@ -79,6 +80,7 @@ fn a_typed_char_or_delete_takes_the_place_of_the_default_question() {
     let mut c = Composer::default();
     c.add_chip("sel".into(), Some("text".into()), None, false);
     c.set_default("Why?".into(), "the selection");
+    assert_eq!(c.input().text(), "⟦sel⟧ Why?");
     let delete = EditMsg::Act {
         act: ChatAct::Delete,
         width: 40,
