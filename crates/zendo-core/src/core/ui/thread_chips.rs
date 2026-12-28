@@ -10,7 +10,7 @@ use crate::core::app::chips::{CLOSE, OPEN, chip_ranges};
 /// The kind of a part of a line with chips.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ChipPart {
-    /// The text around the chips, also a chip that the wrap cuts.
+    /// The text around the chips.
     Text,
     /// The chip at the place that the caller names: the accent.
     Hot,
@@ -19,38 +19,48 @@ enum ChipPart {
     Chip(usize),
 }
 
-/// The parts of a piece of a line that starts at char `offset`: the chip at `hot` is hot, and
-/// the chips with a label in `gone` are of the kind of a chip whose file is gone.
+/// The parts of the chars `start..end` of `line`, a row of the wrap: the chip at `hot`, in chars
+/// of the line, is hot, and the chips with a label in `gone` are of the kind of a chip whose file
+/// is gone. A chip that the wrap cuts keeps its kind in the part on each row (CLAUDE-70); the
+/// marks of a chip show as spaces.
 fn chip_parts(
-    text: &str,
-    offset: usize,
+    line: &str,
+    (start, end): (usize, usize),
     hot: Option<(usize, usize)>,
     gone: &[String],
 ) -> Vec<(String, ChipPart)> {
-    let chars: Vec<char> = text.chars().collect();
-    let mut out = Vec::new();
-    let mut at = 0;
-    for (a, b) in chip_ranges(text) {
-        if a > at {
-            out.push((chars[at..a].iter().collect::<String>(), ChipPart::Text));
-        }
+    let chars: Vec<char> = line.chars().collect();
+    let end = end.min(chars.len());
+    let shown = |a: usize, b: usize| -> String {
+        chars[a..b]
+            .iter()
+            .map(|c| if *c == OPEN || *c == CLOSE { ' ' } else { *c })
+            .collect()
+    };
+    let kind = |(a, b): (usize, usize)| {
         let label: String = chars[a + 1..b - 1].iter().collect();
-        let part = match hot {
-            Some(h) if h == (a + offset, b + offset) => ChipPart::Hot,
+        match hot {
+            Some(h) if h == (a, b) => ChipPart::Hot,
             _ if gone.iter().any(|g| *g == format!("{OPEN}{label}{CLOSE}")) => ChipPart::Chip(2),
             _ if label.starts_with(CHAT_MARK) => ChipPart::Chip(1),
             _ => ChipPart::Chip(0),
-        };
-        out.push((format!(" {label} "), part));
-        at = b;
+        }
+    };
+    let mut out = Vec::new();
+    let mut at = start;
+    for (a, b) in chip_ranges(line)
+        .into_iter()
+        .filter(|&(a, b)| a < end && start < b)
+    {
+        let (from, to) = (a.max(start), b.min(end));
+        if from > at {
+            out.push((chars[at..from].iter().collect(), ChipPart::Text));
+        }
+        out.push((shown(from, to), kind((a, b))));
+        at = to;
     }
-    // A chip cut by the wrap: its marks show as spaces.
-    let rest: String = chars[at..]
-        .iter()
-        .map(|c| if *c == OPEN || *c == CLOSE { ' ' } else { *c })
-        .collect();
-    if !rest.is_empty() {
-        out.push((rest, ChipPart::Text));
+    if end > at {
+        out.push((chars[at..end].iter().collect(), ChipPart::Text));
     }
     out
 }

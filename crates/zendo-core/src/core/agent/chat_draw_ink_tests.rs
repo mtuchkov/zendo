@@ -148,10 +148,13 @@ fn item() -> impl Strategy<Value = (Item, Duration)> {
     (it, took)
 }
 
+/// The width of ` › ` and of the indent before each row of a message of the user.
+const INDENT: u16 = 3;
+
 /// The places of the chips by the colors of the theme: each chip takes as many cells in the chip
-/// colors as its label with a space after it, whatever rows the wrap gives it, and the space before
-/// its label when its colors start with that space: the wrap can leave that space at the end of the
-/// row before, in the colors of the text (CLAUDE-70).
+/// colors as its label with a space on each side, whatever rows the wrap gives it. Only a chip
+/// whose colors start a row with no space may lack the space before its label: the wrap left that
+/// space at the end of a full row before, in the colors of the text (CLAUDE-70).
 fn places_by_colors(lines: &[Line<'static>], t: &Theme, contents: &[String]) -> MessageChips {
     let is_chip = |s: &Span| {
         s.style.fg == Some(t.bg) && (s.style.bg == Some(t.acc2) || s.style.bg == Some(t.add))
@@ -168,7 +171,8 @@ fn places_by_colors(lines: &[Line<'static>], t: &Theme, contents: &[String]) -> 
             let w = s.content.width() as u16;
             if let Some((cells, fresh, c)) = left.last_mut().filter(|_| is_chip(s)) {
                 out.push((row, x, w, c.to_string()));
-                *cells += usize::from(mem::take(fresh) && s.content.starts_with(' '));
+                let pad = s.content.starts_with(' ') || x != INDENT;
+                *cells += usize::from(mem::take(fresh) && pad);
                 *cells = cells.saturating_sub(w as usize);
                 left.pop_if(|(cells, _, _)| *cells == 0);
             }

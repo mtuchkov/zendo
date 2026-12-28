@@ -61,7 +61,8 @@ fn the_chips_of_a_message_are_where_they_were_laid() {
 }
 
 // CLAUDE-62, CLAUDE-70: a chip that does not fit the rest of a row of a question moves whole to
-// the next row: the row before it ends with no cell in the color of the chip.
+// the next row, with the space before its label: the row before it ends with no cell in the color
+// of the chip.
 #[test]
 fn a_moved_chip_leaves_no_cell_of_its_color_behind() {
     let (rows, places) = lay::user_inked("ask about it ⟦one two⟧", 20);
@@ -75,8 +76,8 @@ fn a_moved_chip_leaves_no_cell_of_its_color_behind() {
     );
     assert_eq!(
         places.iter().map(|p| (p.0, p.1, p.2)).collect::<Vec<_>>(),
-        [(1, 3, 8)],
-        "the whole chip starts the second row"
+        [(1, 3, 1), (1, 4, 8)],
+        "the whole chip, with the space before its label, starts the second row"
     );
 }
 

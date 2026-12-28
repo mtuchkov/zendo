@@ -99,11 +99,6 @@ fn input_lines(t: &Theme, view: &InputView) -> Vec<Line<'static>> {
     view.rows
         .iter()
         .map(|&(line, start, end)| {
-            let text: String = view.lines[&line]
-                .chars()
-                .skip(start)
-                .take(end - start)
-                .collect();
             let hot = hot.filter(|(row, ..)| *row == line).map(|(_, a, b)| {
                 (
                     a,
@@ -112,8 +107,8 @@ fn input_lines(t: &Theme, view: &InputView) -> Vec<Line<'static>> {
                 )
             });
             Line::from(chip_spans_at(
-                &text,
-                start,
+                &view.lines[&line],
+                (start, end),
                 Style::new().fg(t.fg),
                 chip,
                 hot,

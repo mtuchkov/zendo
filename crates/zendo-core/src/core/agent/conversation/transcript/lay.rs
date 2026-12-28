@@ -9,7 +9,7 @@ use crate::text::decor::{Code, Lit};
 use crate::text::ink::{Hue, Ink, Piece, Row, piece, width_of};
 use crate::text::memo;
 use crate::text::{markdown, shell};
-use chips::{chip_inks, chip_places, drop_lone_pads, message_pieces};
+use chips::{chip_inks, chip_places, message_pieces, move_lone_pads};
 use std::borrow::Cow;
 use std::time::Instant;
 
@@ -117,7 +117,7 @@ pub(in crate::core) fn question_of(s: &str) -> &str {
 pub(in crate::core::agent) fn user_inked(s: &str, w: usize) -> (Vec<Row>, MessageChips) {
     let (pieces, contents) = message_pieces(s, Ink::of(Hue::Fg), chip_inks());
     let mut wrapped = markdown::wrap_with(pieces, w.saturating_sub(1), " › ", "   ");
-    drop_lone_pads(&mut wrapped, Ink::of(Hue::Fg));
+    move_lone_pads(&mut wrapped, Ink::of(Hue::Fg), w.saturating_sub(1));
     if let Some(first) = wrapped.first_mut().and_then(|row| row.first_mut()) {
         first.1.ink = Ink::of(Hue::Acc).bold();
     }

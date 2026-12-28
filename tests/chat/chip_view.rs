@@ -8,11 +8,13 @@ use ratatui::buffer::Buffer;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::{fs, io};
+use unicode_width::UnicodeWidthStr;
 use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, info};
 use zendo::core::shared::agent;
 use zendo::core::shared::agent::Attachment;
+use zendo::core::shared::chip_text::text_label;
 use zendo::core::ui::CHIP_DIM;
 use zendo::docs::delta;
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -430,5 +432,48 @@ async fn a_chip_at_the_end_of_a_long_line_wraps_whole_in_its_color() {
     for x in r.x..r.right() {
         assert_eq!(buf[(x, r.y)].bg, t.acc2, "cell {x} of the chip: {rows:#?}");
     }
+    let _ = fs::remove_dir_all(&root);
+}
+
+// CLAUDE-70, CLAUDE-20: a text chip of seven lines of a note, at the default width of the chat,
+// is wider than a row of the chat input: it starts its row, breaks inside its label, and each part
+// keeps the color of a chip.
+#[tokio::test]
+async fn a_text_chip_wider_than_a_row_keeps_its_color_in_each_part() {
+    let root = repo("chip-wrap-wide", &files());
+    let mut a = chat(&root);
+    draw_buf(&mut a, 160, 30);
+    let input = a.screen().input_rect().expect("the chat input");
+    let (text_x, text_w) = (input.x + 3, input.width as usize - 4);
+    let lines = "The first paragraph says a lot\ntwo\nthree\nfour\nfive\nsix\nseven";
+    let label = text_label(lines);
+    assert!(
+        label.width() + 2 > text_w,
+        "the chip {label:?} is wider than {text_w} cells"
+    );
+    typ(&mut a, "ask about ");
+    a.composer(|n| AgentMsg::input_chip(n, label.clone(), Some(lines.into()), None, false));
+    typ(&mut a, " and more");
+    let (rows, buf) = draw_buf(&mut a, 160, 30);
+    let chips = a.screen().chip_rects().to_vec();
+    assert!(chips.len() > 1, "the chip breaks: {chips:?}\n{rows:#?}");
+    assert_eq!(chips[0].0.x, text_x, "the chip starts its row: {rows:#?}");
+    let t = *info::theme(&a);
+    for (r, _) in &chips {
+        for x in r.x..r.right() {
+            assert_eq!(
+                buf[(x, r.y)].bg,
+                t.acc2,
+                "cell {x} of row {}: {rows:#?}",
+                r.y
+            );
+        }
+    }
+    let cells: u16 = chips.iter().map(|(r, _)| r.width).sum();
+    assert_eq!(
+        usize::from(cells),
+        label.width() + 2,
+        "the whole chip shows"
+    );
     let _ = fs::remove_dir_all(&root);
 }

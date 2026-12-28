@@ -2,7 +2,7 @@
 //! in the wrapped rows (CLAUDE-62 to CLAUDE-64, MODEL-7).
 use super::MessageChips;
 use crate::core::shared::{CHAT_MARK, chip_text};
-use crate::text::ink::{Hue, Ink, Piece, Row, piece};
+use crate::text::ink::{Hue, Ink, Piece, Row, Tone, piece, width_of};
 use unicode_width::UnicodeWidthStr;
 
 /// The pieces of a message with its chips, and the text in the marks of each chip. A label keeps
@@ -41,16 +41,24 @@ pub(in crate::core) fn message_pieces(
 /// The rows of a wrapped message with no lone space of a chip at the end of a row before the rest
 /// of that chip: the wrap breaks after the space before the label of a chip that does not fit the
 /// rest of the row, and that space would stay behind as one cell in the color of the chip
-/// (CLAUDE-70). It takes the ink `base` of the text and is no place of the chip. The last space
-/// of a chip stays its place.
-pub(in crate::core) fn drop_lone_pads(rows: &mut [Vec<Piece>], base: Ink) {
+/// (CLAUDE-70). The space goes to the start of the next row, after its indent, while that row has
+/// room in `width`; else it takes the ink `base` of the text and is no place of the chip. The last
+/// space of a chip stays where it is.
+pub(in crate::core) fn move_lone_pads(rows: &mut [Vec<Piece>], base: Ink, width: usize) {
     for below in 1..rows.len() {
         let (above, rest) = rows.split_at_mut(below);
-        let goes_on = |chip: u32| rest[0].iter().any(|(_, tone)| tone.ink.chip == Some(chip));
-        if let Some((_, tone)) = above[below - 1].last_mut().filter(|(text, tone)| {
+        let (row, next) = (&mut above[below - 1], &mut rest[0]);
+        let goes_on = |chip: u32| next.iter().any(|(_, tone)| tone.ink.chip == Some(chip));
+        let lone = row.last().is_some_and(|(text, tone)| {
             !text.is_empty() && text.chars().all(|c| c == ' ') && tone.ink.chip.is_some_and(goes_on)
-        }) {
-            tone.ink = base;
+        });
+        match row.pop() {
+            Some(pad) if lone && width_of(next) + pad.0.width() <= width => {
+                next.insert(1.min(next.len()), pad);
+            }
+            Some((text, tone)) if lone => row.push((text, Tone { ink: base, ..tone })),
+            Some(other) => row.push(other),
+            None => {}
         }
     }
 }

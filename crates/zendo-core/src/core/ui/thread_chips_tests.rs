@@ -17,8 +17,8 @@ fn the_parts_of_a_line_name_the_kind_of_each_chip() {
         chip("gone.md"),
         chip("hot")
     );
-    let hot = text.chars().count() - 5;
-    let parts = chip_parts(&text, 10, Some((hot + 10, hot + 15)), &[chip("gone.md")]);
+    let (len, hot) = (text.chars().count(), text.chars().count() - 5);
+    let parts = chip_parts(&text, (0, len), Some((hot, hot + 5)), &[chip("gone.md")]);
     let want = [
         ("a ".to_string(), ChipPart::Text),
         (" x.rs ".to_string(), ChipPart::Chip(0)),
@@ -30,10 +30,33 @@ fn the_parts_of_a_line_name_the_kind_of_each_chip() {
     assert_eq!(parts, want);
 }
 
-// CLAUDE-62: a chip that the wrap cuts shows its marks as spaces, in the part of the text.
+// CLAUDE-62, CLAUDE-70: a chip that the wrap cuts, as a chip wider than a row, keeps its kind in
+// each part, on each row; its marks show as spaces.
 #[test]
-fn a_chip_cut_by_the_wrap_shows_its_marks_as_spaces() {
-    let parts = chip_parts(&format!("a {OPEN}x.r"), 0, None, &[]);
-    assert_eq!(parts, [("a  x.r".to_string(), ChipPart::Text)]);
-    assert!(chip_parts("", 0, None, &[]).is_empty());
+fn a_chip_cut_by_the_wrap_keeps_its_kind_in_each_part() {
+    let line = format!("a {} b", chip("x.rs"));
+    assert_eq!(
+        chip_parts(&line, (0, 6), None, &[]),
+        [
+            ("a ".to_string(), ChipPart::Text),
+            (" x.r".to_string(), ChipPart::Chip(0))
+        ]
+    );
+    assert_eq!(
+        chip_parts(&line, (6, 10), None, &[chip("x.rs")]),
+        [
+            ("s ".to_string(), ChipPart::Chip(2)),
+            (" b".to_string(), ChipPart::Text)
+        ],
+        "the kind comes from the whole chip"
+    );
+    assert_eq!(
+        chip_parts(&line, (6, 10), Some((2, 8)), &[]),
+        [
+            ("s ".to_string(), ChipPart::Hot),
+            (" b".to_string(), ChipPart::Text)
+        ],
+        "the hot chip is hot in each part"
+    );
+    assert!(chip_parts("", (0, 0), None, &[]).is_empty());
 }
