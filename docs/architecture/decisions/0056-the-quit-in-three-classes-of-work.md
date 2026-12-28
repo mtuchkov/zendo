@@ -61,7 +61,7 @@ them and report what still stops.
 
 - `the_exit_waits_for_the_writes` (WRITE-7) and `back_in_the_window_of_the_quit_keeps_the_services`
   (WRITE-46): the quit waits for its writes, and the services get no notice before them.
-- `the_notice_and_the_kill_are_commands_of_the_core`, `the_ending_decides_the_notice_and_the_kill`
+- `the_notice_and_the_kill_are_commands_of_the_core`, `the_ending_decides_the_notice_and_the_kill`,
   `a_change_in_order_of_the_steps_of_the_quit_comes_before_the_notice`,
   `try_again_of_a_change_in_order_gives_no_notice` and
   `the_exit_tells_the_fact_again_while_the_program_has_it_old`: the core decides the notice after a
