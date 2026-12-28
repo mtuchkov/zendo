@@ -107,10 +107,15 @@ pub(super) fn click_external_question(app: &mut App, cmds: &mut Commands, p: &Po
 /// Write mode on a document: its stored loglet goes on. A change of the file since the last
 /// save is one external operation (UNDO-4, UNDO-6, UNDO-15).
 pub(in crate::core) fn resume_log(app: &mut App, cmds: &mut Commands) {
-    // The edits of write mode belong to the workspace where it starts (UNDO-4).
+    write_starts(app, cmds);
+    files_apply::docs_msg(app, cmds, docs::Msg::Wish(docs::Wish::ResumeLog));
+}
+
+/// Write mode starts in the workspace of now: the edits of the document that it resumes belong to
+/// it, and a new note forgets the document of the write mode before (UNDO-4).
+pub(in crate::core) fn write_starts(app: &mut App, cmds: &mut Commands) {
     let ws = docs::Msg::Logs(docs::LogsMsg::WriteStarts(app.state.session));
     files_apply::docs_msg(app, cmds, ws);
-    files_apply::docs_msg(app, cmds, docs::Msg::Wish(docs::Wish::ResumeLog));
 }
 
 /// The document is on disk in `path`: its loglet goes to `.zendo/db.log.json` (UNDO-4).

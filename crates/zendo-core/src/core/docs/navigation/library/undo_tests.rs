@@ -483,3 +483,28 @@ fn each_answer_takes_its_ask() {
     assert_eq!(ws, Some(2), "{out:?}");
     fake_disk::remove_dir_all(&root);
 }
+
+// COMP-4, FILES-136: a refusal takes its ask out: a later answer of the same operation with no
+// new ask goes to the workspace of now, not to the one of the refused ask.
+#[test]
+fn a_refusal_takes_its_ask() {
+    let (root, mut f) = library("refused-ask");
+    let op = FileOp::MakeFolder {
+        path: root.join("new"),
+    };
+    f.update(Msg::Session(1), now());
+    f.asked_in_workspace(&[Out::File(op.clone())]);
+    let refused = Msg::Done {
+        op: op.clone(),
+        result: Err(Refusal::Exists),
+    };
+    f.update(refused, now());
+    f.update(Msg::Session(3), now());
+    let out = done(&mut f, op, None);
+    let ws = out.iter().find_map(|o| match o {
+        Out::Do(Cmd::Identify { ws, .. }) => Some(*ws),
+        _ => None,
+    });
+    assert_eq!(ws, Some(3), "{out:?}");
+    fake_disk::remove_dir_all(&root);
+}

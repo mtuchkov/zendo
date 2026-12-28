@@ -224,3 +224,46 @@ fn back_with_the_delta_closed_changes_nothing() {
     read::key_read(&mut app, &mut cmds, Some(ReadAct::Back));
     assert!(!app.docs.delta_open(), "the pane that is open closes");
 }
+
+// UNDO-4, FILES-136: write mode on a document in workspace 1, then a new note in workspace 2: the
+// save of the new note lands in the list of workspace 2.
+#[test]
+fn a_new_note_in_another_workspace_keeps_its_own_history() {
+    use crate::core::app::{Cmd, files};
+    use crate::core::shared::own_text::Kept;
+    use crate::text::loglet::Loglet;
+    use crate::text::ot::Op;
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
+    app.state.session = 1;
+    let logs = |msg| docs::Msg::Logs(msg);
+    files_apply::docs_msg(&mut app, &mut cmds, logs(docs::LogsMsg::WriteStarts(1)));
+    let resume = docs::LogsMsg::Resume("docs/a.md".into());
+    files_apply::docs_msg(&mut app, &mut cmds, logs(resume));
+    app.state.session = 2;
+    files::start_write(&mut app, &mut cmds, true);
+    drop(step::finish(&mut app, mem::take(&mut cmds)));
+    let mut log = Loglet::default();
+    log.record(Op::diff("", "a"));
+    let kept = Kept {
+        log,
+        text: "a".into(),
+    };
+    let put = docs::LogsMsg::Put {
+        rel: "docs/a.md".into(),
+        kept,
+        ws: 2,
+    };
+    files_apply::docs_msg(&mut app, &mut cmds, logs(put));
+    let written = step::finish(&mut app, mem::take(&mut cmds));
+    let text = written.into_iter().find_map(|c| match c {
+        Cmd::Write {
+            file: Own::Logs,
+            text,
+        } => Some(text.made()),
+        _ => None,
+    });
+    let json: serde_json::Value = serde_json::from_str(&text.expect("the history")).unwrap();
+    assert!(json["ws"]["2"]["docs"]["docs/a.md"].is_object(), "{json}");
+    assert!(json["ws"]["1"].is_null(), "{json}");
+}
