@@ -117,3 +117,41 @@ fn a_moved_chip_joins_the_row_above_with_one_space() {
         .collect();
     assert_eq!(rejoin::joined(&parts), " › ask about it one\u{a0}two");
 }
+
+/// The copy of the rows of a message as PANES-70 joins them, with each run of spaces as one.
+fn copy_of(message: &str, w: usize) -> String {
+    let (rows, _) = lay::user_inked(message, w);
+    let texts: Vec<String> = rows
+        .iter()
+        .map(|row| row.pieces().iter().map(|(text, _)| text.as_str()).collect())
+        .collect();
+    let parts: Vec<Part> = texts
+        .iter()
+        .zip(&rows)
+        .map(|(text, row)| Part::whole(text, row.cont))
+        .collect();
+    rejoin::joined(&parts)
+        .split(' ')
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+// CLAUDE-70, PANES-70 (review B-4): at each width, the copy of a message whose chips the wrap moved
+// or cut has the same text as the copy of the message on one row: no row after a moved chip loses
+// a char of the row above it.
+#[test]
+fn the_copy_of_a_message_with_chips_is_the_same_at_each_width() {
+    let messages = [
+        "ask about it ⟦one two⟧ and more more more words here",
+        "foo⟦one two three⟧bar and the rest of it goes on",
+        "see ⟦/path/to/a/file.rs:10⟧ now and then some more",
+        "w ⟦a b⟧⟦c d⟧⟦e f⟧ and some words after them",
+    ];
+    for message in messages {
+        let whole = copy_of(message, 300);
+        for w in 8..=60 {
+            assert_eq!(copy_of(message, w), whole, "{message:?} at the width {w}");
+        }
+    }
+}

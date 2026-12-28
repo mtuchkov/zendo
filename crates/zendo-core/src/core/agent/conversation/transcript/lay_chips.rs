@@ -43,9 +43,10 @@ pub(in crate::core) fn message_pieces(
 /// of that chip: the wrap breaks after the space before the label of a chip that does not fit the
 /// rest of the row, and that space would stay behind as one cell in the color of the chip
 /// (CLAUDE-70). The space goes to the start of the next row, after its indent, while that row has
-/// room in `width`, and joins the lead of that row in `conts`, so that a copy keeps one space between
-/// the rows (PANES-70); else it takes the ink `base` of the text and is no place of the chip. The
-/// last space of a chip stays where it is.
+/// room in `width`; it joins the lead of that row in `conts`, so that a copy keeps one space between
+/// the rows, and the text of that row grows by it for the row after it (PANES-70). Else it takes
+/// the ink `base` of the text and is no place of the chip. The last space of a chip stays where it
+/// is.
 pub(in crate::core) fn move_lone_pads(
     rows: &mut [Vec<Piece>],
     conts: &mut [Option<Cont>],
@@ -61,15 +62,24 @@ pub(in crate::core) fn move_lone_pads(
         });
         match row.pop() {
             Some(pad) if lone && width_of(next) + pad.0.width() <= width => {
-                if let Some(cont) = conts.get_mut(below).and_then(Option::as_mut) {
-                    cont.lead += pad.0.chars().count();
-                }
+                lead_grows(conts, below, pad.0.chars().count());
                 next.insert(1.min(next.len()), pad);
             }
             Some((text, tone)) if lone => row.push((text, Tone { ink: base, ..tone })),
             Some(other) => row.push(other),
             None => {}
         }
+    }
+}
+
+/// The marks of the rows after `n` chars go to the start of the row `row`, before its text: they
+/// are in its lead, and the row after it finds the end of its text `n` chars later (PANES-70).
+fn lead_grows(conts: &mut [Option<Cont>], row: usize, n: usize) {
+    if let Some(cont) = conts.get_mut(row).and_then(Option::as_mut) {
+        cont.lead += n;
+    }
+    if let Some(cont) = conts.get_mut(row + 1).and_then(Option::as_mut) {
+        cont.above += n;
     }
 }
 
