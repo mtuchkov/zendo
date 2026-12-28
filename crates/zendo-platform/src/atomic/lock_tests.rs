@@ -652,3 +652,61 @@ fn a_writer_that_waited_on_a_removed_lock_file_still_holds_the_lock() {
     );
     drop(first);
 }
+
+// WRITE-17: a reader that waited on a lock file that a check removed does not read while a writer
+// holds the lock of the name: it takes the lock of the file of the name again, and waits.
+#[test]
+fn a_reader_that_waited_on_a_removed_lock_file_waits_for_a_writer() {
+    let (d, locks) = dirs("check-unlink-reader");
+    let file = d.join("f.md");
+    fs::write(&file, "a").unwrap();
+    let (held, holds) = mpsc::channel();
+    let (go, goes) = mpsc::channel::<()>();
+    let (path, folder) = (file.clone(), locks.clone());
+    let checker = thread::spawn(move || {
+        check_locked(&folder, &path, || {
+            held.send(()).unwrap();
+            goes.recv().unwrap();
+        })
+    });
+    holds.recv().unwrap();
+    let (path, folder) = (file.clone(), locks.clone());
+    let reader = waits(move || read(&folder, &path));
+    go.send(()).unwrap();
+    checker.join().unwrap().unwrap();
+    let writer = try_lock(&locks, &file).unwrap();
+    assert!(writer.is_some(), "the writer gets the lock");
+    reader.step();
+    reader.paused("the reader waits for the writer");
+    drop(writer);
+    assert_eq!(reader.end().unwrap(), b"a");
+}
+
+// WRITE-17: a reader with a number of tries that waited on a lock file that a check removed does
+// not read while a writer holds the lock of the name: it takes the lock of the file of the name again, and waits.
+#[test]
+fn a_reader_within_tries_that_waited_on_a_removed_lock_file_waits_for_a_writer() {
+    let (d, locks) = dirs("check-unlink-reader-within");
+    let file = d.join("f.md");
+    fs::write(&file, "a").unwrap();
+    let (held, holds) = mpsc::channel();
+    let (go, goes) = mpsc::channel::<()>();
+    let (path, folder) = (file.clone(), locks.clone());
+    let checker = thread::spawn(move || {
+        check_locked(&folder, &path, || {
+            held.send(()).unwrap();
+            goes.recv().unwrap();
+        })
+    });
+    holds.recv().unwrap();
+    let (path, folder) = (file.clone(), locks.clone());
+    let reader = waits(move || read_within(&folder, &path, LOCK_TRIES).0);
+    go.send(()).unwrap();
+    checker.join().unwrap().unwrap();
+    let writer = try_lock(&locks, &file).unwrap();
+    assert!(writer.is_some(), "the writer gets the lock");
+    reader.step();
+    reader.paused("the reader waits for the writer");
+    drop(writer);
+    assert_eq!(reader.end().unwrap(), b"a");
+}
