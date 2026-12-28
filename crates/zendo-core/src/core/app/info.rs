@@ -61,28 +61,28 @@ pub fn agent_short(app: &App) -> String {
     }
 }
 
-/// The agent process does not answer: zendo asked for it, and it has not told its name
-/// within its time limit. An adapter that `npx` downloads first has more time (ZENDO-2).
-pub fn agent_late(app: &App) -> bool {
-    let limit = Duration::from_secs(if app.cfg.agent.starts_with("npx") {
+/// The time that the agent has to tell its name: 10 s, the limit of the attention of the user
+/// (Nielsen 1993); an adapter that `npx` downloads first has 180 s (ZENDO-2, CLAUDE-69).
+fn agent_limit(app: &App) -> Duration {
+    Duration::from_secs(if app.cfg.agent.starts_with("npx") {
         180
     } else {
-        60
-    });
+        10
+    })
+}
+
+/// The agent process does not answer: zendo asked for it, and it has not told its name
+/// within its time limit (ZENDO-2, CLAUDE-69).
+pub fn agent_late(app: &App) -> bool {
     let since = app.agent.agent_waits_since();
-    since.is_some_and(|at| app.now.instant.saturating_duration_since(at) > limit)
+    since.is_some_and(|at| app.now.instant.saturating_duration_since(at) > agent_limit(app))
 }
 
 /// The time at which the agent that has not answered counts as late, for the status bar.
 pub(in crate::core) fn agent_late_at(app: &App) -> Option<Instant> {
-    let limit = Duration::from_secs(if app.cfg.agent.starts_with("npx") {
-        180
-    } else {
-        60
-    });
     let since = app.agent.agent_waits_since();
     since
-        .map(|at| at + limit + Duration::from_millis(1))
+        .map(|at| at + agent_limit(app) + Duration::from_millis(1))
         .filter(|at| *at > app.now.instant)
 }
 

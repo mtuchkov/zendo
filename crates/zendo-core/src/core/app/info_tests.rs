@@ -29,14 +29,14 @@ fn the_root_fills_the_names_in_what_the_components_say() {
     assert_eq!(flash_of(&app), "use Claude");
 }
 
-// ZENDO-2: an agent that zendo asked for and that has not told its name is late only past its
-// limit, 60 s for a command that is no `npx`; the status bar wakes 1 ms past the limit.
+// ZENDO-2, CLAUDE-69: an agent that zendo asked for and that has not told its name is late only
+// past its limit, 10 s for a command that is no `npx`; the status bar wakes 1 ms past the limit.
 #[test]
 fn the_agent_is_late_only_past_its_limit() {
     use std::time::Duration;
     let mut app = tests::app();
     app.cfg.agent = "claude-code-acp".into();
-    let (asked, limit) = (app.now.instant, Duration::from_secs(60));
+    let (asked, limit) = (app.now.instant, Duration::from_secs(10));
     let start = agent::Msg::start_agent(
         "agent".into(),
         Default::default(),
@@ -73,4 +73,24 @@ fn the_profile_builds_the_command_line_of_the_handoff() {
         (claude.program.as_str(), claude.args, claude.claude),
         ("claude", vec!["--resume".to_string()], true)
     );
+}
+
+// CLAUDE-69: an `npx` command may download the adapter first, so it is late only past 180 s.
+#[test]
+fn an_agent_of_npx_has_time_to_download() {
+    use std::time::Duration;
+    let mut app = tests::app();
+    app.cfg.agent = "npx @agentclientprotocol/claude-agent-acp".into();
+    let asked = app.now.instant;
+    let start = agent::Msg::start_agent(
+        "agent".into(),
+        Default::default(),
+        "/r".into(),
+        "/r/log".into(),
+    );
+    events::agent_msg(&mut app, &mut Commands::default(), start);
+    app.now.instant = asked + Duration::from_secs(180);
+    assert!(!super::agent_late(&app), "at the limit");
+    app.now.instant = asked + Duration::from_secs(180) + Duration::from_millis(1);
+    assert!(super::agent_late(&app), "past the limit");
 }

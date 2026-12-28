@@ -296,7 +296,7 @@ async fn the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer() {
     let _ = fs::remove_dir_all(root);
 }
 
-// CORE-6, CORE-7, ZENDO-2, NOTE-36: `init` gives the first model and the first commands with no IO: the
+// CORE-6, CORE-7, ZENDO-2, CLAUDE-69, NOTE-36: `init` gives the first model and the first commands with no IO: the
 // first frame draws while no command is done, here for a repository that is not on the disk.
 // The commands bring the saved state, the documents and the agent; when the agent has not
 // answered after its time limit, the status bar says so.
@@ -407,11 +407,12 @@ fn frame_text(core: &mut core_app::App, at: core_app::At) -> String {
         .collect::<String>()
 }
 
-/// When the agent has not answered 61 s after `at`, past its time limit, the status bar says so.
+/// When the agent has not answered 11 s after `at`, past its time limit of 10 s, the status bar
+/// says so (ZENDO-2, CLAUDE-69).
 fn the_agent_does_not_answer_after_its_time_limit(core: &mut core_app::App, at: core_app::At) {
     let mut late = at;
-    late.instant += Duration::from_secs(61);
-    late.local += chrono::Duration::seconds(61);
+    late.instant += Duration::from_secs(11);
+    late.local += chrono::Duration::seconds(11);
     step::update(core, Msg::Tick, late);
     assert!(
         frame_text(core, late).contains("does not answer"),
