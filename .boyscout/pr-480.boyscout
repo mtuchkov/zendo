@@ -1,5 +1,5 @@
 pr = 480
-reviewed = "3778b435024942e8065eb009498a3e56e8f87c4c"
+reviewed = "8811a2b04a6a28a5cdaf0d94f267024a11b875a6"
 date = "2026-12-28"
 
 [tea]
@@ -13,43 +13,43 @@ reviewer = "done"
 critic = "agreed"
 
 [performance]
-compared = "origin/main 6f74175d8 -> 3778b435024942e8065eb009498a3e56e8f87c4c 3778b4350"
+compared = "origin/main 6f74175d8 -> 8811a2b04a6a28a5cdaf0d94f267024a11b875a6 8811a2b04"
 table = """
-| test | step | reference | gate | origin/main | 3778b435024942e8065eb009498a3e56e8f87c4c | change | verdict |
+| test | step | reference | gate | origin/main | 8811a2b04a6a28a5cdaf0d94f267024a11b875a6 | change | verdict |
 |---|---|---|---|---|---|---|---|
-| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.927 ms | 0.912 ms | -1.6 % | within |
-| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.576 ms | 0.600 ms | +4.2 % | within |
-| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.666 ms | 0.757 ms | +13.7 % | within |
-| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.628 ms | 0.709 ms | +12.9 % | within |
-| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.474 ms | 0.508 ms | +7.2 % | within |
-| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.554 ms | 0.609 ms | +9.9 % | within |
-| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.683 ms | 0.816 ms | +19.5 % | within |
-| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.481 ms | 0.502 ms | +4.4 % | within |
-| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.489 ms | 0.530 ms | +8.4 % | within |
-| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.512 ms | 0.562 ms | +9.8 % | within |
-| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.906 ms | 0.919 ms | +1.4 % | within |
-| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.670 ms | 0.691 ms | +3.1 % | within |
-| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.788 ms | 0.783 ms | -0.6 % | within |
-| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.730 ms | 0.694 ms | -4.9 % | within |
-| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.486 ms | 0.524 ms | +7.8 % | within |
-| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.563 ms | 0.619 ms | +9.9 % | within |
-| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.686 ms | 0.743 ms | +8.3 % | within |
-| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.470 ms | 0.510 ms | +8.5 % | within |
-| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.482 ms | 0.521 ms | +8.1 % | within |
-| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.647 ms | 0.553 ms | -14.5 % | within |
-| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.000 ms | 8.079 ms | +1.0 % | within |
-| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.165 ms | 3.853 ms | -7.5 % | within |
-| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.877 ms | 3.971 ms | +2.4 % | within |
-| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.695 ms | 4.762 ms | +1.4 % | within |
-| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.698 ms | 3.587 ms | -3.0 % | within |
-| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.593 ms | 4.670 ms | +1.7 % | within |
-| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.540 ms | 3.045 ms | -14.0 % | within |
-| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.718 ms | 6.445 ms | -4.1 % | within |
-| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.692 ms | 0.688 ms | -0.6 % | within |
-| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.675 ms | 0.689 ms | +2.1 % | within |
-| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.089 ms | 10.219 ms | +1.3 % | lower the reference |
-| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.565 ms | 0.610 ms | +8.0 % | within |
-| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.724 ms | 0.752 ms | +3.9 % | within |
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.804 ms | 0.903 ms | +12.3 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.538 ms | 0.536 ms | -0.4 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.632 ms | 0.834 ms | +32.0 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.613 ms | 0.740 ms | +20.7 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.464 ms | 0.482 ms | +3.9 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.554 ms | 0.619 ms | +11.7 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.680 ms | 0.642 ms | -5.6 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.477 ms | 0.474 ms | -0.6 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.503 ms | 0.480 ms | -4.6 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.502 ms | 0.503 ms | +0.2 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.928 ms | 0.844 ms | -9.1 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.578 ms | 0.577 ms | -0.2 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.691 ms | 0.759 ms | +9.8 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.650 ms | 0.791 ms | +21.7 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.471 ms | 0.478 ms | +1.5 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.508 ms | 0.609 ms | +19.9 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.595 ms | 0.722 ms | +21.3 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.466 ms | 0.490 ms | +5.2 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.473 ms | 0.478 ms | +1.1 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.743 ms | 0.725 ms | -2.4 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.192 ms | 8.164 ms | -0.3 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.331 ms | 4.128 ms | -4.7 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.931 ms | 3.566 ms | -9.3 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.853 ms | 4.256 ms | +10.5 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.742 ms | 3.529 ms | -5.7 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.352 ms | 4.323 ms | -0.7 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.178 ms | 3.036 ms | -4.5 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.919 ms | 6.442 ms | -6.9 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.796 ms | 0.699 ms | -12.2 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.756 ms | 0.710 ms | -6.1 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 9.986 ms | 10.139 ms | +1.5 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.615 ms | 0.618 ms | +0.5 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.668 ms | 0.632 ms | -5.4 % | within |
 """
 
 [[finding]]
@@ -130,4 +130,104 @@ rule = "AGENTS.md Tests: tests name the requirements that they verify"
 where = "crates/zendo-core/src/core/docs/storage/logs.rs; logs_tests.rs; crates/zendo-core/src/core/app/work_said_tests.rs; docs/zendo/write.md; docs/zendo/panes/text-input/undo-documents.md"
 summary = "The rule that a history kept again changes nothing cited NOTE-53, which names only the file of the document; the test lists did not name the three new tests."
 fix = "The three places cite UNDO-4; the test lists name the new tests (reference only)."
+outcome = "fixed"
+
+[[finding]]
+id = "R-3"
+part = "requirements"
+severity = "medium"
+rule = "UNDO-12, UNDO-15"
+where = "crates/zendo-core/src/core/docs/wish.rs (WritesThen)"
+summary = "The save before an undo or a redo was also the look at the file; with nothing to write, the step went on over a history without a change from outside that the disk had not told yet."
+fix = "With no write that waits, the docs group keeps the step, asks for a load of the documents and lets the step go on when the load comes."
+outcome = "fixed"
+
+[[finding]]
+id = "R-4"
+part = "requirements"
+severity = "low"
+rule = "WRITE-3, B4B-153"
+where = "crates/zendo-core/src/core/docs/storage/facts.rs (write_failed)"
+summary = "While a move from A to B waited for its answer, a failed write under A did not count for B."
+fix = "write_failed also asks under the name where the file is before the waiting moves (source_of)."
+outcome = "fixed"
+
+[[finding]]
+id = "R-5"
+part = "requirements"
+severity = "low"
+rule = "WRITE-3, S74-1"
+where = "crates/zendo-core/src/core/docs/storage/conflicts.rs; facts.rs"
+summary = "A failed keep of the backup after the leave of write mode was not counted, so a leave with no edit did not try the keep again."
+fix = "The backups tell keep_failed, and write_failed counts it."
+outcome = "fixed"
+
+[[finding]]
+id = "R-6"
+part = "requirements"
+severity = "low"
+rule = "NOTE-53"
+where = "crates/zendo-core/src/core/docs/editing/editor/writer_active.rs (keep_saved)"
+summary = "When write mode ended, the pane trimmed the spaces at the end of a text that no save wrote, so the pane and the disk differed."
+fix = "keep_saved trims only a text that has an end to trim and is not the saved text already."
+outcome = "fixed"
+
+[[finding]]
+id = "R-7"
+part = "requirements"
+severity = "low"
+rule = "UNDO-4, FAIL-1"
+where = "crates/zendo-core/src/core/docs/storage/logs.rs; crates/zendo-core/src/core/app/step.rs"
+summary = "After a failed write of the history file, the same history kept again was no change, so the file was not written again."
+fix = "The root tells the history how its write ended (logs::Msg::Wrote); while it failed, the same history is a change."
+outcome = "fixed"
+
+[[finding]]
+id = "R-8"
+part = "requirements"
+severity = "low"
+rule = "WRITE-3, NOTE-53"
+where = "crates/zendo-core/src/core/docs/storage/writes/ends.rs"
+summary = "The failure of an older write while a newer write ran marked the text, so a leave with no edit rewrote an unchanged file."
+fix = "A failure that waits for the end of its requests counts only when it is the failure of the last request that went out."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "medium"
+rule = "WRITE-2, WRITE-3, S76-21"
+where = "crates/zendo-core/src/core/docs/storage/writes/ends.rs; writes_io; the writer of the platform"
+summary = "The core took a failure as the one of the oldest request that was out, but one write stands for each request that waited for it, so a failed write that stood for several requests did not mark the text."
+fix = "writes_io::News::Written carries the number of the last request that the write stood for, which the writer tells through Keys::numbered; Ends records it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "medium"
+rule = "UNDO-12, COMP-6"
+where = "crates/zendo-core/src/core/docs/mod.rs; wish.rs; navigation_feed.rs"
+summary = "A step that waited for a look named no document: after the leave or another document, the load let it go on the editor in front, which wrote its file."
+fix = "The docs group keeps the document with each step and keeps a step only while write mode on its document lasts."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "low"
+rule = "Code quality: doc of the function"
+where = "crates/zendo-core/src/core/docs/wish.rs"
+summary = "writes_then was put under the doc line of autosave."
+fix = "The doc line is above autosave again."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Tests: tests name the requirements that they verify"
+where = "docs/zendo/write.md; docs/zendo/panes/text-input/undo-documents.md"
+summary = "The test lists named none of the new tests of the second review."
+fix = "The lists name them (reference only)."
 outcome = "fixed"
