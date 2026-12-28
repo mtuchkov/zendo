@@ -1,5 +1,5 @@
 pr = 466
-reviewed = "aa1c67cdf4c638c82d857e37e4837c9ac9ccc4cb"
+reviewed = "54ec1598022f09c5ca557a3b42e6e1288bda0827"
 date = "2026-12-27"
 
 [tea]
@@ -80,4 +80,14 @@ rule = "NOTE-18"
 where = "tests/editor/write_keys.rs:353"
 summary = "The mouse test started the drag at the first character of a row, so it did not test the column mapping inside a row."
 fix = "Start the drag in the middle of a row and assert that the chip starts there."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Tests (tests name the requirements that they verify)"
+where = "tests/editor/write_keys.rs:434"
+summary = "The comment of copy_copies_the_exact_text_of_a_drag named PANES-43 for the copy at the release; that copy is PANES-13."
+fix = "Name PANES-13 in the comment."
 outcome = "fixed"
