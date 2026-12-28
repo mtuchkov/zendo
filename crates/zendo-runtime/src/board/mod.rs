@@ -124,7 +124,8 @@ struct Owner {
 /// this program (a renamed zendo), and started before the folder went aside, within
 /// `OWNER_MARGIN`; also a process of another user (`there` none), whom zendo may not signal, and a
 /// process whose name or start zendo cannot read. A program, also a later zendo, that took the
-/// number after the crash does not count.
+/// number after the crash does not count, unless it started within `OWNER_MARGIN` of the move
+/// aside: then the folder stays aside until a later start, and no file is lost.
 fn owns(there: Option<bool>, owner: impl FnOnce() -> Owner) -> bool {
     let Some(there) = there else {
         return true;
