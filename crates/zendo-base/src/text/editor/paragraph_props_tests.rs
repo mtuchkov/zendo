@@ -215,8 +215,8 @@ proptest! {
         prop_assert!(e.text() == text, "redo {:?}", e.text());
     }
 
-    // TEXT-27: the empty line that `write.newline` made goes when the cursor leaves it, and the
-    // text before and after stays apart.
+    // TEXT-27: the empty line that `write.newline` made goes when the cursor leaves it, the text
+    // before and after stays apart, and no two empty lines stay in a row.
     #[test]
     fn a_left_empty_line_keeps_the_text_apart(
         kind in 0..KINDS,
@@ -231,11 +231,23 @@ proptest! {
         let mut e = Editor::new(&d.lines.join("\n"));
         (e.row, e.col) = (row, col);
         e.newline();
-        e.row = if e.row > 0 { e.row - 1 } else { e.lines.len() - 1 };
+        let down = at_end && e.row + 1 < e.lines.len();
+        e.row = match (down, e.row) {
+            (true, row) => row + 1,
+            (false, 0) => e.lines.len() - 1,
+            (false, row) => row - 1,
+        };
         e.col = 0;
         e.leave_made_line();
         let before: Vec<String> = before.into_iter().collect();
         let after: Vec<String> = after.into_iter().collect();
         prop_assert!(apart(&e.text(), &before, &after), "left {:?}", e.text());
+        // No two empty lines in a row stay: the text had none.
+        let blank = |l: &String| l.trim().is_empty();
+        prop_assert!(
+            !e.lines.windows(2).any(|w| blank(&w[0]) && blank(&w[1])),
+            "two empty lines {:?}",
+            e.text()
+        );
     }
 }
