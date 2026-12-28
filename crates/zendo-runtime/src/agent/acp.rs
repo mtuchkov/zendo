@@ -6,6 +6,7 @@ use super::{
     RequestPermissionResponse, SelectedPermissionOutcome, SessionNotification, SessionUpdate,
     Shared, ToolCallContent, ToolKind, Write,
 };
+use crate::core::shared::agent::Block;
 use agent_client_protocol::v1::ConnectionTo;
 use agent_client_protocol::v1::schema::{CreateElicitationRequest, PermissionOptionId};
 use agent_client_protocol::{Responder, V1};
@@ -81,10 +82,17 @@ fn on_permission(
     let f = &req.tool_call.fields;
     let title = f.title.clone().unwrap_or_else(|| "use a tool".into());
     // Policy: zendo never lets the agent run shell commands, nor a read-only fork
-    // change anything (ASIDE-2).
-    if matches!(f.kind, Some(ToolKind::Execute)) || s.state().read_only.contains(&*req.session_id.0)
-    {
-        s.emit(Event::Blocked { key, title });
+    // change anything (ASIDE-2); the event says which of the two refused it (ASIDE-26).
+    let why = if matches!(f.kind, Some(ToolKind::Execute)) {
+        Some(Block::Shell)
+    } else {
+        s.state()
+            .read_only
+            .contains(&*req.session_id.0)
+            .then_some(Block::ReadOnly)
+    };
+    if let Some(why) = why {
+        s.emit(Event::Blocked { key, title, why });
         return responder.respond(RequestPermissionResponse::new(outcome(reject_option(&req))));
     }
     let kind = f.kind.as_ref().map(kind_name).unwrap_or_default();

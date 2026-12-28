@@ -58,6 +58,7 @@ children:
   - "codex-hooks.md"
   - "back-to-the-agent.md"
   - "side-chats.md"
+  - "side-chats-changes.md"
   - "forks.md"
   - "forks-close.md"
   - "forks-talk.md"

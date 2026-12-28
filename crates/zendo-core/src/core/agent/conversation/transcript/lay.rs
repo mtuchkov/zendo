@@ -2,7 +2,7 @@
 //! run of tools and of a question reads no theme and no clock. The view gives the rows their
 //! colors and the time of a run.
 use super::Thread;
-use crate::core::shared::agent::AfterFacts;
+use crate::core::shared::agent::{AfterFacts, Block};
 use crate::core::shared::session::State;
 use crate::core::shared::{Item, Items};
 use crate::text::decor::{Code, Lit};
@@ -86,8 +86,8 @@ pub(in crate::core) fn item_inked(it: &Item, w: usize) -> ItemInks {
                 ..Default::default()
             }
         }
-        Item::Blocked(s) => rows(markdown::wrap_rows(
-            vec![piece(format!("blocked a shell command: {s}"), dim)],
+        Item::Blocked(why, s) => rows(markdown::wrap_rows(
+            vec![piece(blocked_text(*why, s), dim)],
             w,
             "",
             "",
@@ -166,6 +166,15 @@ fn put_play(row: &mut Row, w: usize) {
         cont: row.cont,
         ..Row::of(pieces)
     };
+}
+
+/// The line of a request that zendo answered no at once: a shell command, or a request of a side
+/// chat, which only reads (ASIDE-26).
+fn blocked_text(why: Block, title: &str) -> String {
+    match why {
+        Block::Shell => format!("blocked a shell command: {title}"),
+        Block::ReadOnly => format!("a side chat only reads: refused {title}"),
+    }
 }
 
 /// A message of the agent, as the view shows it after the answer of the highlight of its code.

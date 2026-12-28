@@ -39,6 +39,15 @@ pub use work_out::{JobsOut, ProcessesOut, TitlesOut};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+/// Why zendo answered *no* to a permission request of the agent at once, with no question.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Block {
+    /// zendo never lets the agent run a shell command.
+    Shell,
+    /// The session is the read-only copy of a side chat, which changes nothing (ASIDE-2, ASIDE-26).
+    ReadOnly,
+}
+
 #[derive(Debug)]
 pub enum Cmd {
     /// Send a prompt in the thread of `key` (a note path).
@@ -159,10 +168,11 @@ pub enum Event {
         request: u64,
         questions: Vec<Question>,
     },
-    /// A shell command was blocked by policy.
+    /// zendo answered no to the request `title` at once, for the reason `why`.
     Blocked {
         key: String,
         title: String,
+        why: Block,
     },
     TurnEnd {
         key: String,

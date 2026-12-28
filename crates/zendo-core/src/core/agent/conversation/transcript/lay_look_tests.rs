@@ -3,7 +3,7 @@
 //! the property tests of the layout compare it with itself and do not see a wrong hue.
 use super::{Blocks, Item, Row, after, agent_laid, item_inked, markdown};
 use crate::core::agent::conversation::transcript::Thread;
-use crate::core::shared::agent::{Question, ToolInfo, ToolState};
+use crate::core::shared::agent::{Block, Question, ToolInfo, ToolState};
 use crate::core::shared::{Ask, Outgoing, ToolUse};
 use crate::testing::{assert_look, looks};
 use crate::text::decor;
@@ -142,7 +142,11 @@ fn items() -> Vec<(&'static str, Item)> {
         ("answer", Item::Question(Box::new(answered))),
         ("error", Item::Error("it failed".into())),
         ("info", Item::Info("stopped".into())),
-        ("blocked", Item::Blocked("rm -rf x".into())),
+        ("blocked", Item::Blocked(Block::Shell, "rm -rf x".into())),
+        (
+            "refused",
+            Item::Blocked(Block::ReadOnly, "Approve Plan".into()),
+        ),
     ]
 }
 
@@ -202,12 +206,18 @@ info: blocks [] steps [] chips []
 blocked: blocks [] steps [] chips []
 |blocked a shell command: rm -rf x|
     0..33 Dim
+refused: blocks [] steps [] chips []
+|a side chat only reads: refused Approve |
+    0..40 Dim
+|Plan|
+    0..4 Dim
 "#;
 
 // MODEL-7, CLAUDE-24, ACT-4, ACT-6 (review W51X-1): a message of the user with chips, a message of
 // the agent, a run of tools with a closed, an open, a running and a failed step, a question with
 // its choices, an answered question, an error, an info and a blocked command keep their inks, the
-// place of the time of the run, and the places of their chips, blocks and steps.
+// place of the time of the run, and the places of their chips, blocks and steps. ASIDE-26 (issue
+// #99): a request that a side chat refused says that a side chat only reads, not a shell command.
 #[test]
 fn the_look_of_the_items_is_written_out() {
     let mut got = String::new();

@@ -44,7 +44,7 @@ fn guess(it: &Item, w: usize) -> (usize, usize) {
             let q = lay::question_of(s);
             (q.len(), 1 + q.len() / w.clamp(1, 64))
         }
-        Item::Agent(s) | Item::Blocked(s) | Item::Error(s) => {
+        Item::Agent(s) | Item::Blocked(_, s) | Item::Error(s) => {
             (s.len(), 1 + s.len() / w.clamp(1, 64))
         }
     }
