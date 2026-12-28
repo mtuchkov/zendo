@@ -6,7 +6,7 @@ date: "2026-11-18"
 parent: "text-input.md"
 next: "date-selector.md"
 level: "how a rich editor formats markdown as the user types: marks, lists, quotes, tasks, code blocks"
-note: "Written from the requests of the user on 2026-11-17 and 2026-11-18; approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/editor/text_input.rs pass. On 2026-12-01 the text of TEXT-10 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of TEXT-5, 7, 8, 9 and 12 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 1 was approved by the user on 2026-11-18 and its code passed the acceptance tests. Revision 2, a draft for issue #86 (2026-12-27): Enter on an empty item leaves an empty line between the list and the next line, so the next line starts a new block. The requirement text of TEXT-8, TEXT-9 and TEXT-12 changed (TEXT-9 gets the empty item), with the prose of Lists and the acceptance test `write_mode_closes_fences_and_counts_on`; the change waits for the review of the user."
+note: "Written from the requests of the user on 2026-11-17 and 2026-11-18; approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/editor/text_input.rs pass. On 2026-12-01 the text of TEXT-10 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of TEXT-5, 7, 8, 9 and 12 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 1 was approved by the user on 2026-11-18 and its code passed the acceptance tests. Revision 2, a draft for issue #86 (2026-12-27): Enter on an empty item leaves an empty line between the list and the next line, so the next line starts a new block. The requirement text of TEXT-8, TEXT-9 and TEXT-12 changed (TEXT-9 gets the empty item), with the prose of Lists and the acceptance test `write_mode_closes_fences_and_counts_on`; the change waits for the review of the user. TEXT-28 is new (2026-12-27): a numbered item showed a bullet in read mode; it waits for the review of the user."
 ---
 
 # Formatting
@@ -73,9 +73,11 @@ everywhere; `ctrl-j` and `shift-enter` make a new line.
 | TEXT-6  | Event      | When the user types `` ` `` on a selection of more than one line, the system shall put fences around its lines; when the lines start and end with fences, the system shall take them away. | User, 2026-11-17 |
 | TEXT-10 | State      | While the cursor of the chat input is in a code block, or at the end of the fence that opens one, the system shall make a new line when the user runs the action `chat.send`, and send when the user runs `chat.send_now`. | User, 2026-11-17 |
 | TEXT-12 | Event      | When the user starts a new line on a quote line, the system shall start the next line with `>`; on an empty quote line, the system shall end the quote with an empty line under it. | User, 2026-11-17 |
+| TEXT-28 | Ubiquitous | The system shall show a numbered item in read mode and in write mode with its number, and a bullet item with `•`. | Design |
 
 Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/editor/list_tests.rs` (TEXT-8,
-TEXT-9, TEXT-12, TEXT-13) and `crates/zendo-base/src/text/editor/fence_tests.rs` (TEXT-5, TEXT-6, TEXT-7), and in
+TEXT-9, TEXT-12, TEXT-13) and `crates/zendo-base/src/text/editor/fence_tests.rs` (TEXT-5, TEXT-6, TEXT-7), `numbered_items_show_their_number`
+(TEXT-28), and in
 `tests/editor/text_input.rs`: `a_backtick_on_lines_makes_a_code_block` (TEXT-6),
 `a_click_on_a_task_box_in_write_mode` (TEXT-14), `the_chat_goes_on_with_lists` and
 `the_chat_closes_a_fence_and_enter_stays_in_the_block` (TEXT-8, TEXT-9, TEXT-10).

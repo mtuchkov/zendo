@@ -26,7 +26,7 @@ pub(crate) use table_line::table_line;
 mod themed;
 mod wrap;
 
-use blocks::{Logical, bullet, heading, is_rule, join, only_tags, starts_block};
+use blocks::{Logical, bullet, heading, is_rule, join, number, only_tags, starts_block};
 pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 pub use change::lines_read;
 pub use code::FILE_FENCE;
