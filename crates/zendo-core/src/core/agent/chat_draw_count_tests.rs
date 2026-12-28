@@ -20,6 +20,7 @@ use crate::core::ui::transcript_holds;
 use crate::core::{agent as core_agent, ui};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::text::decor::Decor;
+use crate::text::rejoin::{self, Cont, Part};
 use std::time::Duration;
 use zendo_test_support::testing::screen::{TestTerminal, test_terminal};
 
@@ -449,9 +450,12 @@ fn the_cursor_and_a_selection_keep_their_text_while_the_counts_arrive() {
         selection::transcript_text(&mut app),
         screen(&app, at).0,
     );
+    let rows = query::agent(&app)
+        .transcript_selection()
+        .map_or(0, |(a, b)| b.0 - a.0);
     assert!(
-        selected.lines().count() >= 150 && !cursor.is_empty(),
-        "a selection of rows with text: {selected:?}"
+        rows >= 150 && selected.lines().count() >= 50 && !cursor.is_empty(),
+        "a selection of rows with text: {rows} rows, {selected:?}"
     );
     budget(&mut app, COUNT_BYTES);
     for cycle in 0..30 {
@@ -538,21 +542,35 @@ fn a_jump_to_the_first_row_shows_the_rows_of_the_whole_render() {
         .iter()
         .rposition(|row| !row.trim().is_empty())
         .expect("a row with text");
-    let rows = want[120..=last]
-        .iter()
-        .map(|row| row.trim_end().trim_start_matches(" › "));
-    let text: Vec<&str> = rows.collect();
     let selected = selection::transcript_text(&mut app);
+    // PANES-70: the rows of the whole render, with the rows that the wrap broke joined as the
+    // marks of the rows tell, but the last line, which the selection ends inside.
+    let agent = query::agent(&app);
+    let rows: Vec<(String, Option<Cont>)> = (120..=last)
+        .map(|r| (agent.transcript_row(r), agent.transcript_cont(r)))
+        .collect();
     assert_eq!(
-        selected.lines().count(),
-        text.len(),
-        "the rows of the selection"
+        rows.iter().map(|(t, _)| t.trim_end()).collect::<Vec<_>>(),
+        want[120..=last]
+            .iter()
+            .map(|t| t.trim_end())
+            .collect::<Vec<_>>(),
+        "the rows of the whole render"
     );
+    let parts: Vec<Part> = rows.iter().map(|(t, c)| Part::whole(t, *c)).collect();
+    let joined = rejoin::joined(&parts);
+    let text: Vec<&str> = joined
+        .lines()
+        .map(|line| line.trim_start_matches(" › "))
+        .collect();
+    let lines: Vec<&str> = selected.lines().collect();
+    assert_eq!(lines.len(), text.len(), "the lines of the selection");
     assert_eq!(
-        selected.lines().collect::<Vec<_>>()[..text.len() - 1],
+        lines[..text.len() - 1],
         text[..text.len() - 1],
         "the text of the selection"
     );
+    assert!(rows.iter().any(|(_, c)| c.is_some()), "the wrap broke rows");
 }
 
 // VIEW-4, MODEL-7 (review W52X-9), PANES-66: after events of the agent that skipped the fit, the
@@ -839,6 +857,16 @@ fn bottom_keeps_the_start_of_the_selection_while_the_counts_arrive() {
             .map(|(a, b)| agent.transcript_row(a.0.max(b.0)))
     };
     let (start, selected) = (anchor(&app), selection::transcript_text(&mut app));
+    // The text of the row of the start of the selection from its char: the text from the start to
+    // the new end begins with it.
+    let from_start = {
+        let agent = query::agent(&app);
+        agent.transcript_selection().map(|(a, b)| {
+            let (row, col) = a.max(b);
+            let text: String = agent.transcript_row(row).chars().skip(col).collect();
+            text.trim_end().to_string()
+        })
+    };
     (0..40).for_each(|_| tick(&mut app, at));
     step::update(
         &mut app,
@@ -858,7 +886,8 @@ fn bottom_keeps_the_start_of_the_selection_while_the_counts_arrive() {
     assert_eq!(now, start, "the row of the start of the selection");
     let text = selection::transcript_text(&mut app);
     assert!(
-        text.starts_with(selected.lines().last().unwrap_or("?"))
+        from_start.is_some_and(|from| !from.is_empty() && text.starts_with(&from))
+            && !selected.is_empty()
             && text.contains("One more paragraph."),
         "from the start to the new end: {text}"
     );

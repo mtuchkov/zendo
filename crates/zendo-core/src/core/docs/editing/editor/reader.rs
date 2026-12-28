@@ -285,6 +285,7 @@ fn scrolled(scroll: usize, vrow: usize, (h, total): (usize, usize), margin: usiz
 
 #[path = "reader_select.rs"]
 mod select;
+pub(super) use select::{drag_text, rows_text};
 
 #[cfg(test)]
 #[path = "reader_tests.rs"]

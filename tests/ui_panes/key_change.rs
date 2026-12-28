@@ -115,6 +115,47 @@ fn a_suggested_key_is_taken() {
     assert_eq!(query::key_seqs(&a, Pane::Global, "toggle_tree")[0], k);
 }
 
+/// REKEY-3, REKEY-12, REKEY-16 (issue #81): after a clash with `read · add_to_chat`, a click on a
+/// suggested key writes only the line of the action of the float: no `[read]` table, and every
+/// other line of the keymap file stays as it was.
+#[test]
+fn a_clicked_suggestion_writes_only_the_line_of_the_action() {
+    let (root, mut a) = app_with("rekey-suggest-only-its-line");
+    let before = fs::read_to_string(root.join("keymap.toml")).unwrap();
+    open_float(&mut a);
+    press(&mut a, KeyCode::Char('a'), KeyModifiers::ALT);
+    let f = query::rekey(&a).float().expect("the float stays");
+    assert!(
+        f.message()
+            .is_some_and(|m| m.contains("read · add_to_chat")),
+        "{:?}",
+        f.message()
+    );
+    let k = f.suggestions()[0];
+    let buf = frame(&mut a);
+    let at = find(&buf, &format!("[{}]", k.label()), None).unwrap_or_else(|| {
+        panic!(
+            "the suggestion {} in the float: {}",
+            k.label(),
+            screen(&buf)
+        )
+    });
+    click(&mut a, at);
+    assert!(query::rekey(&a).float().is_none(), "the float closes");
+    let old = "toggle_tree = [\"alt-b\", \"ctrl-shift-b\"]";
+    let new = format!("toggle_tree = [\"{}\", \"ctrl-shift-b\"]", k.spec());
+    assert_eq!(
+        fs::read_to_string(root.join("keymap.toml")).unwrap(),
+        before.replace(old, &new),
+        "only the line of toggle_tree changes"
+    );
+    assert_eq!(
+        query::key_seqs(&a, Pane::Read, "add_to_chat"),
+        vec![key("alt-a"), key("ctrl-shift-a"), key("+")],
+        "the keys of read · add_to_chat stay"
+    );
+}
+
 /// REKEY-14, REKEY-28: `esc` closes the float and changes nothing; `esc` is never a key to click.
 #[test]
 fn esc_does_not_change() {

@@ -5,6 +5,7 @@ use super::Out;
 use super::{ChatView, Threads};
 use crate::core::agent::conversation::transcript::shown::SourceMap;
 use crate::core::shared::{StepOutput, ToolUse};
+use crate::text::rejoin::Cont;
 use std::time::Instant;
 
 /// The file of a step, its line and the output that it kept (INTER-9, INTER-15).
@@ -94,6 +95,12 @@ impl ChatView {
         self.transcript.row_text(row, &self.rows(threads))
     }
 
+    /// How the row `row` of the last fit continues the row above it where the wrap broke a line
+    /// (PANES-70).
+    pub fn row_cont(&self, threads: &Threads, row: usize) -> Option<Cont> {
+        self.rows(threads).text_cont(row).and_then(|(_, cont)| cont)
+    }
+
     /// The ends of the selection of the transcript, each a row and a char (PANES-50).
     pub fn selection(&self) -> Option<((usize, usize), (usize, usize))> {
         self.transcript.selection()
@@ -150,24 +157,14 @@ impl ChatView {
 
     /// The texts in which a link under the cursor is looked for, each with the char of the
     /// cursor in it: in a message of the agent its source line first, which has the target of a
-    /// markdown link and the whole of a long address; then the row, joined with the next and with
-    /// the row before, which the wrap broke (LINK-1, ADR 0031). None without a row there.
+    /// markdown link; then the line of the row, whose rows the wrap broke joined as the text holds
+    /// them, so that a path or an address over several rows is whole (LINK-1, PANES-71). None
+    /// without a row there.
     pub fn link_texts(&self, threads: &Threads, map: SourceMap) -> Option<Vec<(String, usize)>> {
         let ((row, col), rows) = (self.transcript.cursor(), self.rows(threads));
-        let here = rows.text(row)?;
+        let line = rows.line_at((row, col))?;
         let mut texts: Vec<(String, usize)> = rows.source_at((row, col), map).into_iter().collect();
-        texts.push((here.clone(), col));
-        if let Some(next) = rows.text(row + 1) {
-            texts.push((format!("{here}{}", next.trim_start()), col));
-        }
-        if let Some(prev) = row.checked_sub(1).and_then(|r| rows.text(r)) {
-            let prev = prev.trim_end();
-            let lead = here.chars().take_while(|c| c.is_whitespace()).count();
-            texts.push((
-                format!("{prev}{}", here.trim_start()),
-                (col + prev.chars().count()).saturating_sub(lead),
-            ));
-        }
+        texts.push(line);
         Some(texts)
     }
 }
