@@ -22,9 +22,13 @@ impl FileTree {
                 self.scan(&root, notes, worktree).map(Out::Do)
             }
             Msg::ScanIn { root, under } => self.scan_in(&root, &under).map(Out::Do),
-            Msg::News(News::Scanned(answer)) => self
-                .tree_scanned(*answer, now, open)
-                .then_some(Out::Changed),
+            // FILES-147: an answer that needs `main` waits while the tree makes it.
+            Msg::News(News::Scanned(answer)) => match self.main_scanned(*answer) {
+                Ok(answer) => self.tree_scanned(answer, now, open).then_some(Out::Changed),
+                Err(make) => make,
+            },
+            Msg::News(News::MadeMain(made)) => return self.main_made(made),
+            Msg::NeedMain(dir) => self.need_main(dir),
             Msg::News(News::Structure(read)) => {
                 self.structure_loaded(&read);
                 return vec![Out::Structure(read), Out::Structured];
@@ -194,6 +198,7 @@ impl FileTree {
             Msg::Scan { .. }
             | Msg::ScanIn { .. }
             | Msg::News(_)
+            | Msg::NeedMain(_)
             | Msg::Open(_)
             | Msg::LoadStructure(_)
             | Msg::Settle

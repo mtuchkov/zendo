@@ -14,6 +14,7 @@ mod rename;
 mod tree_fold;
 mod tree_git;
 mod tree_git_base;
+mod tree_git_main;
 mod tree_git_submodule;
 mod tree_open;
 mod tree_scroll;

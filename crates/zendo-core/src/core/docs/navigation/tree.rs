@@ -25,6 +25,20 @@ pub struct FileTree {
     tree_walks: u64,
     /// The open document, as the library gave it last.
     open: Option<Open>,
+    /// The local branch `main` that the tree makes from `origin/main` (FILES-147, FILES-148).
+    main: MainMake,
+}
+
+/// Where the make of the local branch `main` from `origin/main` stands (FILES-147, FILES-148).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+enum MainMake {
+    /// No make runs: the next need starts one.
+    #[default]
+    Idle,
+    /// The runtime makes `main`: the answers of the scans that need it wait.
+    Making,
+    /// Git refused, with its error: no make again while zendo runs.
+    Refused(String),
 }
 
 /// A note of the notes folder, as the library gives it for the Notes view: its path from the root
@@ -71,6 +85,7 @@ enum FilterKey {
 }
 
 mod keys;
+mod main_make;
 mod msg;
 mod scan;
 mod update;

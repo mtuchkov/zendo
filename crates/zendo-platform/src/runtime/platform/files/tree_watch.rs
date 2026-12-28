@@ -328,6 +328,7 @@ impl Known {
             changes: None,
             made: Default::default(),
             against: None,
+            main_from_origin: false,
         }
     }
 }

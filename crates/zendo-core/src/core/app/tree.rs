@@ -301,7 +301,12 @@ fn said(app: &mut App, cmds: &mut Commands, out: TreeOut, sent: Sent) -> Option<
         answer @ TreeOut::BaseSet { .. } => return Some(answer),
         // The docs group gives a command as its own (`Out::Do`), what a key did in the filter as
         // the words of a field, and the structure to the library.
-        TreeOut::Do(_) | TreeOut::Typed(_) | TreeOut::Structure(_) => {}
+        // The navigation group gives a line of the status bar and a new `main` as its own outs.
+        TreeOut::Do(_)
+        | TreeOut::Typed(_)
+        | TreeOut::Structure(_)
+        | TreeOut::Flash(_)
+        | TreeOut::MainMade => {}
     }
     None
 }

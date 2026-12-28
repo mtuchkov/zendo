@@ -86,4 +86,7 @@ pub enum Out {
     },
     /// The document of the visit that counts as work, if any (WORK-1).
     CountedVisit(Option<PathBuf>),
+    /// The default base `main` of the worktree `dir` is missing, and `origin/main` is there to make
+    /// it from (FILES-147).
+    NeedMain(PathBuf),
 }
