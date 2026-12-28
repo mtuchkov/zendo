@@ -29,6 +29,15 @@ pub struct Failed {
     pub(in crate::core) again: Again,
 }
 
+impl Failed {
+    /// The error, without the name of its file at its start, which the runtime puts there: the
+    /// row of the window and the words after the exit name the file once (WRITE-43, WRITE-44).
+    fn why(&self) -> &str {
+        let prefix = format!("{}: ", name(&self.file));
+        self.error.strip_prefix(&prefix).unwrap_or(&self.error)
+    }
+}
+
 /// An answer of the window of the quit (WRITE-44, WRITE-45).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answer {
@@ -183,13 +192,7 @@ impl Wait {
         let mut rows: Vec<(String, String)> = self
             .failures
             .iter()
-            .map(|failed| {
-                // An error that starts with the name of its file says it once, in its row.
-                let name = name(&failed.file);
-                let prefix = format!("{name}: ");
-                let error = failed.error.strip_prefix(&prefix).unwrap_or(&failed.error);
-                (name, error.to_string())
-            })
+            .map(|failed| (name(&failed.file), failed.why().to_string()))
             .collect();
         let silent = now.max(self.at).saturating_duration_since(self.answered);
         if silent >= NO_ANSWER {
@@ -222,7 +225,7 @@ impl Wait {
     pub(super) fn failed_words(&self) -> Vec<String> {
         self.failures
             .iter()
-            .map(|failed| format!("{} is not saved: {}", failed.file.display(), failed.error))
+            .map(|failed| format!("{} is not saved: {}", failed.file.display(), failed.why()))
             .collect()
     }
 

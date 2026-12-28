@@ -110,13 +110,14 @@ fn the_window_opens_after_10_s_with_no_answer() {
 }
 
 // WRITE-44, COMP-4: the forced close ends the wait at once, also for a failed write, and the
-// words after the exit name the failed file.
+// words after the exit name the failed file once: an error that starts with the name of its file,
+// as the runtime gives it, does not say the name again.
 #[test]
 fn a_forced_close_ends_the_wait() {
     let t0 = times::now().instant;
     let mut ending = Ending::default();
     ending.update(follow(true, &[], t0));
-    ending.update(failed("/r/a.md", "read-only", Again::Text));
+    ending.update(failed("/r/a.md", "a.md: read-only", Again::Text));
     assert!(
         ending
             .update(Msg::Chosen(Chosen(Answer::Force, t0)))
