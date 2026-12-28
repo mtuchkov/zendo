@@ -4,6 +4,7 @@
 
 use super::UserConfig;
 use super::layers::{Sources, load_in, profile_file, text_in};
+use super::parts::OWN;
 use super::project;
 use super::read::read_raw;
 use super::repo_file::{overrides_file, profile_overrides_file};
@@ -78,7 +79,7 @@ pub fn file_of_path_in(locks: &Path, config: &Path, sources: &Sources, path: &[&
         }
     };
     let layers = [
-        project::of_sources(sources),
+        project_file(sources, path),
         name.map(|n| profile_overrides_file(config, n)),
         Some(overrides_file(config)),
         repo.clone(),
@@ -141,7 +142,7 @@ fn override_with(
         .profile
         .as_deref()
         .map(|n| profile_overrides_file(config, n));
-    let last = project::of_sources(sources)
+    let last = project_file(sources, path)
         .filter(|_| project)
         .into_iter()
         .chain(of_profile.iter().cloned())
@@ -187,6 +188,13 @@ fn sets_in(locks: &Path, p: &Path, path: &[&str]) -> bool {
     );
     super::chosen(locks, p, blind);
     sets || blind
+}
+
+/// `.zendo/overrides.toml` of the run, for a setting at `path` of zendo itself: the file holds no
+/// other setting (REPO-1, KEEP-15).
+fn project_file(sources: &Sources, path: &[&str]) -> Option<PathBuf> {
+    let own = path.first().is_some_and(|k| OWN.contains(k));
+    project::of_sources(sources).filter(|_| own)
 }
 
 /// The table `t` sets the setting at `path`, as `["keys", "read", "ask"]`.
@@ -245,9 +253,13 @@ pub fn winners(
         .skip_while(|f| f.as_path() != written)
         .skip(1)
         .collect();
+    let project = project::of_sources(sources);
     let sets_key = |f: &PathBuf, k: &str| {
         if Some(f) == run.repo.as_ref().map(|(p, _)| p) {
             run.from_repo.contains_key(k)
+        } else if Some(f) == project.as_ref() {
+            // The file of the project gives only the settings of zendo itself (REPO-1).
+            OWN.contains(&k) && read_raw(&text_in(locks, f)).all.contains_key(k)
         } else {
             read_raw(&text_in(locks, f)).all.contains_key(k)
         }

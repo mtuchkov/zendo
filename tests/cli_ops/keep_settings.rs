@@ -167,3 +167,19 @@ fn a_way_out_asks_nothing_and_keeps_no_width() {
     assert!(!root.join(".zendo/overrides.toml").exists());
     let _ = fs::remove_dir_all(&root);
 }
+
+// KEEP-2, KEEP-1: `q` in read mode, the action `read.quit`, asks the question too after a change of
+// the width, as the quit key does.
+#[test]
+fn q_in_read_mode_asks_the_question() {
+    let (root, file) = start("keep-read-q", Some("width = 60\n"));
+    let mut a = app(&root, &file);
+    a.open_file(root.join("docs/notes/2026-11-12-a.md"));
+    a.focus_on(zendo::core::app::Focus::Note);
+    wider(&mut a);
+    press(&mut a, KeyCode::Char('q'), KeyModifiers::NONE);
+    assert!(asks(&a) && !query::quit(&a), "the question before the quit");
+    press(&mut a, KeyCode::Char('n'), KeyModifiers::NONE);
+    assert!(query::quit(&a));
+    let _ = fs::remove_dir_all(&root);
+}

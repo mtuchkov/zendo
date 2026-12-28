@@ -154,7 +154,7 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
                 }
                 None => {
                     count::did(app, cmds, Pane::Global, "quit");
-                    quit(app, cmds);
+                    run_settings::quit_key(app, cmds);
                 }
             }
             return;

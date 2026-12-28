@@ -198,3 +198,38 @@ fn the_question_names_the_file_of_the_answer_profile() {
     );
     let _ = fs::remove_dir_all(&top);
 }
+
+// KEEP-15, REPO-1, LSP-12: a setting that is not of zendo itself, as the language server of a
+// language, never goes into `.zendo/overrides.toml`, where zendo does not read it, also when that
+// file holds it.
+#[test]
+fn a_setting_not_of_zendo_itself_never_goes_into_the_project() {
+    use crate::setup::config::layers::file_for_path_in;
+    let (top, context, sources) = start("lsp-project", "width = 60\n");
+    let config = top.join("config.toml");
+    let project = top.join("main/.zendo/overrides.toml");
+    fs::create_dir_all(project.parent().unwrap()).unwrap();
+    fs::write(&project, "[lsp.rust]\ncommand = \"x\"\nsound = true\n").unwrap();
+    let lsp = file_for_path_in(&context.locks, &config, &sources, &["lsp", "rust"]);
+    assert_eq!(lsp, config);
+    let sound = file_for_path_in(&context.locks, &config, &sources, &["sound"]);
+    assert_eq!(sound, project, "a setting of zendo itself goes there");
+    let _ = fs::remove_dir_all(&top);
+}
+
+// KEEP-3, REPO-1: git does not see the file of the project before it is written: when the line of
+// `.zendo/.gitignore` cannot be written, the file of the project is not written, and the answer
+// names the failure.
+#[test]
+fn the_file_of_the_project_waits_for_the_line_that_hides_it() {
+    let (top, context, sources) = start("ignore-first", "width = 60\n");
+    let config = top.join("config.toml");
+    // A folder in the place of `.gitignore`: zendo cannot write it.
+    fs::create_dir_all(top.join("main/.zendo/.gitignore")).unwrap();
+    let k = keep(Some(Level::Project), vec![Setting::Width(64)], false);
+    let failed = keep_settings(&context, &config, &sources, &k);
+    assert_eq!(failed.len(), 1, "{failed:?}");
+    assert!(failed[0].contains(".gitignore"), "{failed:?}");
+    assert!(!top.join("main/.zendo/overrides.toml").exists());
+    let _ = fs::remove_dir_all(&top);
+}

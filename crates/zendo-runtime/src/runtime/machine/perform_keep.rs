@@ -7,6 +7,7 @@ use crate::core::shared::setting::{Keep, Level};
 use crate::runtime::perform::Context;
 use crate::setup::config::{self, UserConfig, layers, project};
 use crate::setup::state;
+use std::fs;
 use std::path::Path;
 
 /// Keep what the answer `keep` keeps, with the config `config` and the `layers` of the run; the
@@ -22,10 +23,8 @@ pub(in crate::runtime) fn keep_settings(
     let one = |setting: &Setting| -> Result<(), String> {
         match (keep.level, project.as_deref()) {
             (Some(Level::Project), Some(file)) => {
-                write(locks, file, setting)?;
-                // Git does not see the file of the project (REPO-1).
-                file.parent().inspect(|dir| state::ignore(dir));
-                Ok(())
+                hide(file)?;
+                write(locks, file, setting)
             }
             (Some(Level::Project), None) => Err("the run has no main checkout".into()),
             (Some(Level::Profile), _) => {
@@ -53,6 +52,15 @@ pub(in crate::runtime) fn keep_settings(
         failed.push(format!("ask_to_keep_settings = false is not written: {e}"));
     }
     failed
+}
+
+/// Make git not see the file of the project `file` before it is written: its line in
+/// `.zendo/.gitignore` (REPO-1, KEEP-3).
+fn hide(file: &Path) -> Result<(), String> {
+    let dir = file.parent().unwrap_or(Path::new("."));
+    fs::create_dir_all(dir)
+        .and_then(|()| state::ignore(dir))
+        .map_err(|e| format!("cannot write {}: {e}", dir.join(".gitignore").display()))
 }
 
 /// Write `setting` into the file `file`: only its line changes (CMD-19).

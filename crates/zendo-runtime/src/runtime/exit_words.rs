@@ -142,3 +142,7 @@ pub(in crate::runtime) fn way_out_words(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "exit_words_tests.rs"]
+mod tests;

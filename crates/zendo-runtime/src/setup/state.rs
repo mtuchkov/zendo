@@ -28,8 +28,9 @@ pub fn add_report(log: &Path, report: &str) -> io::Result<()> {
         .write_all(report.as_bytes())
 }
 
-/// `.zendo/.gitignore` gets the files of IGNORED that it does not have; its other lines stay.
-pub(crate) fn ignore(d: &Path) {
+/// `.zendo/.gitignore` gets the files of IGNORED that it does not have; its other lines stay. The
+/// error of the write, if it failed.
+pub(crate) fn ignore(d: &Path) -> io::Result<()> {
     let path = d.join(".gitignore");
     let has = fs::read_to_string(&path).unwrap_or_default();
     let missing: String = IGNORED
@@ -43,8 +44,9 @@ pub(crate) fn ignore(d: &Path) {
         } else {
             "\n"
         };
-        let _ = fs::write(&path, format!("{has}{sep}{missing}"));
+        return fs::write(&path, format!("{has}{sep}{missing}"));
     }
+    Ok(())
 }
 
 /// The state of the repository at `root`; the state of a first start when no file of it reads.

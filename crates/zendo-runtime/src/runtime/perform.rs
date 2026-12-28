@@ -250,7 +250,7 @@ fn write_own(root: &Path, file: Own, text: &str) -> io::Result<()> {
     };
     let dir = zendo_dir::dir(root);
     fs::create_dir_all(&dir)?;
-    state::ignore(&dir);
+    let _ = state::ignore(&dir);
     let tmp = dir.join(format!("{name}.tmp"));
     fs::write(&tmp, text)?;
     fs::rename(&tmp, dir.join(name))
