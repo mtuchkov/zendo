@@ -173,11 +173,13 @@ fn read_rows(src: &str) -> Vec<String> {
         .collect()
 }
 
-// TEXT-28: a numbered item shows its number, also after a bullet item; a bullet item shows `•`.
+// TEXT-28: a numbered item shows its number, also after a bullet item, with `.` or `)`; a bullet
+// item shows `•`.
 #[test]
 fn numbered_items_show_their_number() {
     let lines = read_rows("- banana\n\n7. seven\n12. twelve");
     assert_eq!(lines, ["• banana", "", "7. seven", "12. twelve"]);
+    assert_eq!(read_rows("1) one\n2) two"), ["1) one", "2) two"]);
 }
 
 // TEXT-12, NOTE-1: a quote line with no text parts the paragraphs of a quote.

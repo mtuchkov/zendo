@@ -185,8 +185,9 @@ pub(super) fn bullet(s: &str) -> Option<&str> {
     number(s).map(|n| &s[n.len() + 1..])
 }
 
-/// The number of a numbered item with its `.`: `7.` of `7. seven`.
+/// The number of a numbered item with its `.` or `)`: `7.` of `7. seven`.
 pub(super) fn number(s: &str) -> Option<&str> {
     let digits = s.chars().take_while(|c| c.is_ascii_digit()).count();
-    (digits > 0 && s[digits..].starts_with(". ")).then(|| &s[..digits + 1])
+    let rest = &s[digits..];
+    (digits > 0 && (rest.starts_with(". ") || rest.starts_with(") "))).then(|| &s[..digits + 1])
 }
