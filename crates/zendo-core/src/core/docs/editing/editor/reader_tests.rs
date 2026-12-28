@@ -424,3 +424,25 @@ fn a_drag_straight_past_the_view_from_plain_text_copies_nothing() {
     );
     assert_eq!(drag, "");
 }
+
+// PANES-14, PANES-73 (issue #91): at the top and at the end of the document, the hold of a press
+// on the first or the last row ends only when the cursor leaves the rows of the margin, so a turn
+// of the wheel moves the view by its rows.
+#[test]
+fn the_hold_lasts_at_the_ends_of_the_document() {
+    let t: Vec<String> = (0..100).map(|i| format!("row {i}")).collect();
+    let mut r = Reader::default();
+    r.press(0, 0);
+    r.fit(&t, 20);
+    r.wheel(false, 3);
+    r.fit(&t, 20);
+    assert_eq!((r.row(), r.scroll()), (3, 3), "down 3 from the first row");
+    let mut r = Reader::default();
+    r.set_place(80, 95, 0);
+    r.fit(&t, 20);
+    r.press(99, 0);
+    r.fit(&t, 20);
+    r.wheel(true, 3);
+    r.fit(&t, 20);
+    assert_eq!((r.row(), r.scroll()), (96, 77), "up 3 from the last row");
+}

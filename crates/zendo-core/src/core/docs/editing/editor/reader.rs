@@ -243,11 +243,11 @@ impl Reader {
     pub fn fit<T: Texts + ?Sized>(&mut self, text: &T, h: usize) {
         self.row = self.row.min(text.count().saturating_sub(1));
         let total = text.count();
-        // A held view follows with no margin (PANES-73, TABS-8); the hold ends where the margin
-        // would not move the view.
+        // A held view follows with no margin (PANES-73, TABS-8); the hold ends when the cursor
+        // leaves the rows of the margin, also at the ends of the document.
         let margin = if self.held { 0 } else { MARGIN };
         self.follow_by(self.row, h, total, margin);
-        self.held &= scrolled(self.scroll, self.row, (h, total), MARGIN) != self.scroll;
+        self.held &= in_margin(self.row, self.scroll, h);
         self.col = self.col.min(len_of(text, self.row).saturating_sub(1));
     }
 
@@ -265,6 +265,12 @@ impl Reader {
         self.scroll = scrolled(self.scroll, vrow, (h, total), margin);
         self.cursor_y = vrow.saturating_sub(self.scroll);
     }
+}
+
+/// The row `vrow` is in the rows of the margin of a view of `h` rows from the row `scroll`.
+fn in_margin(vrow: usize, scroll: usize, h: usize) -> bool {
+    let margin = MARGIN.min(h / 4);
+    vrow < scroll + margin || vrow + margin >= scroll + h
 }
 
 /// The first row of a view of `h` of `total` rows, from the first row `scroll`, that shows row
