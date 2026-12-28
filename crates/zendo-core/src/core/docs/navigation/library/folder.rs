@@ -52,8 +52,14 @@ impl Library {
     }
 
     /// The folder changed after the count: the question counts it again and says why (FILES-130),
-    /// and the count says again whether the trash keeps it.
+    /// and the count says again whether the trash keeps it. A question that opened while the
+    /// delete ran stays with what the user typed: the status bar says why nothing went.
     pub(super) fn count_again(&mut self, path: &Path) -> Vec<Out> {
+        if self.prompt.is_some() {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            let why = format!("delete failed: {name}/ changed since the question");
+            return super::out::flash(why).into_iter().collect();
+        }
         let root = self.store.root.clone();
         let rel = path.strip_prefix(&root).unwrap_or(path).to_path_buf();
         self.count_once_more(&root, &rel, (Keep::Trash, true))

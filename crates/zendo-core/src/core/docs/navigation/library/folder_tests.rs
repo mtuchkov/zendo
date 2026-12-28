@@ -385,3 +385,37 @@ fn the_count_of_a_closed_question_does_not_answer_a_new_one() {
     ));
     fake_disk::remove_dir_all(&root);
 }
+
+// COMP-4, FILES-130: a late refusal of a changed folder keeps a question that opened while the
+// delete ran, with its typed name, and says why nothing went.
+#[test]
+fn a_late_refusal_keeps_a_newer_question() {
+    let (root, mut f) = library("newer");
+    let t0 = testing::now();
+    let rename = Msg::FileAct {
+        rel: Some("docs/inner".into()),
+        what: 'r',
+        works: false,
+        at: String::new(),
+    };
+    f.update(rename, at(t0));
+    let asked = f.prompt().cloned();
+    assert!(matches!(asked, Some(FilePrompt::Rename(..))), "{asked:?}");
+    let done = Msg::Done {
+        op: FileOp::DeleteAll {
+            path: root.join("docs"),
+            count: FULL,
+            trash: None,
+        },
+        result: Err(Refusal::Changed),
+    };
+    let out = f.update(done, at(t0));
+    assert_eq!(f.prompt().cloned(), asked, "the newer question stays");
+    assert_eq!(
+        out,
+        [Out::Flash(
+            "delete failed: docs/ changed since the question".into()
+        )]
+    );
+    fake_disk::remove_dir_all(&root);
+}
