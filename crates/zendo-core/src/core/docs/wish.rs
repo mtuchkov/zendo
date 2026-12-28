@@ -203,9 +203,9 @@ impl Docs {
     /// change from outside that the disk did not tell yet comes into the loglet first; the group
     /// tells `WritesWait` (UNDO-12, UNDO-15).
     fn writes_then(&mut self, path: PathBuf, step: AfterWrite, at: At) -> Vec<Out> {
-        let mut outs = self.route(Msg::writes_then(path, step), at);
+        let mut outs = self.route(Msg::writes_then(path.clone(), step), at);
         if !outs.iter().any(|out| matches!(out, Out::WritesWait)) {
-            self.after_look.push(step);
+            self.after_look.push((path, step));
             outs.extend(self.route(Msg::library_reload(), at));
             outs.push(Out::WritesWait);
         }

@@ -2881,3 +2881,36 @@ fn a_step_with_no_write_waits_for_a_look_at_the_file() {
         "{outs:?}"
     );
 }
+
+// UNDO-12, COMP-6, COMP-4: a step of undo that waits for a look at its file goes only to the
+// document that it was asked for, while write mode on it lasts: after the leave and another
+// document, the load lets no step go.
+#[test]
+fn a_step_that_waits_for_a_look_goes_only_to_its_document() {
+    use crate::core::shared::AfterWrite;
+    let mut d = Docs::default();
+    let (a, b) = (
+        PathBuf::from("/r/docs/notes/a.md"),
+        PathBuf::from("/r/docs/notes/b.md"),
+    );
+    d.update(Msg::editor_start_on("one".into(), a), times::now());
+    d.update(Msg::editor_mode(Mode::Write), times::now());
+    let undo = Msg::Wish(docs::Wish::WritesThen(AfterWrite::Undo));
+    d.update(undo, times::now());
+    d.update(Msg::editor_mode(Mode::Read), times::now());
+    d.update(Msg::editor_start_on("two".into(), b), times::now());
+    let ticket = d.waiting_load().expect("a look at the file");
+    let loaded = library_io::News::Loaded {
+        ticket,
+        notes: vec![],
+        gone: vec![],
+        busy: vec![],
+    };
+    let outs = d.update(Msg::News(News::Library(loaded)), times::now());
+    assert!(
+        !outs
+            .iter()
+            .any(|o| matches!(o, Out::WritesGo(steps) if !steps.is_empty())),
+        "{outs:?}"
+    );
+}

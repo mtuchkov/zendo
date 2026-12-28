@@ -31,9 +31,9 @@ pub struct Docs {
     /// (PANES-42).
     read_mark: Option<(usize, usize)>,
     /// The steps of undo and redo of write mode that wait for a look at the file of their
-    /// document, as no write of it waits: a change from outside that the disk did not tell yet
-    /// comes into the loglet first (UNDO-12, UNDO-15).
-    after_look: Vec<core_shared::AfterWrite>,
+    /// document, with that document, as no write of it waits: a change from outside that the disk
+    /// did not tell yet comes into the loglet first (UNDO-12, UNDO-15).
+    after_look: Vec<(PathBuf, core_shared::AfterWrite)>,
 }
 
 mod msg;
@@ -95,11 +95,24 @@ impl Docs {
     pub fn update(&mut self, msg: Msg, at: core_shared::At) -> Vec<Out> {
         let before = self.shown();
         let mut outs = self.route(msg, at);
+        self.drop_steps_of_others();
         let shown = self.shown();
         if shown != before {
             outs.push(Out::Shown(shown));
         }
         outs
+    }
+
+    /// The steps that wait for a look stay only while write mode on their document lasts: after
+    /// the leave or with another document, the editor in front is not the one that they undo
+    /// (UNDO-12, COMP-6).
+    fn drop_steps_of_others(&mut self) {
+        if self.after_look.is_empty() {
+            return;
+        }
+        let front = self.writing().then(|| self.edit_path().cloned()).flatten();
+        self.after_look
+            .retain(|(path, _)| front.as_ref() == Some(path));
     }
 
     /// The facts of the group that choose the receiver of a key, a click or a paste (D-R1-2).

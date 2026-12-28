@@ -100,7 +100,8 @@ impl Docs {
         }
         // The look that the steps of undo and redo waited for came: they go on (UNDO-15).
         if !self.after_look.is_empty() && self.waiting_load().is_none() {
-            said.push(Out::WritesGo(mem::take(&mut self.after_look)));
+            let steps = mem::take(&mut self.after_look).into_iter();
+            said.push(Out::WritesGo(steps.map(|(_, step)| step).collect()));
         }
         said
     }
