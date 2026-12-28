@@ -16,6 +16,10 @@ use std::time::{Duration, Instant};
 #[derive(Debug, Default)]
 pub(crate) struct TestProgram {
     pub(crate) quit: bool,
+    /// The steps of the quit ended the program.
+    pub(crate) ends: bool,
+    /// A change in order waits, as the exit told it.
+    pub(crate) in_order: bool,
     /// The writes whose answers did not come yet.
     pub(crate) waiting: usize,
     /// The answers that came, in their order.
@@ -41,6 +45,10 @@ impl Program for TestProgram {
     fn update(&mut self, msg: Msg, _: At) -> Vec<Cmd> {
         match msg {
             Msg::Did(text) if text.starts_with("said:") => self.said.push(text),
+            Msg::Did(text) if text.starts_with("told:InOrder") => {
+                self.in_order = text == "told:InOrder(true)";
+                self.told.push(text);
+            }
             Msg::Did(text) if text.starts_with("told:") => {
                 self.frames += u64::from(text == "told:Frame");
                 self.told.push(text);
@@ -125,11 +133,15 @@ impl Program for TestProgram {
     }
 
     fn quits(&self) -> bool {
-        self.quit
+        self.ends
     }
 
-    fn writes_done(&self) -> bool {
-        self.waiting == 0
+    fn exit_waits(&self) -> bool {
+        self.quit && (self.waiting > 0 || self.in_order)
+    }
+
+    fn in_order(&self) -> bool {
+        self.in_order
     }
 
     fn moves(&self, _: Option<&'static str>) -> Vec<String> {

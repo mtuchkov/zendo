@@ -4,6 +4,10 @@
 //! the quit. The background processes and the log of the agent are children of the agent group
 //! (decision D-S6-1); the steps of the quit give the quit to them through it (BG-4, TERM-18).
 use crate::core::app::ending::{self, Ending};
+use std::path::PathBuf;
+use std::time::Instant;
+
+pub use crate::core::app::ending::{NO_ANSWER, Waiting};
 
 /// The models of the leaving group.
 #[derive(Default)]
@@ -46,6 +50,22 @@ impl Msg {
     pub(in crate::core) fn settled(ends: bool) -> Self {
         Msg::Ending(ending::Msg::Settled(ending::Decided(ends)))
     }
+
+    /// The end of a step: whether a quit is asked, the files that it waits for, and the time of
+    /// the step (WRITE-7, WRITE-41).
+    pub(in crate::core) fn follow(quit: bool, files: Vec<PathBuf>, now: Instant) -> Self {
+        Msg::Ending(ending::Msg::Follow(ending::Follow { quit, files, now }))
+    }
+
+    /// While a quit is asked, the runtime tells whether a change in order waits or runs (WRITE-7).
+    pub fn in_order(busy: bool) -> Self {
+        Msg::Ending(ending::Msg::InOrder(busy))
+    }
+
+    /// The quit key at `now`, while the quit waits (WRITE-42).
+    pub(in crate::core) fn quit_key(now: Instant) -> Self {
+        Msg::Ending(ending::Msg::QuitKey(ending::Pressed(now)))
+    }
 }
 
 impl From<ending::Msg> for Msg {
@@ -69,6 +89,31 @@ impl Leaving {
     /// The steps of the quit ended zendo: the loop ends (WRITE-7).
     pub fn ends(&self) -> bool {
         self.ending.view().ends
+    }
+
+    /// The wait of the quit for its writes as the screen shows it (WRITE-41, WRITE-42).
+    pub fn waiting(&self) -> Option<Waiting> {
+        self.ending.waiting()
+    }
+
+    /// A quit is asked, and the group keeps its wait.
+    pub fn waits(&self) -> bool {
+        self.ending.waits()
+    }
+
+    /// A change in order waits or runs, as the runtime told it while the quit waits (WRITE-7).
+    pub fn in_order(&self) -> bool {
+        self.ending.in_order()
+    }
+
+    /// The user gave the writes of the quit up at the offer (WRITE-42).
+    pub fn gave_up(&self) -> bool {
+        self.ending.gave_up()
+    }
+
+    /// The time of the next change of the line of the wait (WRITE-41, WRITE-42).
+    pub fn wake_at(&self) -> Option<Instant> {
+        self.ending.wake_at()
     }
 
     /// The group takes a message (MSG-3).

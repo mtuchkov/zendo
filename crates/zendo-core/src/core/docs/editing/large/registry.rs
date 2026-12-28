@@ -39,9 +39,6 @@ pub enum Msg {
     /// The exit asks: the edits of the document of the view go to the save, or, when they are in
     /// no file, the out `Stays` says that zendo stays open once (WRITE-7, WRITE-34).
     Quit,
-    /// The writes of the exit ended, or its time limit did: a save of edits in no file that still
-    /// runs keeps zendo open once, with the out `Stays` (DOC-36).
-    Settle,
     Close(u64),
     /// The note pane shows the large document at `path`, longer than `budget`, `height` lines
     /// high: its owner opens with the view at the top, unless the view shows that document
@@ -200,7 +197,6 @@ impl LargeDocs {
                 .map(|doc| self.reopen(doc))
                 .unwrap_or_default(),
             Msg::Quit => self.quit(),
-            Msg::Settle => self.settle(),
             Msg::Close(doc) => self.close(doc),
             Msg::Move { by, height } => self.moved(Some(by), height),
             Msg::Fit { height } => self.fit(height),

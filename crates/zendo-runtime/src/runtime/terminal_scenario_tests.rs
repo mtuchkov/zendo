@@ -703,10 +703,11 @@ async fn an_idle_loop_does_not_wake() {
     // it, and the reports of the writes of their two frames. A key that comes when the last settle
     // is older than its interval settles at once and has no timer; a frame that the next one
     // replaced has no report. The script ends when no frame is on its way, so each report has its
-    // turn before the quit, which ends the loop with no wait.
+    // turn before the quit; the quit waits at most once more, for the writes of the state that its
+    // steps ask (WRITE-7).
     let woke = waits_so_far() - idle;
     assert!(
-        (2..=4).contains(&woke),
+        (2..=5).contains(&woke),
         "the idle loop waited {woke} times for a key: {:#?}",
         updates(&did[at..])
     );

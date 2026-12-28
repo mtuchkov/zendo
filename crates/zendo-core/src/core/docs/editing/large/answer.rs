@@ -71,12 +71,6 @@ impl super::Large {
                 if again && !self.scanned.is_waiting() {
                     cmds.extend(self.touched());
                 }
-                // No scan runs any more: the failure has its own words (A6W-180, DOC-36).
-                if !self.scanned.is_waiting() {
-                    self.writing
-                        .iter_mut()
-                        .for_each(super::Writing::scan_failed);
-                }
                 return cmds;
             }
         };

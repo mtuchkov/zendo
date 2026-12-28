@@ -70,7 +70,7 @@ fn chat_app(name: &str) -> (PathBuf, Driver) {
 
 /// Each timer of `wake::timers` with the test that waits for its wake
 /// (`each_timer_has_a_test_of_its_wake`).
-const TESTED: [(&str, &str); 20] = [
+const TESTED: [(&str, &str); 21] = [
     (
         "rewrap",
         "a_new_width_while_a_document_loads_wakes_for_its_wrap",
@@ -141,6 +141,10 @@ const TESTED: [(&str, &str); 20] = [
     (
         "follow",
         "a_long_answer_scrolls_to_the_end_at_its_wakes (tests/chat/transcript_follow.rs)",
+    ),
+    (
+        "quit wait",
+        "the_wait_line_names_the_file_and_counts (crates/zendo-core/src/core/app/write_large_tests.rs)",
     ),
 ];
 

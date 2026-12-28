@@ -93,8 +93,6 @@ pub struct Writing {
     /// The last save did not write, and no save ran since: true for a failure, which one more
     /// try can write (WRITE-7), false for a backup that waits for the choice of the user.
     refused: Option<bool>,
-    /// The time limit of the exit ended while this save ran: its edits are in no file (DOC-36).
-    late: bool,
 }
 
 /// The chars of a line of the snapshot: the view shows no more of a line.
@@ -124,7 +122,6 @@ impl Writing {
             asked: 0,
             warned: false,
             refused: None,
-            late: false,
         }
     }
 

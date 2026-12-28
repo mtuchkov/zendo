@@ -72,6 +72,7 @@ pub mod note_tabs;
 pub mod overlays;
 pub(in crate::core) mod pointer;
 pub mod query;
+pub(in crate::core) mod quit_wait;
 mod read;
 pub(in crate::core) mod sound;
 use overlays::Overlay;

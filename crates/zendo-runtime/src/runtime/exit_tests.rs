@@ -1,5 +1,6 @@
 //! The exit with a fake disk: the writes of documents that it holds, lets go, never ends or fails.
 use crate::core::app::leaving_group;
+use crate::core::app::leaving_group::NO_ANSWER;
 use crate::core::app::testing;
 use crate::core::app::{App, Cmd, Config, Msg, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
@@ -18,8 +19,8 @@ use crate::runtime::perform;
 use crate::runtime::perform::Context;
 use crate::runtime::platform::clock;
 use crate::runtime::platform::executor::Perform;
-use crate::runtime::platform::exit::{Exit, Left, end, exit, last_words, leave, leaving, way_out};
-use crate::runtime::platform::program::Program;
+use crate::runtime::platform::exit::{Exit, end, exit, last_words, leaving, way_out};
+use crate::runtime::platform::program::{Program, Told};
 use crate::runtime::test_app;
 use crate::runtime::{Executor, Router};
 use crate::{keys, runtime};
@@ -340,6 +341,53 @@ fn screen(app: &App) -> String {
         .join("\n")
 }
 
+/// What the wait of a test for the writes of the exit did.
+#[derive(Debug, PartialEq, Eq)]
+enum Left {
+    /// No write waits, or the user gave up the wait: the exit goes on.
+    Ends,
+    /// A write failed during the wait: zendo stays open.
+    Stays,
+}
+
+/// The wait for the writes of the exit, as the loop waits while the quit waits (WRITE-7): `step`
+/// gives each answer to the model, and `draw` draws a frame at the start and after each answer. A
+/// write that fails takes the quit back. At `limit` the user gives up: the quit key after the offer
+/// of WRITE-42 ends the wait (`give_up`).
+async fn leave(
+    app: &mut Engine,
+    answers: &mut UnboundedReceiver<Msg>,
+    limit: Duration,
+    mut step: impl FnMut(&mut Engine, Msg),
+    mut draw: impl FnMut(&mut Engine),
+) -> Left {
+    let end = time::Instant::now() + limit;
+    draw(app);
+    while app.exit_waits() {
+        match time::timeout_at(end, answers.recv()).await {
+            Ok(Some(msg)) => step(app, msg),
+            _ => {
+                give_up(app);
+                break;
+            }
+        }
+        if !query::quit(app) {
+            draw(app);
+            return Left::Stays;
+        }
+        draw(app);
+    }
+    Left::Ends
+}
+
+/// The quit key once the writes gave no answer for `NO_ANSWER`: the line offers it, and the wait
+/// ends without them (WRITE-42).
+fn give_up(app: &mut Engine) {
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
+    let quit = Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+    drop(app.update(quit, clock::at(Instant::now() + NO_ANSWER)));
+}
+
 /// Leave with the limit `limit`, drawing each frame; the result, the frames and the time.
 async fn leave_now(
     app: &mut Engine,
@@ -372,71 +420,117 @@ async fn leave_drawn(
     (left, frames, start.elapsed())
 }
 
+/// The screen of `app` on a terminal of 100 × 20 cells, as the loop draws it.
+fn shown(app: &mut Engine) -> String {
+    drop(app.take(Msg::Resize {
+        width: 100,
+        height: 20,
+    }));
+    screen(app)
+}
+
+/// A message of the exit to `app`, in a step whose commands go to `executor`, as the loop gives it.
+fn told_to(app: &mut Engine, executor: &Executor, told: Told) {
+    let msg = app.message(told);
+    run(app, executor, msg);
+}
+
+/// The exit as the loop calls it after a step, with the steps of the quit of the program; `last`
+/// gets the screen of each draw.
+fn leaving_now(app: &mut Engine, executor: &mut Executor, last: &mut String) -> Option<Exit> {
+    let draw = |app: &mut Engine, _: &Executor| *last = shown(app);
+    leaving(
+        app,
+        executor,
+        (told_to, |_: &mut Engine, _: &Executor| {}),
+        draw,
+    )
+}
+
+/// The exit as the loop calls it, until it waits no more: after a call that waits, the loop wakes
+/// at the end of a change in order or at an answer, which goes to the model. `tell` gives the
+/// messages of the exit to the model; `last` gets the screen of each draw.
+async fn exit_until(
+    app: &mut Engine,
+    executor: &mut Executor,
+    answers: &mut UnboundedReceiver<Msg>,
+    mut tell: impl FnMut(&mut Engine, &Executor, Told),
+    last: &mut String,
+) -> Exit {
+    let ended = executor.change_ended();
+    loop {
+        let draw = |app: &mut Engine, _: &Executor| *last = shown(app);
+        let finish = |_: &mut Engine, _: &Executor| {};
+        match exit(app, executor, (&mut tell, finish), draw) {
+            Exit::Waits => {}
+            done => return done,
+        }
+        tokio::select! {
+            () = ended.notified() => {}
+            Some(msg) = answers.recv() => run(app, executor, msg),
+            () = time::sleep(WITHIN) => panic!("not within {WITHIN:?}: the end of the wait of the quit"),
+        }
+    }
+}
+
+/// A message to `app` at `secs` seconds after the time of its last message.
+fn later(app: &mut Engine, executor: &Executor, msg: Msg, secs: u64) {
+    let at = clock::at(query::now(app).instant + Duration::from_secs(secs));
+    app.update(msg, at)
+        .into_iter()
+        .for_each(|c| executor.run(c));
+}
+
 #[tokio::test]
 async fn the_exit_waits_for_the_writes() {
-    // WRITE-7: the exit ends after the write that it waits for, and the screen draws while it
-    // waits: the write ends only after the first frame; a write that never ends holds the exit
-    // only to the time limit, and the executor ends with no wait for it.
+    // WRITE-7, WRITE-41, WRITE-42, FAIL-6, FAIL-7: the exit waits for the write with no time limit,
+    // while the loop goes on and the screen names the file; it ends after the write. A write that
+    // never answers holds the exit past the old limit; after 10 s with no answer the screen offers
+    // the quit key, which ends zendo and names the file with its backup.
     let (mut app, mut executor, mut answers) = quitting("held:exit-waits\n");
-    let (left, frames, _) = leave_drawn(&mut app, &executor, &mut answers, WITHIN, |frame| {
-        if frame == 1 {
-            open_gate("exit-waits")
-        }
-    })
-    .await;
-    assert_eq!(left, Left::Ends);
-    assert!(
-        frames.len() >= 2,
-        "the exit waits for the write: {} frames",
-        frames.len()
+    let mut last = String::new();
+    assert_eq!(
+        leaving_now(&mut app, &mut executor, &mut last),
+        Some(Exit::Waits)
     );
-    assert!(frames[0].contains("saving…"), "{}", frames[0]);
-    assert!(query::writes_done(&app));
-    end(
-        &mut app,
-        &mut executor,
-        WITHIN,
-        |_: &mut Engine, _: &Executor| {},
+    let screen = shown(&mut app);
+    assert!(
+        screen.contains("saving a.md… zendo closes when it is done"),
+        "{screen}"
+    );
+    open_gate("exit-waits");
+    let answer = time::timeout(WITHIN, answers.recv())
+        .await
+        .expect("not within WITHIN: the answer of the held write")
+        .expect("the answers of the executor");
+    run(&mut app, &executor, answer);
+    assert_eq!(
+        exit_until(&mut app, &mut executor, &mut answers, told_to, &mut last).await,
+        Exit::Ends(None)
     );
 
-    // The limits are times: a run over them runs again.
-    within_three_runs(|| async {
-        let (mut app, mut executor, mut answers) = quitting("never\n");
-        let (left, _, took) = leave_now(
-            &mut app,
-            &executor,
-            &mut answers,
-            Duration::from_millis(300),
-        )
-        .await;
-        assert_eq!(left, Left::Ends);
-        assert!(
-            took >= Duration::from_millis(300),
-            "the exit waits to its limit: {took:?}"
-        );
-        let start = Instant::now();
-        end(
-            &mut app,
-            &mut executor,
-            Duration::from_millis(100),
-            |_: &mut Engine, _: &Executor| {},
-        );
-        let ended = start.elapsed();
-        let start = Instant::now();
-        drop(executor);
-        over("the leave to the limit", took, Duration::from_secs(2))?;
-        over(
-            "the end takes the rest of the limit",
-            ended,
-            Duration::from_millis(400),
-        )?;
-        over(
-            "S76-2: the drop waits no more",
-            start.elapsed(),
-            Duration::from_millis(300),
-        )
-    })
-    .await;
+    let (mut app, mut executor, _answers) = quitting("never\n");
+    later(&mut app, &executor, Msg::Tick, 3);
+    assert_eq!(
+        leaving_now(&mut app, &mut executor, &mut last),
+        Some(Exit::Waits),
+        "past the old limit of 2 s"
+    );
+    later(&mut app, &executor, Msg::Tick, 10);
+    let screen = shown(&mut app);
+    assert!(
+        screen.contains("quit now, the edits of a.md are lost"),
+        "{screen}"
+    );
+    give_up(&mut app);
+    let Some(Exit::Ends(Some(why))) = leaving_now(&mut app, &mut executor, &mut last) else {
+        panic!("the quit key ends zendo")
+    };
+    assert!(
+        why.contains("a.md") && why.contains("backup name~~"),
+        "{why}"
+    );
+    assert!(last.contains("zendo ended before"), "{last}");
 }
 
 #[test]
@@ -582,12 +676,12 @@ async fn saving_shows_over_a_message() {
         ],
     ));
     let shown = screen(&app);
-    assert!(shown.contains("saving…"), "{shown}");
+    assert!(shown.contains("saving a.md…"), "{shown}");
     open_gate("saving-shows");
 }
 
-/// The whole exit with the limit `limit`, counting the calls of the quit steps; the result and the
-/// time.
+/// The wait of the exit with the limit `limit`, at which the user gives up, then the exit, counting
+/// the calls of the quit steps; the result and the time.
 async fn exit_now(
     app: &mut Engine,
     executor: &mut Executor,
@@ -595,20 +689,15 @@ async fn exit_now(
     limit: Duration,
 ) -> (Exit, usize, Duration) {
     let (start, mut settled) = (Instant::now(), 0);
-    let step = |app: &mut Engine, executor: &Executor, msg: Msg| run(app, executor, msg);
-    let settle = |_: &mut Engine, _: &Executor| {
-        settled += 1;
-        true
+    let step = |app: &mut Engine, msg: Msg| run(app, executor, msg);
+    if leave(app, answers, limit, step, |_| {}).await == Left::Stays {
+        return (Exit::Stays, settled, start.elapsed());
+    }
+    let tell = |app: &mut Engine, executor: &Executor, told: Told| {
+        settled += usize::from(matches!(told, Told::Settle));
+        told_to(app, executor, told);
     };
-    let exit = exit(
-        app,
-        executor,
-        answers,
-        Instant::now() + limit,
-        (step, settle),
-        |_: &mut Engine, _: &Executor| {},
-    )
-    .await;
+    let exit = exit_until(app, executor, answers, tell, &mut String::new()).await;
     (exit, settled, start.elapsed())
 }
 
@@ -623,34 +712,19 @@ async fn the_exit_stays_before_the_steps_of_the_quit() {
 }
 
 #[tokio::test]
-async fn the_exit_keeps_one_limit_and_names_what_it_gave_up() {
-    // WRITE-7, FAIL-6 (S76-5, S76-8 X8, X10): the waits of the exit share one limit, and the exit
-    // names the file whose write did not end.
-    // The limit is a time: a run over it runs again.
-    within_three_runs(|| async {
-        let (mut app, mut executor, mut answers) = quitting("never\n");
-        let (exit, settled, took) = exit_now(
-            &mut app,
-            &mut executor,
-            &mut answers,
-            Duration::from_millis(400),
-        )
-        .await;
-        assert_eq!(settled, 1);
-        let Exit::Ends(Some(why)) = exit else {
-            panic!("the exit gave up: {exit:?}")
-        };
-        assert!(
-            why.contains("a.md") && why.contains("backup name~~"),
-            "{why}"
-        );
-        over(
-            "one limit for the whole exit",
-            took,
-            Duration::from_millis(700),
-        )
-    })
-    .await;
+async fn the_exit_names_what_it_gave_up() {
+    // WRITE-42, FAIL-6, FAIL-7: the user gives up a write that never ends; the steps of the quit
+    // run once, and the exit names the file whose write did not end, with its backup.
+    let (mut app, mut executor, mut answers) = quitting("never\n");
+    let (exit, settled, _) = exit_now(&mut app, &mut executor, &mut answers, Duration::ZERO).await;
+    assert_eq!(settled, 1);
+    let Exit::Ends(Some(why)) = exit else {
+        panic!("the exit gave up: {exit:?}")
+    };
+    assert!(
+        why.contains("a.md") && why.contains("backup name~~"),
+        "{why}"
+    );
 }
 
 /// A write of `body` to `/exit/<name>` that the executor runs.
@@ -712,62 +786,18 @@ async fn stopped_for_a_and_b(executor: &Executor, answers: &mut UnboundedReceive
     app
 }
 
-#[tokio::test]
-async fn one_limit_holds_across_the_calls_of_the_exit() {
-    // WRITE-7 (S76-2): the steps of the quit wait once (a terminal tells its facts): the loop calls
-    // the exit again, and the limit of the first call holds.
-    // The limit is a time: a run over it runs again.
-    within_three_runs(|| async {
-        let (mut app, mut executor, mut answers) = quitting("never\n");
-        let deadline = Instant::now() + Duration::from_millis(500);
-        let step = |app: &mut Engine, executor: &Executor, msg: Msg| run(app, executor, msg);
-        let start = Instant::now();
-        let first = exit(
-            &mut app,
-            &mut executor,
-            &mut answers,
-            deadline,
-            (step, |_: &mut Engine, _: &Executor| false),
-            |_: &mut Engine, _: &Executor| {},
-        )
-        .await;
-        assert_eq!(first, Exit::Stays);
-        let second = exit(
-            &mut app,
-            &mut executor,
-            &mut answers,
-            deadline,
-            (step, |_: &mut Engine, _: &Executor| true),
-            |_: &mut Engine, _: &Executor| {},
-        )
-        .await;
-        assert!(matches!(second, Exit::Ends(Some(_))), "{second:?}");
-        over("one limit", start.elapsed(), Duration::from_millis(800))
-    })
-    .await;
-}
-
 /// The exit with the steps of the quit of the program, as the loop runs them: the message of the
-/// exit, and the query of the end (CORE-3).
+/// exit, and the query of the end (CORE-3), after the wait for the writes.
 async fn exit_settled(
     app: &mut Engine,
     executor: &mut Executor,
     answers: &mut UnboundedReceiver<Msg>,
 ) -> Exit {
-    let step = |app: &mut Engine, executor: &Executor, msg: Msg| run(app, executor, msg);
-    let settle = |app: &mut Engine, executor: &Executor| {
-        step(app, executor, Msg::leaving(leaving_group::Msg::settle()));
-        query::quits(app)
-    };
-    exit(
-        app,
-        executor,
-        answers,
-        Instant::now() + WITHIN,
-        (step, settle),
-        |_: &mut Engine, _: &Executor| {},
-    )
-    .await
+    let step = |app: &mut Engine, msg: Msg| run(app, executor, msg);
+    if leave(app, answers, WITHIN, step, |_| {}).await == Left::Stays {
+        return Exit::Stays;
+    }
+    exit_until(app, executor, answers, told_to, &mut String::new()).await
 }
 
 #[tokio::test]
@@ -793,24 +823,13 @@ async fn what_the_exit_gave_up_shows_on_its_last_screen() {
     // WRITE-7, FAIL-6: the words of what the exit gave up go to the status bar with a message of
     // the core, and the last draw shows them.
     let (mut app, mut executor, mut answers) = quitting("never\n");
+    let step = |app: &mut Engine, msg: Msg| run(app, &executor, msg);
+    assert_eq!(
+        leave(&mut app, &mut answers, Duration::ZERO, step, |_| {}).await,
+        Left::Ends
+    );
     let mut last = String::new();
-    let step = |app: &mut Engine, executor: &Executor, msg: Msg| run(app, executor, msg);
-    let draw = |app: &mut Engine, _: &Executor| {
-        drop(app.take(Msg::Resize {
-            width: 100,
-            height: 20,
-        }));
-        last = screen(app);
-    };
-    let exit = exit(
-        &mut app,
-        &mut executor,
-        &mut answers,
-        Instant::now() + Duration::from_millis(200),
-        (step, |_: &mut Engine, _: &Executor| true),
-        draw,
-    )
-    .await;
+    let exit = exit_until(&mut app, &mut executor, &mut answers, told_to, &mut last).await;
     assert!(matches!(exit, Exit::Ends(Some(_))), "{exit:?}");
     assert!(last.contains("zendo ended before"), "{last}");
 }
@@ -1088,100 +1107,27 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
 }
 
 #[tokio::test]
-async fn the_loop_keeps_one_deadline_for_one_quit() {
-    // WRITE-7 (S76-2, E3): the loop calls the exit after each step; while the quit stays asked,
-    // the deadline of its first call holds; a call with no quit clears it. A write that never
-    // ends runs from the start: the first call waits for it to its deadline, and the second call
-    // has no time left, where a new limit would wait for the write again.
-    // The limit is a time: a run over it runs again.
-    within_three_runs(|| async {
-        let (results, mut answers) = unbounded_channel();
-        let mut executor = Executor::start_with(disk, Context::default(), results);
-        let mut app = test_app::app();
-        write_of(&mut app, &executor, "loop.md", "never\n");
-        let mut app = Engine::new(app);
-        let mut deadline = None;
-        let limit = Duration::from_millis(400);
-        assert_eq!(
-            leaving_once(
-                &mut app,
-                &mut executor,
-                &mut answers,
-                (&mut deadline, limit),
-                false
-            )
-            .await,
-            None,
-            "no quit"
-        );
-        quit(&mut app, &executor);
-        let asked = Instant::now();
-        let first = leaving_once(
-            &mut app,
-            &mut executor,
-            &mut answers,
-            (&mut deadline, limit),
-            false,
-        )
-        .await;
-        assert_eq!(first, Some(Exit::Stays), "the steps of the quit wait");
-        assert!(
-            deadline.is_some_and(|at| at >= asked + limit),
-            "the first call sets the deadline of the quit: {deadline:?}"
-        );
-        let start = Instant::now();
-        let second = leaving_once(
-            &mut app,
-            &mut executor,
-            &mut answers,
-            (&mut deadline, limit),
-            true,
-        )
-        .await;
-        assert!(matches!(second, Some(Exit::Ends(_))), "{second:?}");
-        let took = start.elapsed();
-        // A model with no quit asked.
-        let mut calm = Engine::new(test_app::app());
-        assert_eq!(
-            leaving_once(
-                &mut calm,
-                &mut executor,
-                &mut answers,
-                (&mut deadline, limit),
-                true
-            )
-            .await,
-            None
-        );
-        assert_eq!(deadline, None, "a call with no quit clears the deadline");
-        over(
-            "the deadline of the first call holds",
-            took,
-            Duration::from_millis(300),
-        )
-    })
-    .await;
-}
-
-/// One call of the exit as the loop makes it after a step, with the deadline and the limit of the
-/// quit; the steps of the quit let the program end when `settles`.
-async fn leaving_once(
-    app: &mut Engine,
-    executor: &mut Executor,
-    answers: &mut UnboundedReceiver<Msg>,
-    (deadline, limit): (&mut Option<Instant>, Duration),
-    settles: bool,
-) -> Option<Exit> {
-    let step = |app: &mut Engine, executor: &Executor, msg: Msg| run(app, executor, msg);
-    leaving(
-        app,
-        executor,
-        answers,
-        (deadline, limit),
-        (step, |_: &mut Engine, _: &Executor| settles),
-        |_: &mut Engine, _: &Executor| {},
-    )
-    .await
+async fn the_loop_goes_on_while_the_quit_waits() {
+    // WRITE-7, CORE-3: the loop calls the exit after each step: with no quit there is none; while
+    // a write runs, the exit tells the loop that the quit waits, at once, with no wait of its own.
+    let (results, _answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = test_app::app();
+    write_of(&mut app, &executor, "loop.md", "never\n");
+    let mut app = Engine::new(app);
+    let mut last = String::new();
+    assert_eq!(
+        leaving_now(&mut app, &mut executor, &mut last),
+        None,
+        "no quit"
+    );
+    quit(&mut app, &executor);
+    let start = Instant::now();
+    assert_eq!(
+        leaving_now(&mut app, &mut executor, &mut last),
+        Some(Exit::Waits)
+    );
+    assert!(start.elapsed() < WITHIN, "the exit does not block the loop");
 }
 
 #[tokio::test]

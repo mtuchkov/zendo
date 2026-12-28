@@ -5,6 +5,7 @@ revision: "1"
 date: "2026-12-09"
 parent: "file-writes.md"
 prev: "write-conflicts.md"
+next: "quit-waits.md"
 level: "what the user sees of a backup `name~~` that waits: the explanation of the changes that a choice loses, and the message for a file of the settings, which no editor of zendo opens"
 note: "The user approved WRITE-35 (the message for a backup of the config or the keymap) and WRITE-36 to WRITE-39 (the button that explains the lost changes) on 2026-12-09. Split from File writes and Write conflicts, which have no room for them; their requirements did not move. On 2026-12-15 the user approved WRITE-40: a link to no file in place of a backup goes at the next write of the file."
 ---

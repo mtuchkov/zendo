@@ -16,7 +16,7 @@ use crate::core::shared::library_io;
 use crate::core::shared::read_place;
 use crate::core::times;
 use crate::core::{docs, ui};
-use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers, Pane};
 use crate::text::decor::Decor;
 use crate::text::windows::LineIndex;
 use ratatui::style::Color;
@@ -1119,99 +1119,6 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
     );
 }
 
-/// The writes of the exit ended, or its time limit did: the steps of the quit run (WRITE-7).
-fn settle(app: &mut App) -> Vec<Cmd> {
-    step(app, Msg::leaving(leaving_group::Msg::settle()))
-}
-
-/// The warning of the status bar, which holds while its cause holds (FAIL-4).
-fn warning(app: &App) -> String {
-    info::warning(app).unwrap_or_default()
-}
-
-// DOC-36, WRITE-7, FAIL-6: the time limit of the exit ends while the save of the edits of a large
-// document runs: zendo stays open and names the file, and the save goes on. When it writes, the
-// warning goes, and the next quit leaves with the edits in the file.
-#[test]
-fn the_time_limit_of_the_exit_keeps_zendo_open_while_a_large_save_runs() {
-    let text = text(20_000);
-    let mut app = writing(&text);
-    typed(&mut app, "a");
-    let (saved, written) = save_of(&run(&mut app, conflict::quit), &text);
-    assert!(
-        app.quit && !cli::writes_done(&app),
-        "the exit waits for the save"
-    );
-    settle(&mut app);
-    assert!(
-        !query::quits(&app) && !app.quit,
-        "zendo stays open: the edits are in no file"
-    );
-    assert!(
-        warning(&app).contains("big.log") && warning(&app).contains("quit again"),
-        "{}",
-        warning(&app)
-    );
-    let scan = asks(&step(&mut app, to_docs(written)));
-    answer_all(&mut app, &saved, scan);
-    assert_eq!(info::warning(&app), None, "the edits are in the file");
-    run(&mut app, conflict::quit);
-    assert!(app.quit && cli::writes_done(&app));
-    settle(&mut app);
-    assert!(query::quits(&app), "the quit leaves");
-}
-
-// DOC-36, WRITE-34: a second quit after the time limit kept zendo open leaves, also while the save
-// still runs: the time limit of its exit does not keep zendo open again.
-#[test]
-fn a_second_quit_leaves_while_a_late_large_save_runs() {
-    let text = text(20_000);
-    let mut app = writing(&text);
-    typed(&mut app, "a");
-    save_of(&run(&mut app, conflict::quit), &text);
-    settle(&mut app);
-    assert!(!app.quit, "the first time limit keeps zendo open");
-    run(&mut app, conflict::quit);
-    assert!(app.quit, "the second quit leaves");
-    settle(&mut app);
-    assert!(query::quits(&app), "the second time limit ends zendo");
-}
-
-// DOC-36, A6W-191: a key typed after the warning of a late save is not named by it: the next quit
-// stays at once and names the file; the quit after it leaves.
-#[test]
-fn a_key_after_the_warning_of_a_late_save_is_named_by_the_next_quit() {
-    let text = text(20_000);
-    let mut app = writing(&text);
-    typed(&mut app, "a");
-    save_of(&run(&mut app, conflict::quit), &text);
-    settle(&mut app);
-    key(&mut app, KeyCode::Char('i'));
-    typed(&mut app, "b");
-    run(&mut app, conflict::quit);
-    assert!(
-        !app.quit && flash(&app).contains("big.log") && flash(&app).contains("quit again"),
-        "{}",
-        flash(&app)
-    );
-    run(&mut app, conflict::quit);
-    assert!(app.quit, "the quit after the warning leaves");
-}
-
-// DOC-36, WRITE-7: the time limit of the exit ends while only the scan after a save that wrote
-// runs: the edits are in the file, and zendo ends.
-#[test]
-fn the_scan_after_a_written_save_does_not_keep_zendo_open() {
-    let text = text(20_000);
-    let mut app = writing(&text);
-    typed(&mut app, "a");
-    let (_, written) = save_of(&run(&mut app, conflict::quit), &text);
-    let scan = asks(&step(&mut app, to_docs(written)));
-    assert!(!scan.is_empty(), "the scan after the save runs");
-    settle(&mut app);
-    assert!(query::quits(&app), "zendo ends");
-}
-
 // DOC-36, FAIL-6: while the save of a large document runs, the exit names its file among the
 // writes that run, for the words of what a given up exit lost.
 #[test]
@@ -1225,15 +1132,148 @@ fn a_running_large_save_is_a_write_that_runs() {
     assert_eq!(query::writes_running(&app), Vec::<PathBuf>::new());
 }
 
-// DOC-36, A6W-202, WRITE-7: a late save that then fails gets its one more try at the next quit:
-// the words of the late save named a save that ran, not the failure.
-#[test]
-fn a_late_save_that_fails_gets_one_more_try_at_the_quit() {
-    let text = text(20_000);
-    let mut app = writing(&text);
+/// The time `secs` seconds after the time of the last message of `app`.
+fn after(app: &App, secs: u64) -> At {
+    times::at(app.now.instant + Duration::from_secs(secs))
+}
+
+/// The quit key of the keymap at the time `at`.
+fn quit_key_at(app: &mut App, at: At) -> Vec<Cmd> {
+    let quit = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL);
+    app_step::update(app, Msg::Key(quit), at)
+}
+
+/// The bottom row of the screen, with no space at its ends.
+fn bottom(app: &mut App) -> String {
+    screen(app)
+        .last()
+        .map(|row| row.trim().to_string())
+        .unwrap_or_default()
+}
+
+/// The app with `a` typed into the large document of `text`, and the quit, whose save runs: the
+/// text that the save writes and its answer.
+fn quit_with_a_save(text: &str) -> (App, String, large_read::News) {
+    let mut app = writing(text);
     typed(&mut app, "a");
-    let (_, written) = save_of(&run(&mut app, conflict::quit), &text);
-    settle(&mut app);
+    let (saved, written) = save_of(&run(&mut app, conflict::quit), text);
+    (app, saved, written)
+}
+
+// DOC-36, WRITE-7: the quit waits for the save of a large document and the scan after it with no
+// time limit: 3 s after the quit, past the 2 s that the exit had before, it still waits; it ends
+// when the scan of the saved file ends.
+#[test]
+fn the_quit_waits_for_a_large_save_past_the_old_limit() {
+    let text = text(20_000);
+    let (mut app, saved, written) = quit_with_a_save(&text);
+    let at = after(&app, 3);
+    app_step::update(&mut app, Msg::Tick, at);
+    assert!(query::exit_waits(&app), "the quit waits for the save");
+    let scan = asks(&step(&mut app, to_docs(written)));
+    assert!(query::exit_waits(&app), "and for its scan");
+    answer_all(&mut app, &saved, scan);
+    assert!(app.quit && !query::exit_waits(&app), "zendo closes");
+}
+
+// WRITE-7: while the quit waits, keys and pastes are dropped, not typed and not kept for later:
+// the save of the quit is the last one, and the document shows no dropped key.
+#[test]
+fn keys_while_the_quit_waits_are_dropped() {
+    let text = text(20_000);
+    let (mut app, saved, written) = quit_with_a_save(&text);
+    typed(&mut app, "x");
+    step(&mut app, Msg::Paste("y".into()));
+    let scan = asks(&step(&mut app, to_docs(written)));
+    let mut later = Vec::new();
+    for ask in scan {
+        later.extend(
+            answer(&ask, &saved)
+                .map(|msg| step(&mut app, msg))
+                .unwrap_or_default(),
+        );
+    }
+    assert!(
+        asks(&later)
+            .iter()
+            .all(|ask| !matches!(ask, large_read::Cmd::Save { .. })),
+        "no save of a dropped key"
+    );
+    assert!(app.quit && !query::exit_waits(&app), "zendo closes");
+    assert!(
+        !shows(&mut app, "ax") && !shows(&mut app, "ay"),
+        "{:?}",
+        screen(&mut app)
+    );
+}
+
+// WRITE-41, WRITE-4: while the quit waits, the bottom row names the file, says that zendo closes
+// when it is done, and counts the seconds; the core wakes each second for the count.
+#[test]
+fn the_wait_line_names_the_file_and_counts() {
+    let text = text(20_000);
+    let (mut app, _, _) = quit_with_a_save(&text);
+    assert!(
+        bottom(&mut app).ends_with("saving big.log… zendo closes when it is done · 0 s"),
+        "{}",
+        bottom(&mut app)
+    );
+    let quit_at = app.now.instant;
+    assert!(
+        wake::next_wake(&app).is_some_and(|at| at <= quit_at + Duration::from_secs(1)),
+        "a wake for the next second"
+    );
+    let at = after(&app, 7);
+    app_step::update(&mut app, Msg::Tick, at);
+    assert!(
+        bottom(&mut app).ends_with("saving big.log… zendo closes when it is done · 7 s"),
+        "{}",
+        bottom(&mut app)
+    );
+}
+
+// WRITE-42: before the save has given no answer for 10 s, the quit key does nothing: the quit
+// still waits, and the line offers nothing.
+#[test]
+fn the_quit_key_does_nothing_before_the_offer() {
+    let text = text(20_000);
+    let (mut app, _, _) = quit_with_a_save(&text);
+    let at = after(&app, 9);
+    quit_key_at(&mut app, at);
+    assert!(query::exit_waits(&app), "the quit still waits");
+    assert!(
+        !bottom(&mut app).contains("quit now"),
+        "{}",
+        bottom(&mut app)
+    );
+}
+
+// WRITE-42, FAIL-6: after 10 s with no answer, the line names the quit key and the file whose
+// edits a quit now loses; that key ends the wait, and the file is among the writes that the exit
+// names with its backup.
+#[test]
+fn the_quit_key_after_the_offer_leaves_and_names_the_file() {
+    let text = text(20_000);
+    let (mut app, _, _) = quit_with_a_save(&text);
+    let at = after(&app, 10);
+    app_step::update(&mut app, Msg::Tick, at);
+    let quit = app.keys.key(Pane::Global, "quit").expect("a quit key");
+    let offer = format!("no answer for 10 s · {quit}: quit now, the edits of big.log are lost");
+    assert!(bottom(&mut app).contains(&offer), "{}", bottom(&mut app));
+    quit_key_at(&mut app, at);
+    assert!(
+        app.quit && !query::exit_waits(&app),
+        "the quit key ends the wait"
+    );
+    assert_eq!(query::writes_running(&app), [PathBuf::from("/r/big.log")]);
+}
+
+// WRITE-43, WRITE-3: a save that fails while the quit waits keeps zendo open with the edit not
+// saved and the failure in the status bar; the wait line goes.
+#[test]
+fn a_failed_save_while_waiting_keeps_zendo_open_with_the_edit() {
+    let text = text(20_000);
+    let (mut app, _, written) = quit_with_a_save(&text);
     let large_read::News::Saved {
         doc, ticket, path, ..
     } = written
@@ -1247,164 +1287,59 @@ fn a_late_save_that_fails_gets_one_more_try_at_the_quit() {
         answer: Err("the disk is full".into()),
     };
     step(&mut app, to_docs(failed));
-    let (saved, _) = save_of(&run(&mut app, conflict::quit), &text);
+    assert!(!app.quit && !query::exit_waits(&app), "zendo stays open");
+    assert!(flash(&app).contains("the disk is full"), "{}", flash(&app));
+    assert!(shows(&mut app, "aline 000000"), "the edit stays");
     assert!(
-        app.quit && saved.starts_with("aline 000000"),
-        "the quit tries the save once more"
+        !bottom(&mut app).contains("zendo closes"),
+        "{}",
+        bottom(&mut app)
     );
 }
 
-// DOC-36, WRITE-34: a late save that meets a backup that waits keeps the next quit once: the words
-// of the late save named a save that ran, not the backup.
+// DOC-36, WRITE-7: keys typed while a save ran are saved before zendo closes: the quit waits for
+// the save, for the scan of the saved file, and for the save of those keys that goes at once.
 #[test]
-fn a_late_save_that_meets_a_backup_keeps_the_next_quit() {
-    use crate::core::shared::large_doc::Waiting;
-    let text = text(20_000);
-    let mut app = writing(&text);
-    typed(&mut app, "a");
-    let (_, written) = save_of(&run(&mut app, conflict::quit), &text);
-    settle(&mut app);
-    let waiting = Waiting {
-        path: PathBuf::from("/r/big.log"),
-        backup: PathBuf::from("/r/big.log~~"),
-        file: None,
-        kept: None,
-    };
-    step(&mut app, told(written, Saved::Waits(waiting)));
-    run(&mut app, conflict::quit);
-    assert!(!app.quit, "the quit stays for the backup");
-}
-
-// DOC-36, A6W-180: the time limit of the exit ends while keys typed during a save that wrote wait
-// for the scan of the saved file: zendo stays and says so; when that scan fails, those words go,
-// and the next quit names the failure (`keys_after_a_late_scan_that_fails_keep_the_next_quit`).
-#[test]
-fn keys_that_wait_for_the_scan_after_a_save_keep_zendo_open() {
+fn keys_typed_during_a_save_are_saved_before_zendo_closes() {
     let text = text(20_000);
     let mut app = writing(&text);
     let doc = app.docs.large_doc().expect("the view");
     typed(&mut app, "a");
-    let (_, written) = save_of(
+    let (saved, written) = save_of(
         &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
         &text,
     );
     typed(&mut app, "b");
     run(&mut app, conflict::quit);
+    assert!(query::exit_waits(&app), "the quit waits for the save");
     let scan = asks(&step(&mut app, to_docs(written)));
-    settle(&mut app);
-    assert!(
-        !app.quit && warning(&app).contains("wait for the scan of the saved file"),
-        "{}",
-        warning(&app)
-    );
-    fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
-    assert!(
-        !warning(&app).contains("wait for the scan of the saved file"),
-        "{}",
-        warning(&app)
-    );
+    let saves = answer_doc(&mut app, doc, &saved, scan);
+    assert!(query::exit_waits(&app), "the keys typed during it wait");
+    let (again, written) = save_of(&saves, &saved);
+    assert!(again.starts_with("abline 000000\n"), "{}", &again[..20]);
+    let scan = asks(&step(&mut app, to_docs(written)));
+    answer_doc(&mut app, doc, &again, scan);
+    assert!(app.quit && !query::exit_waits(&app), "zendo closes");
 }
 
-/// The answer `msg` of a save as a failure with the words `why`.
-fn failed_save(msg: large_read::News, why: &str) -> Msg {
-    let large_read::News::Saved {
-        doc, ticket, path, ..
-    } = msg
-    else {
-        panic!("no save")
-    };
-    to_docs(large_read::News::Saved {
-        doc,
-        ticket,
-        path,
-        answer: Err(why.into()),
-    })
-}
-
-/// The app with `a` saved and `b` typed during that save; the quit asked, and its exit waits.
-/// Returns the app, its document, the saved text and the answer of the save.
-fn quit_during_a_save(text: &str) -> (App, u64, String, large_read::News) {
-    let mut app = writing(text);
-    let doc = app.docs.large_doc().expect("the view");
-    typed(&mut app, "a");
-    let (saved, written) = save_of(
-        &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
-        text,
-    );
-    typed(&mut app, "b");
-    run(&mut app, conflict::quit);
-    (app, doc, saved, written)
-}
-
-// DOC-36, A6W-202: the time limit kept zendo open for keys that waited for the scan after a save;
-// the scan ends, and the save of those keys fails: the next quit tries it once more.
+// WRITE-7: the quit waits for a change that the runtime still does in order, such as a write of
+// the config, which the runtime tells as a fact; with no such change and no write, it waits for
+// nothing.
 #[test]
-fn keys_after_a_late_scan_whose_save_fails_get_one_more_try() {
-    let text = text(20_000);
-    let (mut app, doc, saved, written) = quit_during_a_save(&text);
-    let scan = asks(&step(&mut app, to_docs(written)));
-    settle(&mut app);
-    let (_, again) = save_of(&answer_doc(&mut app, doc, &saved, scan), &saved);
-    step(&mut app, failed_save(again, "the disk is full"));
-    let cmds = run(&mut app, conflict::quit);
-    assert!(
-        !asks(&cmds).is_empty() && app.quit,
-        "the quit tries the save once more"
-    );
-}
-
-// DOC-36, A6W-202: the time limit kept zendo open for a save during which keys were typed; the
-// save writes, the scan ends, and the save of those keys fails: the next quit tries it once more.
-#[test]
-fn keys_typed_during_a_late_save_whose_save_fails_get_one_more_try() {
-    let text = text(20_000);
-    let (mut app, doc, saved, written) = quit_during_a_save(&text);
-    settle(&mut app);
-    let scan = asks(&step(&mut app, to_docs(written)));
-    let (_, again) = save_of(&answer_doc(&mut app, doc, &saved, scan), &saved);
-    step(&mut app, failed_save(again, "the disk is full"));
-    let cmds = run(&mut app, conflict::quit);
-    assert!(
-        !asks(&cmds).is_empty() && app.quit,
-        "the quit tries the save once more"
-    );
-}
-
-// DOC-36, A6W-102, WRITE-34: the time limit kept zendo open for keys that waited for the scan
-// after a save; the scan sees a change from outside, and the keys are a conflict: the next quit
-// stays and names the file.
-#[test]
-fn keys_after_a_late_scan_that_meets_a_change_keep_the_next_quit() {
-    let text = text(20_000);
-    let (mut app, doc, saved, written) = quit_during_a_save(&text);
-    let scan = asks(&step(&mut app, to_docs(written)));
-    settle(&mut app);
-    let changed = saved.replacen("line 000005", "LINE 000005", 1);
-    answer_doc(&mut app, doc, &changed, scan);
+fn the_quit_waits_for_a_change_in_order() {
+    let mut app = tests::app();
     run(&mut app, conflict::quit);
     assert!(
-        !app.quit && flash(&app).contains("big.log"),
-        "{}",
-        flash(&app)
+        app.quit && !query::exit_waits(&app),
+        "nothing holds the quit"
     );
-}
-
-// DOC-36, A6W-180, WRITE-34: the time limit kept zendo open for keys that waited for the scan
-// after a save; that scan fails after its tries: the keys are in no file for a new cause, and the
-// next quit stays once and names the file, as it does with no time limit.
-#[test]
-fn keys_after_a_late_scan_that_fails_keep_the_next_quit() {
-    let text = text(20_000);
-    let (mut app, doc, _, written) = quit_during_a_save(&text);
-    let scan = asks(&step(&mut app, to_docs(written)));
-    settle(&mut app);
-    fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
-    run(&mut app, conflict::quit);
+    step(&mut app, Msg::leaving(leaving_group::Msg::in_order(true)));
+    assert!(query::exit_waits(&app), "a change in order holds the quit");
     assert!(
-        !app.quit && flash(&app).contains("could not read the saved file again"),
+        bottom(&mut app).contains("saving… zendo closes when it is done ·"),
         "{}",
-        flash(&app)
+        bottom(&mut app)
     );
-    run(&mut app, conflict::quit);
-    assert!(app.quit, "the quit after the warning leaves");
+    step(&mut app, Msg::leaving(leaving_group::Msg::in_order(false)));
+    assert!(!query::exit_waits(&app), "its end ends the wait");
 }

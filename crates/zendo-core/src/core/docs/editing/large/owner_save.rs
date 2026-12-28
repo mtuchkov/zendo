@@ -5,14 +5,6 @@ use std::ops::Range;
 use super::{Cmd, Large, Out, Saved, Writing};
 use crate::core::shared;
 
-/// Why the edits are in no file when their save had not ended at the time limit of the exit
-/// (DOC-36).
-const LATE: &str = "their save has not ended";
-
-/// Why the edits typed during a save that wrote are in no file when they wait for the scan of the
-/// saved file at the time limit of the exit (DOC-36).
-const LATE_SCAN: &str = "they wait for the scan of the saved file";
-
 /// What the save of the draft did, as the write mode takes it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Told {
@@ -76,15 +68,12 @@ impl Large {
     }
 
     /// Why the edits are in no file, when they are: they cannot be saved over the file on the
-    /// disk, the scan after their save failed, their last save did not write, or their save had
-    /// not ended at the time limit of the exit (WRITE-34, A6W-180, A6W-190, DOC-36).
+    /// disk, the scan after their save failed, or their last save did not write (WRITE-34,
+    /// A6W-180, A6W-190).
     pub fn in_no_file(&self) -> Option<&'static str> {
         let writing = self.writing.as_ref()?;
         if writing.waits_for_scan() && !self.scanning() && writing.lost_on_close() {
             return Some("zendo could not read the saved file again");
-        }
-        if writing.late() {
-            return Some(if writing.sent() { LATE } else { LATE_SCAN });
         }
         let edited = !writing.saving() && writing.draft().edits().edited();
         match (edited, writing.conflict(), writing.refused()) {

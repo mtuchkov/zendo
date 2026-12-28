@@ -33,6 +33,16 @@ impl LargeDocs {
         self.owners.values().any(|owner| !settled(owner))
     }
 
+    /// The files of the saves that run or wait for a scan that runs: the quit waits for them
+    /// (WRITE-41, DOC-36).
+    pub fn saving_files(&self) -> Vec<PathBuf> {
+        self.owners
+            .values()
+            .filter(|owner| !settled(owner))
+            .map(|owner| owner.path.clone())
+            .collect()
+    }
+
     /// The files whose save runs and has not answered: the exit names them when it gives them up
     /// (FAIL-6, DOC-36).
     pub fn saves_running(&self) -> Vec<PathBuf> {

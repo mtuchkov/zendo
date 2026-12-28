@@ -17,6 +17,18 @@ impl Docs {
         running
     }
 
+    /// The files whose writes the quit waits for: the writes that run, and the saves of large
+    /// documents with the scans after them (WRITE-41, DOC-36).
+    pub fn writes_waited(&self) -> Vec<PathBuf> {
+        let mut files = self.storage.writes_running();
+        for file in self.editing.large_saving_files() {
+            if !files.contains(&file) {
+                files.push(file);
+            }
+        }
+        files
+    }
+
     /// The files whose last write failed: their text is not saved (WRITE-7).
     pub fn writes_failed(&self) -> Vec<PathBuf> {
         self.storage.writes_failed()

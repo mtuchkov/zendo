@@ -46,6 +46,11 @@ impl Editing {
         self.large.saving()
     }
 
+    /// The files of the saves of large documents that the quit waits for (WRITE-41, DOC-36).
+    pub(in crate::core::docs) fn large_saving_files(&self) -> Vec<PathBuf> {
+        self.large.saving_files()
+    }
+
     /// The files whose save of a large document runs: the exit names them when it gives them up
     /// (FAIL-6, DOC-36).
     pub(in crate::core::docs) fn large_saves_running(&self) -> Vec<PathBuf> {

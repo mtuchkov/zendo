@@ -90,7 +90,7 @@ fn snap(scenario: &str, root: PathBuf, app: &mut App, w: u16, h: u16) {
 }
 
 /// The scenarios of EVID-30, by the name of their snapshot.
-const SCENARIOS: [&str; 20] = [
+const SCENARIOS: [&str; 21] = [
     "note",
     "tree",
     "chat",
@@ -111,6 +111,7 @@ const SCENARIOS: [&str; 20] = [
     "code-occurrences",
     "fork-blink",
     "fork-question-blink",
+    "quit-waits",
 ];
 
 // EVID-27, EVID-28, EVID-30: the note.
@@ -288,6 +289,31 @@ fn bars() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     snap("bars", root, &mut a, 100, 12);
+}
+
+// EVID-27, EVID-28, EVID-30, WRITE-41, WRITE-42: the quit waits for the save of a note: the line
+// names the note, says that zendo closes when it is done and counts the seconds; after 10 s with no
+// answer it offers the quit key. The scenario keeps the command of the save (`commands_of`), so the
+// save never answers, and the clock of the driver stands still but for the time that the scenario
+// lets pass: the frames are 0 s, 1 s, 2 s and 10 s after the quit.
+#[test]
+fn quit_waits() {
+    let (root, mut a) = scene("quit-waits", &[(NOTE, TEXT)], 100, 12);
+    a.open_file(root.join(NOTE));
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    key(&mut a, KeyCode::Char('x'));
+    a.freeze();
+    let at = a.now();
+    let save = a.commands_of(Msg::leaving(app::leaving_group::Msg::quit()), at);
+    assert!(!save.is_empty(), "the quit saves the note");
+    let mut frames = vec![frame(&mut a, 100, 12)];
+    for secs in [1, 1, 8] {
+        a.pass(Duration::from_secs(secs));
+        frames.push(frame(&mut a, 100, 12));
+    }
+    let _ = fs::remove_dir_all(&root);
+    evidence::check("quit-waits", &frames);
 }
 
 // EVID-27, EVID-28, EVID-30: the find panel.
