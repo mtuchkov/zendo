@@ -54,8 +54,8 @@ pub struct State {
     /// The files that the user opened in the note pane, the most recent first (FIND-2, FIND-4).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub recent: Vec<Opened>,
-    /// The last document that the user opened in each agent session, and the place in it
-    /// (FILES-50, FILES-52, FILES-54).
+    /// The last document of each agent session as an older zendo kept it apart: the start makes it
+    /// the first tab of a session with no tab, and no later write keeps it (FILES-50, ADR 0054).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub session_docs: BTreeMap<usize, LastDoc>,
     /// The moves that zendo made, from the repo root: they pair the two places of a move in the

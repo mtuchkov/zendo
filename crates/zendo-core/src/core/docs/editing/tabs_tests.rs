@@ -357,3 +357,49 @@ fn the_view_gives_the_paths_and_the_active_tab() {
     );
     assert_eq!(Tabs::default().view(), View::default());
 }
+
+#[test]
+fn a_delete_closes_the_tabs_of_its_files_and_keeps_the_last_tab() {
+    // TABS-33: a delete of a folder closes the tabs of its files; the active tab moves to a tab
+    // that stays; a session whose tabs all go keeps its last tab.
+    let mut t = tabs(&["d/a", "x", "d/b", "dd"], 2);
+    assert!(did(&mut t, Msg::Delete("d".into())));
+    assert_eq!(paths(&t), vec!["x", "dd"]);
+    assert_eq!(t.active().map(|d| d.path.as_str()), Some("dd"));
+    let mut t = tabs(&["d/a", "d/b"], 0);
+    did(&mut t, Msg::Delete("d".into()));
+    assert_eq!(paths(&t), vec!["d/a"]);
+}
+
+#[test]
+fn two_paths_of_one_file_are_one_tab() {
+    // TABS-29: the runtime tells that the new tab `link` holds the file of the tab `a`: `link`
+    // closes, and `a` is active in its place; a file that is not there merges nothing.
+    let mut t = tabs(&["a", "b"], 1);
+    assert!(!did(
+        &mut t,
+        Msg::File {
+            key: "a".into(),
+            file: Some("1:7".into())
+        }
+    ));
+    assert!(did(&mut t, Msg::Open("link".into())));
+    assert!(!did(
+        &mut t,
+        Msg::File {
+            key: "b".into(),
+            file: None
+        }
+    ));
+    assert!(did(
+        &mut t,
+        Msg::File {
+            key: "link".into(),
+            file: Some("1:7".into())
+        }
+    ));
+    assert_eq!(
+        (paths(&t), t.active().map(|d| d.path.as_str())),
+        (vec!["a", "b"], Some("a"))
+    );
+}

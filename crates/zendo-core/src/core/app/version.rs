@@ -5,8 +5,7 @@ use super::{App, Cmd, Commands, Instant, KeyEvent, Path, PathBuf, Ticket, Why};
 use crate::core::shared::state::LastDoc;
 use crate::text::worktree;
 
-use crate::core::app::{cmd, files, fit, info, library, note_tabs};
-use crate::core::shared;
+use crate::core::app::{files, fit, info, library, note_tabs};
 pub use crate::core::shared::Other;
 use crate::keys::KeyEventKind;
 use crate::keys::ReadAct;
@@ -116,57 +115,15 @@ fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
     true
 }
 
-/// A file on the screen is the last document of the active session, and in read mode the place
-/// in it too. The state file changes with a new document; the place goes to it with the next
-/// save (FILES-50, FILES-52, FILES-54).
-pub(in crate::core) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
-    // A document without a file is the last document of no session; the document of the session
-    // that the user left is not the one of this session before the screen follows (TABS-3).
-    if app.docs.body_of(p).is_none() || app.docs.follows() {
-        return;
-    }
-    let (doc, read) = (doc_key(app, p), !app.docs.writing());
-    // The place in the text, when the last rows made it for this document and the cursor is in
-    // the text, not in the head (DOC-4).
-    let place = app.docs.read_place(doc.clone(), Some(p));
-    let last = app.state.session_docs.entry(app.state.session).or_default();
-    let new = last.path != doc;
-    if new {
-        *last = LastDoc {
-            path: doc,
-            ..LastDoc::default()
-        };
-    }
-    if read {
-        *last = place;
-    }
-    if new {
-        cmd::save_state(app, cmds);
-    }
-}
-
-/// A rename or a move in zendo: the sessions whose last document it was keep it (FILES-53), and
-/// their tabs follow it (TABS-14). Only a session whose checkout holds the file had it: the file
-/// of the same name in another checkout did not move (B4A-1).
+/// A rename or a move in zendo: the tabs of the file follow it in each session whose checkout holds
+/// it, also in a renamed folder (TABS-14, B4B-223). The file of the same name in another checkout
+/// did not move (B4A-1).
 pub(in crate::core) fn rename_session_docs(app: &mut App, old: &Path, new: &Path) {
     let moved = app.cfg.root.join(old);
-    let known = app
-        .state
-        .session_docs
-        .keys()
-        .copied()
-        .chain(app.docs.tab_sessions());
-    let sessions: Vec<usize> = known
-        .filter(|session| holds(app, *session, &moved))
-        .collect();
+    let known: Vec<usize> = app.docs.tab_sessions().collect();
+    let sessions = known.into_iter();
+    let sessions: Vec<usize> = sessions.filter(|n| holds(app, *n, &moved)).collect();
     let (old, new) = (doc_key(app, old), doc_key(app, new));
-    // The last document in a renamed folder follows it too (B4B-223).
-    let docs = app
-        .state
-        .session_docs
-        .iter_mut()
-        .filter(|(session, _)| sessions.contains(session));
-    docs.for_each(|(_, d)| d.path = shared::renamed(&d.path, &old, &new));
     note_tabs::rename_tabs(app, old, new, sessions);
 }
 
@@ -229,13 +186,12 @@ pub(in crate::core) fn peek_tick(app: &mut App, cmds: &mut Commands) {
     library::peek_tick(app, cmds);
 }
 
-/// The last document of the active session in its checkout, while it exists there (FILES-51).
+/// The document of the active tab of the active session in its checkout: the last document of the
+/// session, also when its file is not there, which its tab then says (FILES-50, TABS-19, TABS-26).
 fn session_doc(app: &App) -> Option<(PathBuf, LastDoc)> {
-    // The active tab holds what the note pane showed last (TABS-3, TABS-4).
-    let tab = note_tabs::active_tab(app);
-    let last = tab.or_else(|| app.state.session_docs.get(&app.state.session))?;
+    let last = note_tabs::active_tab(app)?;
     let p = session_path(app, &app.cfg.root.join(&last.path));
-    app.docs.is_there(&p).then(|| (p, last.clone()))
+    Some((p, last.clone()))
 }
 
 /// The key of a document in the state: its path in the repo without the worktree, else its

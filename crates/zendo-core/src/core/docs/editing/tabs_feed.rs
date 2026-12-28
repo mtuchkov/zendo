@@ -102,6 +102,14 @@ fn route(sessions: &mut BTreeMap<usize, Tabs>, msg: tabs::Msg) -> Vec<(usize, ta
                 .for_each(|(_, tabs)| drop(tabs.update(rename())));
             Vec::new()
         }
+        tabs::Msg::Deleted {
+            key,
+            sessions: named,
+        } => sessions
+            .iter_mut()
+            .filter(|(session, _)| named.contains(session))
+            .map(|(session, tabs)| (*session, tabs.update(SessionMsg::Delete(key.clone()))))
+            .collect(),
         tabs::Msg::Shown { .. } | tabs::Msg::OfOpen { .. } => Vec::new(),
         tabs::Msg::News(news) => {
             let (session, msg) = tabs::for_session(news);

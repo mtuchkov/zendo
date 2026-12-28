@@ -384,10 +384,11 @@ fn quit_while_a_command_runs() -> Duration {
     took
 }
 
-// FILES-51, FILES-55, CORE-7: the saved state names a last document that is gone: the program
-// starts on the newest note, in each order in which the answers of the start come.
+// FILES-55, TABS-26, CORE-7: the saved state of an older zendo names a last document that is
+// gone: the program starts on its tab, which says that the file is not there, in each order in
+// which the answers of the start come.
 #[test]
-fn the_program_starts_on_the_newest_note_when_the_last_document_is_gone() {
+fn the_program_starts_on_the_tab_of_a_last_document_that_is_gone() {
     let (dir, root) = place("last-gone");
     fs::create_dir_all(root.join(".zendo")).unwrap();
     fs::write(root.join(".zendo/db.json"), r#"{"session": 0, "session_docs": {"0": {"path": "docs/notes/2026-11-19-b.md", "scroll": 0, "row": 0, "col": 0}}}"#).unwrap();
@@ -398,7 +399,9 @@ fn the_program_starts_on_the_newest_note_when_the_last_document_is_gone() {
         ..
     } = start(&dir, &root);
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
-    until("the newest note shows", &screen, || shows("first line"));
+    until("the tab says that its file is not there", &screen, || {
+        shows("This file is not there.")
+    });
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
     until("the program ends", &screen, || {

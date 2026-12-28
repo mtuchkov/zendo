@@ -229,6 +229,7 @@ fn was_read(app: &mut App, cmds: &mut Commands, why: Why, text: Option<String>) 
     match why {
         Why::Peek(other, ticket) => version::peeked(app, cmds, other, ticket, text),
         Why::Tab(path) => note_tabs::tab_read(app, cmds, &path, text.is_some()),
+        Why::TabFile { session, key } => note_tabs::tab_file(app, cmds, (session, key), text),
         Why::Step {
             place,
             line,

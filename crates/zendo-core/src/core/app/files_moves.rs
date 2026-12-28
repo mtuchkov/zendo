@@ -4,7 +4,7 @@ use super::{docs_msg, docs_said};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
     App, Cmd, Commands, FileOp, Path, PathBuf, SafeCmd, cmd, conflict, events, find, info, library,
-    shown, tree, version,
+    note_tabs, shown, tree, version,
 };
 use crate::core::shared::file_op::Follow;
 use crate::core::{agent, docs};
@@ -82,11 +82,12 @@ pub(in crate::core) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path,
 pub(in crate::core) fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
     // A text whose write failed goes with its document (S76-16).
     let path = app.cfg.root.join(&key);
-    docs_msg(app, cmds, docs::Msg::writes_deleted(path));
+    docs_msg(app, cmds, docs::Msg::writes_deleted(path.clone()));
     app.state.forget_note(&key);
     app.state.files.remove(&key);
     app.state.recent.retain(|opened| opened.path != key);
     docs_msg(app, cmds, docs::Msg::logs_remove(key.clone()));
+    note_tabs::delete_tabs(app, cmds, &path);
     cmd::save_state(app, cmds);
     events::agent_msg(app, cmds, agent::Msg::thread_remove(key.clone()));
     info::scan_tree(app, cmds);

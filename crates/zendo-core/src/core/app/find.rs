@@ -11,7 +11,7 @@ use crate::core::app::docs_told::Find;
 use crate::core::app::shown;
 use crate::core::app::{
     Task, chat, cmd, events, field_keys, files, files_apply, info, jumps, modes, note_tabs,
-    pointer, selection, version,
+    pointer, selection,
 };
 use crate::core::screen::look;
 use crate::core::shared::field_msg::FieldAt;
@@ -184,7 +184,6 @@ pub(in crate::core) fn track_recent(app: &mut App, cmds: &mut Commands) {
     let Some(path) = app.docs.library_view().current.cloned().filter(|_| shows) else {
         return;
     };
-    version::track_session_doc(app, cmds, &path);
     find_msg(app, cmds, docs::Msg::find_seen(path));
 }
 

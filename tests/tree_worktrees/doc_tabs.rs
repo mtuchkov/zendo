@@ -657,6 +657,41 @@ async fn at_most_twelve_tabs_open() {
     let _ = fs::remove_dir_all(&d);
 }
 
+// TABS-17, FAIL-1: the opens of the tree close the tab unused the longest, but never a tab whose
+// text is not saved: the save of `a.md` failed when the user left it.
+#[tokio::test]
+async fn a_tab_with_unsaved_text_stays_over_twelve_tabs() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = scratch("limit-unsaved");
+    let root = d.join("repo");
+    let docs = root.join("docs");
+    for i in 0..13 {
+        fs::write(docs.join(format!("n{i}.md")), "# x\n").unwrap();
+    }
+    let mut a = on_a(&root);
+    key(&mut a, KeyCode::Char('i'));
+    typ(&mut a, "zz");
+    fs::set_permissions(&docs, Permissions::from_mode(0o555)).unwrap();
+    if fs::write(docs.join("probe"), "x").is_ok() {
+        // root writes into a read-only folder: the save cannot fail here.
+        fs::set_permissions(&docs, Permissions::from_mode(0o755)).unwrap();
+        return eprintln!("skipped: a read-only folder does not stop this user");
+    }
+    for i in 0..13 {
+        a.open_file(docs.join(format!("n{i}.md")));
+        a.tick();
+    }
+    fs::set_permissions(&docs, Permissions::from_mode(0o755)).unwrap();
+    let (paths, _) = tabs(&a);
+    assert_eq!(paths.len(), 12, "{paths:?}");
+    assert!(
+        paths.contains(&"docs/a.md".to_string()),
+        "the tab with unsaved text stays: {paths:?}"
+    );
+    assert!(!paths.contains(&"docs/n0.md".to_string()), "{paths:?}");
+    let _ = fs::remove_dir_all(&d);
+}
+
 // TABS-12, TABS-18: a tab wider than the pane leaves room for both marks.
 #[tokio::test]
 async fn a_wide_tab_leaves_room_for_the_marks() {
@@ -748,6 +783,143 @@ async fn a_file_gone_outside_keeps_its_tab() {
     assert!(
         rows.iter().any(|r| r.contains("is not there")),
         "the tab says that its file is not there: {rows:#?}"
+    );
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-29: a file has one tab in a workspace, whatever path names it: a link through `.` and
+// `..`, and a symbolic link to it, show the tab of the file.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_file_has_one_tab_whatever_its_path() {
+    use std::os::unix::fs::symlink;
+    let d = scratch("one-tab-each-file");
+    let root = d.join("repo");
+    fs::write(
+        root.join("docs/b.md"),
+        "# B\n\nsee ./docs/../docs/a.md here\n",
+    )
+    .unwrap();
+    symlink(root.join("docs/a.md"), root.join("link.md")).unwrap();
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.tick();
+    ctrl_click(&mut a, "./docs/../docs/a.md", 4);
+    let names = vec!["docs/a.md".to_string(), "docs/b.md".to_string()];
+    assert_eq!(tabs(&a), (names.clone(), 0), "the link through `..`");
+    alt(&mut a, '.');
+    a.open_file(root.join("link.md"));
+    a.tick();
+    a.tick();
+    assert_eq!(tabs(&a), (names, 0), "the symbolic link");
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-24 (issue #85): the tab row, the saved tabs and the note pane name the same file, also for
+// a large document and for a file that cannot be read.
+#[tokio::test]
+async fn a_tab_names_the_document_on_the_screen() {
+    let d = scratch("names");
+    let root = d.join("repo");
+    let line = "- a line of a long document, long enough for its bytes to count fast\n";
+    let large = line.repeat((10 << 20) / line.len() + 100);
+    fs::write(root.join("docs/large.md"), large).unwrap();
+    fs::write(root.join("docs/data.md"), [0xff, 0xfe, 0x00, 0x41]).unwrap();
+    let mut a = on_a(&root);
+    for (name, file) in [
+        ("docs/large.md", " large.md "),
+        ("docs/data.md", " data.md "),
+    ] {
+        a.open_file(root.join(name));
+        a.tick();
+        let row = draw(&mut a, 120, 30)[1].clone();
+        let (paths, active) = tabs(&a);
+        let saved = query::state(&a)
+            .session_tabs
+            .get(&0)
+            .cloned()
+            .unwrap_or_default();
+        assert_eq!(
+            (
+                paths.get(active).map(String::as_str),
+                saved.docs.get(saved.active).map(|d| d.path.as_str()),
+                current(&a).ends_with(name),
+                row.contains(file)
+            ),
+            (Some(name), Some(name), true, true),
+            "{row}"
+        );
+    }
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-11, TABS-30: a tab left in write mode is saved; another program changes its file while
+// another tab shows; back on the tab, write mode holds the change from outside.
+#[tokio::test]
+async fn a_tab_in_write_mode_sees_a_change_from_outside() {
+    let d = scratch("write-outside");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(docs::Msg::editor_cursor(usize::MAX, usize::MAX));
+    typ(&mut a, " mine");
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.tick();
+    let saved = fs::read_to_string(root.join("docs/a.md")).unwrap();
+    assert!(
+        saved.contains(" mine"),
+        "the change of the tab saves: {saved}"
+    );
+    fs::write(root.join("docs/a.md"), format!("{saved}outside\n")).unwrap();
+    a.look();
+    alt(&mut a, ',');
+    a.tick();
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode");
+    let text = query::docs(&a).edit_text();
+    assert!(text.contains(" mine") && text.contains("outside"), "{text}");
+    let _ = fs::remove_dir_all(&d);
+}
+
+/// The paths of the tabs of agent session `n`.
+fn tabs_of(a: &App, n: usize) -> Vec<String> {
+    query::docs(a)
+        .tabs_view(n)
+        .map(|t| t.paths)
+        .unwrap_or_default()
+}
+
+// TABS-33: a delete in zendo closes the tab of the file in each workspace whose checkout holds it;
+// a workspace whose last tab holds the file keeps that tab, which says that the file is not there.
+#[tokio::test]
+async fn a_delete_in_zendo_closes_the_tab_in_each_workspace() {
+    let d = scratch("delete-each");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    session_key(&mut a, 1);
+    a.tick();
+    a.open_in_tab(root.join("docs/a.md"), None);
+    assert_eq!(tabs_of(&a, 1), ["docs/b.md", "docs/a.md"]);
+    session_key(&mut a, 2);
+    a.tick();
+    a.open_in_tab(root.join("docs/c.md"), None);
+    alt(&mut a, ',');
+    alt(&mut a, 'w');
+    assert_eq!(tabs_of(&a, 2), ["docs/c.md"]);
+    session_key(&mut a, 0);
+    a.tick();
+    file_act(&mut a, "docs/b.md", 'd');
+    key(&mut a, KeyCode::Char('y'));
+    assert!(!root.join("docs/b.md").exists(), "the tree deleted b.md");
+    file_act(&mut a, "docs/c.md", 'd');
+    key(&mut a, KeyCode::Char('y'));
+    a.tick();
+    assert_eq!(tabs_of(&a, 0), ["docs/a.md"], "workspace 1");
+    assert_eq!(tabs_of(&a, 1), ["docs/a.md"], "workspace 2");
+    assert_eq!(
+        tabs_of(&a, 2),
+        ["docs/c.md"],
+        "the last tab of workspace 3 stays"
     );
     let _ = fs::remove_dir_all(&d);
 }
@@ -1051,7 +1223,7 @@ async fn a_click_on_the_float_closes_no_tab() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-14, FILES-53: a rename in zendo changes the path of the tab that had the file; the tab
+// TABS-14: a rename in zendo changes the path of the tab that had the file; the tab
 // stays where it was, and the state file keeps the new path.
 #[tokio::test]
 async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
@@ -1093,7 +1265,7 @@ async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-14, FILES-53 (B4A-1): a rename in the checkout of one session renames the tabs and the last
+// TABS-14 (B4A-1): a rename in the checkout of one session renames the tabs and the last
 // document of the sessions whose checkout holds the file, not those of a session whose file of the
 // same name did not move.
 #[tokio::test]
@@ -1144,12 +1316,14 @@ async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
         "session 1 follows its file: {:?}",
         tabs(&a).0
     );
-    // FILES-53 (B4A-11): the last document of session 0 is the file of the main checkout, which
-    // did not move; that of session 1 follows its file.
-    let last = |a: &App, n: usize| query::state(a).session_docs.get(&n).map(|d| d.path.clone());
-    assert_eq!(
-        (last(&a, 0).as_deref(), last(&a, 1).as_deref()),
-        (Some("docs/b.md"), Some("docs/z.md"))
+    // TABS-14 (B4A-11): the tab of session 0 holds the file of the main checkout, which did not
+    // move; the tab of session 1 follows its file.
+    assert!(
+        tabs_of(&a, 0).contains(&"docs/b.md".to_string())
+            && tabs_of(&a, 1).contains(&"docs/z.md".to_string()),
+        "{:?} {:?}",
+        tabs_of(&a, 0),
+        tabs_of(&a, 1)
     );
     session_key(&mut a, 0);
     a.look();
@@ -1521,12 +1695,9 @@ async fn saved_tabs_with_dot_dot_take_the_path_of_their_file() {
         (vec!["docs/a.md".into(), "docs/b.md".into()], 1),
         "one tab of b.md, the active one"
     );
-    assert_eq!(
-        query::state(&a)
-            .session_docs
-            .get(&0)
-            .map(|d| d.path.as_str()),
-        Some("docs/b.md")
+    assert!(
+        query::state(&a).session_docs.is_empty(),
+        "the last document of an older zendo is a tab now (FILES-50)"
     );
     a.open_in_tab(root.join("docs/b.md"), None);
     a.tick();

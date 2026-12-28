@@ -21,6 +21,26 @@ impl Msg {
         of(session, SessionMsg::Place(doc))
     }
 
+    /// A delete in zendo of the file or the folder `key`: the tabs of the sessions `sessions` close
+    /// its tabs (TABS-33).
+    pub(in crate::core::docs) fn tabs_deleted(key: String, sessions: Vec<usize>) -> Msg {
+        Msg::Tabs(tabs::Msg::Deleted { key, sessions })
+    }
+
+    /// The tab `key` of agent session `session` holds the file `file` (TABS-29).
+    pub(in crate::core::docs) fn tab_file(
+        session: usize,
+        key: String,
+        file: Option<String>,
+    ) -> Msg {
+        of(session, SessionMsg::File { key, file })
+    }
+
+    /// The tabs of agent session `session` whose text is not saved now (TABS-17).
+    pub(in crate::core::docs) fn tabs_unsaved(session: usize, paths: BTreeSet<String>) -> Msg {
+        of(session, SessionMsg::Unsaved(paths))
+    }
+
     /// The user leaves the active tab of agent session `session` in write mode (TABS-11, TABS-25).
     pub(in crate::core::docs) fn tab_left_writing(session: usize) -> Msg {
         of(session, SessionMsg::LeftWriting)

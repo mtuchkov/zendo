@@ -75,6 +75,24 @@ impl Msg {
         Msg::Editing(editing::Msg::tab_shown(session, path))
     }
 
+    /// A delete in zendo of the file or the folder `key`: the tabs of the sessions `sessions`, whose
+    /// checkout holds it, close its tabs (TABS-33).
+    pub fn tabs_deleted(key: String, sessions: Vec<usize>) -> Msg {
+        Msg::Editing(editing::Msg::tabs_deleted(key, sessions))
+    }
+
+    /// The tab `key` of agent session `session` holds the file `file`, as the runtime told it: a tab
+    /// of another path that holds the same file takes its place (TABS-29).
+    pub fn tab_file(session: usize, key: String, file: Option<String>) -> Msg {
+        Msg::Editing(editing::Msg::tab_file(session, key, file))
+    }
+
+    /// The tabs of agent session `session` whose text is not saved now: no limit closes them
+    /// (TABS-17).
+    pub fn tabs_unsaved(session: usize, paths: BTreeSet<String>) -> Msg {
+        Msg::Editing(editing::Msg::tabs_unsaved(session, paths))
+    }
+
     /// The user leaves the active tab of agent session `session` in write mode: it comes back in
     /// write mode (TABS-11, TABS-25).
     pub fn tab_left_writing(session: usize) -> Msg {

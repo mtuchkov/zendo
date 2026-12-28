@@ -15,6 +15,7 @@ pub use crate::core::shared::tabs_io::{Cmd, News, Out};
 use history::History;
 mod news;
 pub(in crate::core::docs) use news::for_session;
+mod life;
 pub(in crate::core::docs) mod saved;
 pub(in crate::core::docs) mod whose;
 
@@ -32,6 +33,12 @@ pub struct Tabs {
     history: History,
     /// Whose file each tab shows, as the runtime told it (TABS-21, TABS-22); not saved.
     whose: whose::Classes,
+    /// The tabs whose text is not saved, as the parent told it last: no limit closes them
+    /// (TABS-17); not saved.
+    unsaved: BTreeSet<String>,
+    /// Which file each tab holds, as the runtime told it: two tabs of one file are one (TABS-29);
+    /// not saved.
+    files: BTreeMap<String, String>,
 }
 
 /// A message of the tabs of the agent sessions, which the editing group routes
@@ -49,6 +56,9 @@ pub enum Msg {
         new: String,
         sessions: Vec<usize>,
     },
+    /// A delete in zendo of the file or the folder `key`: the tabs of the sessions `sessions`,
+    /// whose checkout holds it, close the tabs of its files (TABS-33).
+    Deleted { key: String, sessions: Vec<usize> },
     /// What the runtime tells the tabs (COMP-6).
     News(News),
     /// The note pane shows the document `path` of agent session `session`: the active tab takes
@@ -70,6 +80,14 @@ pub enum SessionMsg {
     /// The user leaves the active tab in write mode: it comes back in write mode (TABS-11,
     /// TABS-25).
     LeftWriting,
+    /// The paths of the tabs whose text is not saved now: no limit closes them (TABS-17).
+    Unsaved(BTreeSet<String>),
+    /// The tab `key` holds the file `file`, as the runtime told it; none: it is not there. A tab
+    /// of another path that holds the same file takes its place (TABS-29).
+    File {
+        key: String,
+        file: Option<String>,
+    },
     /// A link opens the document: its tab is active, else a new tab right of the active one
     /// (TABS-1, TABS-2, TABS-17).
     Open(String),
@@ -98,6 +116,9 @@ pub enum SessionMsg {
         old: String,
         new: String,
     },
+    /// A delete in zendo of the file or the folder `0`: the tabs of its files close, but the last
+    /// tab, which says that its file is not there (TABS-33).
+    Delete(String),
     /// A message of whose files the tabs show (TABS-21, TABS-22).
     Whose(whose::Msg),
 }
@@ -106,6 +127,11 @@ impl Tabs {
     pub fn update(&mut self, msg: SessionMsg) -> Out {
         let changed = match msg {
             SessionMsg::Place(doc) => self.place(doc),
+            SessionMsg::Unsaved(paths) => {
+                self.unsaved = paths;
+                false
+            }
+            SessionMsg::File { key, file } => self.file(key, file),
             SessionMsg::LeftWriting => {
                 let i = self.index();
                 self.docs
@@ -137,6 +163,7 @@ impl Tabs {
                 self.rename(&old, &new);
                 false
             }
+            SessionMsg::Delete(key) => self.delete(&key),
             SessionMsg::Whose(msg) => {
                 return self
                     .whose
@@ -266,27 +293,15 @@ impl Tabs {
         self.used.insert(at, 0);
         self.active = at;
         self.touch();
-        // A state file of an older zendo can hold more tabs.
+        // A state file of an older zendo can hold more tabs; tabs with unsaved text stay.
         while self.docs.len() > MAX_TABS {
+            let n = self.docs.len();
             self.evict();
+            if self.docs.len() == n {
+                break;
+            }
         }
         true
-    }
-
-    /// Close the tab that was active the longest time ago, never the active one (TABS-17).
-    fn evict(&mut self) {
-        let active = self.index();
-        let Some(i) = (0..self.docs.len())
-            .filter(|i| *i != active)
-            .min_by_key(|i| self.used[*i])
-        else {
-            return;
-        };
-        self.docs.remove(i);
-        self.used.remove(i);
-        if i < active {
-            self.active = active - 1;
-        }
     }
 
     /// The next tab for `by` 1, the previous for -1, around the ends (TABS-8).
@@ -297,38 +312,6 @@ impl Tabs {
             self.touch();
         }
         n > 0
-    }
-
-    /// Close the active tab and show its right neighbour, else its left one; the last tab stays
-    /// (TABS-9). True when a tab closed.
-    fn close(&mut self) -> bool {
-        if self.docs.len() < 2 {
-            return false;
-        }
-        let i = self.index();
-        self.used.resize(self.docs.len(), 0);
-        self.docs.remove(i);
-        self.used.remove(i);
-        self.active = i.min(self.docs.len() - 1);
-        self.touch();
-        true
-    }
-
-    /// Close the tab `i`: the active tab as `close` does, another one with the active tab kept; the
-    /// last tab stays (TABS-20). True when a tab closed.
-    fn close_at(&mut self, i: usize) -> bool {
-        let active = self.index();
-        if i == active {
-            return self.close();
-        }
-        if i >= self.docs.len() || self.docs.len() < 2 {
-            return false;
-        }
-        self.used.resize(self.docs.len(), 0);
-        self.docs.remove(i);
-        self.used.remove(i);
-        self.active = if i < active { active - 1 } else { active };
-        true
     }
 
     /// A rename or a move in zendo, of a file or of a folder that holds it (TABS-14, B4B-223).

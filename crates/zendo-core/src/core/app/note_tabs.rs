@@ -11,6 +11,7 @@ use crate::core::shared::state;
 use crate::core::shared::state::LastDoc;
 use crate::core::shared::tab_row::TabsView;
 use crate::keys;
+use std::mem;
 
 /// A change of the tabs of the note pane (docs/zendo/panes/tabs.md).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,10 +54,26 @@ pub(super) fn tabs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> Op
 }
 
 /// The tabs of the saved state replace the tabs of each session, and their questions that wait end
-/// (TABS-13, TICKET-7).
+/// (TABS-13, TICKET-7). The last document of a session that a state file of an older zendo keeps
+/// apart is the first tab of a session with no tab: the tabs are the one record (FILES-50,
+/// ADR 0054).
 pub(super) fn load_tabs(app: &mut App, cmds: &mut Commands) {
+    let last = mem::take(&mut app.state.session_docs);
+    for (session, doc) in last {
+        let tabs = app.state.session_tabs.entry(session).or_default();
+        if tabs.docs.is_empty() {
+            tabs.docs.push(doc);
+        }
+    }
     let msg = docs::Msg::tabs_loaded(app.state.session_tabs.clone());
     files_apply::docs_msg(app, cmds, msg);
+    // The files of the tabs of the state, so that an open of another path of one finds its tab
+    // (TABS-29).
+    let tabs = app.state.session_tabs.iter();
+    let keys = tabs.flat_map(|(n, t)| t.docs.iter().map(|d| (*n, d.path.clone())));
+    keys.collect::<Vec<_>>()
+        .into_iter()
+        .for_each(|(n, key)| ask_file_of(app, cmds, n, key));
 }
 
 /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the
@@ -83,7 +100,10 @@ pub(in crate::core) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
     };
     let session = app.state.session;
     let shown = docs::Wish::TabShown { session, path };
-    tabs_msg(app, cmds, docs::Msg::Wish(shown));
+    // A first tab goes into the state file at once (TABS-13).
+    if tabs_msg(app, cmds, docs::Msg::Wish(shown)).is_some() {
+        cmd::save_state(app, cmds);
+    }
 }
 
 /// The user opens a document: the tab that holds it becomes active, at its place, else a new tab
@@ -98,9 +118,14 @@ pub(in crate::core) fn show_tab_of_open(app: &mut App, cmds: &mut Commands) {
     else {
         return;
     };
+    tell_unsaved(app, cmds);
     let msg = docs::Msg::tab_of_open(app.state.session, path);
     let outs = docs_calls::docs_update(app, cmds, msg);
     keep_tabs(app);
+    if outs.iter().any(|out| matches!(out, docs::Out::TabsChanged)) {
+        cmd::save_state(app, cmds);
+        ask_file(app, cmds, app.state.session);
+    }
     for out in outs {
         match out {
             docs::Out::TabAt(d) => show_state(app, cmds, &d),
@@ -227,8 +252,14 @@ fn do_change(app: &mut App, cmds: &mut Commands, change: TabChange, writing: boo
         return;
     };
     let opens = matches!(change, TabChange::Open { .. });
+    if opens {
+        tell_unsaved(app, cmds);
+    }
     if tabs_msg(app, cmds, msg).is_none() && !opens {
         return;
+    }
+    if opens {
+        ask_file(app, cmds, app.state.session);
     }
     show_active_tab(app, cmds);
     if let TabChange::Open { line, .. } = change {
@@ -325,11 +356,19 @@ pub(in crate::core) fn clean_keys(app: &App, state: &mut state::State) {
             .iter_mut()
             .for_each(|v| key(&mut v.place.path));
     }
-    state
-        .session_docs
-        .values_mut()
-        .for_each(|d| key(&mut d.path));
+    // The last documents of an older zendo, which become first tabs (`load_tabs`).
+    let last = state.session_docs.values_mut();
+    last.for_each(|d| key(&mut d.path));
 }
 
 #[path = "tab_colors.rs"]
 pub mod colors;
+
+#[path = "note_tabs_files.rs"]
+mod files_of_tabs;
+use files_of_tabs::{ask_file, ask_file_of, tell_unsaved};
+pub(in crate::core) use files_of_tabs::{delete_tabs, tab_file};
+
+#[cfg(test)]
+#[path = "note_tabs_tests.rs"]
+mod tests;

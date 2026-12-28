@@ -39,15 +39,12 @@ pub fn doc_branch(app: &App, pass: Pass) -> Option<String> {
 }
 
 /// The paths that the screen names and whose file can be gone: the files of the chips in the
-/// chat input, the recent files, and the last document of each agent session in its checkout.
+/// chat input, the recent files, and the documents of the tabs of each agent session in its
+/// checkout.
 pub(in crate::core) fn named_paths(app: &App) -> Vec<PathBuf> {
     let root = &app.cfg.root;
     let chips = app.agent.chip_files(side_info::input_slot(app));
     let recent = app.state.recent.iter().map(|o| root.join(&o.path));
-    let docs = app.state.session_docs.iter().map(|(n, last)| {
-        root.join(app.docs.worktree_of(*n).unwrap_or_default())
-            .join(&last.path)
-    });
     // The documents of the tabs, in the checkout of their session (TABS-19).
     let tab = |n: usize, d: &str| {
         root.join(app.docs.worktree_of(n).unwrap_or_default())
@@ -55,12 +52,7 @@ pub(in crate::core) fn named_paths(app: &App) -> Vec<PathBuf> {
     };
     // And the documents of the navigation history: a look tells which are gone (HIST-7).
     let tabs = app.docs.tab_files().into_iter().map(|(n, d)| tab(n, d));
-    let mut paths: Vec<PathBuf> = chips
-        .into_iter()
-        .chain(recent)
-        .chain(docs)
-        .chain(tabs)
-        .collect();
+    let mut paths: Vec<PathBuf> = chips.into_iter().chain(recent).chain(tabs).collect();
     paths.sort();
     paths.dedup();
     paths
