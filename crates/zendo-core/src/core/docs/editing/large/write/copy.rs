@@ -2,7 +2,8 @@
 //! base of a small document is in memory; the base of a large one is a copy on the disk, which the
 //! core asks for and names, and the runtime makes. The first edit over a base asks for its copy,
 //! and no key waits for it. A save that writes renews it with the bytes that it wrote. A copy of a
-//! base that the draft left goes. A copy that failed is asked again by the next save.
+//! base that the draft left goes. A copy that failed, or met other bytes, is asked again by the next
+//! save, unless it is the save of a conflict, whose file is off the base.
 use crate::core::shared::large_draft;
 use crate::core::shared::{Latest, Ticket};
 use std::mem;

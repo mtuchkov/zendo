@@ -39,7 +39,8 @@ impl Large {
     }
 
     /// The answer of the copy `ticket`: it holds the base, or the file had other bytes, or the copy
-    /// failed, and the words name the file (DOC-40). The next save asks again.
+    /// failed, and the words name the file (DOC-40). The next save asks again, unless it is the save
+    /// of a conflict, whose file is off the base.
     pub(super) fn base_kept(&mut self, ticket: Ticket, answer: &Result<bool, String>) -> Vec<Out> {
         let Some(writing) = self.writing.as_mut() else {
             return Vec::new();
