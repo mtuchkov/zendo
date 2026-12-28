@@ -141,7 +141,7 @@ pub fn next_wake(app: &App) -> Option<Instant> {
 
 /// Each timed change of the model by its name, with its time while the model waits for it. A
 /// change that is not in this list gets no timer message (VIEW-11).
-pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
+pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 24] {
     let now = app.now.instant;
     let w = &app.wakes;
     let trailing = w
@@ -198,6 +198,9 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
         ("occurrences", occurrences::due_at(app)),
         // The question about the syntaxes waits for a pause of the keys (SYNTAX-2).
         ("syntaxes", syntax_question::due(app).map(|at| at + MOMENT)),
+        // The line of the wait of the quit counts its seconds and offers the quit key (WRITE-41,
+        // WRITE-42).
+        ("quit wait", app.leaving.wake_at()),
     ]
 }
 

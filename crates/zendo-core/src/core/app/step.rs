@@ -10,8 +10,8 @@ use crate::core::app::note_tabs::colors;
 use crate::core::app::{
     at_keys, attention, base_pick, codenav, count, decor_ask, delta, events, field_keys, files,
     files_apply, fit, info, leaving, library, link_open as app_link_open, lsp, modes, new,
-    note_tabs, pointer, rekey, selection, sound, steps, syntax_question, tips, tree, undo, upgrade,
-    version, wake, watch_limit, work, write_large,
+    note_tabs, pointer, quit_wait, rekey, selection, sound, steps, syntax_question, tips, tree,
+    undo, upgrade, version, wake, watch_limit, work, write_large,
 };
 use crate::core::screen::side;
 use crate::core::{agent, docs, ui};
@@ -46,6 +46,10 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
         return;
     };
     let msg = *msg;
+    // While the quit waits, the input of the user is dropped (WRITE-7).
+    if quit_wait::drops(app, cmds, &msg) {
+        return;
+    }
     // The stack follows the overlays that a step without a message opened or closed.
     let open = overlays::open_now(app);
     app.overlays.update(overlays::Msg::Follow(open.to_vec()));
@@ -113,6 +117,7 @@ pub(in crate::core) fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
     lsp::follow(app, &mut cmds);
     colors::follow_whose(app, &mut cmds);
     cli::quit_off(app, &mut cmds);
+    quit_wait::follow(app, &mut cmds);
     cmds.into_vec()
 }
 

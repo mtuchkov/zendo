@@ -36,9 +36,9 @@ pub use modes::{kitty, terminal_off, terminal_on};
 pub use panic::Restore;
 
 use crate::core::shared::At;
+use crate::runtime::platform::Executor;
 use crate::runtime::platform::program::{MsgOf, Program, Told};
 use crate::runtime::platform::route::Route;
-use crate::runtime::platform::{EXIT_LIMIT, Executor};
 use anyhow::Result;
 use ratatui::backend::Backend;
 use ratatui::crossterm::event::Event;
@@ -76,6 +76,8 @@ pub async fn run_on<B: Backend<Error: 'static> + Send + 'static, P: Program>(
     // A service of the runtime has messages: the find panel has results (ADR 0017).
     let served = executor.wake();
     let printed = executor.printed();
+    // A change in order ended: a quit that waits for it looks again (WRITE-7).
+    let change_ended = executor.change_ended();
     // The screen draws after a message, and when the view asked for one more frame (ASYNC-2).
     let (mut dirty, mut frame_at, mut ticked) = (true, None, time::Instant::now());
     // The next draw is only one more frame of an animation: no message came (VIEW-10).
@@ -83,8 +85,6 @@ pub async fn run_on<B: Backend<Error: 'static> + Send + 'static, P: Program>(
     // A terminal printed: its screen comes to the model at this time, at most each `SCREEN_GAP`;
     // the services did the work of their times last at `kept`.
     let (mut screens_at, mut screened, mut kept) = (None, ticked, ticked);
-    // The end of the time limit of a quit that runs (WRITE-7, S76-2).
-    let mut exit_deadline = None;
     loop {
         if mem::take(&mut dirty) {
             let why = if mem::take(&mut animates) {
@@ -96,8 +96,7 @@ pub async fn run_on<B: Backend<Error: 'static> + Send + 'static, P: Program>(
             exit::way_out(drawn, app, &mut executor, &mut results, given_up)?;
             frame_at = app.frame_wait().map(|wait| time::Instant::now() + wait);
         }
-        let quit = (&mut *given_up, &mut exit_deadline);
-        if leaves(&mut screen, app, &mut executor, &mut results, quit).await {
+        if leaves(&mut screen, app, &mut executor, (given_up, &mut dirty)) {
             return Ok(());
         }
         if dirty {
@@ -133,6 +132,8 @@ pub async fn run_on<B: Backend<Error: 'static> + Send + 'static, P: Program>(
                 dirty = send_all(app, &executor, executor.screens());
             },
             _ = served.notified() => dirty = send_all(app, &executor, executor.service_messages()),
+            // The quit waits for a change in order, which ended: the exit looks again (WRITE-7).
+            _ = change_ended.notified(), if app.quit() => {},
             // A service writes at its time: the log, the digest of a minute (TELEM-8, ASYNC-1).
             _ = time::sleep_until(due.unwrap_or(ticked)), if due.is_some() => (kept, ()) = (time::Instant::now(), executor.housekeep()),
             // The model waits for this time: one timer message (VIEW-11, KEYMAP-9).
@@ -279,35 +280,31 @@ fn of_core<C: Debug>(commands: Vec<C>) -> Vec<C> {
 /// The most results that the loop takes before it draws again.
 const RESULTS_AT_ONCE: usize = 256;
 
-/// At a quit, the exit of `runtime::platform::exit` in its order: the writes of documents within
-/// the limit while the screen draws, then the steps of the quit, which the message of the exit asks
-/// for and the query `quits` answers (CORE-3), then the rest of the commands in order (WRITE-7). A
-/// write that fails keeps zendo open. True when the program ends; `given_up` gets what the exit
-/// gave up, for the terminal after it (S76-5).
-async fn leaves<P: Program>(
+/// At a quit, the exit of `runtime::platform::exit` in its order: while the program says that the
+/// quit waits for writes or for a change in order, the loop goes on and draws; then the steps of
+/// the quit, which the message of the exit asks for and the query `quits` answers (CORE-3), then
+/// the rest of the commands in order within one limit (WRITE-7). A write that fails keeps zendo
+/// open. True when the program ends; `given_up` gets what the exit gave up, for the terminal after
+/// it (S76-5); `dirty` is set when the exit told the program something, so that the screen draws.
+fn leaves<P: Program>(
     screen: &mut Screen<P::Hits>,
     app: &mut P,
     executor: &mut Executor<P::Route>,
-    results: &mut mpsc::UnboundedReceiver<MsgOf<P>>,
-    (given_up, deadline): (&mut Option<String>, &mut Option<Instant>),
+    (given_up, dirty): (&mut Option<String>, &mut bool),
 ) -> bool {
-    let step = |app: &mut P, executor: &Executor<P::Route>, msg: MsgOf<P>| send(app, executor, msg);
-    let until = deadline.unwrap_or_else(|| Instant::now() + EXIT_LIMIT);
     let screen = RefCell::new(screen);
-    let settle = |app: &mut P, executor: &Executor<P::Route>| {
-        let msg = app.message(Told::Settle);
+    // A new fact of the changes in order, or steps of the quit that keep zendo open, draw; steps
+    // that wait for a fact of the runtime do not, so the loop waits for that fact.
+    let tell = |app: &mut P, executor: &Executor<P::Route>, told: Told| {
+        let fact = matches!(told, Told::InOrder(_));
+        let msg = app.message(told);
         send(app, executor, msg);
-        let quits = app.quits();
-        // The program ends: the last frame is written within the limit, and its write is in the
-        // telemetry before the telemetry ends (FRAME-8).
-        if quits {
-            screen.borrow_mut().finish(
-                app,
-                executor,
-                LAST_WRITE.min(until.saturating_duration_since(Instant::now())),
-            );
-        }
-        quits
+        *dirty |= fact || !app.quit();
+    };
+    // The program ends: the last frame is written within its limit, and its write is in the
+    // telemetry before the telemetry ends (FRAME-8).
+    let finish = |app: &mut P, executor: &Executor<P::Route>| {
+        screen.borrow_mut().finish(app, executor, LAST_WRITE);
     };
     let paint = |app: &mut P, executor: &Executor<P::Route>| {
         drop(draw(
@@ -317,21 +314,12 @@ async fn leaves<P: Program>(
             Redraw::Messages,
         ))
     };
-    match exit::leaving(
-        app,
-        executor,
-        results,
-        (deadline, EXIT_LIMIT),
-        (step, settle),
-        paint,
-    )
-    .await
-    {
-        None | Some(exit::Exit::Stays) => false,
+    match exit::leaving(app, executor, (tell, finish), paint) {
         Some(exit::Exit::Ends(why)) => {
             *given_up = why;
             true
         }
+        None | Some(exit::Exit::Waits | exit::Exit::Stays) => false,
     }
 }
 

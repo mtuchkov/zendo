@@ -9,6 +9,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, mpsc};
 use std::thread;
 use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant};
+use tokio::sync::Notify;
 
 /// Does one command and sends its answer.
 type Work<C> = Arc<dyn Fn(C) + Send + Sync>;
@@ -60,6 +61,9 @@ struct Shared<C> {
     change: Change<C>,
     /// The path of the write of a document that a command is, which the router gives.
     write_of: WriteOf<C>,
+    /// A command that changes something ended: the loop looks again whether the quit waits
+    /// (WRITE-7).
+    change_ended: Arc<Notify>,
 }
 
 impl<C> Shared<C> {
@@ -70,7 +74,9 @@ impl<C> Shared<C> {
     /// The next command for the thread of the lane; none ends the thread.
     fn next(&self) -> Option<C> {
         let mut state = self.lock();
-        state.running = None;
+        if state.running.take().flatten().is_some() {
+            self.change_ended.notify_one();
+        }
         loop {
             if state.taken {
                 return None;
@@ -113,6 +119,7 @@ impl<C: Send + 'static> Lane<C> {
             changed: Condvar::new(),
             change,
             write_of,
+            change_ended: Arc::default(),
         });
         let work: Work<C> = Arc::new(work);
         let (theirs, does) = (Arc::clone(&shared), Arc::clone(&work));
@@ -143,6 +150,19 @@ impl<C: Send + 'static> Lane<C> {
             .iter()
             .filter_map(|command| (self.shared.write_of)(command).cloned())
             .collect()
+    }
+
+    /// A command that changes something waits in the lane or runs: the quit waits for it
+    /// (WRITE-7).
+    pub fn changes_wait(&self) -> bool {
+        let state = self.shared.lock();
+        let change = self.shared.change;
+        state.running.flatten().is_some() || state.queue.iter().any(|cmd| change(cmd).is_some())
+    }
+
+    /// Told each time a command that changes something ended, also when no one waited for it.
+    pub fn change_ended(&self) -> Arc<Notify> {
+        Arc::clone(&self.shared.change_ended)
     }
 
     /// No command waits in the lane, and none runs.

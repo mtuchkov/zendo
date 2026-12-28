@@ -1,121 +1,87 @@
-//! The exit (WRITE-7): the loop takes the answers of the writes of documents and draws while it
-//! waits, until none waits or the time limit ends. A write that fails at the exit keeps zendo
-//! open with its text not saved, once (WRITE-3, FAIL-1). At the end the executor gets the rest of
-//! the limit; a write that does not end in it is given up: a write in place that stops keeps the
-//! backup of the file, which the next start reconciles (FAIL-7, WRITE-23).
-use std::time::Duration;
-
+//! The exit (WRITE-7): while the program says that the quit waits for its writes or for a change
+//! in order, the loop goes on: it draws, and takes the answers, the keys and the times, which the
+//! program judges. A write that fails at the exit keeps zendo open with its text not saved (WRITE-3,
+//! FAIL-1). Then the steps of the quit run once; the changes in order that they ask are waited for
+//! in the same way. At the end the executor gets one time limit; a write that does not end in it is
+//! given up: a write in place that stops keeps the backup of the file, which the next start
+//! reconciles (FAIL-7, WRITE-23).
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::Executor;
 use super::program::{CmdOf, MsgOf, Program, Told};
 use super::route::Route;
 use crate::runtime::platform::clock;
+use crate::runtime::platform::{EXIT_LIMIT, Executor};
 use std::path::PathBuf;
+use std::time::Duration;
 use std::{iter, time as std_time};
-use tokio::time as tokio_time;
 
 /// What the exit did.
 #[derive(Debug, PartialEq, Eq)]
-pub enum Left {
-    /// No write waits, or the time limit ended: the program ends.
-    Ends,
-    /// A write failed during the exit: zendo stays open.
-    Stays,
-}
-
-/// What the whole exit did.
-#[derive(Debug, PartialEq, Eq)]
 pub enum Exit {
+    /// The quit waits for writes or for a change in order: the loop goes on (WRITE-7).
+    Waits,
+    /// The steps of the quit keep zendo open, or wait for a fact of the runtime.
     Stays,
     /// The program ends; the message of what the exit gave up, for the terminal after it.
     Ends(Option<String>),
 }
 
-/// The exit in its order (WRITE-7): the writes of documents end first, before `deadline`, which
-/// the loop keeps across the calls of one quit (S76-2), while the
-/// screen draws; a write that fails keeps zendo open before the steps of the quit stop anything
-/// (S76-6); then `settle`, the steps of the quit, which can keep zendo open too; then the commands
-/// in order get the rest of the one limit (S76-2). `step` gives a message to the core and does its
-/// commands.
-pub async fn exit<P: Program>(
+/// The exit in its order (WRITE-7), as the loop calls it after each step while a quit is asked:
+/// `tell` gives the program a message in a step of the loop. The program gets the fact whether a
+/// change in order waits when it changed, and while it says that the quit waits, the loop goes
+/// on; then the steps of the quit, once, which can keep zendo open (S76-6); then the changes in
+/// order that they asked are waited for too; then `finish` ends the writer of the frames, and the
+/// executor gets one time limit for the rest (S76-2).
+pub fn exit<P: Program>(
     app: &mut P,
     executor: &mut Executor<P::Route>,
-    results: &mut UnboundedReceiver<MsgOf<P>>,
-    deadline: std_time::Instant,
-    (mut step, mut settle): (
-        impl FnMut(&mut P, &Executor<P::Route>, MsgOf<P>),
-        impl FnMut(&mut P, &Executor<P::Route>) -> bool,
+    (mut tell, finish): (
+        impl FnMut(&mut P, &Executor<P::Route>, Told),
+        impl FnOnce(&mut P, &Executor<P::Route>),
     ),
-    mut draw: impl FnMut(&mut P, &Executor<P::Route>),
+    draw: impl FnMut(&mut P, &Executor<P::Route>),
 ) -> Exit {
-    let limit = deadline.saturating_duration_since(std_time::Instant::now());
-    let started = std_time::Instant::now();
-    let shared: &Executor<P::Route> = executor;
-    let left = leave(
-        app,
-        results,
-        limit,
-        |app: &mut P, msg: MsgOf<P>| step(app, shared, msg),
-        |app: &mut P| draw(app, shared),
-    )
-    .await;
-    if left == Left::Stays || !settle(app, executor) {
-        return Exit::Stays;
+    if waits(app, executor, &mut tell) {
+        return Exit::Waits;
     }
-    Exit::Ends(end(
-        app,
-        executor,
-        limit.saturating_sub(started.elapsed()),
-        draw,
-    ))
+    if !app.quits() {
+        tell(app, executor, Told::Settle);
+        if !app.quits() {
+            return Exit::Stays;
+        }
+    }
+    if waits(app, executor, &mut tell) {
+        return Exit::Waits;
+    }
+    finish(app, executor);
+    Exit::Ends(end(app, executor, EXIT_LIMIT, draw))
 }
 
-/// The exit as the loop calls it after each step (WRITE-7): none while no quit is asked. The
-/// deadline of the first call of a quit holds across the calls of the loop while the quit stays
-/// asked; a call with no quit clears it, so the next quit has a limit of its own (S76-2).
-pub async fn leaving<P: Program>(
+/// The program gets the fact of the changes in order when it changed; true while it says that
+/// the quit waits.
+fn waits<P: Program>(
+    app: &mut P,
+    executor: &Executor<P::Route>,
+    tell: &mut impl FnMut(&mut P, &Executor<P::Route>, Told),
+) -> bool {
+    let in_order = executor.changes_wait();
+    if app.in_order() != in_order {
+        tell(app, executor, Told::InOrder(in_order));
+    }
+    app.exit_waits()
+}
+
+/// The exit as the loop calls it after each step (WRITE-7): none while no quit is asked.
+pub fn leaving<P: Program>(
     app: &mut P,
     executor: &mut Executor<P::Route>,
-    results: &mut UnboundedReceiver<MsgOf<P>>,
-    (deadline, limit): (&mut Option<std_time::Instant>, Duration),
     steps: (
-        impl FnMut(&mut P, &Executor<P::Route>, MsgOf<P>),
-        impl FnMut(&mut P, &Executor<P::Route>) -> bool,
+        impl FnMut(&mut P, &Executor<P::Route>, Told),
+        impl FnOnce(&mut P, &Executor<P::Route>),
     ),
     draw: impl FnMut(&mut P, &Executor<P::Route>),
 ) -> Option<Exit> {
-    if !app.quit() {
-        *deadline = None;
-        return None;
-    }
-    let until = *deadline.get_or_insert_with(|| std_time::Instant::now() + limit);
-    Some(exit(app, executor, results, until, steps, draw).await)
-}
-
-/// Waits for the writes of the exit, with the limit `limit`: `step` gives a message to the core
-/// and does its commands, `draw` draws the screen, which shows "saving…".
-pub async fn leave<P: Program>(
-    app: &mut P,
-    results: &mut UnboundedReceiver<MsgOf<P>>,
-    limit: Duration,
-    mut step: impl FnMut(&mut P, MsgOf<P>),
-    mut draw: impl FnMut(&mut P),
-) -> Left {
-    let end = tokio_time::Instant::now() + limit;
-    draw(app);
-    while !app.writes_done() {
-        match tokio_time::timeout_at(end, results.recv()).await {
-            Ok(Some(msg)) => step(app, msg),
-            _ => break,
-        }
-        if !app.quit() {
-            draw(app);
-            return Left::Stays;
-        }
-        draw(app);
-    }
-    Left::Ends
+    app.quit().then(|| exit(app, executor, steps, draw))
 }
 
 /// The end of the executor, with the limit `limit`: a command in order that still runs then is
@@ -187,8 +153,8 @@ pub fn way_out<T, E, P: Program>(
         let way_out = app.message(Told::WayOut);
         let saves = app.update(way_out, clock::now());
         saves.into_iter().for_each(|command| executor.run(command));
-        let end = std_time::Instant::now() + super::EXIT_LIMIT;
-        let change = executor.finish(super::EXIT_LIMIT);
+        let end = std_time::Instant::now() + EXIT_LIMIT;
+        let change = executor.finish(EXIT_LIMIT);
         // The moves that wait now: the answer of a move can release a held move, whose command no
         // executor takes any more, so the moves are read before the model takes the answers
         // (B4B-41). Each answer goes to the model, also of a new note on its free name and of a

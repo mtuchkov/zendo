@@ -113,6 +113,11 @@ impl Writing {
         };
     }
 
+    /// A save runs and has not answered.
+    pub fn sent(&self) -> bool {
+        self.saving == Saving::Sent
+    }
+
     /// The edits go: the draft starts over `scan`, with no undo.
     pub(in crate::core::docs::editing::large) fn drop_edits(&mut self, scan: &Scan) {
         *self = Self {

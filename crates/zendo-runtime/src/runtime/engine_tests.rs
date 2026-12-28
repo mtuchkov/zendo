@@ -37,6 +37,10 @@ fn each_thing_the_loop_tells_is_its_message_of_the_core() {
         (Told::Frame, Msg::Frame),
         (Told::Drawn(3), Msg::Drawn { frame: 3 }),
         (Told::Settle, Msg::leaving(leaving_group::Msg::settle())),
+        (
+            Told::InOrder(true),
+            Msg::leaving(leaving_group::Msg::in_order(true)),
+        ),
         (Told::WayOut, Msg::leaving(leaving_group::Msg::way_out())),
         (Told::Say("gone".into()), Msg::say("gone".into())),
     ];

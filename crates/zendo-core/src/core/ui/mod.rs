@@ -159,16 +159,20 @@ pub fn draw<'d>(f: &mut Frame, app: &App, now: app::At, pass: Pass, decor: &'d D
 
 /// While a write runs or waits, "saving…" stands at the right of the bottom row, over each
 /// screen: the status bar with a message, the full-screen terminal, the hold screen (WRITE-4,
-/// WRITE-7, S76-4).
+/// WRITE-7, S76-4); while the quit waits, the line of the wait stands there (WRITE-41).
 fn draw_saving(f: &mut Frame, app: &App) {
     let area = f.area();
-    // A write that runs or waits shows once it has run a moment, or while the quit waits for it
-    // (WRITE-4, S76-50); a move that waits holds the exit too (S76-38).
-    if app_cli::writes_done(app) || !wake::saving_shows(app) || area.height == 0 {
+    // A write that runs or waits shows once it has run a moment (WRITE-4, S76-50); a move that
+    // waits holds the exit too (S76-38).
+    let text = match app::quit_wait::line(app) {
+        Some(line) => format!(" {line} "),
+        None if app_cli::writes_done(app) || !wake::saving_shows(app) => return,
+        None => " saving… ".to_string(),
+    };
+    if area.height == 0 {
         return;
     }
     let t = info::theme(app);
-    let text = " saving… ";
     let width = (text.chars().count() as u16).min(area.width);
     let at = Rect {
         x: area.right() - width,

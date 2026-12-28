@@ -1,0 +1,153 @@
+pr = 447
+reviewed = "a3e4b5eb91436398eed1be099bd043ea61fc2d67"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main dd677c54e -> a3e4b5eb91436398eed1be099bd043ea61fc2d67 a3e4b5eb9"
+table = """
+| test | step | reference | gate | origin/main | a3e4b5eb91436398eed1be099bd043ea61fc2d67 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.922 ms | 0.925 ms | +0.3 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.861 ms | 0.860 ms | -0.1 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.866 ms | 0.842 ms | -2.8 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.693 ms | 0.707 ms | +2.0 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.520 ms | 0.518 ms | -0.4 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.624 ms | 0.650 ms | +4.2 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.847 ms | 0.793 ms | -6.4 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.514 ms | 0.522 ms | +1.6 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.527 ms | 0.539 ms | +2.3 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.540 ms | 0.553 ms | +2.4 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.924 ms | 0.932 ms | +0.9 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.828 ms | 0.833 ms | +0.6 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.889 ms | 0.913 ms | +2.7 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.741 ms | 0.901 ms | +21.6 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.531 ms | 0.536 ms | +0.9 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.555 ms | 0.555 ms | +0.0 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.943 ms | 1.021 ms | +8.3 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.519 ms | 0.512 ms | -1.3 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.528 ms | 0.523 ms | -0.9 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.618 ms | 0.672 ms | +8.7 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.183 ms | 8.116 ms | -0.8 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.269 ms | 4.450 ms | +4.2 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.756 ms | 3.758 ms | +0.1 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.131 ms | 4.563 ms | +10.5 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.430 ms | 3.731 ms | +8.8 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.609 ms | 4.995 ms | +8.4 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.344 ms | 3.292 ms | -1.6 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.457 ms | 6.581 ms | +1.9 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.784 ms | 0.706 ms | -9.9 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.776 ms | 0.657 ms | -15.3 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.170 ms | 10.480 ms | +3.0 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.546 ms | 0.583 ms | +6.8 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.611 ms | 0.797 ms | +30.4 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "A6W-202, WRITE-34, A6W-191"
+where = "crates/zendo-core/src/core/docs/editing/large/write/save.rs (outlast, saved)"
+summary = "The words of a late save set the warning for good: a late save that then failed or met a backup let the next quit leave with no one more try and no stay."
+fix = "A save that answers without a write clears the warning that the late words set."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "DOC-36, A6W-180"
+where = "crates/zendo-core/src/core/docs/editing/large/steps.rs (settle), owner_save.rs (in_no_file)"
+summary = "A stay for keys that wait for the scan after a written save said that their save had not ended, and hid the words of a failed scan."
+fix = "Keys that wait for the scan get their own words; a failed scan shows its words before the late words."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md Failure requirements"
+where = "docs/zendo/internals/document/large-documents.md (DOC-36)"
+summary = "DOC-36 did not say what a quit after the stay loses and what the file holds."
+fix = "DOC-36 states that the quit leaves without those edits, the file holding its old content, or its backup name~~ after a stopped write (FAIL-7)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "tea"
+severity = "low"
+rule = "COMP-7"
+where = "PR description, Architecture note"
+summary = "The COMP-7 row named large_quit; the change adds large_settle."
+fix = "Name docs::Msg::large_settle, editing::Msg::large_settle and large::Msg::Settle."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "Documentation and requirement authority"
+where = "docs/zendo/internals/document/large-documents.md (DOC-36)"
+summary = "The source of DOC-36 named a decision of the user that was not made."
+fix = "The source is Issue #73 until the user approves."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "medium"
+rule = "A6W-202, WRITE-34, DOC-36"
+where = "crates/zendo-core/src/core/docs/editing/large/write/save.rs (saved, rebase)"
+summary = "The warning of the late words survived a late save that wrote and the end of the scan after a stay: a later failed save or a conflict let the next quit leave at once."
+fix = "Clear the warning with the late mark at each answer of a save and at the end of the scan."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md EARS, one testable requirement"
+where = "docs/zendo/internals/document/large-documents.md (DOC-36)"
+summary = "DOC-36 held three statements, not all with the system as subject, and one could be read two ways."
+fix = "One EARS sentence with the system as subject."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "low"
+rule = "Boyscout part II: the description matches the tests"
+where = "PR description, Tests"
+summary = "The description named the wrong test as the guard and missed the new tests."
+fix = "Name the guard and list every test."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "low"
+rule = "A6W-180, WRITE-34, DOC-36"
+where = "crates/zendo-core/src/core/docs/editing/large/answer.rs, write/save.rs"
+summary = "After a stay for keys that wait for the scan, a scan that failed after its tries kept the late words, so the next quit left at once instead of staying for the failure."
+fix = "A failed scan that leaves no scan running ends the late words, as the end of a scan does."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md one reading; tests agree with requirements"
+where = "docs/zendo/internals/document/large-documents.md (DOC-36)"
+summary = "DOC-36 said the next quit leaves also after the late save ended with a backup or a conflict, which keep the quit once."
+fix = "Limit the leave to the time while those edits still wait."
+outcome = "fixed"

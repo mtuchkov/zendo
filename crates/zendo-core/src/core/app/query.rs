@@ -3,7 +3,7 @@
 //! a field of `App`. The keymap has no query of its name: the view and the tests get the labels and
 //! the sequences of the keys of an action, facts, and no keymap leaves the root (COMP-2, KEYMAP-11).
 use super::{App, Config, Facts, Focus, KeyHelp, TabRun, Update};
-use super::{At, Pointer, cli, conflict, count, find, overlays, rekey, status, tips};
+use super::{At, Pointer, cli, conflict, count, find, overlays, quit_wait, rekey, status, tips};
 use crate::core::agent::Agent;
 use crate::core::codenav::CodeNav;
 use crate::core::docs::Docs;
@@ -168,6 +168,17 @@ pub fn finding(app: &App) -> bool {
 /// (S76-36).
 pub fn writes_done(app: &App) -> bool {
     cli::writes_done(app)
+}
+
+/// The quit waits: for a write of user data, or for a change that the runtime does in order, which
+/// it tells (WRITE-7).
+pub fn exit_waits(app: &App) -> bool {
+    quit_wait::exit_waits(app)
+}
+
+/// The fact of the changes in order that the core has: one waits or runs (WRITE-7).
+pub fn in_order(app: &App) -> bool {
+    app.leaving.in_order()
 }
 
 /// The files whose write runs: the exit names them when it gives them up (B4B-120).
