@@ -16,6 +16,7 @@ pub(super) fn owns(msg: &Msg) -> bool {
             | Msg::Dropped { .. }
             | Msg::SteerTick(_)
             | Msg::TakeBack { .. }
+            | Msg::GiveBack { .. }
             | Msg::Stopping(_)
     )
 }
@@ -51,6 +52,7 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
                 .into_iter()
                 .collect();
         }
+        Msg::GiveBack { key, text } => steer::give_back(threads.entry(&key), &text),
         Msg::Stopping(key) => {
             if let Some(t) = threads.get_mut(&key).filter(|t| t.busy.is_some()) {
                 t.stopping = Some(now);

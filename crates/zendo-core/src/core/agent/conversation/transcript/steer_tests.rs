@@ -670,3 +670,29 @@ fn codex_reads_a_message_at_a_new_step_not_at_the_next_part() {
     update(&mut th, tool, times::now());
     assert!(waiting(&th).is_empty(), "a new step");
 }
+
+// INTER-14 (C-6 of #132): a message that `up` took back comes back to its place when the browse of
+// the history leaves it, in the order sent.
+#[test]
+fn a_message_that_the_history_leaves_comes_back_to_its_place() {
+    let mut th = running(Steering::Cannot);
+    ask(&mut th, "a", Way::Send);
+    ask(&mut th, "b", Way::Later);
+    let msg = |text: &str, back: bool| match back {
+        true => Msg::TakeBack {
+            key: K.into(),
+            text: text.into(),
+        },
+        false => Msg::GiveBack {
+            key: K.into(),
+            text: text.into(),
+        },
+    };
+    update(&mut th, msg("b", true), times::now());
+    update(&mut th, msg("a", true), times::now());
+    assert!(waiting(&th).is_empty());
+    update(&mut th, msg("b", false), times::now());
+    update(&mut th, msg("a", false), times::now());
+    assert_eq!(waiting(&th), [("a".into(), false), ("b".into(), false)]);
+    assert_eq!(next(&end(&mut th, "end_turn", false)).as_deref(), Some("a"));
+}

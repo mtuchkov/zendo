@@ -396,16 +396,38 @@ pub(super) fn zendo_held(t: &mut Thread) -> Vec<Outgoing> {
 /// The user brought the message `text` back into the input with `up`: it leaves the thread where
 /// zendo holds it; the agent keeps a message that it holds, and the thread says so (INTER-14).
 pub(super) fn take_back(t: &mut Thread, text: &str, now: Instant) -> Option<usize> {
-    if let Some(i) = t.queue.iter().position(|o| o.question == text) {
-        return Some(t.queue.remove(i).n);
+    if let Some(i) = t.queue.iter().rposition(|o| o.question == text) {
+        let out = t.queue.remove(i);
+        t.taken.push((out.clone(), true));
+        return Some(out.n);
     }
-    let i = t.steers.iter().position(|s| s.out.question == text)?;
+    let i = t.steers.iter().rposition(|s| s.out.question == text)?;
     if t.steers[i].at == Held::Zendo {
-        return Some(t.steers.remove(i).out.n);
+        let out = t.steers.remove(i).out;
+        t.taken.push((out.clone(), false));
+        return Some(out.n);
     }
     let went = "this message already went to the agent: it stays with the agent";
     t.push(Item::Info(went.into()), now);
     None
+}
+
+/// The browse of the history left the message `text`, which `up` took back: it waits again at its
+/// place, in the order sent (INTER-14, C-6 of #132).
+pub(super) fn give_back(t: &mut Thread, text: &str) {
+    let Some(i) = t.taken.iter().rposition(|(o, _)| o.question == text) else {
+        return;
+    };
+    let (out, queued) = t.taken.remove(i);
+    if queued {
+        let at = t.queue.partition_point(|o| o.n < out.n);
+        return t.queue.insert(at, out);
+    }
+    t.steers.push(Steer {
+        out,
+        at: Held::Zendo,
+    });
+    t.steers.sort_by_key(|s| s.out.n);
 }
 
 /// The text of a message with its attachments, as one part of a steering request.

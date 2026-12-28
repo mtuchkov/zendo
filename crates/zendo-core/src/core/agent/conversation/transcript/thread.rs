@@ -26,6 +26,8 @@ pub struct Thread {
     pub(in crate::core::agent) queue: Vec<Outgoing>,
     /// The messages of `chat.send` and `chat.steer_now` of the turn, and where each is (INTER-1).
     pub(in crate::core::agent) steers: Vec<Steer>,
+    /// The messages that `up` took back, and whether each came from the queue (INTER-14).
+    pub(in crate::core::agent) taken: Vec<(Outgoing, bool)>,
     /// The last ticket of a request of `chat.steer_now` (TICKET-1).
     pub(in crate::core::agent) urgent: usize,
     /// The messages that the adapter of zendo dropped, for the end of the turn (CLAUDE-75).

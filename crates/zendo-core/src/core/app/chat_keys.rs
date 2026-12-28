@@ -287,6 +287,11 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: impl FnOnce(usize) ->
                 let key = info::key(app);
                 events::agent_msg(app, cmds, core_agent::Msg::thread_take_back(key, text));
             }
+            // A waiting message that the browse of the history leaves comes back (C-6 of #132).
+            InputOut::Unrecalled(text) => {
+                let key = info::key(app);
+                events::agent_msg(app, cmds, core_agent::Msg::thread_give_back(key, text));
+            }
             // An edit tells no answer of the input.
             InputOut::Label(_)
             | InputOut::Text(_)

@@ -83,6 +83,8 @@ pub enum Msg {
     SteerTick(Instant),
     /// The user brought the message `text` back into the input with `up` (INTER-14).
     TakeBack { key: String, text: String },
+    /// The browse of the history left the message `text`: it waits again (INTER-14).
+    GiveBack { key: String, text: String },
     /// The user stopped the turn of the thread `key`: its end puts back what the agent did not
     /// read, also when the agent ends it as a normal end (CLAUDE-34, HANDOFF-4).
     Stopping(String),

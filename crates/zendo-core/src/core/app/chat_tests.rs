@@ -148,3 +148,52 @@ fn steer_now_for_an_agent_that_cannot_steer_keeps_the_input() {
         "{info:?}"
     );
 }
+
+// INTER-14, HISTORY-5 (C-6 of #132): `up` in the chat input takes a waiting message back into the
+// input, and `down` back to the draft gives it back to the waiting messages.
+#[test]
+fn up_takes_a_waiting_message_back_and_down_gives_it_back() {
+    use crate::core::app::step;
+    use crate::keys::{ChatAct, KeyCode, KeyEvent, KeyModifiers};
+    let mut a = tests::app();
+    let now = a.now;
+    let out = |q: &str| Outgoing {
+        question: q.into(),
+        text: q.into(),
+        attach: Vec::new(),
+        reads: Vec::new(),
+        sent: None,
+        command: false,
+        n: 0,
+        fresh: false,
+    };
+    drop(tests::agent_in(&mut a).update(
+        agent::Msg::thread_send(session_key(0), out("first"), None),
+        now,
+    ));
+    let key = |app: &mut App, act: ChatAct, code: KeyCode| {
+        step::run(app, |app, cmds| {
+            chat_keys::key_panel(
+                app,
+                cmds,
+                KeyEvent::new(code, KeyModifiers::NONE),
+                Some(act),
+            )
+        });
+    };
+    step::run(&mut a, |app, cmds| {
+        input(app, cmds, |n| agent::Msg::input_type(n, "x".into()));
+    });
+    key(&mut a, ChatAct::Send, KeyCode::Enter);
+    let waiting = |a: &App| {
+        a.agent.threads()[session_key(0).as_str()]
+            .waiting_messages()
+            .len()
+    };
+    assert_eq!(waiting(&a), 1, "x waits");
+    key(&mut a, ChatAct::Up, KeyCode::Up);
+    assert_eq!(a.agent.input_text(side_info::input_slot(&a)), "x");
+    assert_eq!(waiting(&a), 0, "up took it back");
+    key(&mut a, ChatAct::Down, KeyCode::Down);
+    assert_eq!(waiting(&a), 1, "down gave it back");
+}
