@@ -110,12 +110,12 @@ fn clicked(p: &Pointed) -> Option<Answer> {
     })
 }
 
-/// The quit waits: for a write of user data, a failed write in the window, a text of a document
-/// whose write failed, or a change that the runtime does in order, as it told; not once the user
-/// forced the close (WRITE-7, WRITE-43, WRITE-44).
+/// The quit waits, as the ending judges it: for a write of user data, a failed write in the
+/// window, a text of a document whose write failed as the last step told it, a change that the
+/// runtime does in order, or a work that stops; not once the user forced the close (WRITE-7,
+/// WRITE-43, WRITE-44, ADR 0048).
 pub(in crate::core) fn exit_waits(app: &App) -> bool {
-    let failed_text = !app.leaving.forced() && !app.docs.writes_failed().is_empty();
-    app.quit && (app.leaving.holds(cli::writes_done(app)) || failed_text)
+    app.quit && app.leaving.holds(cli::writes_done(app))
 }
 
 /// Try again: each failed write goes again as `again` says; the texts and the large documents go
