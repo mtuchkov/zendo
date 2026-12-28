@@ -582,7 +582,13 @@ fn the_status_bar_names_hjkl() {
     key(&mut a, KeyCode::Char('i'));
     let screen = draw(&mut a, 160, 30);
     let bar = screen.iter().rev().find(|r| r.contains("WRITE")).unwrap();
-    for hint in ["^g chat", "alt-a to chat", "alt-s say here", "alt-b files"] {
+    // TEXT-22: the key of the line end that arrives in every terminal comes right after `esc`.
+    for hint in [
+        "esc read   ^j line end",
+        "^g chat",
+        "alt-a to chat",
+        "alt-s say here",
+    ] {
         assert!(bar.contains(hint), "{hint}: {bar}");
     }
     let _ = fs::remove_dir_all(&root);
