@@ -1,70 +1,15 @@
 //! The ACP connection: one background task that talks to the agent process.
 use super::{
-    AcpAgent, Agent, Answer, Arc, AtomicU64, AvailableCommandInput, AvailableCommandsUpdate,
-    BTreeMap, Choice, Client, Command, ContentBlock, DiffView, Event, FromStr, HashMap, Mutex,
-    Ordering, PathBuf, PermissionOptionKind, RequestPermissionOutcome, RequestPermissionRequest,
-    RequestPermissionResponse, SelectedPermissionOutcome, SessionId, SessionNotification,
-    SessionUpdate, ToolCallContent, ToolKind, UnboundedSender, Write,
+    AcpAgent, Agent, Answer, Arc, AvailableCommandInput, AvailableCommandsUpdate, BTreeMap, Choice,
+    Client, Command, ContentBlock, DiffView, Event, FromStr, Mutex, Ordering, PathBuf,
+    PermissionOptionKind, RequestPermissionOutcome, RequestPermissionRequest,
+    RequestPermissionResponse, SelectedPermissionOutcome, SessionNotification, SessionUpdate,
+    Shared, ToolCallContent, ToolKind, Write,
 };
 use agent_client_protocol::v1::ConnectionTo;
 use agent_client_protocol::v1::schema::{CreateElicitationRequest, PermissionOptionId};
 use agent_client_protocol::{Responder, V1};
-use std::collections::HashSet;
 use std::fs::OpenOptions;
-
-pub(super) struct Shared {
-    pub(super) events: UnboundedSender<Event>,
-    /// Session id → note key.
-    pub(super) keys: Mutex<HashMap<String, String>>,
-    /// The open permission requests of the agent: the thread key of each, and its answer.
-    pub(super) answers: Mutex<HashMap<u64, (String, Answer)>>,
-    /// The open questions of the agent: the thread key of each, and its reply (ACT-4).
-    pub(super) replies: Mutex<HashMap<u64, (String, super::questions::Reply)>>,
-    pub(super) next: AtomicU64,
-    /// While a session is loading, its replayed messages carry this key.
-    pub(super) loading: Mutex<Option<String>>,
-    /// The slash commands that the agent listed.
-    /// `None` until the agent sends its list.
-    pub(super) commands: Mutex<Option<Vec<Command>>>,
-    /// Session id → its settings of the model and of the effort (AGENTSET-1).
-    pub(super) settings: Mutex<HashMap<String, Vec<super::settings::Setting>>>,
-    /// The settings of the last session that the agent opened: zendo lists commands for them.
-    pub(super) listed: Mutex<Vec<super::settings::Setting>>,
-    /// The read-only forks, also closed ones: zendo answers no to each of their permissions (ASIDE-2).
-    pub(super) read_only: Mutex<HashSet<String>>,
-    /// The thread keys of forks: a fork that is gone never comes back as a new session (ASIDE-2).
-    pub(super) forks: Mutex<HashSet<String>>,
-}
-
-impl Shared {
-    /// The state of a connection whose events go to `events`, before the agent opens a session.
-    pub(super) fn new(events: UnboundedSender<Event>) -> Self {
-        Shared {
-            events,
-            keys: Mutex::new(HashMap::new()),
-            answers: Mutex::new(HashMap::new()),
-            replies: Mutex::new(HashMap::new()),
-            next: AtomicU64::new(1),
-            loading: Mutex::new(None),
-            commands: Mutex::new(None),
-            settings: Mutex::new(HashMap::new()),
-            listed: Mutex::new(Vec::new()),
-            read_only: Mutex::new(HashSet::new()),
-            forks: Mutex::new(HashSet::new()),
-        }
-    }
-
-    pub(super) fn key_of(&self, id: &SessionId) -> String {
-        let id = id.0.to_string();
-        if let Some(k) = self.keys.lock().unwrap().get(&id) {
-            return k.clone();
-        }
-        self.loading.lock().unwrap().clone().unwrap_or(id)
-    }
-    pub(super) fn emit(&self, e: Event) {
-        let _ = self.events.send(e);
-    }
-}
 
 pub(super) fn kind_name(k: &ToolKind) -> String {
     format!("{k:?}").to_lowercase()
@@ -137,8 +82,7 @@ fn on_permission(
     let title = f.title.clone().unwrap_or_else(|| "use a tool".into());
     // Policy: zendo never lets the agent run shell commands, nor a read-only fork
     // change anything (ASIDE-2).
-    if matches!(f.kind, Some(ToolKind::Execute))
-        || s.read_only.lock().unwrap().contains(&*req.session_id.0)
+    if matches!(f.kind, Some(ToolKind::Execute)) || s.state().read_only.contains(&*req.session_id.0)
     {
         s.emit(Event::Blocked { key, title });
         return responder.respond(RequestPermissionResponse::new(outcome(reject_option(&req))));
@@ -152,7 +96,7 @@ fn on_permission(
         )));
     });
     let entry = (key.clone(), answer);
-    s.answers.lock().unwrap().insert(request, entry);
+    s.state().answers.insert(request, entry);
     s.emit(Event::Permission {
         key,
         request,
@@ -167,7 +111,7 @@ fn on_permission(
 /// A session update: the text, thoughts and tool calls of a turn, or the replay of a loaded thread.
 fn on_notification(s: &Shared, n: SessionNotification) {
     let key = s.key_of(&n.session_id);
-    let replaying = s.loading.lock().unwrap().is_some();
+    let replaying = s.state().loading.is_some();
     match n.update {
         SessionUpdate::AvailableCommandsUpdate(u) => return s.agent_commands(commands_of(u)),
         SessionUpdate::ConfigOptionUpdate(u) => return s.options(&n.session_id, &u.config_options),

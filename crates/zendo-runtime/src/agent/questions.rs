@@ -8,7 +8,6 @@ use agent_client_protocol::v1::schema::{
     ElicitationSchema, ElicitationScope, EnumOption, MultiSelectItems,
 };
 use std::collections::{BTreeMap, HashMap};
-use std::sync::Mutex;
 
 /// The reply to a question of the agent: the picks, or `None` to cancel it.
 pub(super) type Reply = Box<dyn FnOnce(Option<Vec<Pick>>) + Send>;
@@ -154,10 +153,7 @@ pub(super) fn ask(
         };
         respond(CreateElicitationResponse::new(action));
     });
-    s.replies
-        .lock()
-        .unwrap()
-        .insert(request, (key.clone(), reply));
+    s.state().replies.insert(request, (key.clone(), reply));
     s.emit(Event::Question {
         key,
         request,
@@ -171,16 +167,20 @@ impl Shared {
     /// `session/cancel`, and goes, so that a late answer of the user does not reach the agent
     /// (ACT-4).
     pub(super) fn drop_waiting(&self, key: &str) {
-        let replies: Vec<Reply> = take_of(&self.replies, key);
-        let answers: Vec<Answer> = take_of(&self.answers, key);
+        let (replies, answers): (Vec<Reply>, Vec<Answer>) = {
+            let mut state = self.state();
+            (
+                take_of(&mut state.replies, key),
+                take_of(&mut state.answers, key),
+            )
+        };
         replies.into_iter().for_each(|reply| reply(None));
         answers.into_iter().for_each(|answer| answer(None));
     }
 }
 
-/// The entries of the thread `key` leave `map`; the lock is free again when they come back.
-fn take_of<T>(map: &Mutex<HashMap<u64, (String, T)>>, key: &str) -> Vec<T> {
-    let mut map = map.lock().unwrap();
+/// The entries of the thread `key` leave `map`.
+fn take_of<T>(map: &mut HashMap<u64, (String, T)>, key: &str) -> Vec<T> {
     let ids: Vec<u64> = map
         .iter()
         .filter(|(_, (k, _))| k == key)

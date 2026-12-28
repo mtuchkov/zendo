@@ -11,11 +11,13 @@ mod model;
 mod questions;
 mod sessions;
 mod settings;
+mod state;
 mod tool_events;
 
-use acp::{Shared, kind_name, run};
+use acp::{kind_name, run};
 use conn::Conn;
 use sessions::{close_session, model_session, open_session};
+use state::Shared;
 
 use crate::core::shared::agent::{
     Attachment, Choice, Cmd, Command, DiffView, Event, ToolInfo, ToolState, image_mime,
@@ -111,13 +113,14 @@ async fn apply(conn: &mut Conn, cmd: Cmd) -> Result<(), agent_client_protocol::E
         }
         Cmd::Open { key, known } => conn.open_thread(key, known).await?,
         Cmd::Answer { request, option } => {
-            let answer = conn.shared.answers.lock().unwrap().remove(&request);
+            // Taken out first: the answer runs with no lock held.
+            let answer = conn.shared.state().answers.remove(&request);
             if let Some((_, answer)) = answer {
                 answer(option);
             }
         }
         Cmd::Reply { request, picks } => {
-            let reply = conn.shared.replies.lock().unwrap().remove(&request);
+            let reply = conn.shared.state().replies.remove(&request);
             if let Some((_, reply)) = reply {
                 reply(picks);
             }
