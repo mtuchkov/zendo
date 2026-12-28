@@ -166,6 +166,11 @@ impl Threads {
         self.map.get(key).is_some_and(|t| t.busy.is_some())
     }
 
+    /// What the agent can do with a message during a turn (INTER-1, CLAUDE-78).
+    pub fn steering(&self) -> Steering {
+        self.steering
+    }
+
     /// The agent answers in a thread (WORK-2).
     pub fn any_busy(&self) -> bool {
         self.map.values().any(|t| t.busy.is_some())
@@ -173,7 +178,12 @@ impl Threads {
 
     /// The time at which the oldest steering request with no answer is overdue (FAIL-1).
     pub fn steer_due_at(&self) -> Option<Instant> {
-        self.map.values().filter_map(super::steer::due_at).min()
+        let stops = self.map.values().filter_map(super::steer::stop_due_at);
+        self.map
+            .values()
+            .filter_map(super::steer::due_at)
+            .chain(stops)
+            .min()
     }
 }
 

@@ -7,7 +7,6 @@ use super::{Item, Out, Outgoing, Thread};
 use crate::core::shared::agent::{
     Priority, SteerOutcome, SteerText, Steering, Way, ZendoMeta, wire_id,
 };
-use std::mem;
 use std::time::{Duration, Instant};
 
 /// The time that the agent has to answer a steering request; after it, zendo holds the message
@@ -71,7 +70,13 @@ pub(super) fn busy_ask(
         out,
         at: sent_at(ticket, now, false, false),
     });
-    vec![steer_out(key, ticket, Priority::Next, zendo, prompt)]
+    vec![steer_out(
+        key,
+        wire_id(ticket),
+        Priority::Next,
+        zendo,
+        prompt,
+    )]
 }
 
 /// `chat.steer_now` in the thread `t` while its turn runs: the agent gets at once each message
@@ -83,6 +88,9 @@ pub(super) fn steer_now(
     new: Option<Outgoing>,
     (kind, now): (Steering, Instant),
 ) -> Vec<Out> {
+    if !kind.steers() {
+        return cannot_steer(t, new, kind, now);
+    }
     let before_new = t
         .queue
         .iter()
@@ -94,16 +102,26 @@ pub(super) fn steer_now(
     });
     t.steers.extend(waiting);
     t.steers.sort_by_key(|s| s.out.n);
+    match kind {
+        Steering::NextStep => next_step_now(t, key, now),
+        _ => hold_now(t, key, now),
+    }
+}
+
+/// `chat.steer_now` for an agent that cannot steer: what waits stays where it is, and the thread
+/// says why (CLAUDE-78, CLAUDE-14); a message that came with it waits as INTER-8 says.
+fn cannot_steer(t: &mut Thread, new: Option<Outgoing>, kind: Steering, now: Instant) -> Vec<Out> {
     let why = match kind {
-        Steering::Hold => return hold_now(t, key, now),
-        Steering::NextStep => return next_step_now(t, key, now),
         Steering::NoAdapter => {
-            "the urgent send needs the adapter of zendo: it waits for the end of the turn"
+            "the urgent send needs the adapter of zendo: messages wait for the end of the turn"
         }
-        Steering::Cannot => {
-            "this agent takes no message during a turn: it waits for the end of the turn"
-        }
+        _ => "this agent takes no message during a turn: messages wait for the end of the turn",
     };
+    let held = new.map(|out| Steer {
+        out,
+        at: Held::Zendo,
+    });
+    t.steers.extend(held);
     t.push(Item::Info(why.into()), now);
     Vec::new()
 }
@@ -112,9 +130,10 @@ pub(super) fn steer_now(
 /// that zendo holds, in the order sent, as one message (ADR 0055).
 fn hold_now(t: &mut Thread, key: &str, now: Instant) -> Vec<Out> {
     let waiting = |s: &&mut Steer| s.at != Held::Read;
-    let Some(ticket) = t.steers.iter_mut().filter(waiting).map(|s| s.out.n).max() else {
+    if !t.steers.iter().any(|s| s.at != Held::Read) {
         return Vec::new();
-    };
+    }
+    let ticket = next_urgent(t);
     let (mut sequence, mut joined) = (Vec::new(), String::new());
     for s in t.steers.iter_mut().filter(waiting) {
         let agent = !matches!(s.at, Held::Zendo);
@@ -125,22 +144,35 @@ fn hold_now(t: &mut Thread, key: &str, now: Instant) -> Vec<Out> {
     // The adapter writes the sequence as one user message, its texts joined (FORK-25).
     t.said(joined);
     let zendo = Some(ZendoMeta::Sequence(sequence));
-    vec![steer_out(key, ticket, Priority::Now, zendo, Vec::new())]
+    vec![steer_out(
+        key,
+        urgent_id(ticket),
+        Priority::Now,
+        zendo,
+        Vec::new(),
+    )]
 }
 
 /// Codex holds the messages of `chat.send` already: it gets the messages that zendo holds and the
 /// new text, in the order sent, as one message (CLAUDE-80).
 fn next_step_now(t: &mut Thread, key: &str, now: Instant) -> Vec<Out> {
     let held = |s: &&mut Steer| s.at == Held::Zendo;
-    let Some(ticket) = t.steers.iter_mut().filter(held).map(|s| s.out.n).max() else {
+    if !t.steers.iter().any(|s| s.at == Held::Zendo) {
         return Vec::new();
-    };
+    }
+    let ticket = next_urgent(t);
     let mut prompt = Vec::new();
     for s in t.steers.iter_mut().filter(held) {
         prompt.push(text_of(&s.out));
         s.at = sent_at(ticket, now, false, true);
     }
-    vec![steer_out(key, ticket, Priority::Now, None, prompt)]
+    vec![steer_out(
+        key,
+        urgent_id(ticket),
+        Priority::Now,
+        None,
+        prompt,
+    )]
 }
 
 /// The answer `outcome` of the agent to the request `ticket`; an answer that no message waits for
@@ -153,6 +185,7 @@ pub(super) fn steered(
     (kind, now): (Steering, Instant),
 ) -> bool {
     let (mut read, mut found) = (Vec::new(), false);
+    let (ended, dropped) = (t.busy.is_none(), t.report.clone().unwrap_or_default());
     for s in &mut t.steers {
         let Held::Sending {
             ticket: n,
@@ -163,10 +196,14 @@ pub(super) fn steered(
         else {
             continue;
         };
-        if wire_id(n) != ticket {
+        if ticket_id(n, urgent) != ticket {
             continue;
         }
         found = true;
+        if ended {
+            s.at = after_end(outcome, agent, dropped.contains(&wire_id(s.out.n)));
+            continue;
+        }
         s.at = match outcome {
             SteerOutcome::Held | SteerOutcome::Injected if kind == Steering::Hold && urgent => {
                 Held::Read
@@ -180,14 +217,16 @@ pub(super) fn steered(
         }
     }
     read.into_iter().for_each(|q| show_read(t, q, now));
+    settle_after_end(t);
     found
 }
 
-/// The adapter of zendo handed the messages `ids` to the agent (INTER-6).
+/// The adapter of zendo handed the messages `ids` to the agent (INTER-6): proof that the agent got
+/// each, also one that zendo took back for a slow answer (CLAUDE-74, C-5 of #132).
 pub(super) fn handed_over(t: &mut Thread, ids: &[String], now: Instant) {
     let mut read = Vec::new();
     for s in &mut t.steers {
-        if !matches!(s.at, Held::Read | Held::Zendo) && ids.contains(&wire_id(s.out.n)) {
+        if s.at != Held::Read && ids.contains(&wire_id(s.out.n)) {
             s.at = Held::Read;
             read.push(s.out.question.clone());
         }
@@ -214,115 +253,7 @@ fn agent_held(t: &Thread) -> Vec<String> {
 
 /// A message that the agent got shows at the place where it went, with `↪` (INTER-6).
 fn show_read(t: &mut Thread, question: String, now: Instant) {
-    t.push(Item::User(format!("↪ {question}")), now);
-}
-
-/// A request that got no answer within `ANSWER_WITHIN` at `now`: zendo holds its messages again,
-/// and a late answer finds none (FAIL-1, TICKET-1).
-pub(super) fn overdue(t: &mut Thread, now: Instant) {
-    for s in &mut t.steers {
-        if let Held::Sending { since, agent, .. } = s.at
-            && now.saturating_duration_since(since) >= ANSWER_WITHIN
-        {
-            s.at = if agent { Held::Agent } else { Held::Zendo };
-        }
-    }
-}
-
-/// The time at which the oldest request of `t` that has no answer is overdue.
-pub(super) fn due_at(t: &Thread) -> Option<Instant> {
-    t.steers
-        .iter()
-        .filter_map(|s| match s.at {
-            Held::Sending { since, .. } => Some(since + ANSWER_WITHIN),
-            _ => None,
-        })
-        .min()
-}
-
-/// A request of the thread has no answer yet: the next question waits for it (A-2 of #132).
-pub(super) fn sending(t: &Thread) -> bool {
-    t.steers
-        .iter()
-        .any(|s| matches!(s.at, Held::Sending { .. }))
-}
-
-/// The turn of `t` ended by itself, with the drop report `dropped` of the adapter: a message that
-/// the agent got or holds is the agent's; a dropped one waits in zendo (CLAUDE-82).
-pub(super) fn ended(t: &mut Thread, dropped: Option<Vec<String>>) {
-    let dropped = dropped.unwrap_or_default();
-    t.steers.retain_mut(|s| match s.at {
-        Held::Read => false,
-        Held::Agent if dropped.contains(&wire_id(s.out.n)) => {
-            s.at = Held::Zendo;
-            true
-        }
-        Held::Agent => false,
-        Held::Zendo | Held::Sending { .. } => true,
-    });
-}
-
-/// The question that goes when the turn of `t` ended: a message of `chat.send` that zendo holds
-/// first, then the queue of `chat.send_now` (INTER-13, CLAUDE-66). None while a request has no
-/// answer yet.
-pub(super) fn next_question(t: &mut Thread) -> Option<Outgoing> {
-    if sending(t) {
-        return None;
-    }
-    match t.steers.iter().position(|s| s.at == Held::Zendo) {
-        Some(i) => Some(t.steers.remove(i).out),
-        None => (!t.queue.is_empty()).then(|| t.queue.remove(0)),
-    }
-}
-
-/// A stop of the turn of `t`, or its late end, or the end of the agent: each message that the
-/// agent did not read leaves the thread, in the order sent: the queue, the messages that zendo
-/// holds, and of the messages that the agent held, the ones that the adapter reports as dropped,
-/// or with no report, all of them (CLAUDE-34, CLAUDE-75, CLAUDE-81). With `queue`, the queue of
-/// `chat.send_now` goes too; a turn that failed keeps it for the next turn (CLAUDE-66).
-pub(super) fn not_read(t: &mut Thread, dropped: Option<Vec<String>>, queue: bool) -> Vec<Outgoing> {
-    let back = |s: &Steer| match s.at {
-        Held::Read => false,
-        Held::Agent => dropped
-            .as_ref()
-            .is_none_or(|d| d.contains(&wire_id(s.out.n))),
-        Held::Zendo | Held::Sending { .. } => true,
-    };
-    let steers = mem::take(&mut t.steers).into_iter();
-    let mut outs: Vec<Outgoing> = steers.filter(|s| back(s)).map(|s| s.out).collect();
-    if queue {
-        outs.append(&mut t.queue);
-    }
-    outs.sort_by_key(|o| o.n);
-    outs
-}
-
-/// The messages that zendo holds leave the thread, in the order sent; the agent keeps its own
-/// (HANDOFF-11, S72-10).
-pub(super) fn zendo_held(t: &mut Thread) -> Vec<Outgoing> {
-    let (zendo, rest): (Vec<Steer>, Vec<Steer>) = mem::take(&mut t.steers)
-        .into_iter()
-        .partition(|s| s.at == Held::Zendo);
-    t.steers = rest;
-    let mut outs: Vec<Outgoing> = zendo.into_iter().map(|s| s.out).collect();
-    outs.append(&mut t.queue);
-    outs.sort_by_key(|o| o.n);
-    outs
-}
-
-/// The user brought the message `text` back into the input with `up`: it leaves the thread where
-/// zendo holds it; the agent keeps a message that it holds, and the thread says so (INTER-14).
-pub(super) fn take_back(t: &mut Thread, text: &str, now: Instant) -> Option<usize> {
-    if let Some(i) = t.queue.iter().position(|o| o.question == text) {
-        return Some(t.queue.remove(i).n);
-    }
-    let i = t.steers.iter().position(|s| s.out.question == text)?;
-    if t.steers[i].at == Held::Zendo {
-        return Some(t.steers.remove(i).out.n);
-    }
-    let went = "this message already went to the agent: it stays with the agent";
-    t.push(Item::Info(went.into()), now);
-    None
+    t.push(Item::Steered(question), now);
 }
 
 /// The text of a message with its attachments, as one part of a steering request.
@@ -342,21 +273,46 @@ fn sent_at(ticket: usize, since: Instant, agent: bool, now: bool) -> Held {
     }
 }
 
+/// A new ticket for a request of `chat.steer_now`: its own, apart from the ids of the messages
+/// (TICKET-1, C-7 of #132).
+fn next_urgent(t: &mut Thread) -> usize {
+    t.urgent += 1;
+    t.urgent
+}
+
+/// The ticket of a request of `chat.steer_now` on the wire.
+fn urgent_id(k: usize) -> String {
+    format!("s{k}")
+}
+
+/// The ticket of the request `n` on the wire: the id of its message, or of a `chat.steer_now`.
+fn ticket_id(n: usize, urgent: bool) -> String {
+    if urgent { urgent_id(n) } else { wire_id(n) }
+}
+
 fn steer_out(
     key: &str,
-    ticket: usize,
+    ticket: String,
     priority: Priority,
     zendo: Option<ZendoMeta>,
     prompt: Vec<SteerText>,
 ) -> Out {
     Out::Steer {
         key: key.to_string(),
-        ticket: wire_id(ticket),
+        ticket,
         priority,
         zendo,
         prompt,
     }
 }
+
+#[path = "steer_end.rs"]
+mod end;
+use end::{after_end, settle_after_end};
+pub(super) use end::{
+    due_at, ended, give_back, next_question, not_read, overdue, resolve_sending, sending,
+    stop_due_at, take_back, zendo_held,
+};
 
 #[cfg(test)]
 #[path = "steer_tests.rs"]

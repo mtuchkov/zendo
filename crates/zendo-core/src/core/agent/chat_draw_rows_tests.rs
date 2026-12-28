@@ -54,7 +54,7 @@ pub(super) fn reference_from(app: &App, t: &Theme, w: usize, now: At, from: usiz
     for (i, it) in th.items.iter().enumerate().skip(from) {
         let base = out.lines.len();
         match it {
-            Item::User(s) => {
+            Item::User(s) | Item::Steered(s) => {
                 let (lines, chips) = user_lines_chips(question_of(s), t, w);
                 out.chips
                     .extend(chips.into_iter().map(|(r, x, w, c)| (r + base, x, w, c)));

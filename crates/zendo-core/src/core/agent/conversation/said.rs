@@ -176,6 +176,7 @@ fn edit_said(out: EditOut) -> Out {
         EditOut::Copy(text) => InputOut::Copy(text),
         EditOut::Send(way) => InputOut::Send(way),
         EditOut::Recalled(text) => InputOut::Recalled(text),
+        EditOut::Unrecalled(text) => InputOut::Unrecalled(text),
         EditOut::Below => InputOut::Below,
     })
 }

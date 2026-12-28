@@ -34,7 +34,7 @@ impl Facts {
             ..Facts::default()
         };
         match it {
-            Item::User(_) => facts.user = true,
+            Item::User(_) | Item::Steered(_) => facts.user = true,
             Item::Agent(s) => facts.agent = !s.trim().is_empty(),
             Item::Question(_) => facts.question = true,
             Item::Tools { uses, took, .. } => {
@@ -57,7 +57,7 @@ impl Facts {
 /// calls joined by `; ` (NAMES-1, NAMES-10).
 pub fn told_size(it: &Item) -> usize {
     match it {
-        Item::User(s) | Item::Agent(s) => s.chars().count(),
+        Item::User(s) | Item::Steered(s) | Item::Agent(s) => s.chars().count(),
         Item::Tools { uses, .. } => {
             uses.iter().map(|u| u.title.chars().count()).sum::<usize>()
                 + 2 * uses.len().saturating_sub(1)

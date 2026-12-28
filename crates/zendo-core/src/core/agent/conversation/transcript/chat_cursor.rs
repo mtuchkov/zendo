@@ -2,6 +2,7 @@
 //! and the selection keys of read mode work on the rows of the thread, which the model of the
 //! thread holds and each read gets (MODEL-7); `y` copies, and `a` adds the text to the chat input
 //! as a chip of its own color.
+use crate::core::agent::conversation::transcript::lay;
 use crate::core::agent::conversation::transcript::shown::{Local, Shown};
 use std::time::Instant;
 
@@ -311,7 +312,10 @@ impl Transcript {
             chars[from..to.max(from)].iter().collect::<String>()
         });
         texts
-            .map(|r| r.trim_start_matches(" › ").to_string())
+            .map(|r| {
+                let r = r.strip_prefix(lay::USER).unwrap_or(&r);
+                r.strip_prefix(lay::STEERED).unwrap_or(r).to_string()
+            })
             .collect::<Vec<_>>()
             .join("\n")
             .trim()

@@ -1,5 +1,6 @@
 //! The connection to the agent: the handshake, what the agent can do, and the session of each
 //! thread key.
+use super::steer;
 use super::{
     Agent, Arc, Event, HashMap, InitializeRequest, PathBuf, PromptRequest, ProtocolVersion,
     SessionId, Shared, close_session, model_session, open_session,
@@ -7,6 +8,7 @@ use super::{
 use agent_client_protocol::v1::ConnectionTo;
 use agent_client_protocol::v1::schema::{
     ClientCapabilities, ElicitationCapabilities, ElicitationFormCapabilities, PromptResponse,
+    SubagentCapabilities,
 };
 use std::collections::hash_map;
 
@@ -34,6 +36,17 @@ impl Shared {
     /// The end of a turn, or its error, for the app.
     pub(super) fn end_turn(&self, key: String, end: Result<PromptResponse, Error>) {
         self.drop_waiting(&key);
+        // The drop report of the adapter of zendo comes before the end (CLAUDE-75).
+        let dropped = match &end {
+            Ok(r) => steer::dropped_in(r.meta.as_ref()),
+            Err(e) => steer::dropped_in_error(e.data.as_ref()),
+        };
+        if let Some(ids) = dropped {
+            self.emit(Event::Dropped {
+                key: key.clone(),
+                ids,
+            });
+        }
         match end {
             Ok(r) => self.emit(Event::TurnEnd {
                 key,
@@ -64,12 +77,17 @@ impl Shared {
 }
 
 /// What zendo tells the agent that it can show: questions with choices, and the output and the exit
-/// code of a command (ADR 0014, ACT-4, ACT-6).
-fn capabilities() -> ClientCapabilities {
+/// code of a command (ADR 0014, ACT-4, ACT-6); its sub-agents, so that a stop spares them
+/// (CLAUDE-73, CLAUDE-77), and the hold of the adapter of zendo (CLAUDE-78, ADR 0055).
+pub(super) fn capabilities() -> ClientCapabilities {
     let mut meta = serde_json::Map::new();
     meta.insert("terminal_output".into(), serde_json::Value::Bool(true));
+    meta.insert("zendo".into(), serde_json::json!({ "steering": 1 }));
     let form = ElicitationCapabilities::new().form(ElicitationFormCapabilities::new());
-    ClientCapabilities::new().elicitation(form).meta(meta)
+    ClientCapabilities::new()
+        .elicitation(form)
+        .subagents(SubagentCapabilities::new())
+        .meta(meta)
 }
 
 /// The handshake: what the agent can do, which the app gets in `Event::Ready`.
@@ -96,6 +114,9 @@ async fn handshake(cx: &ConnectionTo<Agent>, shared: &Shared) -> Result<Caps, Er
         .map(|i| i.name.clone())
         .unwrap_or_else(|| "agent".into());
     shared.ready(name, can);
+    // What the agent announced about the messages during a turn, after `Ready` (CLAUDE-78).
+    let (zendo, steers) = steer::steering_in(init.meta.as_ref());
+    shared.emit(Event::Steering { zendo, steers });
     Ok(can)
 }
 

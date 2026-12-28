@@ -65,3 +65,32 @@ fn the_chat_input_types_the_date_of_the_update() {
         "the date of another update: {second}"
     );
 }
+
+// INTER-14, HISTORY-5, HISTORY-6 (C-6 of #132): each `up` and `down` in the history tells which
+// message it brings into the input and which one it leaves, so the thread takes back only the
+// message that shows and gives back each one that the browse passed.
+#[test]
+fn the_history_tells_the_message_that_it_brings_and_the_one_that_it_leaves() {
+    let mut c = Composer::default();
+    let sent = |t: &str| Sent {
+        text: t.into(),
+        at: testing::clock().1,
+        chips: Vec::new(),
+        merged: None,
+    };
+    let history = vec![sent("a"), sent("b")];
+    let mut key = |act| {
+        let msg = EditMsg::Act {
+            act,
+            width: 40,
+            history: history.clone(),
+        };
+        update(&mut c, msg, times::now())
+    };
+    let brought = |t: &str| EditOut::Recalled(t.into());
+    let left = |t: &str| EditOut::Unrecalled(t.into());
+    assert_eq!(key(ChatAct::Up), [brought("b")]);
+    assert_eq!(key(ChatAct::Up), [left("b"), brought("a")]);
+    assert_eq!(key(ChatAct::Down), [left("a"), brought("b")]);
+    assert_eq!(key(ChatAct::Down), [left("b")], "back to the draft");
+}

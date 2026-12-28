@@ -83,6 +83,8 @@ pub enum Msg {
     SteerTick(Instant),
     /// The user brought the message `text` back into the input with `up` (INTER-14).
     TakeBack { key: String, text: String },
+    /// The browse of the history left the message `text`: it waits again (INTER-14).
+    GiveBack { key: String, text: String },
     /// The user stopped the turn of the thread `key`: its end puts back what the agent did not
     /// read, also when the agent ends it as a normal end (CLAUDE-34, HANDOFF-4).
     Stopping(String),
@@ -283,8 +285,11 @@ fn event(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
             return session(threads, key, id, resumed).into_iter().collect();
         }
         Msg::Tool { key, tool } => {
-            let kind = threads.steering;
-            steer::stepped(threads.entry(&key), kind, now);
+            // A new tool call is a new step; an update of one is not (CLAUDE-81, C-10 of #132).
+            let (kind, t) = (threads.steering, threads.entry(&key));
+            if t.items.tool(&tool.id).is_none() {
+                steer::stepped(t, kind, now);
+            }
             return tools::tool_call(threads, &key, tool, now)
                 .into_iter()
                 .collect();
@@ -334,7 +339,7 @@ fn send(
     t.push(Item::User(out.question), now);
     t.said(out.text.clone());
     (t.busy, t.turn, t.news, t.dropped) = (Some(now), Some(out.n), Some(now), false);
-    (t.outside, t.stopping) = (None, false);
+    (t.outside, t.outside_at, t.stopping) = (None, None, None);
     t.asked = Some(t.items.last_change());
     t.primed |= !out.command;
     t.files.push(out.sent);

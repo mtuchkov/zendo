@@ -31,12 +31,20 @@ pub struct Thread {
     pub(in crate::core::agent) queue: Vec<Outgoing>,
     /// The messages of `chat.send` and `chat.steer_now` of the turn, and where each is (INTER-1).
     pub(in crate::core::agent) steers: Vec<Steer>,
+    /// The messages that `up` took back, and whether each came from the queue (INTER-14).
+    pub(in crate::core::agent) taken: Vec<(Outgoing, bool)>,
+    /// The last ticket of a request of `chat.steer_now` (TICKET-1).
+    pub(in crate::core::agent) urgent: usize,
     /// The messages that the adapter of zendo dropped, for the end of the turn (CLAUDE-75).
     pub(in crate::core::agent) report: Option<Vec<String>>,
-    /// The user stopped the turn: its end is a stop, whatever the agent tells (CLAUDE-34).
-    pub(in crate::core::agent) stopping: bool,
+    /// When the user stopped the turn: its end is a stop, whatever the agent tells, and with no
+    /// end within the stop time zendo ends it (CLAUDE-34, HANDOFF-6).
+    pub(in crate::core::agent) stopping: Option<Instant>,
     /// The place of the first item of an answer that came with no turn, while it runs (CLAUDE-77).
     pub(in crate::core::agent) outside: Option<usize>,
+    /// The time of the last event of that answer: with no event for its time, it has ended (C-9 of
+    /// #132).
+    pub(in crate::core::agent) outside_at: Option<Instant>,
     /// The number of the question of the turn (`Outgoing::n`).
     pub(in crate::core::agent) turn: Option<usize>,
     /// The stamp of the item of the question of the turn: the history that a fork shows ends at

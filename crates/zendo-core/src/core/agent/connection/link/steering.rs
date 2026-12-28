@@ -5,13 +5,16 @@ use crate::core::shared::profile::Kind;
 
 /// The steering of the agent of the profile kind `kind`, named `name`, that announced the hold of
 /// the adapter of zendo in the version `zendo`, and steering requests at all with `steers`. The
-/// profile decides; for an agent command of the user, its name does (CLAUDE-14).
+/// profile decides; for an agent command of the user, its name and `steers` do (CLAUDE-14).
 pub fn steering_of(kind: Kind, name: Option<&str>, zendo: Option<u32>, steers: bool) -> Steering {
     let name = name.unwrap_or_default().to_lowercase();
-    let kind = match kind {
-        Kind::Other if name.contains("codex") => Kind::Codex,
-        Kind::Other if name.contains("claude") => Kind::Claude,
-        kind => kind,
+    // The pinned adapter of Codex takes a steering request (CLAUDE-79); the adapter of an agent
+    // command of the user named `codex` must announce it.
+    let (kind, steers) = match kind {
+        Kind::Other if name.contains("codex") => (Kind::Codex, steers),
+        Kind::Other if name.contains("claude") => (Kind::Claude, steers),
+        Kind::Codex => (Kind::Codex, true),
+        kind => (kind, steers),
     };
     match kind {
         _ if zendo.is_some_and(|v| v >= 1) => Steering::Hold,

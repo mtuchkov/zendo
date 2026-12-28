@@ -165,7 +165,7 @@ impl Conversation {
     pub(in crate::core::agent) fn last_question(&self, key: &str) -> Option<String> {
         let items = &self.threads.get(key)?.items;
         items.iter().rev().find_map(|i| match i {
-            Item::User(q) => Some(q.clone()),
+            Item::User(q) | Item::Steered(q) => Some(q.clone()),
             _ => None,
         })
     }

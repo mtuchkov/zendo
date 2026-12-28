@@ -269,8 +269,12 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: impl FnOnce(usize) ->
             {
                 send_to_claude_code(app, cmds)
             }
-            // `chat.steer_now` on an empty input gives the agent what waits (INTER-7).
-            InputOut::Send(Way::SteerNow) if app.agent.input_empty(session) => {
+            // `chat.steer_now` on an empty input gives the agent what waits (INTER-7); for an agent
+            // that cannot steer it sends nothing, the text stays, and the thread says why
+            // (CLAUDE-78, C-11 of #132).
+            InputOut::Send(Way::SteerNow)
+                if app.agent.input_empty(session) || cannot_steer_now(app) =>
+            {
                 let key = info::key(app);
                 events::agent_msg(app, cmds, core_agent::Msg::thread_steer_now(key));
             }
@@ -282,6 +286,11 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: impl FnOnce(usize) ->
             InputOut::Recalled(text) => {
                 let key = info::key(app);
                 events::agent_msg(app, cmds, core_agent::Msg::thread_take_back(key, text));
+            }
+            // A waiting message that the browse of the history leaves comes back (C-6 of #132).
+            InputOut::Unrecalled(text) => {
+                let key = info::key(app);
+                events::agent_msg(app, cmds, core_agent::Msg::thread_give_back(key, text));
             }
             // An edit tells no answer of the input.
             InputOut::Label(_)
@@ -297,6 +306,12 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: impl FnOnce(usize) ->
             | InputOut::Took => {}
         }
     }
+}
+
+/// The agent answers in the thread that shows and cannot steer (CLAUDE-78, CLAUDE-14).
+fn cannot_steer_now(app: &App) -> bool {
+    let threads = app.agent.threads();
+    threads.busy(&info::key(app)) && !threads.steering().steers()
 }
 
 /// An action of `[chat]` on the input, with its width and the history of the session, for the

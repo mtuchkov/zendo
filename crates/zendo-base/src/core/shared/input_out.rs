@@ -30,8 +30,10 @@ pub enum InputOut {
     Copy(String),
     /// The input goes, sent the way of its action (CLAUDE-72).
     Send(Way),
-    /// `up` brought the message `0` of the history back into the input (INTER-14).
+    /// `up` or `down` brought the message `0` of the history into the input (INTER-14).
     Recalled(String),
+    /// `up` or `down` left the message `0` of the history that the input showed (INTER-14).
+    Unrecalled(String),
     Below,
 }
 

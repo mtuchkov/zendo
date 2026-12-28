@@ -1,6 +1,7 @@
 //! The messages of the transcript about the messages during a turn (INTER-1, INTER-7, CLAUDE-66):
 //! a question that comes, the answers of the agent, a tick, the way back with `up`, an answer
 //! that comes with no turn, and the end of the agent.
+use super::steer::ANSWER_WITHIN;
 use super::{Item, Msg, Out, Outgoing, Threads, put_back, steer};
 use crate::core::shared::agent::Way;
 use std::time::Instant;
@@ -16,6 +17,7 @@ pub(super) fn owns(msg: &Msg) -> bool {
             | Msg::Dropped { .. }
             | Msg::SteerTick(_)
             | Msg::TakeBack { .. }
+            | Msg::GiveBack { .. }
             | Msg::Stopping(_)
     )
 }
@@ -51,9 +53,10 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
                 .into_iter()
                 .collect();
         }
+        Msg::GiveBack { key, text } => steer::give_back(threads.entry(&key), &text),
         Msg::Stopping(key) => {
             if let Some(t) = threads.get_mut(&key).filter(|t| t.busy.is_some()) {
-                t.stopping = true;
+                t.stopping = Some(now);
             }
         }
         _ => {}
@@ -87,6 +90,15 @@ fn tick(threads: &mut Threads, at: Instant) -> Vec<Out> {
         steer::overdue(threads.entry(&key), at);
         outs.extend(after_answer(threads, key));
     }
+    // A stop that the agent did not end in its time ends now (C-3 of #132).
+    let late: Vec<String> = threads
+        .keys()
+        .filter(|k| steer::stop_due_at(&threads[k.as_str()]).is_some_and(|d| d <= at))
+        .cloned()
+        .collect();
+    for key in late {
+        outs.extend(super::late(threads, &key, at));
+    }
     outs
 }
 
@@ -104,6 +116,14 @@ pub(in crate::core::agent::conversation::transcript) fn ask(
         key: key.clone(),
         n: out.n,
     };
+    // A question waits behind a request whose turn ended with no answer yet (C-8 of #132).
+    if let Some(t) = threads
+        .get_mut(&key)
+        .filter(|t| t.busy.is_none() && steer::sending(t))
+    {
+        t.queue.push(out);
+        return vec![came];
+    }
     match threads.get_mut(&key).filter(|t| t.busy.is_some()) {
         Some(t) => [came]
             .into_iter()
@@ -123,18 +143,29 @@ pub(in crate::core::agent::conversation::transcript) fn text(
 ) {
     let kind = threads.steering;
     let t = threads.entry(key);
-    steer::stepped(t, kind, now);
     t.thinking = false;
     let outside = t.busy.is_none() && !t.dropped;
+    // An answer with no turn that had no event for its time has ended: a new one starts.
+    if t.outside_at
+        .is_some_and(|at| now.saturating_duration_since(at) >= ANSWER_WITHIN)
+    {
+        (t.outside, t.outside_at) = (None, None);
+    }
     let last = t.items.len().saturating_sub(1);
-    let joins = !(outside && t.outside.is_none())
-        && t.items
+    let last_agent = matches!(t.items.last(), Some(Item::Agent(_)));
+    if last_agent && !(outside && t.outside.is_none()) {
+        t.items
             .append(last, |it| matches!(it, Item::Agent(_)), text);
-    if !joins {
+    } else {
+        // A new message is a new step: Codex read what it held (CLAUDE-81, C-10 of #132).
+        steer::stepped(t, kind, now);
         t.push(Item::Agent(text.trim_start().to_string()), now);
     }
     if outside && t.outside.is_none() {
         t.outside = Some(t.items.len() - 1);
+    }
+    if outside {
+        t.outside_at = Some(now);
     }
 }
 
@@ -146,9 +177,9 @@ pub(in crate::core::agent::conversation::transcript) fn exited(threads: &mut Thr
     for key in keys {
         let t = threads.entry(&key);
         (t.busy, t.dropped, t.primed, t.opened) = (None, false, false, false);
-        t.outside = None;
+        (t.outside, t.outside_at) = (None, None);
         let report = t.report.take();
-        outs.extend(put_back(&key, steer::not_read(t, report, true)));
+        outs.extend(put_back(&key, steer::not_read(t, report)));
     }
     outs
 }

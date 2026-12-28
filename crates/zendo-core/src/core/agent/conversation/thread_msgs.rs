@@ -66,6 +66,11 @@ impl Msg {
         Msg::Transcript(T::SteerTick(at))
     }
 
+    /// The browse of the history left the message `text` of the thread `key` (INTER-14).
+    pub(in crate::core::agent) fn thread_give_back(key: String, text: String) -> Msg {
+        Msg::Transcript(T::GiveBack { key, text })
+    }
+
     /// The user stopped the turn of the thread `key` (CLAUDE-34, HANDOFF-4).
     pub(in crate::core::agent) fn thread_stopping(key: String) -> Msg {
         Msg::Transcript(T::Stopping(key))

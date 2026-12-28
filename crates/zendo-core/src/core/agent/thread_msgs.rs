@@ -38,6 +38,11 @@ impl Msg {
         Msg::Conversation(conversation::Msg::steer_tick(at))
     }
 
+    /// The browse of the history left the message `text` of the thread `key` (INTER-14).
+    pub fn thread_give_back(key: String, text: String) -> Msg {
+        Msg::Conversation(conversation::Msg::thread_give_back(key, text))
+    }
+
     /// The user stopped the turn of the thread `key` (CLAUDE-34).
     pub fn thread_stopping(key: String) -> Msg {
         Msg::Conversation(conversation::Msg::thread_stopping(key))
