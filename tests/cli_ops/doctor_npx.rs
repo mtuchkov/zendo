@@ -44,8 +44,14 @@ fn setup(base: &Path, ping: &str) -> (PathBuf, PathBuf, PathBuf) {
 
 /// Run `zendo doctor` in `root`, with `home` as the home folder and only `bin` on the PATH.
 fn doctor(root: &Path, home: &Path, bin: &Path) -> String {
+    doctor_with(root, home, bin, &[])
+}
+
+/// Run `zendo doctor` with the flags `flags`, as `doctor` does; the input is no terminal.
+fn doctor_with(root: &Path, home: &Path, bin: &Path, flags: &[&str]) -> String {
     let out = Command::new(env!("CARGO_BIN_EXE_zendo"))
         .arg("doctor")
+        .args(flags)
         .current_dir(root)
         .env("GIT_CEILING_DIRECTORIES", root.parent().unwrap())
         .env("HOME", home)
@@ -128,5 +134,32 @@ fn doctor_starts_no_npx_without_the_registry() {
     assert!(
         base.join("started").exists(),
         "doctor did not start npx with a registry that answered the ping:\n{out}"
+    );
+}
+
+// CMD-47: `zendo doctor --fix --agent` without a terminal and without Node.js starts no session of
+// the agent, and names the install of Node.js 22 LTS and of Claude Code by its own installer.
+#[test]
+fn doctor_fix_agent_without_a_terminal_names_the_install_of_node() {
+    let base = test_folder::temp("zendo-doctor-node");
+    let (root, home, bin) = setup(&base, "exit 0");
+    fs::remove_file(bin.join("node")).unwrap();
+    fs::remove_file(bin.join("npm")).unwrap();
+    let log = base.join("claude-log");
+    program(
+        &bin,
+        "claude",
+        &format!("printf '%s\\n' \"$@\" >> '{}'\nexit 1", log.display()),
+    );
+    let out = doctor_with(&root, &home, &bin, &["--fix", "--agent"]);
+    let started = fs::read_to_string(&log).unwrap_or_default();
+    assert!(
+        !started.contains("Node.js 22 LTS"),
+        "the agent started for Node.js:\n{started}\n{out}"
+    );
+    assert!(
+        out.contains("Install Node.js 22 LTS")
+            && out.contains("Claude Code with its own installer"),
+        "{out}"
     );
 }

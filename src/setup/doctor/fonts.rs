@@ -157,12 +157,7 @@ impl Session<'_> {
             self.program,
             "starts: end the session when the recipe is ready",
         );
-        let run = process::Command::new(program)
-            .envs(self.env)
-            .arg(self.first_message())
-            .current_dir(self.cwd)
-            .status();
-        run.map(drop)
+        agent_session(&program, self.env, &self.first_message(), self.cwd)
             .map_err(|e| Step::Broken(format!("{}: {e}", self.program)))
     }
 
@@ -189,6 +184,23 @@ impl Session<'_> {
         o.warn("recipe", &why);
         Step::Broken(why)
     }
+}
+
+/// The interactive session of the agent `program` in this terminal, with the agent environment
+/// `env` and the first message `message`, until the user ends it. It passes no flag: the agent
+/// keeps the approval mode of its settings (CMD-45).
+pub(super) fn agent_session(
+    program: &Path,
+    env: &BTreeMap<String, String>,
+    message: &str,
+    cwd: &Path,
+) -> io::Result<()> {
+    process::Command::new(program)
+        .envs(env)
+        .arg(message)
+        .current_dir(cwd)
+        .status()
+        .map(drop)
 }
 
 /// The recipe step of `zendo setup fonts`: while the terminal has no working recipe, ask, and on

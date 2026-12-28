@@ -51,6 +51,12 @@ pub(super) async fn check_node(
     }
 }
 
+/// Node.js and npm answer with the agent environment `env` (CMD-46).
+pub(super) async fn node_and_npm(env: &BTreeMap<String, String>) -> bool {
+    matches!(run("node", &["--version"], env, 20).await, Some((true, _)))
+        && matches!(run("npm", &["--version"], env, 20).await, Some((true, _)))
+}
+
 /// The limit of `npm ping`, in seconds (CMD-40).
 pub(super) const PING_SECS: u64 = 10;
 

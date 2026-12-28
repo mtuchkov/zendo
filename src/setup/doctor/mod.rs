@@ -22,6 +22,7 @@ mod lsp;
 mod lsp_ask;
 mod lsp_place;
 mod no_npx;
+mod node_fix;
 mod notes;
 mod npm_output;
 mod off;

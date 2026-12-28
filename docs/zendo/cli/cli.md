@@ -10,6 +10,7 @@ children:
   - "setup.md"
   - "init.md"
   - "doctor.md"
+  - "doctor-node.md"
   - "keymap-wizard.md"
   - "upgrade.md"
   - "config-errors.md"
