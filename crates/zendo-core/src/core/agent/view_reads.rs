@@ -2,6 +2,7 @@
 //! the pane shows, the pinned thread, and the cursor of the transcript (PANES-15, PANES-46). Only a
 //! message changes the view (COMP-11).
 use super::Agent;
+use crate::text::rejoin::Cont;
 use std::time::Instant;
 
 impl Agent {
@@ -45,6 +46,12 @@ impl Agent {
     /// The text of the row `row` of the transcript in the last fit (PANES-50).
     pub fn transcript_row(&self, row: usize) -> String {
         self.conversation.transcript_row(row)
+    }
+
+    /// How the row `row` of the transcript in the last fit continues the row above it where the
+    /// wrap broke a line (PANES-70).
+    pub fn transcript_cont(&self, row: usize) -> Option<Cont> {
+        self.conversation.transcript_cont(row)
     }
 
     /// The ends of the selection of the transcript, each a row and a char (PANES-50).
