@@ -29,7 +29,7 @@ fn the_recap_asks_what_the_file_is_and_what_changed() {
 }
 
 // WORK-12: the recap says only what the file is and what changed, without a judgement: no opinion,
-// no guess at why the changes were made, and nothing about the parts that did not change (issue
+// no guess at why the changes were made, and no word on which parts stayed the same (issue
 // #102: "looks like test input", "the rest of the specification is intact").
 #[test]
 fn the_recap_describes_the_changes_and_does_not_judge_them() {
@@ -41,7 +41,7 @@ fn the_recap_describes_the_changes_and_does_not_judge_them() {
         "{prompt}"
     );
     assert!(
-        prompt.contains("nothing about the parts that did not change"),
+        prompt.contains("do not say which parts stayed the same"),
         "{prompt}"
     );
 }

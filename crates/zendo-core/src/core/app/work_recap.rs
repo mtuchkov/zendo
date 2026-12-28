@@ -10,7 +10,7 @@ const RECAP_PROMPT: &str = "Write a recap of this file, for me to read tomorrow 
     Rules: at most 4 short markdown bullets, no preamble, no heading. Do not use tools and do not edit files.\n\
     1) What the file is: its subject, and what it decides, proposes or does.\n\
     2) What changed: the changes against git HEAD, or else the last commit of the file. Say which one, and say what was added, removed or changed.\n\
-    Describe, do not judge: no opinion on the file or on its changes, no guess at why they were made, and nothing about the parts that did not change.\n\
+    Describe, do not judge: no opinion on the file or on its changes, no guess at why they were made, and do not say which parts stayed the same.\n\
     No open questions.\n\n";
 pub const GIT_CHANGES: &str = "--- changes against git HEAD, not committed ---";
 pub const LAST_COMMIT: &str = "--- no changes against git HEAD; the last commit of the file ---";

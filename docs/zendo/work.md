@@ -80,7 +80,9 @@ recap, `R` shows or hides it; `ctrl-r` twice asks for a review.
 | WORK-16 | Event      | When the base of the worktree changed view of a checkout changes, the system shall compare the delta of a file of that checkout with the new worktree base. | Design |
 | WORK-17 | Unwanted   | If the system cannot find the worktree base of a file, then the system shall compare the delta with the git `HEAD` and say at its top that the worktree base is missing. | Design |
 
-Tests that verify detailed requirements: `recaps_on_request_and_when_idle` and `the_recap_describes_the_changes_and_does_not_judge_them` (WORK-12),
+Tests that verify detailed requirements: `recaps_on_request_and_when_idle`,
+`the_recap_asks_what_the_file_is_and_what_changed`,
+`the_recap_describes_the_changes_and_does_not_judge_them` (WORK-12),
 `auto_recap_off_keeps_the_recap_on_request` (WORK-18),
 `auto_recap_false_or_an_error_turns_the_idle_recaps_off` (WORK-18, WORK-19),
 `ctrl_r_twice_marks_the_confusing_lines` and `a_review_has_a_summary_and_lines` (WORK-13),
