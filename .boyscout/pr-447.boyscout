@@ -1,6 +1,7 @@
 pr = 447
-reviewed = "a3e4b5eb91436398eed1be099bd043ea61fc2d67"
-date = "2026-12-27"
+reviewed = "78929bda68151d16aa63dfffe70bd2dc107bd8dd"
+date = "2026-12-28"
+# The merge of main 6f74175d8 into the branch (933265c5a) was clean and holds nothing beyond main.
 
 [tea]
 rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
@@ -13,43 +14,43 @@ reviewer = "done"
 critic = "agreed"
 
 [performance]
-compared = "origin/main dd677c54e -> a3e4b5eb91436398eed1be099bd043ea61fc2d67 a3e4b5eb9"
+compared = "origin/main 6f74175d8 -> 78929bda68151d16aa63dfffe70bd2dc107bd8dd 78929bda6"
 table = """
-| test | step | reference | gate | origin/main | a3e4b5eb91436398eed1be099bd043ea61fc2d67 | change | verdict |
+| test | step | reference | gate | origin/main | 78929bda68151d16aa63dfffe70bd2dc107bd8dd | change | verdict |
 |---|---|---|---|---|---|---|---|
-| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.922 ms | 0.925 ms | +0.3 % | within |
-| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.861 ms | 0.860 ms | -0.1 % | within |
-| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.866 ms | 0.842 ms | -2.8 % | within |
-| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.693 ms | 0.707 ms | +2.0 % | within |
-| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.520 ms | 0.518 ms | -0.4 % | within |
-| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.624 ms | 0.650 ms | +4.2 % | within |
-| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.847 ms | 0.793 ms | -6.4 % | within |
-| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.514 ms | 0.522 ms | +1.6 % | within |
-| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.527 ms | 0.539 ms | +2.3 % | within |
-| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.540 ms | 0.553 ms | +2.4 % | within |
-| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.924 ms | 0.932 ms | +0.9 % | within |
-| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.828 ms | 0.833 ms | +0.6 % | within |
-| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.889 ms | 0.913 ms | +2.7 % | within |
-| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.741 ms | 0.901 ms | +21.6 % | within |
-| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.531 ms | 0.536 ms | +0.9 % | within |
-| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.555 ms | 0.555 ms | +0.0 % | within |
-| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.943 ms | 1.021 ms | +8.3 % | within |
-| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.519 ms | 0.512 ms | -1.3 % | within |
-| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.528 ms | 0.523 ms | -0.9 % | within |
-| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.618 ms | 0.672 ms | +8.7 % | within |
-| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.183 ms | 8.116 ms | -0.8 % | within |
-| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.269 ms | 4.450 ms | +4.2 % | within |
-| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.756 ms | 3.758 ms | +0.1 % | within |
-| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.131 ms | 4.563 ms | +10.5 % | within |
-| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.430 ms | 3.731 ms | +8.8 % | within |
-| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.609 ms | 4.995 ms | +8.4 % | within |
-| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.344 ms | 3.292 ms | -1.6 % | within |
-| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.457 ms | 6.581 ms | +1.9 % | within |
-| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.784 ms | 0.706 ms | -9.9 % | within |
-| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.776 ms | 0.657 ms | -15.3 % | within |
-| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.170 ms | 10.480 ms | +3.0 % | lower the reference |
-| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.546 ms | 0.583 ms | +6.8 % | within |
-| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.611 ms | 0.797 ms | +30.4 % | within |
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.853 ms | 0.903 ms | +5.9 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.607 ms | 0.857 ms | +41.2 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.809 ms | 0.809 ms | +0.0 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.721 ms | 0.663 ms | -8.0 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.472 ms | 0.509 ms | +7.8 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.647 ms | 0.648 ms | +0.2 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.717 ms | 0.780 ms | +8.8 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.468 ms | 0.506 ms | +8.1 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.475 ms | 0.520 ms | +9.5 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.502 ms | 0.550 ms | +9.6 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.919 ms | 0.925 ms | +0.7 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.656 ms | 0.595 ms | -9.3 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.756 ms | 0.770 ms | +1.9 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.736 ms | 0.687 ms | -6.7 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.476 ms | 0.523 ms | +9.9 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.594 ms | 0.583 ms | -1.9 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.689 ms | 0.859 ms | +24.7 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.485 ms | 0.505 ms | +4.1 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.488 ms | 0.537 ms | +10.0 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.645 ms | 0.712 ms | +10.4 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.121 ms | 8.293 ms | +2.1 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.752 ms | 4.062 ms | -14.5 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 4.285 ms | 3.940 ms | -8.1 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.996 ms | 4.237 ms | +6.0 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 4.167 ms | 4.067 ms | -2.4 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.618 ms | 4.696 ms | +1.7 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.420 ms | 3.325 ms | -2.8 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 7.029 ms | 6.892 ms | -1.9 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.698 ms | 0.708 ms | +1.4 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.682 ms | 0.733 ms | +7.5 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 9.911 ms | 9.769 ms | -1.4 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.617 ms | 0.560 ms | -9.2 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.585 ms | 0.648 ms | +10.8 % | within |
 """
 
 [[finding]]
@@ -150,4 +151,484 @@ rule = "AGENTS.md one reading; tests agree with requirements"
 where = "docs/zendo/internals/document/large-documents.md (DOC-36)"
 summary = "DOC-36 said the next quit leaves also after the late save ended with a backup or a conflict, which keep the quit once."
 fix = "Limit the leave to the time while those edits still wait."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "tea"
+severity = "high"
+rule = "WRITE-42, SESSIONS-6"
+where = "crates/zendo-core/src/core/app/ending.rs (Follow)"
+summary = "A write that never answers and a running session lost the give-up across the question of the sessions."
+fix = "The redesign asks about the sessions before the wait, so no give-up has to last across it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-12"
+part = "requirements"
+severity = "medium"
+rule = "WRITE-43, failure requirements"
+where = "docs/zendo/internals/file-writes/quit-waits.md (WRITE-43)"
+summary = "WRITE-43 did not match the writes that keep zendo open."
+fix = "Any failed write at the quit keeps zendo open with the window, as the user decided (relayed, \"447 ok\")."
+outcome = "fixed"
+
+[[finding]]
+id = "B-13"
+part = "requirements"
+severity = "low"
+rule = "quit-waits.md"
+where = "crates/zendo-runtime/src/runtime/perform_keys.rs (change of a command)"
+summary = "The fact of the lane counted the commands of the agent."
+fix = "The router names only the commands that the quit waits for (Route::awaited)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-14"
+part = "tea"
+severity = "low"
+rule = "Part I: the rows of the note"
+where = "pull request description, New pub items"
+summary = "The note did not list the new items of the fact of the changes in order."
+fix = "The note lists them."
+outcome = "fixed"
+
+[[finding]]
+id = "B-15"
+part = "requirements"
+severity = "low"
+rule = "WRITE-42"
+where = "crates/zendo-core/src/core/app/quit_wait.rs (offer)"
+summary = "The key of the offer came after the file name and fell off a narrow status bar."
+fix = "The window of the quit replaced the offer."
+outcome = "fixed"
+
+[[finding]]
+id = "B-16"
+part = "requirements"
+severity = "medium"
+rule = "WRITE-7, WRITE-42"
+where = "crates/zendo-core/src/core/app/ending.rs (given up)"
+summary = "The fact of the changes in order survived a give-up and held a later quit."
+fix = "The redesign removed the give-up; the fact is told after the steps of the quit."
+outcome = "fixed"
+
+[[finding]]
+id = "B-17"
+part = "requirements"
+severity = "high"
+rule = "WRITE-42, WRITE-46"
+where = "crates/zendo-core/src/core/app/ending_wait.rs (holds, window)"
+summary = "A quit that waited only for work that stops opened no window and dropped every key."
+fix = "The window shows the programs that stop after 10 s with only force close; the board ask holds the quit at most 2 s; no journal starts after the notice."
+outcome = "fixed"
+
+[[finding]]
+id = "B-18"
+part = "requirements"
+severity = "medium"
+rule = "WRITE-49, failure default"
+where = "crates/zendo-platform/src/runtime/platform/event_loop/exit.rs (notice)"
+summary = "Back in the window returned to a zendo whose services had the notice."
+fix = "The notice comes only after the writes."
+outcome = "fixed"
+
+[[finding]]
+id = "B-19"
+part = "tea"
+severity = "medium"
+rule = "OVERLAY-2, OVERLAY-5"
+where = "crates/zendo-core/src/core/app/step.rs (quit_wait::drops)"
+summary = "The window took its keys before the overlay stack."
+fix = "The window takes its keys and clicks as the top overlay."
+outcome = "fixed"
+
+[[finding]]
+id = "B-20"
+part = "tea"
+severity = "low"
+rule = "ADR 0048 rule 2"
+where = "crates/zendo-core/src/core/app/write_large.rs (answer)"
+summary = "The root read the words of the status line to learn that a large save did not write."
+fix = "The docs group tells SaveRefused as an out-message."
+outcome = "fixed"
+
+[[finding]]
+id = "B-21"
+part = "requirements"
+severity = "low"
+rule = "One testable requirement, one ID"
+where = "docs/zendo/internals/file-writes/quit-waits.md (WRITE-45)"
+summary = "WRITE-45 held try again and back."
+fix = "Back is WRITE-49."
+outcome = "fixed"
+
+[[finding]]
+id = "B-22"
+part = "requirements"
+severity = "low"
+rule = "Defects: dead code"
+where = "crates/zendo-core/src/core/docs/msgs/writes.rs"
+summary = "The stop of the exit was a message that nothing sent."
+fix = "The message and its field are removed."
+outcome = "fixed"
+
+[[finding]]
+id = "B-23"
+part = "requirements"
+severity = "low"
+rule = "WRITE-49, tests name what they verify"
+where = "crates/zendo-core/src/core/app/ending.rs (Out::Back)"
+summary = "The comments and the test of back named WRITE-45."
+fix = "They name WRITE-49."
+outcome = "fixed"
+
+[[finding]]
+id = "B-24"
+part = "requirements"
+severity = "low"
+rule = "WRITE-46, WRITE-49"
+where = "crates/zendo-core/src/core/app/quit_wait.rs (window)"
+summary = "A write that failed after the notice showed try again and back."
+fix = "After the notice the window offers only force close; the ending is the one source of the rows and the buttons."
+outcome = "fixed"
+
+[[finding]]
+id = "B-25"
+part = "requirements"
+severity = "low"
+rule = "One testable requirement, one ID"
+where = "docs/zendo/internals/file-writes/quit-waits.md (WRITE-47, WRITE-48)"
+summary = "WRITE-47 and WRITE-48 held two behaviors each."
+fix = "WRITE-50 to WRITE-52 split them."
+outcome = "fixed"
+
+[[finding]]
+id = "B-26"
+part = "requirements"
+severity = "low"
+rule = "WRITE-47, tests name what they verify"
+where = "crates/zendo-platform/src/runtime/platform/event_loop/exit_tests.rs"
+summary = "No test checked the kill of WRITE-47."
+fix = "A test kills a terminal program that ignores the hang-up."
+outcome = "fixed"
+
+[[finding]]
+id = "B-27"
+part = "requirements"
+severity = "low"
+rule = "Code: width 100"
+where = "crates/zendo-core/src/core/app/quit_wait.rs"
+summary = "Two comment lines went over 100 columns."
+fix = "Wrapped."
+outcome = "fixed"
+
+[[finding]]
+id = "A-1"
+part = "tea"
+severity = "medium"
+rule = "CORE-3, CORE-2"
+where = "crates/zendo-platform/src/runtime/platform/event_loop/exit.rs:59"
+summary = "The runtime gave the services the notice of the quit with no command of the core, and held the 2 s kill and the 2 s limit of the board."
+fix = "The ending decides the notice and the kill; the root returns them as Cmd::Quit, with a core timer at notice + 2 s."
+outcome = "fixed"
+
+[[finding]]
+id = "A-2"
+part = "tea"
+severity = "medium"
+rule = "CORE-2, SUB-2"
+where = "crates/zendo-core/src/core/app/sub.rs:43"
+summary = "The subscriptions ended when the steps of the quit decided, before the writes, and the language servers stopped in two places."
+fix = "The subscriptions end with the notice; the services no longer stop the language servers."
+outcome = "fixed"
+
+[[finding]]
+id = "A-3"
+part = "tea"
+severity = "low"
+rule = "CORE-3"
+where = "crates/zendo-runtime/src/runtime/perform_keys.rs:65"
+summary = "The router names which commands in order the quit waits for."
+fix = "Recorded as a known limit of CORE-3 in ADR 0050 and in the architecture note."
+outcome = "fixed"
+
+[[finding]]
+id = "A-4"
+part = "tea"
+severity = "low"
+rule = "CORE-3"
+where = "crates/zendo-runtime/src/runtime/services_quit.rs:46"
+summary = "The query of the programs that stop killed them as a side effect."
+fix = "The kill is a command of the core; the count is a pure fact."
+outcome = "fixed"
+
+[[finding]]
+id = "A-5"
+part = "tea"
+severity = "low"
+rule = "ADR 0048 rule 2"
+where = "crates/zendo-core/src/core/app/quit_wait.rs:112"
+summary = "The root repeated the check of the ending that a failed text holds the quit."
+fix = "exit_waits asks only the ending."
+outcome = "fixed"
+
+[[finding]]
+id = "A-6"
+part = "tea"
+severity = "low"
+rule = "Part I: the rows of the note"
+where = "pull request description, What the change touches"
+summary = "Rows of the note missed items of the diff."
+fix = "The rows name the crates, pillars, components and pub items of the diff."
+outcome = "fixed"
+
+[[finding]]
+id = "A-7"
+part = "tea"
+severity = "medium"
+rule = "Part I: the answers, the limits and the verdict"
+where = "pull request description, Against The Elm Architecture"
+summary = "The CORE-3 answer, the known limits and the verdict did not match the diff."
+fix = "CORE-3 yes with its place and the known limit; the limits used are listed; the verdict follows."
+outcome = "fixed"
+
+[[finding]]
+id = "A-8"
+part = "tea"
+severity = "medium"
+rule = "CORE-2, CORE-3, WRITE-46"
+where = "crates/zendo-core/src/core/app/ending_wait.rs:242"
+summary = "The core gave the notice in the step that settled the quit, on a fact of the changes in order from before the steps."
+fix = "The fact is none after the steps; the notice needs a fact told after them."
+outcome = "fixed"
+
+[[finding]]
+id = "A-9"
+part = "tea"
+severity = "medium"
+rule = "CORE-2, CORE-3, WRITE-46"
+where = "crates/zendo-core/src/core/app/ending.rs:178"
+summary = "Try again of a change in order gave the notice on the older fact."
+fix = "Each step that returns a change in order makes the fact old."
+outcome = "fixed"
+
+[[finding]]
+id = "A-10"
+part = "tea"
+severity = "low"
+rule = "CORE-3, WRITE-46"
+where = "crates/zendo-platform/src/runtime/platform/event_loop/exit.rs:72"
+summary = "The exit read whether the quit waits on a fact that the step of the tell made old."
+fix = "The exit asks nothing on an old fact and tells it in the next round."
+outcome = "fixed"
+
+[[finding]]
+id = "A-11"
+part = "tea"
+severity = "low"
+rule = "CORE-3"
+where = "crates/zendo-platform/src/runtime/platform/event_loop/exit.rs:85"
+summary = "A second tell sent a guess of a running change."
+fix = "No guess: the exit waits for a fresh fact."
+outcome = "fixed"
+
+[[finding]]
+id = "A-12"
+part = "tea"
+severity = "medium"
+rule = "CORE-3, COMP-6, WRITE-46"
+where = "crates/zendo-platform/src/runtime/platform/event_loop/exit.rs:95"
+summary = "The exit could tell that no change runs while the answer of that change still waited in the channel."
+fix = "The answers that wait go to the program before a fact of the changes in order."
+outcome = "fixed"
+
+[[finding]]
+id = "A-13"
+part = "tea"
+severity = "medium"
+rule = "CORE-3, COMP-6, WRITE-46"
+where = "crates/zendo-platform/src/runtime/platform/event_loop/exit.rs:106"
+summary = "The fact told after the answers was the reading from before them."
+fix = "The fact is read again after the answers and goes only after an empty drain."
+outcome = "fixed"
+
+[[finding]]
+id = "R-1"
+part = "requirements"
+severity = "medium"
+rule = "EARS, one behavior"
+where = "docs/zendo/internals/file-writes/file-writes.md:68"
+summary = "WRITE-7 did not match the code and held four behaviors."
+fix = "WRITE-7 starts once the steps decided the quit; the drop of the input is WRITE-55."
+outcome = "fixed"
+
+[[finding]]
+id = "R-2"
+part = "requirements"
+severity = "medium"
+rule = "Failure requirements"
+where = "crates/zendo-runtime/src/runtime/exit_tests.rs:540"
+summary = "The 2 s limit of the end had no requirement."
+fix = "New WRITE-53."
+outcome = "fixed"
+
+[[finding]]
+id = "R-3"
+part = "requirements"
+severity = "medium"
+rule = "Defects that the agent finds"
+where = "tests/chat/board.rs:196"
+summary = "An open test defect with its cause not found had no issue."
+fix = "Decided by the coordinator of this work (relayed): the diagnostic commit stays, the description states the open test defect with its evidence, and no issue is made unless the user asks; waits for the user."
+outcome = "skipped"
+
+[[finding]]
+id = "R-4"
+part = "requirements"
+severity = "medium"
+rule = "Decision records"
+where = "docs/zendo/internals/file-writes/quit-waits.md:6"
+summary = "The design of the quit in three classes lived in the note of a specification."
+fix = "Draft ADR 0056; WRITE-46 is architecturally significant with acceptance tests in quit-services.md."
+outcome = "fixed"
+
+[[finding]]
+id = "R-5"
+part = "requirements"
+severity = "low"
+rule = "One behavior per ID"
+where = "docs/zendo/internals/file-writes/quit-waits.md:64"
+summary = "Rows held more than one behavior."
+fix = "WRITE-44 split into WRITE-44 and WRITE-54; WRITE-46 is one row; WRITE-43 and WRITE-45 hold one behavior."
+outcome = "fixed"
+
+[[finding]]
+id = "R-6"
+part = "requirements"
+severity = "low"
+rule = "Requirements that agree"
+where = "docs/zendo/internals/file-writes/quit-waits.md:63"
+summary = "Rows conflicted after the notice."
+fix = "WRITE-45 and WRITE-49 hold before the notice; WRITE-42 lists no keys; WRITE-48 names its line."
+outcome = "fixed"
+
+[[finding]]
+id = "R-7"
+part = "requirements"
+severity = "low"
+rule = "Tests name their requirements"
+where = "crates/zendo-runtime/src/runtime/exit_tests.rs:355"
+summary = "Stale requirement names in the exit tests."
+fix = "The helpers and tests name the window, WRITE-49 and WRITE-54."
+outcome = "fixed"
+
+[[finding]]
+id = "R-8"
+part = "requirements"
+severity = "low"
+rule = "Front matter, Requirement changes"
+where = "docs/zendo/internals/file-writes/file-writes.md:15"
+summary = "Stale notes, no revision, incomplete description items."
+fix = "Notes, revision and description items corrected."
+outcome = "fixed"
+
+[[finding]]
+id = "R-9"
+part = "requirements"
+severity = "low"
+rule = "Visual evidence"
+where = "tests/evidence/snapshots.rs:114"
+summary = "No snapshot of the window of the programs that do not stop."
+fix = "New scenario quit-programs."
+outcome = "fixed"
+
+[[finding]]
+id = "R-10"
+part = "requirements"
+severity = "low"
+rule = "Tests do not depend on time"
+where = "tests/chat/codex_hooks.rs:188"
+summary = "The codex test read words that stay about 9 s."
+fix = "The clock of the driver stops before the answer."
+outcome = "fixed"
+
+[[finding]]
+id = "R-11"
+part = "requirements"
+severity = "low"
+rule = "Commits"
+where = "pull request description"
+summary = "The description told an older fix of the codex test."
+fix = "The description tells the frozen clock."
+outcome = "fixed"
+
+[[finding]]
+id = "R-12"
+part = "requirements"
+severity = "low"
+rule = "Tests name their requirements"
+where = "crates/zendo-platform/src/runtime/platform/event_loop/exit.rs:1"
+summary = "The doc of the exit named no WRITE-53 and had a long line."
+fix = "The comments name WRITE-53 and WRITE-55 within 100 columns."
+outcome = "fixed"
+
+[[finding]]
+id = "R-13"
+part = "requirements"
+severity = "medium"
+rule = "Requirements state the code"
+where = "docs/zendo/internals/file-writes/quit-waits.md:57"
+summary = "WRITE-55 did not state the guard with a question on top and no window."
+fix = "WRITE-55 reworded; a test of the guard with no window."
+outcome = "fixed"
+
+[[finding]]
+id = "R-14"
+part = "requirements"
+severity = "low"
+rule = "ADR template"
+where = "docs/architecture/decisions/0056-the-quit-in-three-classes-of-work.md:55"
+summary = "ADR 0056 had no verification and a wrong source of WRITE-7."
+fix = "Verification added; WRITE-7 under file-writes.md."
+outcome = "fixed"
+
+[[finding]]
+id = "R-15"
+part = "requirements"
+severity = "low"
+rule = "Requirements match the code"
+where = "docs/zendo/internals/file-writes/quit-services.md:68"
+summary = "WRITE-53 covered only an end with no wait."
+fix = "WRITE-53 gives the limit at each end."
+outcome = "fixed"
+
+[[finding]]
+id = "R-16"
+part = "requirements"
+severity = "low"
+rule = "Requirements agree with the screen"
+where = "docs/zendo/internals/file-writes/quit-services.md:66"
+summary = "WRITE-41 and WRITE-48 had no exception for the window."
+fix = "Both hold while the window does not show."
+outcome = "fixed"
+
+[[finding]]
+id = "R-17"
+part = "requirements"
+severity = "low"
+rule = "Documents agree with the requirement"
+where = "docs/architecture/decisions/0056-the-quit-in-three-classes-of-work.md:38"
+summary = "Three places used the old wording of WRITE-55."
+fix = "The ADR, the exit and the description use the new wording."
+outcome = "fixed"
+
+[[finding]]
+id = "R-18"
+part = "requirements"
+severity = "low"
+rule = "The decision record matches the code"
+where = "docs/architecture/decisions/0056-the-quit-in-three-classes-of-work.md:40"
+summary = "ADR 0056 left out the fact after later changes in order."
+fix = "The notice follows a fact from after the last change in order."
 outcome = "fixed"
