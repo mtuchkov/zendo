@@ -117,6 +117,11 @@ pub(in crate::core) fn write_note(app: &mut App, cmds: &mut Commands) {
             None
         }
     }) else {
+        // Nothing to write; a change from outside may still have grown the history of the
+        // document, which is kept as at a save (UNDO-4, UNDO-6).
+        if let Some(path) = app.docs.edit_path().cloned() {
+            undo::keep_log(app, cmds, &path);
+        }
         return;
     };
     let text = body.start(body.len() - 1);

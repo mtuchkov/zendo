@@ -322,3 +322,29 @@ async fn the_focus_brings_the_external_change() {
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+// UNDO-4, UNDO-6, NOTE-53: a change from outside in write mode, with no edit and no stored history,
+// is one external operation, which the leave keeps though it writes nothing: write mode again
+// undoes it after its question.
+#[tokio::test]
+async fn an_external_change_with_no_edit_stays_undoable_after_the_leave() {
+    let root = repo("undo-external-no-edit", &files());
+    let mut a = app(&root);
+    draw(&mut a, 120, 30);
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 120, 30);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
+    let disk = fs::read_to_string(root.join(NOTE)).unwrap();
+    fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
+    a.reload();
+    assert!(text(&a).starts_with("theirs"), "{}", text(&a));
+    key(&mut a, KeyCode::Esc);
+    a.tick();
+    key(&mut a, KeyCode::Char('i'));
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
+    ctrl(&mut a, 'z');
+    assert!(query::docs(&a).asks_external(), "the undo asks first");
+    key(&mut a, KeyCode::Char('y'));
+    assert!(!text(&a).contains("theirs"), "{}", text(&a));
+    let _ = fs::remove_dir_all(&root);
+}

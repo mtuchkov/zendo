@@ -176,3 +176,30 @@ fn a_change_of_the_history_tells_its_file() {
     let resumed = logs.update(Msg::Resume("docs/a.md".into()), testing::clock().1);
     assert!(matches!(&resumed[..], [Out::Resume(_)]), "{resumed:?}");
 }
+
+// UNDO-4, NOTE-53: the history that a save keeps again with no change is no change: the history
+// file is not written again.
+#[test]
+fn the_same_history_kept_again_is_no_change() {
+    let mut logs = with("docs/a.md");
+    let outs = logs.update(put("docs/a.md"), testing::clock().1);
+    assert!(outs.is_empty(), "{outs:?}");
+    let other = Msg::Put {
+        rel: "docs/a.md".into(),
+        kept: Kept {
+            log: loglet("a", "abc"),
+            text: "abc".into(),
+        },
+    };
+    assert!(changed(logs.update(other, testing::clock().1)));
+    let empty = |rel: &str| Msg::Put {
+        rel: rel.into(),
+        kept: Kept {
+            log: Loglet::default(),
+            text: "x".into(),
+        },
+    };
+    let outs = logs.update(empty("docs/b.md"), testing::clock().1);
+    assert!(outs.is_empty(), "no history to take out: {outs:?}");
+    assert!(changed(logs.update(empty("docs/a.md"), testing::clock().1)));
+}
