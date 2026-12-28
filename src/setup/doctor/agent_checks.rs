@@ -46,26 +46,39 @@ pub(super) async fn check_node(
         }
     }
     if source == Source::Npx {
-        check_registry(env, o).await
+        check_registry(env, PING_SECS, o).await
     } else {
         None
     }
 }
 
-/// `npm ping`: why npx cannot fetch the adapter, when it cannot.
-async fn check_registry(env: &BTreeMap<String, String>, o: &mut Out) -> Option<NoNpx> {
+/// The limit of `npm ping`, in seconds (CMD-40).
+pub(super) const PING_SECS: u64 = 10;
+
+/// `npm ping` with the limit `secs`: why npx cannot fetch the adapter, when it cannot.
+async fn check_registry(env: &BTreeMap<String, String>, secs: u64, o: &mut Out) -> Option<NoNpx> {
     // The ping can wait up to its limit: the line says what doctor waits for.
     if o.color {
         print!(
-            "  … {:<11}asking the npm registry (at most 60 s)",
+            "  … {:<11}asking the npm registry (at most {secs} s)",
             "registry"
         );
         let _ = io::stdout().flush();
     }
-    let ping = run("npm", &["ping"], env, 60).await;
+    // At the limit the future ends, and with it the ping (`kill_on_drop` of `run`).
+    let limit = Duration::from_secs(secs);
+    let ping = time::timeout(limit, run("npm", &["ping"], env, secs + 1)).await;
     if o.color {
         print!("\r\x1b[2K");
     }
+    let Ok(ping) = ping else {
+        o.fail(
+            "registry",
+            format!("no answer from the npm registry in {secs} s"),
+        );
+        o.hint("Check the network and the proxy of npm: `npm config get registry`, `npm config get proxy`, HTTPS_PROXY.");
+        return Some(NoNpx::Registry);
+    };
     match ping {
         Some((true, _)) => {
             o.ok("registry", "npm can reach the registry");
@@ -295,3 +308,7 @@ pub(super) async fn live_prompt(
         ),
     }
 }
+
+#[cfg(test)]
+#[path = "agent_checks_tests.rs"]
+mod tests;
