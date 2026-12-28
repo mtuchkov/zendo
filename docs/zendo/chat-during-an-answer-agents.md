@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "chat-during-an-answer.md"
 next: "background.md"
 level: "how the messages during an answer and the stop differ for Claude and for Codex"
-note: "Issue #83, from the decisions of the user on 2026-12-27. The shared behavior is in chat-during-an-answer.md; this document states only the difference of each agent (ADR 0046). CLAUDE-75 and CLAUDE-78 to CLAUDE-81 are new identifiers. It waits for the review of the user."
+note: "Issue #83, from the decisions of the user on 2026-12-27. The shared behavior is in chat-during-an-answer.md; this document states only the difference of each agent (ADR 0046). CLAUDE-75 and CLAUDE-78 to CLAUDE-81 are new identifiers. It waits for the review of the user. Later on 2026-12-27: limit (a) says that Claude answers a message of the window right after the stop, as an answer of its own, and a turn that fails puts back as a stop does (contract of the adapter)."
 ---
 
 # Messages during an answer: each agent
@@ -17,11 +17,12 @@ Parent: [zendo](zendo.md). Previous: [Messages during an answer](chat-during-an-
 
 **Claude** steers through the adapter of zendo, which holds a message of `enter` and hands it to
 Claude at the next tool step. For about 0.2 s after a hand-over, `ctrl-s` can still overtake that
-message, and an `esc` then leaves it with Claude, which reads it with the next question. When a
-tool call ends without its hook, such as after a refused permission, the message waits for the end
-of the turn. zendo learns which messages a stop dropped only from the report of the adapter. With
-another Claude adapter, such as an agent command of the user, every message waits for the end of
-the turn, and `ctrl-s` says that the urgent send needs the adapter of zendo.
+message, and an `esc` then leaves it with Claude, which answers it right after the stop, as an
+answer of its own (CLAUDE-77). When a tool call ends without its hook, such as after a refused
+permission, the message waits for the end of the turn. zendo learns which messages a stop dropped
+only from the report of the adapter; a turn that fails puts back the same way. With another
+Claude adapter, such as an agent command of the user, every message waits for the end of the turn,
+and `ctrl-s` says that the urgent send needs the adapter of zendo.
 
 **Codex** reads a message at its next step, also while its commands run; `esc` leaves its commands
 running, also the one in the foreground. Codex has no monitors and no workflows. Codex tells no

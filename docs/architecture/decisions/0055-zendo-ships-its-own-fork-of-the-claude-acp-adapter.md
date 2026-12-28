@@ -70,7 +70,9 @@ calls of the Agent SDK and ACP.
     id that it already handed over, and answers with the ids that it sent.
   - `session/cancel` interrupts with the per-task stop kept, stops no workflow, calls no
     `cancelAsyncMessage`, drops the held messages, and answers the turn as cancelled with their ids
-    in `_meta.zendo.dropped`.
+    in `_meta.zendo.dropped`; a turn that fails carries the same report in the data of its error.
+  - The answer of `session/fork` carries `_meta.zendo.fork`, the parent and its last message of the
+    user, used by the fork check (#454).
   - `_zendo/task/stop` stops one background task through `Query.stopTask`; zendo uses it later.
 - **zendo** declares `clientCapabilities.subagents`, so that the adapter keeps background agents on
   `esc`, and keeps the `alt-enter` queue itself, for each agent. Codex needs no fork: it takes
@@ -85,15 +87,14 @@ calls of the Agent SDK and ACP.
 
 - Three limits of the public SDK, accepted by the user: (a) for about 0.2 s after a hand-over,
   Claude has not taken the message in, so a `ctrl-s` overtakes it, and an `esc` leaves it with
-  Claude, which reads it with the next question; (b) a tool call that ends without its Post hook,
-  such as a refused permission, delays the hand-over to the end of the turn; (c) zendo learns of a
-  drop only from `_meta.zendo.dropped` (CLAUDE-75).
+  Claude, which answers it right after the stop, as an answer of its own (CLAUDE-77); (b) a tool
+  call that ends without its Post hook, such as a refused permission, delays the hand-over to the
+  end of the turn; (c) zendo learns of a drop only from `_meta.zendo.dropped` (CLAUDE-75).
 - Workflows go on after `esc`, as sub-agents, background commands and monitors do (probe w6).
 - A person merges each new upstream release into the fork and makes a release; zendo moves to it
   with a change of the pin in a pull request. The fork can lag upstream until then.
-- With another Claude adapter, such as an agent command of the user, every message waits for the
-  end of the turn, and `ctrl-s` says that it needs the adapter of zendo.
-- ADR 0001 stays, except that zendo starts a pinned build of its own fork.
+- With another Claude adapter, every message waits for the end of the turn, and `ctrl-s` says
+  that it needs the adapter of zendo.
 - When upstream gets the same abilities, the fork can end and the profile can go back to the
   official package.
 
