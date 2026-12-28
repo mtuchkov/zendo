@@ -72,9 +72,9 @@ The copy and the search of a link read that, and use no second guess of where a 
 - When the user presses `enter` on each row of the path.
 - Then the file of the path opens in a tab.
 
-Tests that verify the requirements also, in the same file: `a_drag_in_read_mode_joins_the_rows_that_the_wrap_broke`
-(PANES-70), `a_path_over_three_rows_opens_from_each_row_in_read_mode` (PANES-71), and
-`a_drag_copies_no_annotation` in `reader_tests.rs` (PANES-70, DOC-19).
+Tests that verify the requirements also, in `tests/ui_panes/wrapped_text.rs`:
+`a_drag_in_read_mode_joins_the_rows_that_the_wrap_broke` (PANES-70) and
+`a_path_over_three_rows_opens_from_each_row_in_read_mode` (PANES-71).
 
 ## Open points
 
