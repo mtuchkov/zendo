@@ -55,11 +55,21 @@ impl Large {
         outs
     }
 
-    /// The words of a copy of the base that failed with `error`, which name the file (DOC-40).
+    /// The words of a copy of the base that failed with `error`, which name the file (DOC-40):
+    /// the next save asks for it again.
     pub(super) fn no_copy(&self, error: &str) -> Out {
         let name = self.path.file_name().unwrap_or_default().to_string_lossy();
         Out::Flash(format!(
-            "{name}: no copy of the file: {error}; until a save makes one, only an append from outside keeps the edits"
+            "{name}: no copy of the file: {error}; until the next save makes one, only an append from outside keeps the edits"
+        ))
+    }
+
+    /// The words of a save that wrote the file but could not renew the copy of its base with
+    /// `error` (DOC-40): the next edit asks for a new copy.
+    pub(super) fn no_renewal(&self, error: &str) -> Out {
+        let name = self.path.file_name().unwrap_or_default().to_string_lossy();
+        Out::Flash(format!(
+            "{name}: saved, but no copy of the file: {error}; the next edit asks for a new one"
         ))
     }
 

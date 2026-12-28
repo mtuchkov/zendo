@@ -97,7 +97,7 @@ impl Large {
             return Vec::new();
         }
         let mut outs = self.scan();
-        outs.extend(uncopied.map(|error| self.no_copy(&error)));
+        outs.extend(uncopied.map(|error| self.no_renewal(&error)));
         outs
     }
 

@@ -1485,7 +1485,8 @@ fn a_kept_save_asks_with_the_words_of_a_conflict() {
     );
     let words = app.docs.conflicts_view().words;
     assert!(
-        words.contains("changed outside zendo where zendo changed it too")
+        words.contains("could not save over that change")
+            && words.contains("big.log~~ keeps the text of zendo")
             && !words.contains("did not end"),
         "{words}"
     );
@@ -1571,7 +1572,9 @@ fn a_failed_renewal_of_the_copy_warns() {
     wrote.copy_failed = Some("No space left on device".into());
     step(&mut app, told(written, Saved::Written(wrote)));
     assert!(
-        flash(&app).contains("big.log") && flash(&app).contains("No space left"),
+        flash(&app).contains("big.log: saved, but no copy")
+            && flash(&app).contains("No space left")
+            && flash(&app).contains("the next edit"),
         "{}",
         flash(&app)
     );
