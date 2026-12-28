@@ -4,8 +4,17 @@
 //! process of that number runs, says where the others are, and deletes nothing of them, since the
 //! checks of that delete may not have ended (FILES-151).
 use super::{Library, Out};
-use crate::core::shared::library_io::{Cmd, Left, LeftDelete};
+use crate::core::shared::library_io::{Cmd, Left};
+use std::mem;
 use std::path::Path;
+
+/// The folders of deletes that did not finish that go back now (`waiting`), and the words of the
+/// status bar of the ones that went back or stay, which show together once none waits.
+#[derive(Debug, Default)]
+pub(super) struct Report {
+    waiting: usize,
+    words: Vec<String>,
+}
 
 impl Library {
     /// zendo starts: the runtime looks in the repository and in the notes folder outside it.
@@ -19,47 +28,44 @@ impl Library {
     }
 
     /// What the runtime found or did: a folder whose delete may still run stays as it is; a folder
-    /// whose name is free goes back; the status bar names the others with the whole path, and
-    /// each folder that went back.
-    pub(super) fn left(&self, left: Left) -> Vec<Out> {
+    /// whose name is free goes back. Once each move back answered, one message of the status bar
+    /// names each folder that went back and the whole path of each other one, so that no message
+    /// of them hides another.
+    pub(super) fn left(&mut self, left: Left) -> Vec<Out> {
+        let mut outs = Vec::new();
         match left {
             Left::Found(found) => {
                 let ended = found.into_iter().filter(|left| !left.running);
-                let (free, taken): (Vec<LeftDelete>, Vec<LeftDelete>) =
-                    ended.partition(|left| left.free);
-                let stays: Vec<String> = taken
-                    .iter()
-                    .map(|left| self.stays(&left.path, &left.aside, None))
-                    .collect();
-                let back = free.into_iter().map(|left| {
-                    Out::Do(Cmd::PutBackLeft {
-                        aside: left.aside,
-                        path: left.path,
-                    })
-                });
-                let said = (!stays.is_empty()).then(|| Out::Flash(stays.join("; ")));
-                back.chain(said).collect()
-            }
-            // A folder that was gone, as another zendo moved it back, says nothing.
-            Left::Back {
-                result: Ok(false), ..
-            } => Vec::new(),
-            Left::Back {
-                path,
-                result: Ok(true),
-                ..
-            } => {
-                let name = self.rel(&path);
-                vec![Out::Flash(format!(
-                    "a delete of {name} did not finish; it is back"
-                ))]
+                for left in ended {
+                    if left.free {
+                        self.left.waiting += 1;
+                        let (aside, path) = (left.aside, left.path);
+                        outs.push(Out::Do(Cmd::PutBackLeft { aside, path }));
+                    } else {
+                        let stays = self.stays(&left.path, &left.aside, None);
+                        self.left.words.push(stays);
+                    }
+                }
             }
             Left::Back {
                 aside,
                 path,
-                result: Err(why),
-            } => vec![Out::Flash(self.stays(&path, &aside, Some(&why)))],
+                result,
+            } => {
+                self.left.waiting = self.left.waiting.saturating_sub(1);
+                let name = self.rel(&path);
+                let said = match result {
+                    Ok(true) => Some(format!("a delete of {name} did not finish; it is back")),
+                    Ok(false) => None,
+                    Err(why) => Some(self.stays(&path, &aside, Some(&why))),
+                };
+                self.left.words.extend(said);
+            }
         }
+        let done = self.left.waiting == 0 && !self.left.words.is_empty();
+        let words = done.then(|| mem::take(&mut self.left.words));
+        outs.extend(words.map(|words| Out::Flash(words.join("; "))));
+        outs
     }
 
     /// The words of the folder `path` of a delete that did not finish, which stays at `aside`,

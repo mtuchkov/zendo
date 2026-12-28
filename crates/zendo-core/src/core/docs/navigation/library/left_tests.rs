@@ -55,15 +55,16 @@ fn a_left_folder_goes_back_only_to_a_free_name_of_an_ended_delete() {
         aside: "/zendo-left/docs/.free.zendo-delete-77-0".into(),
         path: "/zendo-left/docs/free".into(),
     };
-    let stays = "a delete of docs/taken did not finish; it is in \
-                 /zendo-left/docs/.taken.zendo-delete-77-0";
-    assert_eq!(out, [Out::Do(back), Out::Flash(stays.into())]);
+    assert_eq!(out, [Out::Do(back)], "no message before the move back answers");
     let went = Left::Back {
         aside: "/zendo-left/docs/.free.zendo-delete-77-0".into(),
         path: "/zendo-left/docs/free".into(),
         result: Ok(true),
     };
-    let said = "a delete of docs/free did not finish; it is back";
+    // One message names each folder: the path of the taken one is not lost behind the other.
+    let said = "a delete of docs/taken did not finish; it is in \
+                /zendo-left/docs/.taken.zendo-delete-77-0; \
+                a delete of docs/free did not finish; it is back";
     assert_eq!(f.update(Msg::Left(went), at()), [Out::Flash(said.into())]);
     let refused = Left::Back {
         aside: "/zendo-left/docs/.free.zendo-delete-77-0".into(),
@@ -83,6 +84,8 @@ fn a_left_folder_goes_back_only_to_a_free_name_of_an_ended_delete() {
 #[test]
 fn a_folder_that_was_gone_says_nothing() {
     let mut f = library();
+    let one = vec![left("free", (false, true))];
+    f.update(Msg::Left(Left::Found(one)), at());
     let gone = Left::Back {
         aside: "/zendo-left/docs/.free.zendo-delete-77-0".into(),
         path: "/zendo-left/docs/free".into(),

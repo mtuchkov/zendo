@@ -51,6 +51,9 @@ pub struct Library {
     /// The folders whose delete the runtime has not answered: write mode does not start on a file
     /// in them (FILES-129).
     deleting: Vec<PathBuf>,
+    /// The folders of deletes that did not finish that go back now, and what the status bar says
+    /// of them once all went (FILES-151).
+    left: left::Report,
     /// The actions of the tree that `tree.undo` takes back (FILES-136).
     history: undo::History,
     /// The folders that the path of the question can go on with, as the runtime listed them.
