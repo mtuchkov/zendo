@@ -31,7 +31,8 @@ pub enum Exit {
 /// with the question about the sessions that run, which can keep zendo open (S76-6); then the
 /// program gets the fact whether a change in order waits when it changed, and while it says that
 /// the quit waits for the writes, the loop goes on and takes no input but the answers of the window
-/// of the quit; then `finish` ends the writer of the frames, and the executor gets one time limit
+/// of the quit; then the services get the notice of the quit, and the quit waits while they stop
+/// (WRITE-46); then `finish` ends the writer of the frames, and the executor gets one time limit
 /// for the rest (S76-2).
 pub fn exit<P: Program>(
     app: &mut P,
@@ -48,7 +49,13 @@ pub fn exit<P: Program>(
             return Exit::Stays;
         }
     }
-    // The steps of the quit decided it: the services get the notice of the quit, once (WRITE-46).
+    // The writes end first: while one waits or failed, the window of the quit can go back to a
+    // zendo whose services still run (WRITE-49).
+    if waits(app, executor, &mut tell) {
+        return Exit::Waits;
+    }
+    // The services get the notice of the quit, once, and the quit waits while they stop
+    // (WRITE-46).
     executor.quit_notice();
     if waits(app, executor, &mut tell) {
         return Exit::Waits;

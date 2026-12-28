@@ -205,6 +205,38 @@ fn the_exit_gives_the_notice_and_waits_for_the_programs_that_stop() {
     );
 }
 
+// WRITE-46, WRITE-49: the notice of the quit waits until no write waits or failed, so that back in
+// the window of the quit returns to a zendo whose services still run; the services tell no
+// programs that stop before it.
+#[test]
+fn the_notice_waits_for_the_writes() {
+    let services = Services::default();
+    let (quits, stopping) = (Arc::clone(&services.quits), Arc::clone(&services.stopping));
+    *stopping.lock().unwrap() = 2;
+    let (results, _answers) = unbounded_channel();
+    let mut executor = Executor::start_served((did, not_stopped), (), results, services);
+    let (mut program, mut settled) = (quitting(1), 0);
+    assert_eq!(
+        exit_counted(&mut program, &mut executor, &mut settled),
+        Exit::Waits
+    );
+    assert_eq!(
+        (*quits.lock().unwrap(), program.stopping),
+        (0, 0),
+        "no notice while a write waits"
+    );
+    program.waiting = 0;
+    assert_eq!(
+        exit_counted(&mut program, &mut executor, &mut settled),
+        Exit::Waits
+    );
+    assert_eq!(
+        (*quits.lock().unwrap(), program.stopping),
+        (1, 2),
+        "the notice once the writes ended, and the fact"
+    );
+}
+
 /// The save of the test of the end runs until the test lets it go.
 static HANGS: Mutex<bool> = Mutex::new(true);
 static LET_GO: Condvar = Condvar::new();

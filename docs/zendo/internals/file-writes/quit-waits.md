@@ -26,15 +26,15 @@ signals and the log of the agent and the other commands in order are not waited 
 
 ## The notice to the services
 
-Once the steps of the quit decided it, zendo gives every service one notice (WRITE-46): its watches
-of the disk, the tree and the terminals stop, the programs of the terminals get their hang-up, the
-language servers their stop, and the journal of the board takes no new ask; none starts after it.
-The quit waits while they finish what they hold; a program of a terminal that does not end within
-2 s of its hang-up is killed, and an ask of the board holds the quit no longer (WRITE-47). The line
-says how many programs still stop; after 10 s with no answer the window shows them with only force
-close (WRITE-48). The agent of the chat,
-the network and the notes sync are not waited for. A lost terminal and a kill keep the time limit
-of the end of the exit and the backup of FAIL-7, because no screen can show the window.
+Once the steps of the quit decided it and the writes ended, zendo gives every service one notice
+(WRITE-46): its watches of the disk, the tree and the terminals stop, the programs of the terminals
+get their hang-up, the language servers their stop, and the journal of the board takes no new ask;
+none starts after it. The quit waits while they finish what they hold; a program of a terminal that
+does not end within 2 s of its hang-up is killed, and an ask of the board holds the quit no longer
+(WRITE-47). The line says how many programs still stop; after 10 s with no answer the window shows
+them with only force close (WRITE-48). The agent of the chat, the network and the notes sync are not
+waited for. A lost terminal and a kill keep the time limit of the end of the exit and the backup of
+FAIL-7, because no screen can show the window.
 
 ## The line of the wait
 
@@ -68,7 +68,7 @@ take input:
 | WRITE-44 | Event | When the user presses the key to force the close in the window of the quit, the system shall end without the writes of the window and shall name each file, its error or its backup `name~~` after the exit (FAIL-6, FAIL-7). | Issue #73 |
 | WRITE-45 | Event | When the user presses the key to try again in the window of the quit, the system shall send each failed write that it can build again and shall go on waiting. | Issue #73 |
 | WRITE-49 | Event | When the user presses `esc` in the window of the quit, the system shall close the window, end the quit and take input again. | Issue #73 |
-| WRITE-46 | Event | When the steps of the quit decided the quit, the system shall stop its watches, give the programs of the terminals their hang-up, stop the language servers and the journal of the board, and wait while they finish what they hold. | Issue #73 |
+| WRITE-46 | Event | When the steps of the quit decided the quit and no write waits or failed, the system shall stop its watches, give the programs of the terminals their hang-up, stop the language servers and the journal of the board, and wait while they finish what they hold. | Issue #73 |
 | WRITE-47 | Unwanted | If a program of a terminal does not end within 2 s of the hang-up of the quit, then the system shall kill it, and an ask of the board that still runs shall hold the quit no longer. | Issue #73 |
 | WRITE-48 | State | While the quit waits only for programs that stop, the line of WRITE-41 shall say how many programs stop, and after 10 s with no answer the window of the quit shall show them with only the key to force the close. | Issue #73 |
 

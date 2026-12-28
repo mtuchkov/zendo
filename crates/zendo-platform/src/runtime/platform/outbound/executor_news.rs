@@ -43,8 +43,12 @@ impl<R: Route> Executor<R> {
         }
     }
 
-    /// The programs and works of the services that still stop after the notice (WRITE-46).
+    /// The programs and works of the services that still stop after the notice (WRITE-46); none
+    /// before it.
     pub fn stopping(&self) -> usize {
+        if !self.noticed.get() {
+            return 0;
+        }
         self.services.borrow_mut().stopping(Instant::now())
     }
 

@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 use std::time::Instant;
-use std::{fs, thread};
+use std::{env, fs, thread};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::time;
 use zendo_test_support::test_folder;
@@ -587,6 +587,56 @@ async fn a_write_that_fails_at_the_exit_keeps_zendo_open() {
     assert!(query::quit_window(&app).is_none(), "the write goes again");
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Stays, "its failure shows the window again");
+}
+
+// WRITE-46, WRITE-49: a write that fails at the exit opens the window before the notice of the
+// quit, so back returns to a zendo whose services still run: an ask of the board after it gets its
+// answer.
+#[tokio::test]
+async fn back_in_the_window_of_the_quit_keeps_the_services() {
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
+    use zendo_core::core::shared::board::{BoardAsk, Cmd as BoardCmd};
+    let board = test_folder::own(
+        env::temp_dir().join(format!("zendo-exit-back-board-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&board);
+    fs::create_dir_all(&board).unwrap();
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = test_app::app();
+    write_of(&mut app, &executor, "a.md", "fails\n");
+    quit(&mut app, &executor);
+    answers_until(&mut app, &executor, &mut answers, |app| {
+        query::quit_window(app).is_some_and(|w| w.failed > 0)
+    })
+    .await;
+    let mut app = Engine::new(app);
+    let mut last = String::new();
+    assert_eq!(
+        leaving_now(&mut app, &mut executor, &mut last),
+        Some(Exit::Waits)
+    );
+    let esc = Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    run(&mut app, &executor, esc);
+    assert!(!query::quit(&app), "back ends the quit");
+    executor.run(Cmd::agent(BoardCmd {
+        dir: board.join("board"),
+        ticket: 7,
+        ask: BoardAsk::Poll,
+    }));
+    let end = Instant::now() + WITHIN;
+    let mut answered = false;
+    while !answered && Instant::now() < end {
+        if let Ok(Some(msg)) = time::timeout(Duration::from_millis(50), answers.recv()).await {
+            let msg = format!("{msg:?}");
+            answered = msg.contains("ticket: 7") || msg.contains("n: 7");
+        }
+    }
+    let _ = fs::remove_dir_all(&board);
+    assert!(
+        answered,
+        "not within {WITHIN:?}: the answer of the ask of the board after back"
+    );
 }
 
 /// The answers of the executor go to the model until the window of the quit shows a failed write
