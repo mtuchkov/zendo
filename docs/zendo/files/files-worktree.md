@@ -1,5 +1,5 @@
 ---
-status: "implemented"
+status: "draft"
 approved: "2026-11-14"
 revision: "1"
 date: "2026-11-14"
@@ -7,7 +7,7 @@ parent: "files.md"
 prev: "files-code-comments.md"
 next: "files-worktree-changes.md"
 level: "the two views of the worktree of the agent session: what they list, how they follow the session, what opening a file does"
-note: "Draft from the requests of the user on 2026-11-14. Approved by the user on 2026-11-14. Implemented in zendo 0.62.0. The recap is in files-worktree-recap.md (split by the user, 2026-11-14). Depends on Sessions (../sessions.md, draft). On 2026-12-01 the user approved the new text of FILES-31 and 82: a requirement names the action of the keymap, not its key."
+note: "Draft from the requests of the user on 2026-11-14. Approved by the user on 2026-11-14. Implemented in zendo 0.62.0. The recap is in files-worktree-recap.md (split by the user, 2026-11-14). Depends on Sessions (../sessions.md, draft). On 2026-12-01 the user approved the new text of FILES-31 and 82: a requirement names the action of the keymap, not its key. Issue #89: the new text of FILES-27 (`origin/main` when the repository has no local `main`) waits for the review of the user."
 ---
 
 # File tree: worktree views
@@ -23,7 +23,7 @@ so the user does not see what the agent session in the chat does. Two more views
 - **worktree**: every text file of the worktree of the active agent session, as the text view
   shows the main checkout;
 - **worktree changed** (`worktree Δ` in the head of the tree): only the files of that worktree that
-  differ from `main`.
+  differ from `main` (or from `origin/main` without a local `main`).
 
 At the bottom, both views show a recap of the changes of the worktree; see
 [Worktree recap](files-worktree-recap.md).
@@ -54,7 +54,7 @@ the same files, so a popup asks the user to confirm each action first.
 | ID       | Pattern    | Requirement | Source |
 | -------- | ---------- | ----------- | ------ |
 | FILES-26 | State      | While the active agent session has a worktree, the system shall have a worktree view that lists every text file of that worktree. | User, 2026-11-14 |
-| FILES-27 | State      | While the active agent session has a worktree, the system shall have a worktree changed view that lists only the files of that worktree that differ from the merge base of its branch and `main`: changed, new and deleted files. | User, 2026-11-14; Design (the merge base) |
+| FILES-27 | State      | While the active agent session has a worktree, the system shall have a worktree changed view that lists only the files of that worktree that differ from the merge base of its branch and `main`, or of `origin/main` when the repository has no local `main`: changed, new and deleted files. | User, 2026-11-14; Design (the merge base) |
 
 ### Acceptance tests
 
