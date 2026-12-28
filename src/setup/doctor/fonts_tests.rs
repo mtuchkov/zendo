@@ -148,7 +148,6 @@ fn setup_fonts_starts_the_agent_for_the_recipe_after_yes() {
         "escape",
         "reload",
         "{size}",
-        "ask me",
     ] {
         assert!(m.contains(want), "the first message names {want}: {m}");
     }
@@ -158,6 +157,35 @@ fn setup_fonts_starts_the_agent_for_the_recipe_after_yes() {
         "a working recipe needs no session"
     );
     assert_eq!(starts(&d).len(), 1);
+    let _ = fs::remove_dir_all(&d);
+}
+
+// CMD-45: the first messages of the sessions of doctor, for the font recipe and for Node.js, give
+// the agent no instruction about approvals: the agent follows the approval mode of its settings.
+#[test]
+fn the_first_messages_give_no_approval_instruction() {
+    let d = folder("first-messages");
+    let recipes = d.join("terminal-fonts.toml");
+    let font = session(&d, &recipes).first_message();
+    let node = include_str!("../../../resources/node-install-prompt.md");
+    for (name, text) in [("font recipe", font.as_str()), ("Node.js", node)] {
+        let lower = text.to_lowercase();
+        let words = [
+            "ask me",
+            "ask the user",
+            "before you",
+            "approv",
+            "permission",
+            "confirm",
+            "without asking",
+        ];
+        for w in words {
+            assert!(
+                !lower.contains(w),
+                "the first message of the {name} session says {w:?}:\n{text}"
+            );
+        }
+    }
     let _ = fs::remove_dir_all(&d);
 }
 

@@ -45,6 +45,6 @@ Tests that verify detailed requirements: `the_agent_installs_node_with_its_own_a
 (CMD-43, CMD-44, CMD-45), `after_the_session_doctor_checks_node_again` (CMD-46),
 `without_a_terminal_or_an_agent_no_session_starts` (CMD-47) and
 `the_session_is_for_a_missing_node_or_npm` (CMD-43), in `src/setup/doctor/node_fix_tests.rs`;
-`a_session_of_the_agent_gets_only_its_first_message` (CMD-45), in
-`src/setup/doctor/fonts_tests.rs`; `doctor_fix_agent_without_a_terminal_names_the_install_of_node`
+`a_session_of_the_agent_gets_only_its_first_message` and
+`the_first_messages_give_no_approval_instruction` (CMD-45), in `src/setup/doctor/fonts_tests.rs`; `doctor_fix_agent_without_a_terminal_names_the_install_of_node`
 (CMD-47), in `tests/cli_ops/doctor_npx.rs`.

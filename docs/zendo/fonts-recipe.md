@@ -1,13 +1,13 @@
 ---
-status: "implemented"
+status: "draft"
 approved: "2026-11-18"
-revision: "1"
-date: "2026-11-18"
+revision: "2"
+date: "2026-12-27"
 parent: "zendo.md"
 prev: "fonts-tip.md"
 next: "fonts-recipe-format.md"
 level: "how zendo learns to set the font of the terminal: the recipe that the agent writes, and how zendo doctor checks and repairs it"
-note: "Draft of the decisions of the user on 2026-11-18: a recipe from Claude, made in an interactive Claude session by `zendo setup fonts`, checked by `zendo doctor`, repaired by `zendo doctor --fix --agent`; Codex in the same way as Claude. Approved by the user on 2026-11-18. Implemented in zendo 0.116.0."
+note: "Draft of the decisions of the user on 2026-11-18: a recipe from Claude, made in an interactive Claude session by `zendo setup fonts`, checked by `zendo doctor`, repaired by `zendo doctor --fix --agent`; Codex in the same way as Claude. Approved by the user on 2026-11-18. Implemented in zendo 0.116.0. Revision 2, a draft for issue #82 (2026-12-27), from the decision of the user of 2026-12-27, relayed: the agent follows its approval mode, and zendo does not make it stricter or looser (CMD-45 in cli/doctor-node.md); FONT-27 no longer tells the agent to ask the user before each change. The text waits for the review of the user."
 ---
 
 # Font recipe
@@ -27,8 +27,8 @@ picker sets fonts by the recipe, without the agent.
 zendo asks whether it may start the agent for the recipe. On yes, it starts an interactive session
 of the agent in the same terminal: `claude` for Claude, `codex` for Codex. The first message tells
 the agent the terminal, the fonts, the file of
-the recipe and its format. The agent finds the config of the terminal, asks the user before each
-change, writes the recipe, and the user ends the session. Then zendo checks the recipe and names the
+the recipe and its format. The agent finds the config of the terminal and writes the recipe, in the
+approval mode of its own settings (CMD-45), and the user ends the session. Then zendo checks the recipe and names the
 result.
 
 **In `zendo doctor`.** Doctor checks the recipe of the current terminal. When the check fails,
@@ -44,8 +44,9 @@ COSMIC, GNOME and Alacritty, and how zendo finds the current terminal are in
 - Design: the agent knows how each terminal sets its font, zendo knows only the three ways. A new
   terminal needs no new code. The options are in
   [ADR 0013](../architecture/decisions/0013-terminal-font-by-a-recipe.md).
-- Design: the session with the agent is interactive. The agent asks the user before it changes a file of
-  the terminal, so zendo needs no questions of its own about each change.
+- Design: the session with the agent is interactive. The agent follows the approval mode of its own
+  settings; zendo does not make it stricter or looser and asks no questions of its own about each
+  change (CMD-45).
 
 ## Architecturally significant requirements
 
@@ -79,7 +80,7 @@ FONT-25, FONT-31)
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
 | FONT-26 | Unwanted   | If the input of `zendo setup fonts` is not a terminal, then the system shall not ask and not start the agent; it shall name `zendo setup fonts` to run in the terminal. | Design |
-| FONT-27 | Ubiquitous | The first message to the agent shall name the terminal, the fonts and their family names, the recipe file and its format, and tell Claude to ask the user before each change. | Design |
+| FONT-27 | Ubiquitous | The first message to the agent shall name the terminal, the fonts and their family names, the recipe file and its format. | Design; User, 2026-12-27 |
 | FONT-44 | Where      | Where the agent of the user is Codex, the system shall start `codex` for the session; else it shall start `claude`. | User, 2026-11-18 |
 | FONT-28 | Event      | When the session of the agent ends, the system shall check the recipe and say whether it works. | Design |
 | FONT-31 | Unwanted   | If the recipe of the current terminal has a missing file or a command that is not on the `PATH`, then `zendo doctor` shall name the failure and `zendo doctor --fix --agent`. | Design |
