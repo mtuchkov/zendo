@@ -4,8 +4,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::{fs, io, process};
 
-use super::{clean, folder, forget, keep, keep_with, read, start};
-use crate::atomic::{Step, backup_of, disk, hold, lock};
+use super::{clean, clean_process, folder, forget, keep, keep_with, read, start};
+use crate::atomic::{Step, backup_of, disk, hold, lock, remove_lock};
 use crate::core::shared::large_draft::{Copy, Draft, Saved};
 use crate::core::shared::large_read::Scan;
 use crate::runtime::docs::large_save::save;
@@ -307,4 +307,20 @@ fn a_failed_renewal_is_told() {
         "{written:?}"
     );
     assert!(fs::read_to_string(&path).unwrap().contains("\nmine\n"));
+}
+
+// DOC-41 (issue #72): a cleanup whose lock went stale, as another cleanup removed the lock file of
+// the mark between the open and the lock, removes nothing: the next start cleans the names.
+#[test]
+fn a_cleanup_on_a_removed_lock_file_removes_nothing() {
+    let (_, locks, _) = big_file("stale-lock", "");
+    let bases = folder(&locks);
+    fs::create_dir_all(&bases).unwrap();
+    fs::write(bases.join("4000000005-1"), "old").unwrap();
+    let left = vec!["4000000005-1".to_string()];
+    let removed = |mark: &Path| remove_lock(&locks, mark).unwrap();
+    clean_process(&locks, &bases, ("4000000005", &left), &removed).unwrap();
+    assert_eq!(names(&bases), left, "the stale lock keeps no zendo out");
+    clean(&locks).unwrap();
+    assert!(names(&bases).is_empty(), "the next start cleans them");
 }

@@ -149,18 +149,25 @@ pub fn clean(locks: &Path) -> io::Result<()> {
         .collect();
     processes
         .into_iter()
-        .map(|process| clean_process(locks, &folder, process, &names))
+        .map(|process| clean_process(locks, &folder, (process, &names), &|_| ()))
         .fold(Ok(()), io::Result::and)
 }
 
 /// The copies of `process` among `names` go, and then its mark, when no running zendo holds its
 /// lock.
-fn clean_process(locks: &Path, folder: &Path, process: &str, names: &[String]) -> io::Result<()> {
+/// `locked`: what happens between the lock and its check, a test removes the lock file there.
+fn clean_process(
+    locks: &Path,
+    folder: &Path,
+    (process, names): (&str, &[String]),
+    locked: &dyn Fn(&Path),
+) -> io::Result<()> {
     let mark = folder.join(process);
+    let free = atomic::try_lock(locks, &mark)?;
+    locked(&mark);
     // A lock on a lock file that another cleanup removed meanwhile keeps no zendo out: this
     // cleanup leaves the names to the next start (DOC-41).
-    let Some(free) = atomic::try_lock(locks, &mark)?.filter(|free| free.is_current(locks, &mark))
-    else {
+    let Some(free) = free.filter(|free| free.is_current(locks, &mark)) else {
         return Ok(());
     };
     let copies = format!("{process}-");
