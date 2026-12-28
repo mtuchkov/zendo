@@ -242,3 +242,20 @@ fn a_start_within_the_margin_owns_the_folder() {
     assert!(owns(Some(true), || near(3)), "3 s after");
     assert!(!owns(Some(true), || near(60)), "a minute after");
 }
+
+// FILES-151, failure default: a change time at the end of the clock of the system, as a broken
+// file system can give, adds no margin and panics nowhere.
+#[test]
+fn a_change_time_at_the_end_of_the_clock_does_not_panic() {
+    let end = Duration::from_secs(u64::try_from(i64::MAX).unwrap() - 1);
+    let Some(aside) = SystemTime::UNIX_EPOCH.checked_add(end) else {
+        return;
+    };
+    let late = || Owner {
+        name: Some("zendo".into()),
+        own: Some("zendo".into()),
+        started: Some(aside),
+        aside: Some(aside),
+    };
+    assert!(owns(Some(true), late));
+}

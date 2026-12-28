@@ -134,10 +134,11 @@ fn owns(there: Option<bool>, owner: impl FnOnce() -> Owner) -> bool {
             .name
             .as_ref()
             .is_none_or(|n| n.contains("zendo") || o.own.as_ref() == Some(n));
-        let before = o
-            .started
-            .zip(o.aside)
-            .is_none_or(|(started, aside)| started <= aside + OWNER_MARGIN);
+        let before = o.started.zip(o.aside).is_none_or(|(started, aside)| {
+            aside
+                .checked_add(OWNER_MARGIN)
+                .is_none_or(|limit| started <= limit)
+        });
         zendo && before
     })
 }
