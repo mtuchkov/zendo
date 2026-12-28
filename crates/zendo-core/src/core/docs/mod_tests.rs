@@ -537,6 +537,7 @@ fn the_loads_of_the_writes_go_with_the_writes() {
             writes::News::Written {
                 path: a.clone(),
                 result: Ok("one\n".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -547,6 +548,7 @@ fn the_loads_of_the_writes_go_with_the_writes() {
             writes::News::Written {
                 path: a,
                 result: Ok("two\n".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -556,6 +558,7 @@ fn the_loads_of_the_writes_go_with_the_writes() {
             writes::News::Written {
                 path: b.clone(),
                 result: Err("no room".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -609,6 +612,7 @@ fn a_busy_file_of_a_failed_write_is_not_gone() {
             writes::News::Written {
                 path: path.clone(),
                 result: Err("no room".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -657,6 +661,7 @@ fn a_new_note_of_a_failed_write_is_not_gone() {
             writes::News::Written {
                 path: path.clone(),
                 result: Err("no room".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -710,6 +715,7 @@ fn each_write_that_starts_is_counted() {
             writes::News::Written {
                 path: path.clone(),
                 result: Ok("a\nb\nc\n".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -840,6 +846,7 @@ fn a_write_done_before_a_waiting_load_loads_again_once_and_ends() {
     let done = News::Writes(writes::News::Written {
         path: path.clone(),
         result: Ok("mine\n".into()),
+        request: 0,
     });
     let outs = d.update(Msg::News(done), times::now());
     let loads = outs.iter().filter(|o| {
@@ -871,6 +878,7 @@ fn written_news(path: &Path, text: &str) -> Msg {
     Msg::News(News::Writes(writes::News::Written {
         path: path.to_path_buf(),
         result: Ok(text.into()),
+        request: 0,
     }))
 }
 
@@ -952,6 +960,7 @@ fn a_load_looks_at_the_files_of_failed_writes() {
             writes::News::Written {
                 path: path.clone(),
                 result: Err("no room".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -998,6 +1007,7 @@ fn a_load_that_cannot_look_keeps_the_mark_of_a_failed_write() {
             writes::News::Written {
                 path: path.clone(),
                 result: Err("no room".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -1068,6 +1078,7 @@ fn a_written_text_ends_the_writes_asked_before_it() {
             writes::News::Written {
                 path: a.clone(),
                 result: Ok(text(498).into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -1111,6 +1122,7 @@ fn only_the_newest_load_marks_the_file_of_a_failed_write() {
             writes::News::Written {
                 path: path.clone(),
                 result: Err("no room".into()),
+                request: 0,
             },
         ))),
         times::now(),
@@ -1675,6 +1687,7 @@ fn the_news_of_the_writes_go_to_the_writes() {
         Msg::News(News::Writes(Told::Written {
             path: path.clone(),
             result: Ok("a\n".into()),
+            request: 0,
         })),
         news_at(at),
     );
@@ -1717,6 +1730,7 @@ fn merge_and_failure_go_to_the_writes(
         Msg::News(News::Writes(Told::Written {
             path: path.clone(),
             result: Err("a.md: no room".into()),
+            request: 0,
         })),
         news_at(at),
     );
@@ -2849,4 +2863,68 @@ fn the_group_tells_write_mode_and_the_float_once_per_change() {
     );
     let closed = told(&d.update(Msg::editor_close_float(), times::now()));
     assert_eq!(closed, [DocsShown::default()]);
+}
+
+// UNDO-12, UNDO-15, COMP-4: a step of undo with no write of its document waits for a look at the
+// file: the group asks for a load and tells `WritesWait`, and the step goes on when the load
+// comes.
+#[test]
+fn a_step_with_no_write_waits_for_a_look_at_the_file() {
+    use crate::core::shared::AfterWrite;
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    d.update(Msg::editor_start_on("one".into(), path), times::now());
+    d.update(Msg::editor_mode(Mode::Write), times::now());
+    let undo = Msg::Wish(docs::Wish::WritesThen(AfterWrite::Undo));
+    let outs = d.update(undo, times::now());
+    assert!(
+        outs.iter().any(|o| matches!(o, Out::WritesWait)),
+        "{outs:?}"
+    );
+    let ticket = d.waiting_load().expect("a look at the file");
+    let loaded = library_io::News::Loaded {
+        ticket,
+        notes: vec![],
+        gone: vec![],
+        busy: vec![],
+    };
+    let outs = d.update(Msg::News(News::Library(loaded)), times::now());
+    assert!(
+        outs.iter()
+            .any(|o| matches!(o, Out::WritesGo(steps) if steps == &[AfterWrite::Undo])),
+        "{outs:?}"
+    );
+}
+
+// UNDO-12, COMP-6, COMP-4: a step of undo that waits for a look at its file goes only to the
+// document that it was asked for, while write mode on it lasts: after the leave and another
+// document, the load lets no step go.
+#[test]
+fn a_step_that_waits_for_a_look_goes_only_to_its_document() {
+    use crate::core::shared::AfterWrite;
+    let mut d = Docs::default();
+    let (a, b) = (
+        PathBuf::from("/r/docs/notes/a.md"),
+        PathBuf::from("/r/docs/notes/b.md"),
+    );
+    d.update(Msg::editor_start_on("one".into(), a), times::now());
+    d.update(Msg::editor_mode(Mode::Write), times::now());
+    let undo = Msg::Wish(docs::Wish::WritesThen(AfterWrite::Undo));
+    d.update(undo, times::now());
+    d.update(Msg::editor_mode(Mode::Read), times::now());
+    d.update(Msg::editor_start_on("two".into(), b), times::now());
+    let ticket = d.waiting_load().expect("a look at the file");
+    let loaded = library_io::News::Loaded {
+        ticket,
+        notes: vec![],
+        gone: vec![],
+        busy: vec![],
+    };
+    let outs = d.update(Msg::News(News::Library(loaded)), times::now());
+    assert!(
+        !outs
+            .iter()
+            .any(|o| matches!(o, Out::WritesGo(steps) if !steps.is_empty())),
+        "{outs:?}"
+    );
 }

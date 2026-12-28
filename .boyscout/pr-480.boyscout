@@ -1,0 +1,233 @@
+pr = 480
+reviewed = "8811a2b04a6a28a5cdaf0d94f267024a11b875a6"
+date = "2026-12-28"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main 6f74175d8 -> 8811a2b04a6a28a5cdaf0d94f267024a11b875a6 8811a2b04"
+table = """
+| test | step | reference | gate | origin/main | 8811a2b04a6a28a5cdaf0d94f267024a11b875a6 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.804 ms | 0.903 ms | +12.3 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.538 ms | 0.536 ms | -0.4 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.632 ms | 0.834 ms | +32.0 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.613 ms | 0.740 ms | +20.7 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.464 ms | 0.482 ms | +3.9 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.554 ms | 0.619 ms | +11.7 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.680 ms | 0.642 ms | -5.6 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.477 ms | 0.474 ms | -0.6 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.503 ms | 0.480 ms | -4.6 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.502 ms | 0.503 ms | +0.2 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.928 ms | 0.844 ms | -9.1 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.578 ms | 0.577 ms | -0.2 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.691 ms | 0.759 ms | +9.8 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.650 ms | 0.791 ms | +21.7 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.471 ms | 0.478 ms | +1.5 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.508 ms | 0.609 ms | +19.9 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.595 ms | 0.722 ms | +21.3 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.466 ms | 0.490 ms | +5.2 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.473 ms | 0.478 ms | +1.1 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.743 ms | 0.725 ms | -2.4 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.192 ms | 8.164 ms | -0.3 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.331 ms | 4.128 ms | -4.7 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.931 ms | 3.566 ms | -9.3 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.853 ms | 4.256 ms | +10.5 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.742 ms | 3.529 ms | -5.7 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.352 ms | 4.323 ms | -0.7 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.178 ms | 3.036 ms | -4.5 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.919 ms | 6.442 ms | -6.9 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.796 ms | 0.699 ms | -12.2 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.756 ms | 0.710 ms | -6.1 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 9.986 ms | 10.139 ms | +1.5 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.615 ms | 0.618 ms | +0.5 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.668 ms | 0.632 ms | -5.4 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Tests: tests name the requirements that they verify; EARS scope of NOTE-53"
+where = "docs/zendo/write.md (NOTE-53); tests/ui_panes/tab_waits.rs; crates/zendo-core/src/core/app/files.rs"
+summary = "NOTE-53 named only the leave of write mode, while the guard in Msg::SaveText holds for every save; the tab_waits comment and the write_note doc cited it for other saves."
+fix = "NOTE-53 (draft) covers each save of a document with no edit since its read or its last save; the citations match it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "WRITE-3, WRITE-7, NOTE-53"
+where = "crates/zendo-core/src/core/docs/editing/editor/step.rs"
+summary = "A write that failed after esc arrived in read mode, so the text kept no mark: write mode again and esc with no edit wrote nothing, and the failed text waited for the next edit or the quit."
+fix = "Wish::WriteStarted: when write mode starts on a document whose last write failed, the docs group marks the text of the editor as not saved, so the next save writes it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "tea"
+severity = "low"
+rule = "Boyscout part I: each row of the architecture note matches the diff"
+where = "PR #480 body, ## Architecture, row Pillars"
+summary = "The row said the root changed only in a comment, while start_write sends Wish::WriteStarted."
+fix = "The row names the editor and the docs group, and that the root sends Wish::WriteStarted from start_write."
+outcome = "fixed"
+
+[[finding]]
+id = "R-1"
+part = "requirements"
+severity = "low"
+rule = "WRITE-3, S76-21"
+where = "crates/zendo-core/src/core/docs/wish.rs (Wish::WriteStarted)"
+summary = "A write that failed in read mode makes its path failed only when the runtime ends its requests; write mode that started between the failure and that end found no failed write, so a save with no edit skipped the retry."
+fix = "The writes also count a failure that waits for the end of its requests (Writes::failed_of, storage fact write_failed), which Wish::WriteStarted asks."
+outcome = "fixed"
+
+[[finding]]
+id = "R-2"
+part = "requirements"
+severity = "medium"
+rule = "UNDO-4, UNDO-6"
+where = "crates/zendo-core/src/core/app/files.rs (write_note); crates/zendo-core/src/core/docs/storage/logs.rs"
+summary = "A change from outside in write mode is an external operation of the loglet and no edit; a save with no edit skipped keep_log, so a document with no stored history lost the operation and could not undo the change after write mode started again."
+fix = "write_note keeps the history when it writes nothing; the history takes a loglet and a text that it keeps already, or an empty loglet of a document that it does not keep, as no change."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "tea"
+severity = "low"
+rule = "Boyscout part I: each row of the architecture note matches the diff"
+where = "PR #480 body: Change, Tests, ## Architecture"
+summary = "The body described the change only up to the first review: the kept history, the rule of the logs, the storage fact write_failed and the new tests were missing; the Pillars row named only the editor and the docs group."
+fix = "Change, Tests, the Pillars row and the Elm row name them; the logs component decides no change from its own state."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Boyscout review; .githooks/boyscout.sh"
+where = ".boyscout/pr-480.boyscout"
+summary = "Rust files changed after the reviewed commit, so the boyscout record had to be written again on the new head."
+fix = "The record is written again with the reviewed head 3778b4350 and its performance table."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Tests: tests name the requirements that they verify"
+where = "crates/zendo-core/src/core/docs/storage/logs.rs; logs_tests.rs; crates/zendo-core/src/core/app/work_said_tests.rs; docs/zendo/write.md; docs/zendo/panes/text-input/undo-documents.md"
+summary = "The rule that a history kept again changes nothing cited NOTE-53, which names only the file of the document; the test lists did not name the three new tests."
+fix = "The three places cite UNDO-4; the test lists name the new tests (reference only)."
+outcome = "fixed"
+
+[[finding]]
+id = "R-3"
+part = "requirements"
+severity = "medium"
+rule = "UNDO-12, UNDO-15"
+where = "crates/zendo-core/src/core/docs/wish.rs (WritesThen)"
+summary = "The save before an undo or a redo was also the look at the file; with nothing to write, the step went on over a history without a change from outside that the disk had not told yet."
+fix = "With no write that waits, the docs group keeps the step, asks for a load of the documents and lets the step go on when the load comes."
+outcome = "fixed"
+
+[[finding]]
+id = "R-4"
+part = "requirements"
+severity = "low"
+rule = "WRITE-3, B4B-153"
+where = "crates/zendo-core/src/core/docs/storage/facts.rs (write_failed)"
+summary = "While a move from A to B waited for its answer, a failed write under A did not count for B."
+fix = "write_failed also asks under the name where the file is before the waiting moves (source_of)."
+outcome = "fixed"
+
+[[finding]]
+id = "R-5"
+part = "requirements"
+severity = "low"
+rule = "WRITE-3, S74-1"
+where = "crates/zendo-core/src/core/docs/storage/conflicts.rs; facts.rs"
+summary = "A failed keep of the backup after the leave of write mode was not counted, so a leave with no edit did not try the keep again."
+fix = "The backups tell keep_failed, and write_failed counts it."
+outcome = "fixed"
+
+[[finding]]
+id = "R-6"
+part = "requirements"
+severity = "low"
+rule = "NOTE-53"
+where = "crates/zendo-core/src/core/docs/editing/editor/writer_active.rs (keep_saved)"
+summary = "When write mode ended, the pane trimmed the spaces at the end of a text that no save wrote, so the pane and the disk differed."
+fix = "keep_saved trims only a text that has an end to trim and is not the saved text already."
+outcome = "fixed"
+
+[[finding]]
+id = "R-7"
+part = "requirements"
+severity = "low"
+rule = "UNDO-4, FAIL-1"
+where = "crates/zendo-core/src/core/docs/storage/logs.rs; crates/zendo-core/src/core/app/step.rs"
+summary = "After a failed write of the history file, the same history kept again was no change, so the file was not written again."
+fix = "The root tells the history how its write ended (logs::Msg::Wrote); while it failed, the same history is a change."
+outcome = "fixed"
+
+[[finding]]
+id = "R-8"
+part = "requirements"
+severity = "low"
+rule = "WRITE-3, NOTE-53"
+where = "crates/zendo-core/src/core/docs/storage/writes/ends.rs"
+summary = "The failure of an older write while a newer write ran marked the text, so a leave with no edit rewrote an unchanged file."
+fix = "A failure that waits for the end of its requests counts only when it is the failure of the last request that went out."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "medium"
+rule = "WRITE-2, WRITE-3, S76-21"
+where = "crates/zendo-core/src/core/docs/storage/writes/ends.rs; writes_io; the writer of the platform"
+summary = "The core took a failure as the one of the oldest request that was out, but one write stands for each request that waited for it, so a failed write that stood for several requests did not mark the text."
+fix = "writes_io::News::Written carries the number of the last request that the write stood for, which the writer tells through Keys::numbered; Ends records it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "medium"
+rule = "UNDO-12, COMP-6"
+where = "crates/zendo-core/src/core/docs/mod.rs; wish.rs; navigation_feed.rs"
+summary = "A step that waited for a look named no document: after the leave or another document, the load let it go on the editor in front, which wrote its file."
+fix = "The docs group keeps the document with each step and keeps a step only while write mode on its document lasts."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "low"
+rule = "Code quality: doc of the function"
+where = "crates/zendo-core/src/core/docs/wish.rs"
+summary = "writes_then was put under the doc line of autosave."
+fix = "The doc line is above autosave again."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Tests: tests name the requirements that they verify"
+where = "docs/zendo/write.md; docs/zendo/panes/text-input/undo-documents.md"
+summary = "The test lists named none of the new tests of the second review."
+fix = "The lists name them (reference only)."
+outcome = "fixed"

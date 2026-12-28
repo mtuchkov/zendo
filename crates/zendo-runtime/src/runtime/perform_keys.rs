@@ -120,6 +120,7 @@ pub(in crate::runtime) const WRITES: writer::Keys<Router> = writer::Keys {
     write: write_of,
     failure,
     replace,
+    numbered,
 };
 
 /// A command of the writer: a write of a document, or a command of its backup (WRITE-1,
@@ -145,6 +146,21 @@ pub(in crate::runtime) fn write_of(command: &Cmd) -> Option<&PathBuf> {
     match command {
         Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, .. })) => Some(path),
         _ => None,
+    }
+}
+
+/// The answer `msg` of a write that stood for the requests of its path up to `last` tells that
+/// number, so that the core knows which request a failure is of (WRITE-2, S76-21).
+fn numbered(msg: Msg, last: u64) -> Msg {
+    match msg {
+        Msg::Docs(docs::News::Writes(writes_io::News::Written { path, result, .. })) => {
+            Msg::Docs(docs::News::Writes(writes_io::News::Written {
+                path,
+                result,
+                request: last,
+            }))
+        }
+        other => other,
     }
 }
 

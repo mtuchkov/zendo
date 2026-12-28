@@ -240,10 +240,12 @@ fn the_router_tells_the_writer_why_a_write_did_not_write_the_file() {
     let written = told(writes_io::News::Written {
         path: path.into(),
         result: Ok("c".into()),
+        request: 0,
     });
     let refused = told(writes_io::News::Written {
         path: path.into(),
         result: Err("c.md: no room".into()),
+        request: 0,
     });
     let waits = told(writes_io::News::Waits { path: path.into() });
     assert_eq!((WRITES.failure)(path, &written), None);

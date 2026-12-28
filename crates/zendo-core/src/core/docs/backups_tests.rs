@@ -33,6 +33,7 @@ fn every_load_looks_at_the_files_of_failed_writes() {
             writes::News::Written {
                 path: a.clone(),
                 result: Err("no room".into()),
+                request: 0,
             },
         ))),
         times::now(),

@@ -149,6 +149,7 @@ impl Storage {
             News::Written {
                 ref path,
                 result: Err(_),
+                ..
             } => {
                 let marked = Out::NotWritten(path.clone());
                 let mut said = self.writes_msg(WritesMsg::News(news));
@@ -158,6 +159,7 @@ impl Storage {
             News::Written {
                 ref path,
                 result: Ok(ref disk),
+                ..
             } if self.load_from_before(path, disk) => vec![Out::Old(news)],
             news @ News::Written { .. } => self.writes_msg(WritesMsg::News(news)),
             News::Ended { path, done } => self.ended(path, done),

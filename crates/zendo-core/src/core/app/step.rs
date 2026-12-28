@@ -158,7 +158,7 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::Mouse(msg) => pointer::outside_msg(app, cmds, msg),
         Msg::Agent(msg) => events::agent_msg(app, cmds, msg),
         // The answers to the commands that read or write the disk and git.
-        Msg::Wrote { file, failure } => wrote(app, file, failure),
+        Msg::Wrote { file, failure } => wrote(app, cmds, file, failure),
         Msg::Status(msg) => app.status.update(msg, app.now.instant),
         Msg::WatchLimit(msg) => watch_limit::watch_limit_msg(app, cmds, msg),
         Msg::WasRead { why, text } => was_read(app, cmds, why, text),
@@ -238,9 +238,14 @@ fn was_read(app: &mut App, cmds: &mut Commands, why: Why, text: Option<String>) 
     }
 }
 
-/// FAIL-1: a write of a file of zendo that fails shows once, until a write passes again.
-fn wrote(app: &mut App, file: Own, failure: Option<String>) {
+/// FAIL-1: a write of a file of zendo that fails shows once, until a write passes again. The undo
+/// history hears how the write of its file ended, so that a failed one is written again (UNDO-4).
+fn wrote(app: &mut App, cmds: &mut Commands, file: Own, failure: Option<String>) {
     let failed = failure.is_some();
+    if file == Own::Logs {
+        let wrote = docs::Msg::Logs(docs::LogsMsg::Wrote { failed });
+        files_apply::docs_msg(app, cmds, wrote);
+    }
     let name = match file {
         Own::State => "the state of zendo",
         Own::Logs => "the undo history",

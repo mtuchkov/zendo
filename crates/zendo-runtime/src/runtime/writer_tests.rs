@@ -91,7 +91,11 @@ impl Disk {
         } else {
             Ok(body.into())
         };
-        vec![Msg::docs(writes_io::News::Written { path, result })]
+        vec![Msg::docs(writes_io::News::Written {
+            path,
+            result,
+            request: 0,
+        })]
     }
 
     fn let_go(&self) {
@@ -208,6 +212,39 @@ fn writes_to_one_path_run_one_at_a_time() {
         "two writes of the note at one time"
     );
     assert_eq!(answered(&mut answers), ["held A", "C"]);
+}
+
+#[test]
+fn a_write_that_stands_for_several_requests_tells_the_last_of_them() {
+    // WRITE-2, WRITE-3, S76-21: the write A runs while B and C wait, and C takes the place of B.
+    // C fails: its answer tells request 3, the last one that it stood for, so the core knows that
+    // the failure is of the last request.
+    let (disk, writer, mut answers) = writer();
+    let note = Path::new("/notes/a.md");
+    writer.push(write(note, "held A", None));
+    disk.started(1);
+    writer.push(after(note, "fail B", "held A"));
+    writer.push(after(note, "fail C", "fail B"));
+    disk.let_go();
+    assert!(
+        writer.settle(Some(Instant::now() + LONG)),
+        "the writes did not end"
+    );
+    let told: Vec<(String, u64)> = iter::from_fn(|| answers.try_recv().ok())
+        .filter_map(|msg| match msg {
+            Msg::Docs(docs::News::Writes(writes_io::News::Written {
+                result, request, ..
+            })) => Some((result.map_or_else(|e| e, |body| body.to_string()), request)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("held A".to_string(), 1),
+            ("fail C: no room".to_string(), 3)
+        ]
+    );
 }
 
 #[test]
