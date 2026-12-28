@@ -43,11 +43,9 @@ fn has_main(dir: &Path) -> bool {
         .success()
 }
 
-/// A clone `repo` of a repository with `a.md` on `main`, beside its bare `origin.git`, with the
-/// worktree `.worktrees/1` on the branch `agent`, whose commit changes `a.md`. The clone has
-/// `origin/main` and no local `main`: its main checkout is on no branch. The folder of the test is
-/// its own, and a run that stopped before leaves nothing behind.
-fn clone_without_main(name: &str) -> PathBuf {
+/// The folder of the test, its own, with the bare repository `origin.git` whose `main` has `a.md`;
+/// a run that stopped before leaves nothing behind.
+fn with_origin(name: &str) -> PathBuf {
     let top = test_folder::own(
         env::temp_dir().join(format!("zendo-tree-main-{name}-{}", test_folder::tag())),
     );
@@ -59,6 +57,15 @@ fn clone_without_main(name: &str) -> PathBuf {
     out(&src, &["add", "."]);
     out(&src, &["commit", "-q", "-m", "one"]);
     out(&top, &["clone", "-q", "--bare", "src", "origin.git"]);
+    top
+}
+
+/// A clone `repo` of a repository with `a.md` on `main`, beside its bare `origin.git`, with the
+/// worktree `.worktrees/1` on the branch `agent`, whose commit changes `a.md`. The clone has
+/// `origin/main` and no local `main`: its main checkout is on no branch. The folder of the test is
+/// its own, and a run that stopped before leaves nothing behind.
+fn clone_without_main(name: &str) -> PathBuf {
+    let top = with_origin(name);
     out(&top, &["clone", "-q", "origin.git", "repo"]);
     let d = top.join("repo");
     out(
@@ -193,6 +200,38 @@ fn a_refusal_of_git_makes_no_main() {
     let e = make_main(&d).unwrap_err();
     assert!(e.contains("tracking"), "{e}");
     assert!(!has_main(&d));
+    remove(&d);
+}
+
+// FILES-148, FILES-147: a checkout on the unborn branch `main`, as a new repository that fetched
+// `origin` has, would get a `HEAD` with an empty index from a new `main`, so that `git status` shows
+// each file deleted: zendo makes no `main`, says why, and the checkout stays as it was.
+#[test]
+fn a_checkout_on_an_unborn_main_gets_no_main() {
+    let top = with_origin("unborn");
+    let d = top.join("repo");
+    fs::create_dir_all(&d).unwrap();
+    out(&d, &["init", "-q", "-b", "main"]);
+    out(&d, &["remote", "add", "origin", "../origin.git"]);
+    out(&d, &["fetch", "-q", "origin"]);
+    out(
+        &d,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "agent",
+            ".worktrees/1",
+            "origin/main",
+        ],
+    );
+    let status = out(&d, &["status", "-s"]);
+    assert!(changed(&d).main_from_origin);
+    let e = make_main(&d).unwrap_err();
+    assert!(e.contains("unborn branch main"), "{e}");
+    assert!(!has_main(&d));
+    assert_eq!(out(&d, &["status", "-s"]), status, "the checkout stays");
     remove(&d);
 }
 

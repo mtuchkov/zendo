@@ -24,14 +24,18 @@ worktree needs `main`, and the repository has `origin/main` but no local `main`,
 local branch `main` at the commit of `origin/main`, with `origin/main` as its upstream. It does not
 fetch and does not check out: `HEAD`, the index, the files of each checkout and the other branches
 stay. The status bar says `created main from origin/main`, and the view and the delta then count
-from that `main`. zendo does not make `main` at the start of a run, only when a view needs it.
+from that `main`. zendo does not make `main` at the start of a run, only when a view needs it. The
+worktree recap (FILES-28) does not ask for `main`: it waits for the first need of the view or the
+delta.
 
 **A `main` that is there.** zendo never moves or overwrites a branch `main`. When another program
 or another run of zendo creates `main` first, git refuses the creation, and zendo uses that `main`
 with no word.
 
 **When git refuses.** The status bar and the worktree changed view say in one line why git did not
-create `main`, for example when `origin` is no remote of the repository. zendo does not try again
+create `main`, for example when `origin` is no remote of the repository. zendo does not create
+`main` while a checkout is on the unborn branch `main`, as in a new repository that fetched
+`origin`: that checkout would get each file as a staged deletion. zendo does not try again
 while it runs.
 
 **Neither `main` nor `origin/main`.** zendo takes no other branch, such as `master`. The view and

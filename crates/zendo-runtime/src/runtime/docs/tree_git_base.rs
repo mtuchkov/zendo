@@ -120,11 +120,22 @@ pub fn fetch(dir: &Path, name: &str) -> Result<(), Unfetched> {
     .map_err(Unfetched::Error)
 }
 
+/// Why zendo makes no `main` while a checkout is on the unborn branch `main` (FILES-148).
+const UNBORN: &str = "a checkout is on the unborn branch main";
+
 /// Make the local branch `main` at `origin/main`, with `origin/main` as its upstream, in the
 /// repository of `dir` (FILES-147): no fetch, no checkout, and no force, so a `main` that is there
 /// stays where it is. True when it made `main`; false when `main` was there, as another run made it
-/// meanwhile; else the error of git (FILES-148).
+/// meanwhile; else the error of git, or why it made none (FILES-148).
 pub fn make_main(dir: &Path) -> Result<bool, String> {
+    // A checkout on the unborn branch `main` would get a `HEAD` from the new `main` with an empty
+    // index: `git status` would show each file as a staged deletion.
+    let checkouts = git(dir, &["worktree", "list", "--porcelain"], LIMIT)?;
+    if checkouts.lines().any(|l| l == "branch refs/heads/main") {
+        return main_there(dir)
+            .then_some(false)
+            .ok_or_else(|| UNBORN.to_string());
+    }
     // A run that makes `main` at the same time holds the lock of the ref for a moment: git waits
     // for it, and then finds its `main`.
     let made = git(
@@ -141,11 +152,14 @@ pub fn make_main(dir: &Path) -> Result<bool, String> {
     );
     match made {
         Ok(_) => Ok(true),
-        Err(e) => match asks(dir, &["rev-parse", "--verify", "-q", "refs/heads/main"]) {
-            Ok(true) => Ok(false),
-            _ => Err(e),
-        },
+        Err(_) if main_there(dir) => Ok(false),
+        Err(e) => Err(e),
     }
+}
+
+/// The repository of `dir` has the local branch `main` with a commit.
+fn main_there(dir: &Path) -> bool {
+    asks(dir, &["rev-parse", "--verify", "-q", "refs/heads/main"]) == Ok(true)
 }
 
 #[cfg(test)]
