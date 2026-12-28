@@ -510,3 +510,16 @@ fn the_state_after_a_table_does_not_depend_on_the_width() {
     fresh.update(&plain(text), 19, None);
     assert_eq!((k.text(), k.words()), (fresh.text(), fresh.words()));
 }
+
+// DOC-15, DOC-16, NOTE-47: the line after a table with its caption under it renders block by block
+// as in the whole text: a minimal input that the property `any_text_renders_within_the_pane` found.
+#[test]
+fn the_line_after_a_caption_under_a_table_renders_as_in_the_whole_text() {
+    let src: Vec<(String, Mark)> = ["|", "|-", "Table: x", "名前 x", "- "]
+        .iter()
+        .map(|l| (l.to_string(), Mark::None))
+        .collect();
+    let whole = inked(&src, 10, false);
+    let parts = inked_blocks(&src, 10, false);
+    assert_eq!(text(&whole), text(&parts));
+}
