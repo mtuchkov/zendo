@@ -154,7 +154,7 @@ pub(super) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     let fork = fork_id(key).is_some();
     if fork {
         // The agent copies the session without its messages: the tab shows the history of its
-        // thread, which it shares once; a fork that opened before shows it already (FORK-24).
+        // thread as the agent forks it now, in the place of the one that it showed (FORK-24).
         let (from, to) = (parent.clone(), key.to_string());
         events::agent_msg(app, cmds, AgentMsg::thread_share(from, to));
     }

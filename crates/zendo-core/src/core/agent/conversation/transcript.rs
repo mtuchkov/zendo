@@ -69,9 +69,9 @@ pub enum Msg {
     Hold { key: String, out: Outgoing },
     /// The thread forgets its session: its next question makes a new one (ASIDE-24).
     Unsession(String),
-    /// The thread `to` shows the history of the thread `from` before its own items, once: the
-    /// items of the turns that ended and the question of a turn that runs, shared, not copied
-    /// (FORK-1, FORK-13, FORK-24).
+    /// The thread `to` shows the history of the thread `from` as it is now before its own items,
+    /// in the place of the one that it showed: the items of the turns that ended and the question
+    /// of a turn that runs, shared, not copied (FORK-1, FORK-13, FORK-24).
     Share { from: String, to: String },
     /// The first question of a tab leaves its thread, which waits no more; it and the questions of
     /// its queue go back (ASIDE-18).

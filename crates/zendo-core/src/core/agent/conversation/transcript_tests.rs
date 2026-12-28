@@ -1358,8 +1358,9 @@ fn end_k() -> Msg {
 }
 
 // COMP-4, FORK-13, FORK-24: a fork made while a turn of its thread runs shows the turns that
-// ended and the question of the running turn, not its half answer; the end of the turn and a
-// second share change nothing: the fork shows the history as it was when it was made.
+// ended and the question of the running turn, not its half answer; the end of the turn changes
+// nothing; a new share, as a new fork of the agent session makes it (B-1 of #132), takes the
+// place of the old history and keeps the own items of the fork.
 #[test]
 fn a_fork_in_a_turn_shows_the_question_of_the_turn() {
     let (mut th, at) = (Threads::default(), times::now());
@@ -1369,10 +1370,16 @@ fn a_fork_in_a_turn_shows_the_question_of_the_turn() {
         .for_each(|m| drop(update(&mut th, m, at)));
     let made = r#"[User("first"), Agent("one"), User("second")]"#;
     assert_eq!(shown(&th, "f"), made);
-    for m in [text_k("o"), end_k(), share("k", "f")] {
+    for m in [text_k("o"), end_k()] {
         update(&mut th, m, at);
     }
-    assert_eq!(shown(&th, "f"), made, "once");
+    assert_eq!(shown(&th, "f"), made, "the end of the turn changes nothing");
+    th.entry("f").push(Item::User("own".into()), testing::now());
+    update(&mut th, share("k", "f"), at);
+    assert_eq!(
+        shown(&th, "f"),
+        r#"[User("first"), Agent("one"), User("second"), Agent("two"), User("own")]"#
+    );
 }
 
 // COMP-4, FORK-13, FORK-24 (review of #132, B-3): a message of the user that the agent tells in a
@@ -1407,7 +1414,8 @@ fn a_fork_in_a_turn_shows_its_question_also_after_a_told_message() {
 
 // COMP-4, FORK-24, ASIDE-18, NOTE-27: the first question of a fork leaves its thread when the fork
 // fails, with its number, and the shared history stays; a question of the parent with the same
-// text stays in it. A later share changes nothing: the fork shows its history once.
+// text stays in it. The next fork shares the thread as it is then, in the place of the old history
+// (B-1 of #132).
 #[test]
 fn a_fork_keeps_its_shared_history_when_its_first_question_leaves() {
     let (mut th, now) = (Threads::default(), testing::now());
@@ -1431,5 +1439,8 @@ fn a_fork_keeps_its_shared_history_when_its_first_question_leaves() {
     th.entry("k").push(Item::Agent("two".into()), now);
     th.entry("f").push(Item::User("go".into()), now);
     update(&mut th, share("k", "f"), at);
-    assert_eq!(shown(&th, "f"), r#"[User("go"), Agent("one"), User("go")]"#);
+    assert_eq!(
+        shown(&th, "f"),
+        r#"[User("go"), Agent("one"), Agent("two"), User("go")]"#
+    );
 }

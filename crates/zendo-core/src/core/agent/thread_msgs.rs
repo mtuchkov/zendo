@@ -109,7 +109,7 @@ impl Msg {
         Msg::Conversation(conversation::Msg::question_cancel(key))
     }
 
-    /// The thread `to` shows the history of the thread `from`, shared, once (FORK-1, FORK-24).
+    /// The thread `to` shows the history of the thread `from` as it is now (FORK-1, FORK-24).
     pub fn thread_share(from: String, to: String) -> Msg {
         Msg::Conversation(conversation::Msg::thread_share(from, to))
     }

@@ -109,7 +109,7 @@ fn number_told(
     }
     side_chat::show_tab(app, cmds);
     // The tab shows the history of its thread at once, as it is now: the items that ended and the
-    // question of a turn that runs, shared, once (FORK-1, FORK-13, FORK-24).
+    // question of a turn that runs, shared (FORK-1, FORK-13, FORK-24).
     let fork = fork_key(ids::fork(parent, n));
     let share = AgentMsg::thread_share(session_key(parent), fork.clone());
     events::agent_msg(app, cmds, share);

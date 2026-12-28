@@ -127,7 +127,7 @@ impl Msg {
         Msg::Transcript(T::Choose { key, choice })
     }
 
-    /// The thread `to` shows the history of the thread `from`, shared, once (FORK-1, FORK-24).
+    /// The thread `to` shows the history of the thread `from` as it is now (FORK-1, FORK-24).
     pub(in crate::core::agent) fn thread_share(from: String, to: String) -> Msg {
         Msg::Transcript(T::Share { from, to })
     }

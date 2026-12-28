@@ -79,20 +79,14 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
     vec![]
 }
 
-/// The thread `to` shows the history of the thread `from` before its own items, once, in a new
-/// list of items: the tab lays its rows again (FORK-1, FORK-13, FORK-24).
+/// The thread `to` shows the history of the thread `from` as it is now before its own items, in a
+/// new list of items: the tab lays its rows again. A new history takes the place of the one that
+/// it showed: the tab shows what the agent forks (FORK-1, FORK-13, FORK-24).
 fn share(threads: &mut Threads, from: &str, to: &str) {
-    if threads.get(to).is_some_and(|t| t.shared() > 0) {
-        return;
-    }
     let history = threads.get(from).map(history).unwrap_or_default();
-    if history.is_empty() {
-        return;
-    }
     let mut t = threads.remove(to).unwrap_or_default();
-    let own: Vec<Rc<Item>> = (0..t.items.len())
-        .filter_map(|i| t.items.shared(i))
-        .collect();
+    let own = (t.shared()..t.items.len()).filter_map(|i| t.items.shared(i));
+    let own: Vec<Rc<Item>> = own.collect();
     let mut items = Items::new(threads.entry(to).items.number());
     let shared = history.len();
     history

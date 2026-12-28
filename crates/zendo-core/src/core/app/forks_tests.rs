@@ -4,6 +4,7 @@ use crate::core::app::cmd::Cmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{ALL_KEY, chat, events, step};
+use crate::core::shared::Outgoing;
 use crate::core::shared::agent::ForkCmd;
 use crate::core::shared::agent::ForkTold as Told;
 use crate::core::shared::agent::{self as agent_types, Event, fork_key};
@@ -470,4 +471,84 @@ fn a_fork_with_no_question_is_made_at_once() {
         chat::ask(app, cmds, "go".into(), ALL_KEY.into())
     });
     assert_eq!(sent_to(&cmds, &key), ["P"], "{cmds:?}");
+}
+
+/// The thread of agent session 0 asks `q`, and the agent answers it and ends the turn, while a tab
+/// may show.
+fn parent_asks(app: &mut App, q: &str) {
+    let out = Outgoing {
+        question: q.into(),
+        text: q.into(),
+        attach: Vec::new(),
+        reads: Vec::new(),
+        sent: None,
+        command: false,
+        n: 0,
+        fresh: false,
+    };
+    step::run(app, |app, cmds| {
+        events::agent_msg(
+            app,
+            cmds,
+            agent::Msg::thread_send(session_key(0), out, None),
+        )
+    });
+    answer(app, "more");
+    heard(app, turn_end(&session_key(0)));
+}
+
+// FORK-13, FORK-1 (B-1 of #132): `/fork` with no question while the thread answers makes the fork
+// of the agent session at once; after the turn of the thread ends, the first question of the fork
+// goes to its session with no second fork.
+#[test]
+fn a_fork_with_no_question_during_a_turn_is_made_at_once() {
+    let mut app = tests::app();
+    parent_thread(&mut app, true);
+    let q = Question {
+        shown: "/fork".into(),
+        text: "/fork".into(),
+        ..Question::default()
+    };
+    let (_, cmds) = step::run(&mut app, |app, cmds| open_tab(app, cmds, q, ALL_KEY.into()));
+    let ticket = number_asked(&cmds).expect("the number of the fork is asked");
+    let cmds = step::update(&mut app, number_told(0, ticket), times::now());
+    let key = fork_key(ids::fork(0, 0));
+    assert_eq!(sent_to(&cmds, &key), ["F"], "{cmds:?}");
+    answer(&mut app, "o");
+    heard(&mut app, turn_end(&session_key(0)));
+    let forked = agent_types::Event::Session {
+        key: key.clone(),
+        id: "f".into(),
+        resumed: false,
+    };
+    heard(&mut app, forked);
+    let (_, cmds) = step::run(&mut app, |app, cmds| {
+        chat::ask(app, cmds, "go".into(), ALL_KEY.into())
+    });
+    assert_eq!(sent_to(&cmds, &key), ["P"], "{cmds:?}");
+}
+
+// FORK-1, FORK-24 (B-1 of #132): when the fork of a fork with no question fails, its next question
+// forks the thread again, and the tab shows the history of the thread as the agent forks it then,
+// so the tab and the agent of the fork hold the same history.
+#[test]
+fn a_failed_fork_shares_the_history_of_its_next_fork() {
+    let mut app = tests::app();
+    parent_thread(&mut app, false);
+    let key = fork_with_no_question(&mut app);
+    let failed = Event::Error {
+        key: Some(key.clone()),
+        text: "the fork failed".into(),
+    };
+    heard(&mut app, failed);
+    parent_asks(&mut app, "second");
+    let (_, cmds) = step::run(&mut app, |app, cmds| {
+        chat::ask(app, cmds, "go".into(), ALL_KEY.into())
+    });
+    assert_eq!(sent_to(&cmds, &key), ["F"], "{cmds:?}");
+    let items = items_of(&app, &key);
+    assert!(
+        items.starts_with(r#"[User("first"), Agent("one"), User("second"), Agent("more")"#),
+        "{items}"
+    );
 }
