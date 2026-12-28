@@ -8,8 +8,8 @@ use common::waits::WITHIN;
 use common::{config, key, repo, typ, until};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
-use std::fs;
 use std::path::{Path, PathBuf};
+use std::{env, fs, process};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;
 use zendo::agent::{self, AgentHandle};
@@ -138,7 +138,7 @@ async fn events_until(
 /// A folder of its own for the test, with `.zendo` for the log of the agent; what an earlier run
 /// left is gone first.
 fn folder(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-test-start-{name}-{}", std::process::id()));
+    let d = env::temp_dir().join(format!("zendo-test-start-{name}-{}", process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(d.join(".zendo")).unwrap();
     d
