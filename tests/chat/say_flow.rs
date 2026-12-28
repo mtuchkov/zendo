@@ -2,6 +2,7 @@
 //! them with "say it here", and the answer of the mock agent comes back into the note.
 use crate::common;
 use crate::common::docs_mode;
+use crate::common::drags::{self, DRAGS};
 use common::{draw, key, key_of, repo, select_open_document, typ, until};
 use std::fs;
 use std::path::Path;
@@ -148,4 +149,33 @@ async fn ask_after_a_drag_sends_the_drag() {
         "only the drag: {asked}"
     );
     let _ = fs::remove_dir_all(&root);
+}
+
+// NOTE-5: in read mode, `ask` right after a drag of the mouse that starts and ends inside a row
+// sends exactly the text of the drag, the chars of the press and of the release in it.
+#[tokio::test]
+async fn ask_sends_the_exact_text_of_a_drag() {
+    for (i, d) in DRAGS.iter().enumerate() {
+        let note = format!("# Ask\n\n{}\n", drags::WORDS);
+        let root = repo(&format!("flow-ask-exact-{i}"), &[(NOTE, &note)]);
+        let mut a = common::app(&root);
+        a.open_file(root.join(NOTE));
+        a.focus_on(Focus::Note);
+        drags::drag(&mut a, d);
+        a.on_key(key_of(&a, Pane::Read, "ask"));
+        a.focus_on(Focus::Claude);
+        typ(&mut a, "check it");
+        key(&mut a, KeyCode::Enter);
+        until(&mut a, "the end of the answer", |a| {
+            query::agent(a)
+                .threads()
+                .get(CHAT_KEY)
+                .is_some_and(|t| t.busy().is_none() && !t.items().is_empty())
+        })
+        .await;
+        let asked = prompts(&root).pop().expect("the prompt of the ask");
+        let sent = drags::quoted(&asked, "Selected text from");
+        assert_eq!(sent, d.text, "{}: {asked}", d.name);
+        let _ = fs::remove_dir_all(&root);
+    }
 }

@@ -2,6 +2,7 @@
 
 use crate::common;
 use crate::common::docs_mode;
+use crate::common::drags::{self, DRAGS};
 use common::{app, draw, key, repo, typ};
 use std::fs;
 use std::path::PathBuf;
@@ -302,10 +303,7 @@ async fn the_cursor_keeps_its_column_through_a_short_row() {
 /// and `Charlie` start, and the rows of the read view.
 fn wrapped(name: &str) -> (PathBuf, Driver, usize) {
     let rel = "docs/notes/2026-11-12-rows.md";
-    let words = "Alpha one is here and it goes on for a while. Bravo two is here and it goes on \
-        for a while. Charlie three is here and it goes on for a while. Delta four is here and it \
-        goes on for a while.";
-    let root = repo(name, &[(rel, &format!("# Rows\n\n{words}\n"))]);
+    let root = repo(name, &[(rel, &format!("# Rows\n\n{}\n", drags::WORDS))]);
     let mut a = app(&root);
     draw(&mut a, 50, 30);
     let rows = common::shown(&a, read_place::Pass::Front).text.clone();
@@ -409,4 +407,50 @@ async fn say_after_a_drag_rewrites_the_drag() {
     let input = common::input::text(&a);
     assert!(input.starts_with("⟦rewrite this :"), "{input}");
     let _ = fs::remove_dir_all(&root);
+}
+
+// NOTE-18: in read mode, `add_to_chat` right after a drag of the mouse that starts and ends inside
+// a row adds exactly the text of the drag, the chars of the press and of the release in it.
+#[tokio::test]
+async fn add_to_chat_adds_the_exact_text_of_a_drag() {
+    for (i, d) in DRAGS.iter().enumerate() {
+        let (root, mut a, _) = wrapped(&format!("flow-add-exact-{i}"));
+        drags::drag(&mut a, d);
+        a.on_key(KeyEvent::new(KeyCode::Char('+'), KeyModifiers::SHIFT));
+        let chip = last_chip(&a);
+        let added = drags::quoted(&chip, "Selected text from");
+        assert_eq!(added, d.text, "{}: {chip}", d.name);
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
+// NOTE-6: in read mode, `copy` right after a drag of the mouse that starts and ends inside a row
+// copies exactly the text of the drag, the chars of the press and of the release in it.
+#[tokio::test]
+async fn copy_copies_the_exact_text_of_a_drag() {
+    for (i, d) in DRAGS.iter().enumerate() {
+        let (root, mut a, _) = wrapped(&format!("flow-copy-exact-{i}"));
+        drags::drag(&mut a, d);
+        // The release copied the screen text already (PANES-43): the clip after the key is the
+        // copy of the key.
+        let _ = a.take_clip();
+        key(&mut a, KeyCode::Char('y'));
+        assert_eq!(a.take_clip().as_deref(), Some(d.text), "{}", d.name);
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
+// NOTE-26: in read mode, `say` right after a drag of the mouse that starts and ends inside a row
+// rewrites exactly the text of the drag, the chars of the press and of the release in it.
+#[tokio::test]
+async fn say_rewrites_the_exact_text_of_a_drag() {
+    for (i, d) in DRAGS.iter().enumerate() {
+        let (root, mut a, _) = wrapped(&format!("flow-say-exact-{i}"));
+        drags::drag(&mut a, d);
+        alt(&mut a, 's');
+        let chip = last_chip(&a);
+        let said = drags::quoted(&chip, "The user selected this");
+        assert_eq!(said, d.text, "{}: {chip}", d.name);
+        let _ = fs::remove_dir_all(&root);
+    }
 }
