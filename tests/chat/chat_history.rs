@@ -12,6 +12,7 @@ use zendo::core::shared::session;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::KeyCode;
 use zendo::runtime::Driver as App;
+use zendo::text::zendo_dir;
 
 const A: &str = "docs/notes/2026-11-18-a.md";
 
@@ -284,7 +285,7 @@ fn answering(a: &mut App) {
 #[tokio::test]
 async fn a_question_behind_a_queued_new_is_the_first_of_the_new_thread() {
     let root = repo("history-new-then-question", &[(A, "# A\n")]);
-    let prompt_file = zendo::text::zendo_dir::prompt_file(&root);
+    let prompt_file = zendo_dir::prompt_file(&root);
     fs::create_dir_all(prompt_file.parent().unwrap()).unwrap();
     fs::write(&prompt_file, "The first words of this repository.\n").unwrap();
     let mut a = app(&root);
