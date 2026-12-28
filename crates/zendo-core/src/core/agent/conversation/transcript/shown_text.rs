@@ -61,18 +61,9 @@ impl<'a> Shown<'a> {
         }
     }
 
-    /// How row `row` continues the row above it where the wrap broke a line of the text; none
-    /// for a row that starts a line, and past the last row (PANES-70).
-    pub fn cont(&self, row: usize) -> Option<Cont> {
-        match self.of(row) {
-            Of::Item(i, k) => item_row(self, &self.rows_of(i), i, k).and_then(|row| row.cont),
-            Of::After(k) => self.after_row(k).cont,
-            Of::Past => None,
-        }
-    }
-
-    /// The text of row `row` and how it continues the row above it, from one read of the rows of
-    /// its item (BUDGET-1); none past the last row.
+    /// The text of row `row` and how it continues the row above it where the wrap broke a line of
+    /// the text (none for a row that starts a line), from one read of the rows of its item
+    /// (PANES-70, BUDGET-1); none past the last row.
     pub fn text_cont(&self, row: usize) -> Option<(String, Option<Cont>)> {
         match self.of(row) {
             Of::Item(i, k) => Some(
@@ -97,10 +88,11 @@ impl<'a> Shown<'a> {
         // Up while a row continues the row above it, down while the next row continues.
         let mut texts = vec![here];
         let mut first = row;
-        while first > 0 && texts[0].1.is_some() {
+        while first > 0 && texts.last().is_some_and(|(_, cont)| cont.is_some()) {
             first -= 1;
-            texts.insert(0, self.text_cont(first).unwrap_or_default());
+            texts.push(self.text_cont(first).unwrap_or_default());
         }
+        texts.reverse();
         let below = (row + 1..)
             .map_while(|r| self.text_cont(r))
             .take_while(|(_, cont)| cont.is_some());

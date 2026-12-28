@@ -377,13 +377,20 @@ fn the_line_of_a_wrapped_row_is_the_whole_text() {
         ["see", "/a/very/lo", "ng/path/of", "/a/file.md", " now"],
         "{all:#?}"
     );
-    for (row, at) in [(1, 5), (2, 15), (3, 25), (4, 35)] {
+    for (row, at) in [(0, 1), (1, 5), (2, 15), (3, 25), (4, 35)] {
         assert_eq!(
             rows.line_at((row, 1)),
             Some((text.to_string(), at)),
             "row {row}"
         );
     }
+    assert_eq!(rows.line_at((rows.len(), 0)), None, "past the last row");
+    let last = rows.len() - 1;
+    assert_eq!(
+        rows.line_at((last, 0)).map(|l| l.0),
+        rows.text(last).map(|t| t.trim_end().to_string()),
+        "the last row"
+    );
     let next = all
         .iter()
         .position(|t| t.contains("b00000"))

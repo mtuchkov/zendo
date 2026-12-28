@@ -301,8 +301,9 @@ impl Transcript {
                 .unwrap_or(self.row);
             ((a, 0), (b, usize::MAX - 1))
         });
-        let r2 = r2.min(rows.len().saturating_sub(1));
-        let texts: Vec<(String, Option<Cont>)> = (r1..=r2)
+        // A row past the last one ends the selection at the end of the last row.
+        let last = r2.min(rows.len().saturating_sub(1));
+        let texts: Vec<(String, Option<Cont>)> = (r1..=last)
             .map(|r| rows.text_cont(r).unwrap_or_default())
             .collect();
         let parts: Vec<Part> = texts

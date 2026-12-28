@@ -47,7 +47,7 @@ The copy and the search of a link read that, and use no second guess of where a 
 
 ### Acceptance tests
 
-**`a_copy_in_read_mode_joins_the_rows_that_the_wrap_broke`** (unit test; verifies PANES-70)
+**`a_copy_in_read_mode_joins_the_rows_that_the_wrap_broke`** (mock agent; verifies PANES-70)
 
 - Given a note in read mode with a paragraph over several rows, a list item over two rows and a
   path over three rows.
