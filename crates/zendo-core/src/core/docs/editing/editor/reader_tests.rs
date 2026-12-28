@@ -410,3 +410,17 @@ fn a_drag_past_the_view_takes_the_column_to_its_edge() {
     );
     assert_eq!(drag(((5, 8), (4, 8)), above), "b1\nb2", "above");
 }
+
+// PANES-13 (issue #91): a drag straight past the edge of the view from plain text copies nothing.
+#[test]
+fn a_drag_straight_past_the_view_from_plain_text_copies_nothing() {
+    let rows = ["one", "two", "three"].map(String::from);
+    let below = Some((Ordering::Greater, 2));
+    let drag = drag_text(
+        (&rows, &[] as &[bool], &[None; 3]),
+        ((2, 1), (2, 1)),
+        false,
+        below,
+    );
+    assert_eq!(drag, "");
+}

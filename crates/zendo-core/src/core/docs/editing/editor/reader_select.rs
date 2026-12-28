@@ -149,6 +149,8 @@ pub fn drag_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
     let side = past.map(|(side, _)| side);
     match boxtable::in_table(&rows, rel(lo, anchor), rel(lo, head), side).filter(|_| !lines) {
         Some(t) => t.text(&rows).trim().to_string(),
+        // Straight past the edge, the head stays on the cell of the press: no text (PANES-13).
+        None if anchor == head && past.is_some() => String::new(),
         None => {
             let (start, end) = (anchor.min(head), anchor.max(head));
             let past = text

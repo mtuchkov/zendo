@@ -119,8 +119,16 @@ impl Selection {
         self.past.map(|side| (side, edge(side)))
     }
 
+    /// No drag: the head is on the cell of the press, and the pointer is not past the edge, where a
+    /// table takes the column of the cell (PANES-41).
     pub fn is_empty(&self) -> bool {
-        self.anchor == self.head
+        self.anchor == self.head && self.past.is_none()
+    }
+
+    /// A drag straight past the edge that keeps the head on the cell of the press: outside a table
+    /// it holds no text (PANES-13).
+    fn on_its_cell(&self) -> bool {
+        self.anchor == self.head && self.past.is_some()
     }
 
     /// Start and end in reading order.
@@ -171,6 +179,9 @@ impl Selection {
             }
             return;
         }
+        if self.on_its_cell() {
+            return;
+        }
         let (s, e) = self.ordered();
         for y in s.1..=e.1 {
             let Some((from, to)) = self.cols(y) else {
@@ -188,6 +199,9 @@ impl Selection {
     pub fn text(&self, buf: &Buffer) -> String {
         if let Some((rows, range)) = self.in_table(buf) {
             return range.text(&rows);
+        }
+        if self.on_its_cell() {
+            return String::new();
         }
         let (s, e) = self.ordered();
         let mut rows = Vec::new();

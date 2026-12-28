@@ -68,6 +68,22 @@ fn a_release_without_text_leaves_no_selection() {
     assert!(p.view(NO_TEXT).sel.is_none());
 }
 
+// PANES-13, PANES-41 (issue #91): a drag straight past the bottom or the top of the region keeps
+// the head on the cell of the press; the release still gives the selection to the parent, which
+// takes its text from the screen.
+#[test]
+fn a_drag_straight_past_the_edge_is_released() {
+    for (y, by) in [(19, 5), (0, -3)] {
+        let mut p = Pointer::default();
+        press(&mut p, Region::Note, 2, y);
+        drag(&mut p, (0, by), KeyModifiers::NONE);
+        let outs = release(&mut p, KeyModifiers::NONE, NO_TEXT);
+        let sel = p.view(NO_TEXT).sel.expect("a final selection");
+        assert_eq!((sel.anchor, sel.head), ((2, y), (2, y)), "the head stays");
+        assert_eq!(outs, vec![Out::Released { sel, rows: false }], "row {y}");
+    }
+}
+
 // PANES-50: a selection in the transcript holds text while the transcript selects more than one
 // char; the release gives it with its rows.
 #[test]
