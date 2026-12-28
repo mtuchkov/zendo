@@ -19,7 +19,7 @@ head of the note (the title, the date and the tags, the recap) stays where read 
 the text does not move when the mode changes.
 
 zendo breaks a line at a word when it gets longer than the text column (76 chars by default; `width`
-in the config, and `alt-=` and `alt--` for a repository). A list item goes on under
+in the config, and `alt-=` and `alt--` for the run, [Settings of the run](run-settings.md)). A list item goes on under
 its marker and a quote with `>`, so read mode joins the lines again. Headings, table rows, code and
 front matter keep their length.
 

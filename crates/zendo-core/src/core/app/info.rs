@@ -4,7 +4,7 @@ use super::{
     SESSIONS, SPLIT_PROMPT, THEMES, Theme, WAITS_FOR_NOTES, session_key,
 };
 use crate::core::app::handoff::handoff_command;
-use crate::core::app::{chat, cmd, events, fit, side_info, version};
+use crate::core::app::{chat, events, fit, side_info, version};
 use crate::core::screen::side::SidePanels;
 use crate::core::screen::status;
 use crate::core::shared::base_window::BaseView;
@@ -12,8 +12,6 @@ use crate::core::shared::note::Facts;
 use crate::core::shared::profile::{Names, Profile, kind_of};
 use crate::core::shared::session;
 use crate::core::{agent, docs, ui};
-use crate::text::code;
-use crate::text::code::CODE_WIDTH;
 use std::path;
 
 /// Fill the file tree. In a repo: the repo. Outside a repo (the home folder): only the notes.
@@ -279,9 +277,9 @@ pub fn flash_each(app: &mut App, messages: impl IntoIterator<Item = String>) {
     );
 }
 
-/// The width of the text column: the one of this repository, else the one of the config.
+/// The width of the text column of the run (KEEP-1).
 pub fn column_width(app: &App) -> u16 {
-    app.state.column.unwrap_or(app.width_default)
+    app.run_settings.width()
 }
 
 /// The repository has no project structure file, and zendo init can make one.
@@ -292,32 +290,9 @@ pub fn structure_missing(app: &App) -> bool {
         && !app.docs.library_view().has_structure_file
 }
 
-/// The width of the code column: the one of this repository, else 120.
+/// The width of the code column of the run: `code_width` of the settings, else 120 (KEEP-10).
 pub fn code_width(app: &App) -> u16 {
-    app.state.code_column.unwrap_or(CODE_WIDTH)
-}
-
-/// `alt-=` and `alt--`: a wider or a narrower column, kept for the repository: the code column
-/// on a code file, else the text column.
-pub(in crate::core) fn change_width(app: &mut App, cmds: &mut Commands, by: i16) {
-    let code = active_doc(app, Pass::Front).is_some_and(|path| code::is_code(path));
-    let w = ((if code {
-        code_width(app)
-    } else {
-        column_width(app)
-    }) as i16
-        + by)
-        .clamp(30, 300) as u16;
-    *(if code {
-        &mut app.state.code_column
-    } else {
-        &mut app.state.column
-    }) = Some(w);
-    cmd::save_state(app, cmds);
-    flash(
-        app,
-        format!("{} width {w}", if code { "code" } else { "text" }),
-    );
+    app.run_settings.code_width()
 }
 
 /// The file of the editor that has the keys: the note of the float while one is open (none before

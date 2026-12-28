@@ -6,9 +6,9 @@ use crate::text::zendo_dir::dir;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-/// The files of `.zendo` that git does not see: the state, the loglets (UNDO-4) and the log.
-const IGNORED: &str =
-    "db.json\ndb.json.tmp\ndb.log.json\ndb.log.json.tmp\nstate.json\nagent.log\npanic.log\n";
+/// The files of `.zendo` that git does not see: the state, the loglets (UNDO-4), the log, and the
+/// overrides of the user for the project (REPO-1, KEEP-3).
+const IGNORED: &str = "db.json\ndb.json.tmp\ndb.log.json\ndb.log.json.tmp\nstate.json\nagent.log\npanic.log\noverrides.toml\n";
 
 /// The file of the reports of the panics of zendo in the repository `root`: a file of zendo
 /// itself, which each start keeps (FAIL-11).
@@ -28,8 +28,9 @@ pub fn add_report(log: &Path, report: &str) -> io::Result<()> {
         .write_all(report.as_bytes())
 }
 
-/// `.zendo/.gitignore` gets the files of IGNORED that it does not have; its other lines stay.
-pub(crate) fn ignore(d: &Path) {
+/// `.zendo/.gitignore` gets the files of IGNORED that it does not have; its other lines stay. The
+/// error of the write, if it failed.
+pub(crate) fn ignore(d: &Path) -> io::Result<()> {
     let path = d.join(".gitignore");
     let has = fs::read_to_string(&path).unwrap_or_default();
     let missing: String = IGNORED
@@ -43,8 +44,9 @@ pub(crate) fn ignore(d: &Path) {
         } else {
             "\n"
         };
-        let _ = fs::write(&path, format!("{has}{sep}{missing}"));
+        return fs::write(&path, format!("{has}{sep}{missing}"));
     }
+    Ok(())
 }
 
 /// The state of the repository at `root`; the state of a first start when no file of it reads.

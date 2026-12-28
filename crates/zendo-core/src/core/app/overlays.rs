@@ -41,6 +41,8 @@ pub enum Overlay {
     RecipeQuestion,
     /// The question at start about the extensions that no syntax covers (SYNTAX-2).
     SyntaxQuestion,
+    /// The question at the quit whether to keep the settings that the run changed (KEEP-2).
+    KeepSettings,
 }
 
 /// The panel that has the keys (ACTIVE-1): the top overlay, else the pane in focus.
@@ -129,7 +131,7 @@ impl Overlays {
 /// Which overlays are open in `app` now. The state of each is in its part: the stack keeps their
 /// order. The key float and the music question open and close the stack with their messages
 /// (`rekey::Out`, `music::Out`).
-pub(in crate::core) fn open_now(app: &App) -> [(Overlay, bool); 12] {
+pub(in crate::core) fn open_now(app: &App) -> [(Overlay, bool); 13] {
     [
         (
             Overlay::ChipView,
@@ -149,6 +151,7 @@ pub(in crate::core) fn open_now(app: &App) -> [(Overlay, bool); 12] {
         (Overlay::CodexTrust, app.machine.codex.asking()),
         (Overlay::RecipeQuestion, app.machine.codex.asking_recipe()),
         (Overlay::SyntaxQuestion, app.syntaxes.asking()),
+        (Overlay::KeepSettings, app.run_settings.asking()),
     ]
 }
 

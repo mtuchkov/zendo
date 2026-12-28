@@ -79,13 +79,13 @@ pub(super) const LAST: &[Action] = &[
         Question,
         App,
         "no",
-        "no: turn the music off, keep the change from outside, keep the file, not now for the limit of the watches",
+        "no: turn the music off, keep the change from outside, keep the file, not now for the limit of the watches, keep the settings of the run nowhere",
     ),
     a(
         Question,
         App,
         "permanent",
-        "raise the limit of the watches for good",
+        "raise the limit of the watches for good; keep the settings of the run in this project",
     ),
     a(
         Question,
@@ -97,7 +97,25 @@ pub(super) const LAST: &[Action] = &[
         Question,
         App,
         "toggle",
-        "a choice of a question of the agent with many answers",
+        "a choice of a question of the agent with many answers, a row of the question at the quit",
+    ),
+    a(
+        Question,
+        App,
+        "profile",
+        "keep the settings of the run in the profile file or the config",
+    ),
+    a(
+        Question,
+        Navigation,
+        "up",
+        "the row before in the question at the quit",
+    ),
+    a(
+        Question,
+        Navigation,
+        "down",
+        "the row after in the question at the quit",
     ),
     // date
     a(

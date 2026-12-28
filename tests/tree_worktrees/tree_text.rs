@@ -11,6 +11,7 @@ use zendo::core::app::{Focus, info};
 use zendo::core::docs;
 use zendo::core::shared::tree::View;
 use zendo::keys::KeyCode;
+use zendo::text::zendo_dir;
 
 // FILES-20, FILES-21: `v` comes to the text view: it lists code files; a code file opens in the note pane in the colors
 // of its language.
@@ -160,7 +161,8 @@ fn the_extensions_have_the_colors_of_the_theme() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// FILES-22, PANES-22: alt-= and alt-- change the code column on a code file, and keep the text column.
+// FILES-22, PANES-22, KEEP-1, KEEP-10: alt-= and alt-- change the code column on a code file for this
+// run only, and keep the text column; a width of the code column in `.zendo/db.json` counts no more.
 #[test]
 fn the_width_keys_change_the_code_column_on_a_code_file() {
     use zendo::keys::{KeyEvent, KeyModifiers};
@@ -171,15 +173,24 @@ fn the_width_keys_change_the_code_column_on_a_code_file() {
             ("src/main.rs", "fn main() {}\n"),
         ],
     );
+    // The widths that an earlier zendo kept for the repository.
+    let dir = zendo_dir::dir(&root);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("db.json"), r#"{"column": 50, "code_column": 90}"#).unwrap();
     let mut a = app(&root);
     a.open_file(root.join("src/main.rs"));
     let text = info::column_width(&a);
+    assert_eq!(
+        (info::code_width(&a), text),
+        (120, 76),
+        "not the widths of db.json"
+    );
     a.on_key(KeyEvent::new(KeyCode::Char('-'), KeyModifiers::ALT));
     assert_eq!((info::code_width(&a), info::column_width(&a)), (116, text));
     assert_eq!(
         info::code_width(&app(&root)),
-        116,
-        "kept for the repository"
+        120,
+        "the next run has the width of the settings"
     );
     let _ = fs::remove_dir_all(&root);
 }

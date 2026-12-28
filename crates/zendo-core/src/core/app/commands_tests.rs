@@ -52,7 +52,7 @@ fn held_input_goes_after_the_commands_before_it() {
     cmds.link.push(write("link before"));
     let now = app.now;
     app.held.update(held::Ask::Hold(now.instant));
-    let key = KeyEvent::new(KeyCode::Char('='), KeyModifiers::ALT);
+    let key = KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT);
     assert!(
         matches!(
             app.held
@@ -67,8 +67,8 @@ fn held_input_goes_after_the_commands_before_it() {
     ));
     held::play_held(&mut app, &mut cmds);
     cmds.push(write("later"));
-    // The held `alt-=` makes the column wider and saves the state: that is the command of the
-    // held input.
+    // The held `alt-b` opens the file tree and saves the state: that is the command of the held
+    // input (the width keys write nothing, KEEP-1).
     let texts: Vec<String> = cmds
         .into_vec()
         .into_iter()

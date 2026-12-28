@@ -12,8 +12,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub use super::file_choice::{
-    changed, declined_over_run, file_for_in, file_for_path_in, file_of_path_in, keys_override,
-    override_for, winners,
+    changed, declined_over_run, file_for_in, file_for_path_in, file_kept_in, file_named_in,
+    file_of_path_in, keys_override, override_for, winners,
 };
 pub use super::repo_file::Sources;
 
@@ -75,8 +75,33 @@ impl Layered {
                 .map_or_else(|| PathBuf::from(super::repo_file::FILE), |(p, _)| p.clone()),
             Origin::Overrides => overrides_file(config),
             Origin::ProfileOverrides => profile_overrides_file(config, name),
+            Origin::Project => self.repo.as_ref().map_or_else(
+                || PathBuf::from(super::project::NAME),
+                |(p, _)| {
+                    p.parent()
+                        .map_or_else(PathBuf::new, super::project::project_file)
+                },
+            ),
         }
     }
+}
+
+/// The file that the answer profile of the question at the quit writes for each setting of the
+/// question, by its key, as the question names it (KEEP-4, KEEP-13).
+pub fn keep_files(locks: &Path, config: &Path, sources: &Sources) -> BTreeMap<String, String> {
+    let dir = config.parent().unwrap_or(Path::new(""));
+    ["width", "code_width"]
+        .into_iter()
+        .map(|key| {
+            let file = file_named_in(locks, config, sources, key);
+            let shown = file
+                .strip_prefix(dir)
+                .unwrap_or(&file)
+                .display()
+                .to_string();
+            (key.to_string(), shown)
+        })
+        .collect()
 }
 
 /// The files of this run of zendo over the config: `UserConfig::load` reads them.
@@ -239,7 +264,8 @@ pub fn load_run(config: &Path, sources: &Sources) -> Layered {
 
 /// As `load_run`, with the files read under their locks in `locks` (WRITE-17, A3R-21): the config,
 /// the profile file, the repository file of a trusted location with the consent of the user, the
-/// overrides of the user, and the overrides of the profile, each over the ones before (REPO-1).
+/// overrides of the user, the overrides of the profile, and the overrides of the project, each over
+/// the ones before (REPO-1).
 pub fn load_in(locks: &Path, config: &Path, sources: &Sources) -> Layered {
     let name = sources.profile.as_deref();
     let read = |p: PathBuf| p.is_file().then(|| read_raw(&text_in(locks, &p)));
@@ -247,6 +273,7 @@ pub fn load_in(locks: &Path, config: &Path, sources: &Sources) -> Layered {
     let profile = name.and_then(|n| read(profile_file(config, n)));
     let overrides = read(overrides_file(config));
     let of_profile = name.and_then(|n| read(profile_overrides_file(config, n)));
+    let project = super::project::of_sources(sources).and_then(read);
     let users = [
         Some(&base),
         profile.as_ref(),
@@ -278,6 +305,7 @@ pub fn load_in(locks: &Path, config: &Path, sources: &Sources) -> Layered {
         (Origin::Repo, repo),
         (Origin::Overrides, overrides),
         (Origin::ProfileOverrides, of_profile),
+        (Origin::Project, project),
     ];
     let mut l = stack(
         base,

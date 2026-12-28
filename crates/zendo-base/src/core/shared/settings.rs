@@ -23,6 +23,13 @@ pub struct Settings {
     pub keymap: (Keymap, Vec<String>),
     /// The width of the text column, in chars.
     pub width: Option<u16>,
+    /// The width of the code column, in chars (KEEP-10).
+    pub code_width: Option<u16>,
+    /// `ask_to_keep_settings`: `Some(false)` asks no question at the quit (KEEP-7).
+    pub ask_to_keep_settings: Option<bool>,
+    /// The file that the answer profile of the question at the quit writes for each of its
+    /// settings, by its key, as the question names it (KEEP-4, KEEP-13).
+    pub keep_files: BTreeMap<String, String>,
     /// The terminal bell (docs/zendo/attention.md).
     pub sound: Option<bool>,
     /// The lofi music at the start (LOFI-11).
@@ -45,6 +52,9 @@ impl Default for Settings {
             keymap_file: None,
             keymap: Keymap::new(None, &KeyConfig::new()),
             width: None,
+            code_width: None,
+            ask_to_keep_settings: None,
+            keep_files: BTreeMap::new(),
             sound: None,
             music: None,
             declined: Vec::new(),

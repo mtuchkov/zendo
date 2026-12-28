@@ -81,9 +81,11 @@ fn quits(app: &App, key: &KeyEvent) -> bool {
 }
 
 /// The quit waits: for a write of user data, or for a change that the runtime does in order, as it
-/// told; not for what the user gave up at the offer (WRITE-7, WRITE-42).
+/// told; not for what the user gave up at the offer (WRITE-7, WRITE-42). The answer of the keep of
+/// the settings of the run counts as a write that is not done, so the offer gives it up too (KEEP-9).
 pub(in crate::core) fn exit_waits(app: &App) -> bool {
-    app.quit && app.leaving.holds(cli::writes_done(app))
+    let done = cli::writes_done(app) && !app.run_settings.keeping();
+    app.quit && app.leaving.holds(done)
 }
 
 /// The line of the wait of the quit at the bottom of the screen: the files, that zendo closes when

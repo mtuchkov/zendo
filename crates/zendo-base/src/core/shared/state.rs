@@ -41,12 +41,6 @@ pub struct State {
     /// The next number of a fork, by agent command and agent session: no number goes twice (FORK-7).
     #[serde(default)]
     pub fork_numbers: BTreeMap<String, usize>,
-    /// The width of the text column, set with `alt-=` and `alt--`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub column: Option<u16>,
-    /// The width of the code column, set with `alt-=` and `alt--` on a code file.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub code_column: Option<u16>,
     /// Per file, keyed by the repo-relative path.
     #[serde(default)]
     pub files: BTreeMap<String, FileState>,

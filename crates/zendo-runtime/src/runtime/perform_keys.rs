@@ -49,6 +49,7 @@ pub(in crate::runtime) fn change_of(command: &Cmd) -> Option<&'static str> {
         Cmd::Docs(docs::Cmd::Conflicts(_)) => "the choice of a version of a document",
         Cmd::File(_) => "a file operation",
         Cmd::SetConfig { .. }
+        | Cmd::KeepSettings { .. }
         | Cmd::Rekey {
             ask: rekey::Cmd::Write { .. },
             ..

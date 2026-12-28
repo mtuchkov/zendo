@@ -7,6 +7,7 @@ use crate::core::screen::{copies, look, pointer, rekey, tips};
 use crate::core::shared::agent_env::Sources;
 use crate::core::shared::disk::Source;
 use crate::core::shared::own_text::OwnText;
+use crate::core::shared::setting::Keep;
 use crate::core::shared::telemetry;
 use crate::core::{agent as core_agent, codenav, docs};
 use crate::text::decor::Highlight;
@@ -84,6 +85,14 @@ pub enum Cmd {
         config: PathBuf,
         layers: Sources,
         setting: Setting,
+    },
+    /// Keep the settings of the run that an answer of the question at the quit keeps: into
+    /// `.zendo/overrides.toml` of the main checkout, or as REPO-3 says without it, and
+    /// `ask_to_keep_settings = false` into `config`; only their lines change (KEEP-3 to KEEP-6).
+    KeepSettings {
+        config: PathBuf,
+        layers: Sources,
+        keep: Keep,
     },
     /// A command of the code group: a look for the languages of a checkout, or a command for a
     /// language server (ADR 0037).

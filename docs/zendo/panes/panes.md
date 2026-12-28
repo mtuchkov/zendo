@@ -1,7 +1,7 @@
 ---
-status: "approved"
+status: "draft"
 approved: "2026-12-11"
-revision: "8"
+revision: "9"
 date: "2026-11-17"
 parent: "../zendo.md"
 next: "../notes.md"
@@ -26,7 +26,7 @@ children:
   - "code-search.md"
   - "code-occurrences.md"
 level: "the panes as a whole: widths, focus, scrolling, themes"
-note: "Rewrite of the reference of zendo 0.9.1. Revision 5 moves this document to panes/panes.md, and the selection and the keys to its children selection.md and keymap.md, to keep each document within two pages; no requirement changed. Revision 6 adds PANES-46: a click in a pane moves the focus and the keys there, and PANES-47: a click off a panel over the screen closes it. Revision 8 (2026-12-02) names the actions of the keymap in PANES-10, PANES-15, PANES-22 and PANES-46, as main does since PR #60, and PANES-15 opens the theme picker. Revision 7 retires PANES-1, PANES-2, PANES-4 to PANES-9 and PANES-21: the side panels of side-panels.md (approved 2026-11-30) replace the layout presets and the hiding of panes. The user approved this document on 2026-12-11 in chat."
+note: "Rewrite of the reference of zendo 0.9.1. Revision 5 moves this document to panes/panes.md, and the selection and the keys to its children selection.md and keymap.md, to keep each document within two pages; no requirement changed. Revision 6 adds PANES-46: a click in a pane moves the focus and the keys there, and PANES-47: a click off a panel over the screen closes it. Revision 8 (2026-12-02) names the actions of the keymap in PANES-10, PANES-15, PANES-22 and PANES-46, as main does since PR #60, and PANES-15 opens the theme picker. Revision 7 retires PANES-1, PANES-2, PANES-4 to PANES-9 and PANES-21: the side panels of side-panels.md (approved 2026-11-30) replace the layout presets and the hiding of panes. The user approved this document on 2026-12-11 in chat. Revision 9 (issue #97): PANES-22 keeps the width for this run only (KEEP-1 of ../run-settings.md), from the design that the user accepted on 2026-12-27 (relayed: \"I like 97\"), and PANES-72 retires; the text waits for the review of the user."
 ---
 
 # Panes and layouts
@@ -45,7 +45,7 @@ window decides how many of them show ([Side panels](side-panels.md)). The top ba
 
 Keys in every pane: `tab` moves the focus to the next pane, `ctrl-shift-b` or `alt-b` opens or
 closes the file tree, `ctrl-←` and `ctrl-→` move the edge of the pane in focus, `alt-=` and `alt--`
-make the text column wider or narrower (kept for the repository). The font size is the terminal's
+make the text column wider or narrower for this run ([Settings of the run](../run-settings.md)). The font size is the terminal's
 own: most terminals change it with `ctrl-+` and `ctrl--`. In read mode: `t` opens the theme picker.
 
 ## Architecturally significant requirements
@@ -65,7 +65,7 @@ The architecturally significant requirements of the layout are SIDE-1 to SIDE-5 
 | PANES-47 | Event      | When the user clicks off a panel that stands over the screen (the float of a new note, the find panel or the help), the system shall close the panel as `esc` does. | User, 2026-11-17 |
 | PANES-20 | Event      | When scroll events come faster than one each 40 ms, as from a trackpad, the system shall scroll one line for each event and draw once for all the events that are waiting. | User, 2026-11-12 |
 | PANES-15 | Event      | When the user runs the action `read.theme`, the system shall open the theme picker beside the note (SIDE-1), show each theme on the note while the user moves in its list, and keep the theme that the user keeps. | User, 2026-11-11 |
-| PANES-22 | Event      | When the user runs the action `global.wider` or `global.narrower`, the system shall make the column of the open file 4 chars wider or narrower, the code column for a code file and the text column for markdown, and keep the width for the repository. | User, 2026-11-12 |
+| PANES-22 | Event      | When the user runs the action `global.wider` or `global.narrower`, the system shall make the column of the open file 4 chars wider or narrower, the code column for a code file and the text column for markdown, for this run only (KEEP-1). | User, 2026-11-12; User, 2026-12-27 (relayed, issue #97) |
 
 Tests that verify detailed requirements: `the_width_keys_change_the_text_column` and `the_width_keys_change_the_code_column_on_a_code_file`
 (PANES-22), the tests of `tests/ui_panes/pane_click.rs`,
@@ -75,7 +75,8 @@ Tests that verify detailed requirements: `the_width_keys_change_the_text_column`
 
 Retired in revision 7: PANES-1, PANES-2, PANES-4 to PANES-9 and PANES-21 (the layout presets and the
 hiding of panes from the edges); SIDE-1 to SIDE-11 of [Side panels](side-panels.md) replace them
-(User, 2026-11-30).
+(User, 2026-11-30). Retired in revision 9: PANES-72 (the width keys wrote the width into the
+profile file), which KEEP-1 of [Settings of the run](../run-settings.md) replaces (issue #97).
 
 The other `PANES` identifiers are in [Text selection](selection.md) (PANES-3, PANES-13, PANES-34 to
 PANES-45), in [Selection in the transcript](transcript-selection.md) (PANES-50 to PANES-59), in [The transcript follows new output](transcript-follow.md) (PANES-60 to PANES-68) and in [Keys, hints and help](keymap.md) (PANES-16 to PANES-19, PANES-23 to PANES-33).

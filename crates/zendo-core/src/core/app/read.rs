@@ -2,9 +2,9 @@
 use super::{App, Commands, Pass, PointerMsg, version};
 use crate::core::app::work::{recap, review};
 use crate::core::app::{
-    chat, cmd, conflict, delta, docs_calls, events, files, files_apply, fit, float, info, input,
-    jumps, library, link_open, modes, note_tabs, pointer, say, selection, spec, steps, upgrade,
-    work,
+    chat, cmd, delta, docs_calls, events, files, files_apply, fit, float, info, input, jumps,
+    library, link_open, modes, note_tabs, pointer, run_settings, say, selection, spec, steps,
+    upgrade, work,
 };
 use crate::core::machine::version as core_version;
 use crate::core::screen::look;
@@ -93,7 +93,8 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
             events::agent_msg(app, cmds, agent::Msg::view_hide());
         }
         ReadAct::Back => delta::close(app, cmds),
-        ReadAct::Quit => conflict::quit(app, cmds),
+        // The quit asks first about the settings of the run (KEEP-2).
+        ReadAct::Quit => run_settings::quit_key(app, cmds),
         ReadAct::Write => files::start_write(app, cmds, false),
         // `enter` opens the link under the cursor; elsewhere it starts write mode (LINK-8).
         ReadAct::OpenLink if link_open::open_link_at_reader(app, cmds, NoLink::Write) => {}

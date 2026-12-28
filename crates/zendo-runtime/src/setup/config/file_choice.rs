@@ -4,6 +4,8 @@
 
 use super::UserConfig;
 use super::layers::{Sources, load_in, profile_file, text_in};
+use super::parts::OWN;
+use super::project;
 use super::read::read_raw;
 use super::repo_file::{overrides_file, profile_overrides_file};
 use std::collections::BTreeSet;
@@ -20,14 +22,46 @@ pub fn file_for_in(locks: &Path, config: &Path, sources: &Sources, key: &str) ->
 
 /// As `file_for_in`, for the setting at `path` in the tables of a file, as `["lsp", "rust"]`: the
 /// profile file of the run when it sets the table `[lsp.rust]` (LSP-12, PROFILE-23, REPO-3).
+/// `.zendo/overrides.toml` of the main checkout is the last overrides file (KEEP-15).
 pub fn file_for_path_in(locks: &Path, config: &Path, sources: &Sources, path: &[&str]) -> PathBuf {
+    file_with(locks, config, sources, path, true, &|p| {
+        sets_in(locks, p, path)
+    })
+}
+
+/// The file that the answer profile of the question at the quit writes the setting `key` into: as
+/// `file_for_in`, without `.zendo/overrides.toml` (KEEP-4).
+pub fn file_kept_in(locks: &Path, config: &Path, sources: &Sources, key: &str) -> PathBuf {
+    file_with(locks, config, sources, &[key], false, &|p| {
+        sets_in(locks, p, &[key])
+    })
+}
+
+/// As `file_kept_in`, for the question to name it: it only reads, and records no choice (KEEP-13).
+/// As the loader of the layers, it reads only a regular file, so a fifo or a device in the place of
+/// a file of the settings cannot hold the start (FAIL-1).
+pub fn file_named_in(locks: &Path, config: &Path, sources: &Sources, key: &str) -> PathBuf {
+    let reads = |p: &Path| p.is_file() && sets(&read_raw(&text_in(locks, p)).all, &[key]);
+    file_with(locks, config, sources, &[key], false, &reads)
+}
+
+/// The file of a change of the setting at `path` (REPO-3, PROFILE-23), with `.zendo/overrides.toml`
+/// among the overrides files when `project` says so; `sets` tells whether a file sets it.
+fn file_with(
+    locks: &Path,
+    config: &Path,
+    sources: &Sources,
+    path: &[&str],
+    project: bool,
+    sets: &dyn Fn(&Path) -> bool,
+) -> PathBuf {
     // Without a config file, no file beside it in the current folder.
     if config.as_os_str().is_empty() {
         return PathBuf::new();
     }
     let profile = sources.profile.as_deref().map(|n| profile_file(config, n));
-    override_for(locks, config, sources, path)
-        .or_else(|| profile.filter(|p| sets_in(locks, p, path)))
+    override_with(locks, config, sources, (path, project), sets)
+        .or_else(|| profile.filter(|p| sets(p)))
         .unwrap_or_else(|| config.to_path_buf())
 }
 
@@ -47,6 +81,7 @@ pub fn file_of_path_in(locks: &Path, config: &Path, sources: &Sources, path: &[&
         }
     };
     let layers = [
+        project_file(sources, path),
         name.map(|n| profile_overrides_file(config, n)),
         Some(overrides_file(config)),
         repo.clone(),
@@ -88,6 +123,20 @@ pub fn override_for(
     sources: &Sources,
     path: &[&str],
 ) -> Option<PathBuf> {
+    override_with(locks, config, sources, (path, true), &|p| {
+        sets_in(locks, p, path)
+    })
+}
+
+/// As `override_for`, with `.zendo/overrides.toml` as the last overrides file while `project` says
+/// so (KEEP-15), and `sets` that tells whether a file sets the setting at `path`.
+fn override_with(
+    locks: &Path,
+    config: &Path,
+    sources: &Sources,
+    (path, project): (&[&str], bool),
+    sets_at: &dyn Fn(&Path) -> bool,
+) -> Option<PathBuf> {
     if config.as_os_str().is_empty() {
         return None;
     }
@@ -95,11 +144,12 @@ pub fn override_for(
         .profile
         .as_deref()
         .map(|n| profile_overrides_file(config, n));
-    let last = of_profile
-        .iter()
-        .cloned()
+    let last = project_file(sources, path)
+        .filter(|_| project)
+        .into_iter()
+        .chain(of_profile.iter().cloned())
         .chain([overrides_file(config)])
-        .find(|p| sets_in(locks, p, path));
+        .find(|p| sets_at(p));
     let team = || sets(&load_in(locks, config, sources).from_repo, path);
     last.or_else(|| team().then(|| of_profile.unwrap_or_else(|| overrides_file(config))))
 }
@@ -140,6 +190,13 @@ fn sets_in(locks: &Path, p: &Path, path: &[&str]) -> bool {
     );
     super::chosen(locks, p, blind);
     sets || blind
+}
+
+/// `.zendo/overrides.toml` of the run, for a setting at `path` of zendo itself: the file holds no
+/// other setting (REPO-1, KEEP-15).
+fn project_file(sources: &Sources, path: &[&str]) -> Option<PathBuf> {
+    let own = path.first().is_some_and(|k| OWN.contains(k));
+    project::of_sources(sources).filter(|_| own)
 }
 
 /// The table `t` sets the setting at `path`, as `["keys", "read", "ask"]`.
@@ -188,6 +245,7 @@ pub fn winners(
         repo,
         Some(overrides_file(config)),
         name.map(|n| profile_overrides_file(config, n)),
+        project::of_sources(sources),
     ]
     .into_iter()
     .flatten()
@@ -197,9 +255,13 @@ pub fn winners(
         .skip_while(|f| f.as_path() != written)
         .skip(1)
         .collect();
+    let project = project::of_sources(sources);
     let sets_key = |f: &PathBuf, k: &str| {
         if Some(f) == run.repo.as_ref().map(|(p, _)| p) {
             run.from_repo.contains_key(k)
+        } else if Some(f) == project.as_ref() {
+            // The file of the project gives only the settings of zendo itself (REPO-1).
+            OWN.contains(&k) && read_raw(&text_in(locks, f)).all.contains_key(k)
         } else {
             read_raw(&text_in(locks, f)).all.contains_key(k)
         }

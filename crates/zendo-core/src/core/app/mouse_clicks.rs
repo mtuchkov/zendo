@@ -59,6 +59,8 @@ fn click_question(app: &mut App, cmds: &mut Commands, question: Overlay, p: &Poi
         Overlay::KeyFloat => rekey::click_key_float(app, cmds, p),
         Overlay::MusicQuestion => sound::click_music(app, cmds, p),
         Overlay::WatchLimit => watch_limit::click_watch_limit(app, cmds, p),
+        // The question at the quit takes keys only (KEEP-11).
+        Overlay::KeepSettings => {}
         Overlay::BasePick => base_pick::click_window(app, cmds, p),
         Overlay::Conflict => conflict::click_conflict(app, cmds, p),
         Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => {

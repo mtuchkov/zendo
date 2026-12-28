@@ -6,6 +6,7 @@ use crate::core::app::cli::codex_hooks;
 use crate::core::app::shown;
 use crate::core::app::{chat, events, files, find, lsp, modes, step, syntax_question, terminal};
 use crate::core::machine::codex_trust::CodexTrust;
+use crate::core::machine::run_settings::{Files, RunSettings, Values};
 use crate::core::machine::version::Update;
 use crate::core::media::Sound;
 use crate::core::screen::look::Look;
@@ -20,6 +21,7 @@ use crate::core::{agent, docs};
 use crate::responsiveness::Responsiveness;
 use crate::text::answers;
 use crate::text::answers::CODEX_TRUST;
+use crate::text::code::CODE_WIDTH;
 use crate::text::editor::DateFormat;
 use crate::text::loglets::Loglets;
 use ratatui::layout::Size;
@@ -225,7 +227,21 @@ fn model(
         docs: shown::kept::keep_pillar(docs),
         keys,
         key_help: KeyHelp::new(key_problems, user.keymap_file.clone()),
-        width_default: user.width.unwrap_or(COLUMN).clamp(30, 300),
+        run_settings: RunSettings::new(
+            Values {
+                width: user.width.unwrap_or(COLUMN),
+                code_width: user.code_width.unwrap_or(CODE_WIDTH),
+            },
+            user.ask_to_keep_settings != Some(false),
+            Files {
+                width: user.keep_files.get("width").cloned().unwrap_or_default(),
+                code_width: user
+                    .keep_files
+                    .get("code_width")
+                    .cloned()
+                    .unwrap_or_default(),
+            },
+        ),
         sound: shown::kept::keep_pillar(Sound::new(
             user.sound,
             user.music,

@@ -21,17 +21,27 @@ pub(crate) fn change_file(
 /// The head of a new overrides file (REPO-1, REPO-3).
 const OVERRIDES_HEAD: &str = "# zendo overrides. They apply over the config, the profile file and zendo.toml of a repository.\n# zendo writes here a change in zendo of a setting that one of them sets, and you can edit it.\n\n";
 
+/// The head of a new file of the overrides of a project (REPO-1, KEEP-3).
+const PROJECT_HEAD: &str = "# zendo overrides of this project, for you only: git does not see this file. They apply over the\n# config, the profile file, zendo.toml and the other overrides files. zendo writes here the settings\n# that you keep for this project when you quit, and you can edit it.\n\n";
+
 /// The text `text` of the settings file `path`, made from `bytes` (none: no file): a new overrides
 /// file gets a head of its own in place of the head of the config.
 pub(super) fn with_head(path: &Path, bytes: Option<&[u8]>, text: Vec<u8>) -> Vec<u8> {
     let named = |n: &str| path.file_name().is_some_and(|f| f == n);
-    let overrides = named("config.overrides.toml")
-        || path
-            .parent()
+    let parent = |n: &str| {
+        path.parent()
             .and_then(Path::file_name)
-            .is_some_and(|d| d == "overrides");
+            .is_some_and(|d| d == n)
+    };
+    let head = if named(super::project::NAME) && parent(".zendo") {
+        PROJECT_HEAD
+    } else if named("config.overrides.toml") || parent("overrides") {
+        OVERRIDES_HEAD
+    } else {
+        return text;
+    };
     match text.strip_prefix(super::CONFIG_HEAD.as_bytes()) {
-        Some(rest) if bytes.is_none() && overrides => [OVERRIDES_HEAD.as_bytes(), rest].concat(),
+        Some(rest) if bytes.is_none() => [head.as_bytes(), rest].concat(),
         _ => text,
     }
 }

@@ -90,7 +90,7 @@ fn snap(scenario: &str, root: PathBuf, app: &mut App, w: u16, h: u16) {
 }
 
 /// The scenarios of EVID-30, by the name of their snapshot.
-const SCENARIOS: [&str; 21] = [
+const SCENARIOS: [&str; 23] = [
     "note",
     "tree",
     "chat",
@@ -112,6 +112,8 @@ const SCENARIOS: [&str; 21] = [
     "fork-blink",
     "fork-question-blink",
     "quit-waits",
+    "keep-settings",
+    "keep-settings-project",
 ];
 
 // EVID-27, EVID-28, EVID-30: the note.
@@ -314,6 +316,55 @@ fn quit_waits() {
     }
     let _ = fs::remove_dir_all(&root);
     evidence::check("quit-waits", &frames);
+}
+
+// EVID-27, EVID-28, EVID-30, KEEP-2, KEEP-11: the question at the quit after a change of the text
+// width: its row marked, then the checkbox below the rule marked.
+#[test]
+fn keep_settings() {
+    let (root, mut a) = scene("keep-settings", &[(NOTE, TEXT)], 100, 20);
+    a.open_file(root.join(NOTE));
+    a.on_key(KeyEvent::new(KeyCode::Char('='), KeyModifiers::ALT));
+    a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+    let mut frames = vec![frame(&mut a, 100, 20)];
+    key(&mut a, KeyCode::Down);
+    key(&mut a, KeyCode::Char(' '));
+    frames.push(frame(&mut a, 100, 20));
+    let _ = fs::remove_dir_all(&root);
+    evidence::check("keep-settings", &frames);
+}
+
+// EVID-27, EVID-28, EVID-30, KEEP-2, KEEP-13: the question at the quit in a main checkout of a
+// trusted repository, after a change of the text width and of the code width: both rows marked,
+// and the answer project.
+#[test]
+fn keep_settings_project() {
+    use zendo::core::shared::agent_env::RepoFile;
+    let files = [(NOTE, TEXT), ("src/main.rs", "fn main() {}\n")];
+    let root = scene_repo("keep-settings-project", &files);
+    let mut cfg = config(&root);
+    cfg.agent_env.repo = Some(RepoFile {
+        root: root.clone(),
+        home: root.clone(),
+        user: Some("tester".into()),
+        allowed: Vec::new(),
+    });
+    let machine = app::Machine {
+        version: "zendo (test)".to_string(),
+        dates: DateFormat::from_locale("C"),
+        ..Default::default()
+    };
+    let mut a = App::on_machine(cfg, machine).unwrap();
+    a.send(Msg::Resize {
+        width: 100,
+        height: 20,
+    });
+    a.open_file(root.join("src/main.rs"));
+    a.on_key(KeyEvent::new(KeyCode::Char('-'), KeyModifiers::ALT));
+    a.open_file(root.join(NOTE));
+    a.on_key(KeyEvent::new(KeyCode::Char('='), KeyModifiers::ALT));
+    a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+    snap("keep-settings-project", root, &mut a, 100, 20);
 }
 
 // EVID-27, EVID-28, EVID-30: the find panel.

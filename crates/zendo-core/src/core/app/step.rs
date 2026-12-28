@@ -7,6 +7,7 @@ use crate::core::app::cli;
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::code_nav::hover;
 use crate::core::app::note_tabs::colors;
+use crate::core::app::run_settings;
 use crate::core::app::{
     at_keys, attention, base_pick, codenav, count, decor_ask, delta, events, field_keys, files,
     files_apply, fit, info, leaving, library, link_open as app_link_open, lsp, modes, new,
@@ -188,6 +189,7 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::Code(msg) => {
             codenav::code_msg(app, cmds, msg);
         }
+        Msg::RunSettings(msg) => run_settings::run_msg(app, cmds, msg),
     }
 }
 
@@ -275,6 +277,8 @@ fn config_set(app: &mut App, cmds: &mut Commands, setting: Setting, failure: Opt
     let word = match &setting {
         Setting::Sound(on) => format!("sound {}", if *on { "on" } else { "off" }),
         Setting::Music { word, .. } => word.clone(),
+        // The answer of the question at the quit tells its failures itself (KEEP-9).
+        Setting::Width(_) | Setting::CodeWidth(_) => return,
         // A no that did not persist asks again at the next start (SYNTAX-11).
         Setting::TipsOff | Setting::Declined(_) => match failure {
             Some(error) => {

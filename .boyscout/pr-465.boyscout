@@ -1,0 +1,203 @@
+pr = 465
+reviewed = "86ab5bd659050e972976ed87a8999d8ec9f68d74"
+date = "2026-12-28"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main 6f74175d8 -> 86ab5bd659050e972976ed87a8999d8ec9f68d74 86ab5bd65"
+table = """
+| test | step | reference | gate | origin/main | 86ab5bd659050e972976ed87a8999d8ec9f68d74 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.859 ms | 0.868 ms | +1.0 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.620 ms | 0.682 ms | +10.0 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.735 ms | 0.886 ms | +20.5 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.668 ms | 0.660 ms | -1.2 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.486 ms | 0.515 ms | +6.0 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.595 ms | 0.643 ms | +8.1 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.858 ms | 0.750 ms | -12.6 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.474 ms | 0.515 ms | +8.6 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.480 ms | 0.522 ms | +8.8 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.527 ms | 0.546 ms | +3.6 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.830 ms | 0.923 ms | +11.2 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.628 ms | 0.785 ms | +25.0 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.698 ms | 0.767 ms | +9.9 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.633 ms | 0.706 ms | +11.5 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.478 ms | 0.526 ms | +10.0 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.537 ms | 0.698 ms | +30.0 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.826 ms | 0.721 ms | -12.7 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.483 ms | 0.517 ms | +7.0 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.486 ms | 0.524 ms | +7.8 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.639 ms | 0.682 ms | +6.7 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.166 ms | 7.988 ms | -2.2 % | lower the reference |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.264 ms | 4.157 ms | -2.5 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.891 ms | 3.665 ms | -5.8 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.463 ms | 4.258 ms | -4.6 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.838 ms | 3.529 ms | -8.1 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.985 ms | 4.752 ms | -4.7 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.229 ms | 3.374 ms | +4.5 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.872 ms | 6.706 ms | -2.4 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.737 ms | 0.698 ms | -5.3 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.674 ms | 0.703 ms | +4.3 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.057 ms | 11.578 ms | +15.1 % | within |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.594 ms | 0.552 ms | -7.1 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.586 ms | 0.755 ms | +28.8 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "high"
+rule = "PANES-72; PANES-22; REPO-3; REPO-1"
+where = "crates/zendo-runtime/src/setup/config/file_choice.rs:73"
+summary = "Round 1, first design: the width flag turned on when any layer after the config set width, also the team zendo.toml alone, so one key press could set the width of every repository."
+fix = "Turn the flag on only when the target file sets width. The redesign of the user then removed the flag and PANES-72 (3aa0df6cc): no width key writes a file (KEEP-1)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "medium"
+rule = "PROFILE-23"
+where = "docs/zendo/profile-files.md:80"
+summary = "Round 1: PROFILE-23 said that a change of a setting in zendo writes a file, which the width keys did not follow; the revert dropped the reference line, and round 4 found the conflict again with KEEP-1 (B-6)."
+fix = "A reference line in profile-files.md and repo-config.md: the width keys write no file (KEEP-1)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Documentation and requirement authority (EARS); Failure requirements"
+where = "docs/zendo/panes/panes.md:84"
+summary = "Round 1: the failure sentence of PANES-72 was not in EARS."
+fix = "Written in EARS; the text left with PANES-72, which retired in the redesign; KEEP-9 states the failure of the new writes in EARS."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Documentation and requirement authority"
+where = "docs/zendo/panes/panes.md:70"
+summary = "Round 1: the source of PANES-72 named the user, who had not chosen that design."
+fix = "Source set to Design; PANES-72 then retired, and KEEP-1 to KEEP-15 name the relayed decision of the user or Design."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "high"
+rule = "KEEP-2; KEEP-1"
+where = "crates/zendo-core/src/core/app/read.rs:96"
+summary = "q in read mode, the upgrade at the quit and the quit of the theme picker called the quit directly, so the run quit with no question and the widths were lost."
+fix = "Route each of them through run_settings::quit_key; tests q_in_read_mode_asks_the_question and the_upgrade_asks_the_question_at_the_quit_first."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "low"
+rule = "PROFILE-23; REPO-3; KEEP-1"
+where = "docs/zendo/profile-files.md:80"
+summary = "PROFILE-23 and REPO-3 did not refer to the exception of KEEP-1."
+fix = "A reference to KEEP-1 in profile-files.md and repo-config.md."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "low"
+rule = "KEEP-15; REPO-1"
+where = "crates/zendo-runtime/src/setup/config/file_choice.rs:25"
+summary = "The file of the project counted as the last overrides file for every path, also a language server choice, which zendo does not read there."
+fix = "Count .zendo/overrides.toml only for a setting of zendo itself (OWN), also in file_of_path_in and winners; test a_setting_not_of_zendo_itself_never_goes_into_the_project."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "low"
+rule = "KEEP-9; AGENTS.md: Tests"
+where = "crates/zendo-runtime/src/runtime/exit_words.rs:98"
+summary = "No test covered the words after the exit for a keep that fails."
+fix = "Failed keeps go through quit_wait::failed of the quit; test a_keep_that_fails_is_named_after_the_exit."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "low"
+rule = "KEEP-2; REPO-1"
+where = "docs/zendo/run-settings.md:46"
+summary = "KEEP-2 and REPO-1 named a main checkout, while the code needs a trusted repository."
+fix = "Both texts say a main checkout of a trusted repository."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Visual evidence"
+where = "tests/evidence/snapshots.rs:322"
+summary = "No snapshot showed the question with the answer project."
+fix = "New scenario keep-settings-project in a trusted repository."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "requirements"
+severity = "low"
+rule = "REPO-1; KEEP-3"
+where = "crates/zendo-runtime/src/runtime/machine/perform_keep.rs:25"
+summary = "The file of the project was written before its line in .zendo/.gitignore, and the result of that write was dropped."
+fix = "Write the line first and stop the keep when it fails; test the_file_of_the_project_waits_for_the_line_that_hides_it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-12"
+part = "requirements"
+severity = "low"
+rule = "REPO-5"
+where = "crates/zendo-runtime/src/setup/config/layers.rs:276"
+summary = "A team can commit .zendo/overrides.toml; a tracked file then applies over the config of each user without the consent of REPO-5, though only for the settings of zendo itself."
+fix = "Waits for the user's decision (asked 2026-12-28): known limit stated in the PR body; no decision is recorded."
+outcome = "skipped"
+
+[[finding]]
+id = "B-13"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Commits; architecture note"
+where = "PR body"
+summary = "The body quoted the old KEEP-2 and REPO-1 and listed a removed pub item."
+fix = "Copy the texts again from the specs and remove the item."
+outcome = "fixed"
+
+[[finding]]
+id = "B-14"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: No AI attribution"
+where = "commit 9132aa2f9"
+summary = "A commit message named a tool as the source of a finding."
+fix = "Reworded as f1e74adc3 with the same tree."
+outcome = "fixed"
+
+[[finding]]
+id = "B-15"
+part = "requirements"
+severity = "low"
+rule = "KEEP-2; AGENTS.md: Tests"
+where = "crates/zendo-core/src/core/app/upgrade.rs:15"
+summary = "No test covered the question at the upgrade quit."
+fix = "Test the_upgrade_asks_the_question_at_the_quit_first."
+outcome = "fixed"

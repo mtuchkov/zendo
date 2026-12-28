@@ -29,6 +29,7 @@ use crate::core::agent::Agent;
 use crate::core::app::leaving_group::Leaving;
 use crate::core::codenav::CodeNav;
 use crate::core::docs;
+use crate::core::machine::run_settings::RunSettings;
 use crate::core::machine::syntax_ask::SyntaxAsk;
 use crate::core::machine::watch_limit::WatchLimit;
 use crate::core::media::Sound;
@@ -85,6 +86,7 @@ mod docs_calls;
 pub mod forks;
 pub mod lsp;
 pub mod rekey;
+pub mod run_settings;
 mod say;
 pub(in crate::core) mod selection;
 mod shown;
@@ -191,8 +193,9 @@ pub struct App {
     tab_run: TabRun,
     /// The first key of a sequence of two keys, while it waits for the second (NAV-19).
     key_seq: key_seq::KeySeq,
-    /// The width of the text column from the config, when the repository sets none.
-    width_default: u16,
+    /// The text width and the code width of the run, and the question at the quit whether to
+    /// keep them (KEEP-1, KEEP-2).
+    run_settings: RunSettings,
     /// The message of the status bar, and the ones that wait for it (ENV-7).
     status: status::Status,
     /// The messages that show in red: the strict settings with an error (PROFILE-19).
