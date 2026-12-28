@@ -153,3 +153,36 @@ fn try_again_sends_what_can_go_again_and_back_ends_the_quit() {
         [Out::Back]
     );
 }
+
+// WRITE-42, WRITE-46, COMP-4: a quit that waits only for programs and works that stop after the
+// notice, with no answer for 10 s, shows them as a row of the window, so that the user can force
+// the close. Try again and back do not go: the services ended at the notice, so the window offers
+// only the forced close, and the other answers do nothing.
+#[test]
+fn a_work_that_does_not_stop_shows_in_the_window_with_only_the_forced_close() {
+    let t0 = times::now().instant;
+    let secs = |n: u64| t0 + Duration::from_secs(n);
+    let mut ending = Ending::default();
+    ending.update(follow(true, &[], t0));
+    ending.update(Msg::Stopping(2));
+    assert_eq!(ending.window(secs(9)), None, "no window before 10 s");
+    ending.update(follow(true, &[], secs(600)));
+    assert!(ending.holds(true), "the quit still holds");
+    let window = ending.window(secs(600)).expect("a window after 10 s");
+    assert_eq!(
+        window.rows,
+        [("2 programs".to_string(), "no answer for 600 s".to_string())]
+    );
+    assert_eq!(window.answers(), [Answer::Force]);
+    for answer in [Answer::Again, Answer::Back] {
+        assert!(
+            ending
+                .update(Msg::Chosen(Chosen(answer, secs(600))))
+                .is_empty(),
+            "{answer:?} does nothing"
+        );
+    }
+    assert!(ending.window(secs(600)).is_some(), "the window stays");
+    ending.update(Msg::Chosen(Chosen(Answer::Force, secs(600))));
+    assert!(!ending.holds(true), "the forced close ends the wait");
+}

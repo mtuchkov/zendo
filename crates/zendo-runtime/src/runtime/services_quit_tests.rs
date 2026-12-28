@@ -1,0 +1,82 @@
+//! The notice of the quit for the services (WRITE-46, WRITE-47).
+use super::super::{Cmd, Services};
+use super::STOP_LIMIT;
+use crate::runtime::agent::board_worker::JournalWorker;
+use crate::runtime::agent::perform_board;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::Instant;
+use std::{env, fs};
+use tokio::sync::mpsc as tokio_mpsc;
+use zendo_core::core::shared::board::{BoardAsk, Cmd as BoardCmd};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits;
+
+/// The services of a test, whose files live in a folder of their own, cleaned first.
+fn services(name: &str) -> (Services, PathBuf) {
+    let data = test_folder::own(
+        env::temp_dir().join(format!("zendo-services-quit-{name}-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&data);
+    fs::create_dir_all(&data).unwrap();
+    let (sink, _inbox) = tokio_mpsc::unbounded_channel();
+    (Services::new(sink, data.join("locks")), data)
+}
+
+/// An ask of the board in `dir`.
+fn ask(dir: &Path) -> BoardCmd {
+    BoardCmd {
+        dir: dir.join("board"),
+        ticket: 1,
+        ask: BoardAsk::Poll,
+    }
+}
+
+// WRITE-46, WRITE-47: an ask of the board that does not end, as on a file system that hangs,
+// counts as a work that stops only until the limit of the stop, as a program of a terminal does;
+// the end of the exit gives it up.
+#[test]
+fn a_journal_that_does_not_end_stops_only_until_the_limit() {
+    let (mut services, data) = services("journal");
+    let (go, on_go) = mpsc::channel::<()>();
+    let (asked, on_asked) = mpsc::channel::<()>();
+    let does: perform_board::Does = Box::new(move |dir, ask| {
+        let _ = asked.send(());
+        let _ = on_go.recv_timeout(waits::WITHIN * 2);
+        perform_board::ask(dir, ask)
+    });
+    services.journal = Some(JournalWorker::start_with(
+        |_| {},
+        perform_board::Cursor::with(does),
+    ));
+    services.journal.as_ref().unwrap().ask(ask(&data));
+    assert!(
+        on_asked.recv_timeout(waits::WITHIN).is_ok(),
+        "the journal takes the ask"
+    );
+    let before = Instant::now();
+    services.quit();
+    let at_once = services.stopping(before);
+    let late = services.stopping(Instant::now() + STOP_LIMIT);
+    let _sent = go.send(());
+    let _given_up = services.finish(Instant::now() + waits::WITHIN);
+    let _ = fs::remove_dir_all(&data);
+    assert_eq!(at_once, 1, "the ask of the board still stops");
+    assert_eq!(
+        late, 0,
+        "after the limit the journal does not hold the quit"
+    );
+}
+
+// WRITE-46: after the notice of the quit an ask of the board starts no journal, which nothing
+// would close.
+#[test]
+fn an_ask_of_the_board_after_the_notice_starts_no_journal() {
+    let (mut services, data) = services("late-ask");
+    services.quit();
+    let board = Cmd::agent(ask(&data));
+    assert!(services.take(board).is_none(), "the services take the ask");
+    let started = services.journal.is_some();
+    let _ = fs::remove_dir_all(&data);
+    assert!(!started, "no journal starts after the notice");
+}

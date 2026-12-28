@@ -145,7 +145,11 @@ impl Ending {
 
     /// An answer of the window, while it shows at `now` (WRITE-44, WRITE-45).
     fn chosen(&mut self, answer: Answer, now: Instant) -> Vec<Out> {
-        let Some(wait) = self.wait.as_mut().filter(|wait| wait.window(now).is_some()) else {
+        let offered = |wait: &&mut Wait| {
+            wait.window(now)
+                .is_some_and(|window| window.answers().contains(&answer))
+        };
+        let Some(wait) = self.wait.as_mut().filter(offered) else {
             return Vec::new();
         };
         match answer {

@@ -35,6 +35,7 @@ pub(in crate::core) fn window(app: &App) -> Option<Window> {
     let mut window = app.leaving.window(app.now.instant).unwrap_or(Window {
         rows: Vec::new(),
         failed: 0,
+        stops: false,
     });
     for path in app.docs.writes_failed() {
         let name = path
@@ -43,6 +44,7 @@ pub(in crate::core) fn window(app: &App) -> Option<Window> {
             .to_string_lossy()
             .into_owned();
         if !window.rows.iter().any(|(row, _)| *row == name) {
+            window.stops = false;
             window
                 .rows
                 .insert(window.failed, (name, "not saved".to_string()));

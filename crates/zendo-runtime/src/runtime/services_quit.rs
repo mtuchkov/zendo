@@ -3,7 +3,9 @@
 //! journal of the board ends after its asks; the loop asks how many still stop.
 use super::Services;
 use crate::runtime::agent::board_worker::JournalWorker;
+use crate::runtime::sink::Sink;
 use std::time::{Duration, Instant};
+use zendo_core::core::shared::board::Cmd as BoardCmd;
 
 /// The time that a program of a terminal has to end after the hang-up of the quit (WRITE-47).
 pub const STOP_LIMIT: Duration = Duration::from_secs(2);
@@ -38,12 +40,30 @@ impl Services {
     }
 
     /// The programs and works that still stop at `now` after the notice of the quit: a program of
-    /// a terminal that did not end within `STOP_LIMIT` is killed (WRITE-46, WRITE-47).
+    /// a terminal that did not end within `STOP_LIMIT` is killed, and an ask of the board that
+    /// still runs then holds the quit no more: the end of the exit gives it up (WRITE-46,
+    /// WRITE-47).
     pub fn stopping(&mut self, now: Instant) -> usize {
-        if self.kill_at.is_some_and(|at| now >= at) {
+        let over = self.kill_at.is_some_and(|at| now >= at);
+        if over {
             self.terms.kill_left();
         }
-        let journal = self.journal.as_mut().is_some_and(JournalWorker::running);
+        let journal = !over && self.journal.as_mut().is_some_and(JournalWorker::running);
         self.terms.stopping() + usize::from(journal)
     }
+
+    /// An ask of the board goes to the journal, which starts with its first ask; after the notice
+    /// of the quit no journal starts, as nothing would close it (WRITE-46).
+    pub(super) fn board(&mut self, ask: BoardCmd) {
+        if self.journal.is_none() && self.kill_at.is_none() {
+            self.journal = Some(JournalWorker::start(Sink::new(&self.queue)));
+        }
+        if let Some(journal) = &self.journal {
+            journal.ask(ask);
+        }
+    }
 }
+
+#[cfg(test)]
+#[path = "services_quit_tests.rs"]
+mod tests;

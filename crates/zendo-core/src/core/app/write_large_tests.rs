@@ -1425,3 +1425,38 @@ fn a_refused_save_of_a_left_document_shows_in_the_window() {
         window_rows(&app)
     );
 }
+
+// WRITE-42, WRITE-46: programs that do not stop after the notice of the quit, with no answer for
+// 10 s, show in the window with only the forced close: `esc` and try again do nothing, as the
+// services ended; force close ends the wait.
+#[test]
+fn programs_that_do_not_stop_show_in_the_window_with_only_the_forced_close() {
+    let mut app = tests::app();
+    step(&mut app, Msg::leaving(leaving_group::Msg::quit()));
+    step(&mut app, Msg::leaving(leaving_group::Msg::stopping(2)));
+    let at = after(&app, 11);
+    app_step::update(&mut app, Msg::Tick, at);
+    let screen = shown(&mut app);
+    for part in [
+        "Programs do not stop",
+        "2 programs   no answer for 11 s",
+        "If you force close, zendo ends without waiting for them.",
+        "[ force close · f ]",
+    ] {
+        assert!(screen.contains(part), "{part:?} in\n{screen}");
+    }
+    for part in ["[ try again", "[ back"] {
+        assert!(!screen.contains(part), "no {part:?} in\n{screen}");
+    }
+    key_at(&mut app, '\u{1b}', at);
+    key_at(&mut app, 'r', at);
+    assert!(
+        app.quit && query::exit_waits(&app) && shown(&mut app).contains("Programs do not stop"),
+        "esc and try again keep the window"
+    );
+    key_at(&mut app, 'f', at);
+    assert!(
+        app.quit && !query::exit_waits(&app),
+        "force close ends the wait"
+    );
+}

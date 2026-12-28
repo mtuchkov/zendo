@@ -68,6 +68,22 @@ pub struct Window {
     pub rows: Vec<(String, String)>,
     /// The first `failed` rows are writes that failed; the others gave no answer.
     pub failed: usize,
+    /// The window shows only the programs and works that do not stop after the notice of the
+    /// quit: the services ended, so it offers only the forced close (WRITE-46).
+    pub stops: bool,
+}
+
+impl Window {
+    /// The answers that the window offers: only the forced close while it shows only the works
+    /// that do not stop, as nothing can go again and the services that ended do not come back
+    /// (WRITE-44, WRITE-45, WRITE-46).
+    pub fn answers(&self) -> &'static [Answer] {
+        if self.stops {
+            &[Answer::Force]
+        } else {
+            &[Answer::Again, Answer::Force, Answer::Back]
+        }
+    }
 }
 
 /// The wait of a quit for its writes.
@@ -186,8 +202,8 @@ impl Wait {
     }
 
     /// The window at `now`: each failed write with its error, and, after `NO_ANSWER` with no
-    /// answer, each file that the quit waits for with its seconds; none when it has no row or
-    /// the user forced the close.
+    /// answer, each file that the quit waits for with its seconds, or else the programs and works
+    /// that still stop; none when it has no row or the user forced the close.
     pub(super) fn window(&self, now: Instant) -> Option<Window> {
         let mut rows: Vec<(String, String)> = self
             .failures
@@ -195,6 +211,7 @@ impl Wait {
             .map(|failed| (name(&failed.file), failed.why().to_string()))
             .collect();
         let silent = now.max(self.at).saturating_duration_since(self.answered);
+        let mut stops = false;
         if silent >= NO_ANSWER {
             let words = format!("no answer for {} s", silent.as_secs());
             let mut silent_rows: Vec<(String, String)> = self
@@ -203,12 +220,20 @@ impl Wait {
                 .map(|file| (name(file), words.clone()))
                 .collect();
             if silent_rows.is_empty() && self.in_order {
-                silent_rows.push(("a file of zendo or the config".to_string(), words));
+                silent_rows.push(("a file of zendo or the config".to_string(), words.clone()));
             }
             rows.extend(silent_rows);
+            if rows.is_empty() && self.stopping > 0 {
+                rows.push((programs(self.stopping), words));
+                stops = true;
+            }
         }
         let failed = self.failures.len();
-        (!self.forced && !rows.is_empty()).then_some(Window { rows, failed })
+        (!self.forced && !rows.is_empty()).then_some(Window {
+            rows,
+            failed,
+            stops,
+        })
     }
 
     /// The line of the wait (WRITE-41).
@@ -236,6 +261,12 @@ impl Wait {
         let window = Some(self.answered + NO_ANSWER).filter(|at| *at > self.at);
         (!self.forced).then(|| window.map_or(tick, |window| window.min(tick)))
     }
+}
+
+/// The row of the programs and works that still stop: `2 programs`.
+fn programs(count: usize) -> String {
+    let word = if count == 1 { "program" } else { "programs" };
+    format!("{count} {word}")
 }
 
 /// The name of the file of `path`.

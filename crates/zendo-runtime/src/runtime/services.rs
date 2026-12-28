@@ -290,10 +290,7 @@ impl Services {
                 return None;
             }
             Cmd::Agent(core_agent::Cmd::Board(ask)) => {
-                let queue = &self.queue;
-                self.journal
-                    .get_or_insert_with(|| JournalWorker::start(Sink::new(queue)))
-                    .ask(ask);
+                self.board(ask);
                 return None;
             }
             other => other,

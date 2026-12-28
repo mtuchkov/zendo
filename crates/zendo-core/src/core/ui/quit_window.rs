@@ -17,14 +17,18 @@ const ANSWERS: [(&str, Option<&str>, Answer); 3] = [
 /// The line of what a forced close loses.
 const LOST: &str = "If you force close, these edits are lost.";
 
-/// The label of each answer: `[ try again · r ]`.
-fn labels(app: &App) -> Vec<(String, Answer)> {
+/// The line of a forced close while only works that do not stop hold the quit (WRITE-46).
+const LEFT: &str = "If you force close, zendo ends without waiting for them.";
+
+/// The label of each answer that `window` offers: `[ try again · r ]`.
+fn labels(app: &App, window: &Window) -> Vec<(String, Answer)> {
     let key = |action: Option<&str>| match action {
         Some(action) => query::key(app, Pane::Question, action),
         None => Some("esc".to_string()),
     };
     ANSWERS
         .iter()
+        .filter(|(_, _, answer)| window.answers().contains(answer))
         .map(|(text, action, answer)| {
             let key = key(*action).map(|k| format!(" · {k}")).unwrap_or_default();
             (format!("[ {text}{key} ]"), *answer)
@@ -32,9 +36,10 @@ fn labels(app: &App) -> Vec<(String, Answer)> {
         .collect()
 }
 
-/// The title: how many files are not saved.
+/// The title: how many files are not saved, or that programs do not stop.
 fn title(window: &Window) -> String {
     match window.rows.len() {
+        _ if window.stops => " Programs do not stop ".to_string(),
         1 => " Cannot save 1 file ".to_string(),
         n => format!(" Cannot save {n} files "),
     }
@@ -65,7 +70,10 @@ fn text_lines(t: &Theme, window: &Window) -> Vec<Line<'static>> {
     lines.push(Line::raw(""));
     lines.push(Line::from(vec![
         Span::raw("  "),
-        Span::styled(LOST, Style::new().fg(t.dim)),
+        Span::styled(
+            if window.stops { LEFT } else { LOST },
+            Style::new().fg(t.dim),
+        ),
     ]));
     lines
 }
@@ -78,7 +86,10 @@ pub(super) fn rect(app: &App, t: &Theme, area: Rect) -> Rect {
     };
     let lines = text_lines(t, &window);
     let text = lines.iter().map(Line::width).max().unwrap_or(0);
-    let answers: usize = labels(app).iter().map(|(l, _)| l.width() + 2).sum();
+    let answers: usize = labels(app, &window)
+        .iter()
+        .map(|(l, _)| l.width() + 2)
+        .sum();
     let w = (text.max(answers) + 4).max(title(&window).width() + 4) as u16;
     super::layers::centered(area, w.min(area.width), lines.len() as u16 + 4)
 }
@@ -88,11 +99,16 @@ pub(super) fn draw(f: &mut Frame, app: &App, t: &Theme, r: Rect) -> Vec<(Rect, A
     let Some(window) = quit_wait::window(app) else {
         return Vec::new();
     };
-    let labels = labels(app);
+    let labels = labels(app, &window);
     let mut lines = text_lines(t, &window);
     lines.push(Line::raw(""));
-    let styles = [t.ext.doc, t.danger, t.dim];
-    let spans = labels.iter().zip(styles).flat_map(|((label, _), fg)| {
+    let style = |answer: &Answer| match answer {
+        Answer::Again => t.ext.doc,
+        Answer::Force => t.danger,
+        Answer::Back => t.dim,
+    };
+    let spans = labels.iter().flat_map(|(label, answer)| {
+        let fg = style(answer);
         [
             Span::raw("  "),
             Span::styled(label.clone(), Style::new().fg(fg)),
