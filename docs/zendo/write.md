@@ -66,4 +66,5 @@ NOTE-23), `the_same_char_in_both_views`, `hidden_lines_do_not_shift_the_cursor`,
 `a_row_spans_two_source_lines`, `the_cursor_row_keeps_its_words` (NOTE-32),
 `a_document_with_no_edit_gives_no_text_to_save`, `write_mode_with_no_edit_leaves_the_file_as_it_was`,
 `write_mode_on_a_failed_write_marks_the_text_as_not_saved`,
+`a_failure_that_settles_after_write_mode_starts_marks_the_text`,
 `a_failed_write_is_written_at_the_next_leave_with_no_edit` (NOTE-53).

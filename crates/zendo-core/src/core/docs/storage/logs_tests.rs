@@ -177,7 +177,7 @@ fn a_change_of_the_history_tells_its_file() {
     assert!(matches!(&resumed[..], [Out::Resume(_)]), "{resumed:?}");
 }
 
-// UNDO-4, NOTE-53: the history that a save keeps again with no change is no change: the history
+// UNDO-4: the history that a save keeps again with no change is no change: the history
 // file is not written again.
 #[test]
 fn the_same_history_kept_again_is_no_change() {

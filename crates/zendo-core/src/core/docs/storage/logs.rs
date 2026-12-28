@@ -105,7 +105,7 @@ impl Logs {
 
     /// The loglet of the document `rel` and the text at its head. An empty loglet takes the
     /// document out; over MAX_DOCS, the document saved first goes. The loglet and the text that
-    /// the history keeps already change nothing (NOTE-53). True when the history changed.
+    /// the history keeps already change nothing (UNDO-4). True when the history changed.
     fn put(
         &mut self,
         rel: String,

@@ -46,7 +46,7 @@ fn the_root_does_what_the_docs_group_tells() {
         "the text in git HEAD is asked"
     );
     // A history to keep: write mode on `a.md` with one save (UNDO-16). An empty history of a
-    // document that the history does not keep is no change (NOTE-53).
+    // document that the history does not keep is no change (UNDO-4).
     let start = docs::Msg::editor_start_on("x".into(), PathBuf::from("/r/a.md"));
     files_apply::docs_msg(&mut app, &mut cmds, start);
     files_apply::docs_msg(
