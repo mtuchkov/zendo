@@ -7,6 +7,7 @@ use crate::core::shared::Refusal;
 use crate::core::shared::library_io::Cmd;
 use crate::core::shared::{At, FileId, FileOp, Keep, Trashed, TreeChange, TreeEntry, Undo};
 use crate::text::zendo_dir;
+use std::mem;
 use std::path::Path;
 
 /// What the library keeps of the undo of the file tree. The undo list of each workspace is in the
@@ -180,7 +181,7 @@ impl Library {
     /// it still asks about `path` (TICKET-1). A `y` that came before goes on when the trash keeps
     /// the item; else the question shows why and waits for a new `y` (FILES-139).
     pub(super) fn keep_checked(&mut self, path: &Path, found: Keep, at: At) -> Option<Out> {
-        let yes = std::mem::take(&mut self.history.yes_waits) && found == Keep::Trash;
+        let yes = mem::take(&mut self.history.yes_waits) && found == Keep::Trash;
         let root = self.store.root.clone();
         let Some(FilePrompt::Delete { rel, keep } | FilePrompt::DeleteFolder { rel, keep }) =
             &mut self.prompt
