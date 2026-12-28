@@ -28,6 +28,7 @@ pub mod note_names;
 pub mod osc52;
 pub mod ot;
 pub mod paths;
+pub mod rejoin;
 pub mod select;
 pub mod session_ids;
 pub mod shared;

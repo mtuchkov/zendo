@@ -10,6 +10,7 @@ use crate::core::shared::agent::Held;
 use crate::core::shared::paint::ChatLook;
 use crate::core::shared::row_map;
 use crate::core::shared::{Ask, Item};
+use crate::text::rejoin::Cont;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::text::Line;
@@ -56,6 +57,11 @@ impl Conversation {
     /// The text of the row `row` of the transcript in the last fit (PANES-50).
     pub(in crate::core::agent) fn transcript_row(&self, row: usize) -> String {
         self.view.row_text(&self.threads, row)
+    }
+
+    /// How the row `row` of the transcript continues the row above it (PANES-70).
+    pub(in crate::core::agent) fn transcript_cont(&self, row: usize) -> Option<Cont> {
+        self.view.row_cont(&self.threads, row)
     }
 
     /// The ends of the selection of the transcript, each a row and a char (PANES-50).

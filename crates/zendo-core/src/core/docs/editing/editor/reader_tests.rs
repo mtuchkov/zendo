@@ -1,6 +1,7 @@
 //! The reader without an app (ADR 0008).
-use super::Reader;
+use super::{Reader, drag_text};
 use crate::text::boxtable;
+use crate::text::rejoin::Cont;
 use zendo_test_support::testing;
 
 fn text() -> Vec<String> {
@@ -73,7 +74,7 @@ fn the_selection_runs_from_the_anchor_to_the_cursor() {
         Some(((2, 7), (3, 2))),
         "a second start does not move the anchor"
     );
-    assert_eq!(r.selection_text(&t, &[]), "second paragraph\nits");
+    assert_eq!(r.selection_text(&t, &[], &[]), "second paragraph\nits");
     assert_eq!(r.selection_rows(&t, &[]), (2, 3));
     r.toggle_select();
     assert_eq!(r.selection(), None);
@@ -86,7 +87,7 @@ fn without_a_selection_the_text_is_the_paragraph() {
     r.place(3, 0);
     assert_eq!(r.selection_rows(&t, &[]), (2, 3));
     assert_eq!(
-        r.selection_text(&t, &[]),
+        r.selection_text(&t, &[], &[]),
         "a long second paragraph\nits end"
     );
 }
@@ -208,4 +209,67 @@ fn a_far_cursor_moves_by_one_row_out_of_the_table() {
             "from the row {from} by {by}"
         );
     }
+}
+
+/// Rows that the wrap broke: a list item over three rows, its path cut inside a word, and a
+/// paragraph after an empty row; with how each row goes on.
+fn wrapped() -> (Vec<String>, Vec<Option<Cont>>) {
+    let rows = [
+        "• one two ",
+        "  three /a/very",
+        "  /long.md end",
+        "",
+        "last row",
+    ]
+    .map(String::from)
+    .to_vec();
+    let cont = |above, space| {
+        Some(Cont {
+            above,
+            lead: 2,
+            space,
+        })
+    };
+    (rows, vec![None, cont(9, true), cont(15, false), None, None])
+}
+
+/// The text of a drag from `anchor` to `head` in the rows of `wrapped`.
+fn dragged(anchor: (usize, usize), head: (usize, usize)) -> String {
+    let (rows, conts) = wrapped();
+    drag_text((&rows, &[] as &[bool], &conts), anchor, head, false)
+}
+
+// PANES-70: a drag joins the rows that the wrap broke, also upward; a drag of one row, a drag that
+// ends in the lead of a row, one that ends below the last row and one that starts right of the text
+// of a row copy the chars that they hold.
+#[test]
+fn a_drag_joins_the_rows_that_the_wrap_broke() {
+    assert_eq!(
+        dragged((2, 5), (0, 2)),
+        "one two three /a/very/lon",
+        "upward"
+    );
+    assert_eq!(dragged((4, 0), (4, 3)), "last", "one row");
+    assert_eq!(dragged((0, 0), (1, 1)), "• one two", "an end in the lead");
+    assert_eq!(dragged((4, 0), (9, 0)), "last row", "below the last row");
+    assert_eq!(
+        dragged((0, 10), (1, 6)),
+        "three",
+        "a start right of the text"
+    );
+    assert_eq!(
+        dragged((0, 0), (4, 7)),
+        "• one two three /a/very/long.md end\n\nlast row"
+    );
+}
+
+// PANES-70, DOC-19: a drag over the row of an annotation copies no text of it, as the keys do.
+#[test]
+fn a_drag_copies_no_annotation() {
+    let rows = ["first row", "by Ann, 2 days ago", "second row"].map(String::from);
+    let (notes, conts) = ([false, true, false], [None; 3]);
+    assert_eq!(
+        drag_text((&rows, &notes, &conts), (0, 0), (2, 9), false),
+        "first row\nsecond row"
+    );
 }
