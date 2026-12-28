@@ -1,0 +1,93 @@
+pr = 465
+reviewed = "147f283c8763b520f2dcc0840f7724df57c6c281"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main ef59f4c5b -> 147f283c8763b520f2dcc0840f7724df57c6c281 147f283c8"
+table = """
+| test | step | reference | gate | origin/main | 147f283c8763b520f2dcc0840f7724df57c6c281 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.881 ms | 0.955 ms | +8.4 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.607 ms | 0.692 ms | +14.0 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.894 ms | 0.842 ms | -5.8 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.846 ms | 0.687 ms | -18.8 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.515 ms | 0.510 ms | -1.0 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.641 ms | 0.654 ms | +2.0 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.699 ms | 0.806 ms | +15.3 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.520 ms | 0.511 ms | -1.7 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.531 ms | 0.526 ms | -0.9 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.547 ms | 0.547 ms | +0.0 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.916 ms | 0.869 ms | -5.1 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.603 ms | 0.589 ms | -2.3 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.937 ms | 0.989 ms | +5.5 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.760 ms | 0.916 ms | +20.5 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.511 ms | 0.519 ms | +1.6 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.566 ms | 0.681 ms | +20.3 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.869 ms | 0.844 ms | -2.9 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.509 ms | 0.508 ms | -0.2 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.531 ms | 0.514 ms | -3.2 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.674 ms | 0.680 ms | +0.9 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.054 ms | 8.350 ms | +3.7 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 3.947 ms | 4.074 ms | +3.2 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 4.239 ms | 3.744 ms | -11.7 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 5.110 ms | 4.393 ms | -14.0 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 4.732 ms | 4.464 ms | -5.7 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.462 ms | 5.706 ms | +27.9 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.078 ms | 3.483 ms | +13.2 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.315 ms | 6.663 ms | +5.5 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.669 ms | 0.721 ms | +7.8 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.623 ms | 0.660 ms | +5.9 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.504 ms | 9.829 ms | -6.4 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.536 ms | 0.563 ms | +5.0 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.760 ms | 0.685 ms | -9.9 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "high"
+rule = "PANES-72; PANES-22; REPO-3; REPO-1"
+where = "crates/zendo-runtime/src/setup/config/file_choice.rs:73"
+summary = "The width flag turned on when any layer after the config set width, also the team zendo.toml alone, so REPO-3 sent the change to config.overrides.toml and one key press set the width of every repository."
+fix = "Turn the flag on only when the file that the write goes to already sets width (goes_where_set), and add a test with a team file, a profile file and the overrides files."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "medium"
+rule = "PROFILE-23"
+where = "docs/zendo/profile-files.md:80"
+summary = "PROFILE-23 still said that the width keys write the config, which conflicts with PANES-22 and PANES-72."
+fix = "Add a reference in profile-files.md that the width keys follow PANES-22 and PANES-72."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Documentation and requirement authority (EARS); Failure requirements"
+where = "docs/zendo/panes/panes.md:84"
+summary = "The failure sentence of PANES-72 was not in EARS."
+fix = "Write it as an If..., then the system shall... sentence that keeps the file (FAIL-2), tells the status bar and keeps the new width until zendo ends."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Documentation and requirement authority"
+where = "docs/zendo/panes/panes.md:70"
+summary = "The source of PANES-72 named the user, who did not choose the design, and the intro named only the profile file."
+fix = "Set the source to Design (issue #97), waiting for the user, and make the intro match the final scope."
+outcome = "fixed"
