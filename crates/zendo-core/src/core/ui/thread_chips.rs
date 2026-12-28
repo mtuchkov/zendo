@@ -21,7 +21,7 @@ enum ChipPart {
 
 /// The parts of the chars `start..end` of `line`, a row of the wrap: the chip at `hot`, in chars
 /// of the line, is hot, and the chips with a label in `gone` are of the kind of a chip whose file
-/// is gone. A chip that the wrap cuts keeps its kind in the part on each row (CLAUDE-70); the
+/// is gone. A chip that the wrap cuts keeps its kind in the part on each row (CLAUDE-70); the two
 /// marks of a chip show as spaces.
 fn chip_parts(
     line: &str,
@@ -31,10 +31,11 @@ fn chip_parts(
 ) -> Vec<(String, ChipPart)> {
     let chars: Vec<char> = line.chars().collect();
     let end = end.min(chars.len());
-    let shown = |a: usize, b: usize| -> String {
-        chars[a..b]
-            .iter()
-            .map(|c| if *c == OPEN || *c == CLOSE { ' ' } else { *c })
+    // The chars `from..to` of the chip `a..b`: its two marks show as spaces, and an escaped mark
+    // in its label stays text (CLAUDE-61).
+    let shown = |(a, b): (usize, usize), (from, to): (usize, usize)| -> String {
+        (from..to)
+            .map(|i| if i == a || i + 1 == b { ' ' } else { chars[i] })
             .collect()
     };
     let kind = |(a, b): (usize, usize)| {
@@ -56,7 +57,7 @@ fn chip_parts(
         if from > at {
             out.push((chars[at..from].iter().collect(), ChipPart::Text));
         }
-        out.push((shown(from, to), kind((a, b))));
+        out.push((shown((a, b), (from, to)), kind((a, b))));
         at = to;
     }
     if end > at {

@@ -60,3 +60,25 @@ fn a_chip_cut_by_the_wrap_keeps_its_kind_in_each_part() {
     );
     assert!(chip_parts("", (0, 0), None, &[]).is_empty());
 }
+
+// CLAUDE-61, CLAUDE-62 (review): only the two marks of a chip show as spaces; an escaped mark in
+// its label stays text.
+#[test]
+fn an_escaped_mark_in_a_label_stays_text() {
+    let line = chip("a \\⟧ b");
+    let len = line.chars().count();
+    assert_eq!(
+        chip_parts(&line, (0, len), None, &[]),
+        [(" a \\⟧ b ".to_string(), ChipPart::Chip(0))]
+    );
+    assert_eq!(
+        chip_parts(&line, (0, 4), None, &[]),
+        [(" a \\".to_string(), ChipPart::Chip(0))],
+        "the part of a cut chip on its first row"
+    );
+    assert_eq!(
+        chip_parts(&line, (4, len), None, &[]),
+        [("⟧ b ".to_string(), ChipPart::Chip(0))],
+        "the part on its second row keeps the escaped mark"
+    );
+}
