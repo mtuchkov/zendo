@@ -374,3 +374,28 @@ fn a_merged_save_takes_no_key_and_keeps_no_undo_until_its_scan() {
     writing.scanned(&scan_of(&merged));
     assert!(writing.over && !writing.conflict() && !writing.unsaved());
 }
+
+// DOC-44, WRITE-18 (issue #72): keys typed during a save that wrote, when another program changes
+// the file before the scan after it, go again over the copy of the bytes that the save wrote.
+#[test]
+fn keys_typed_during_a_save_go_again_after_a_change_from_outside() {
+    let text: String = (0..20).map(|n| format!("line {n}\n")).collect();
+    let (mut writing, key) = with_copy(&text);
+    let (ticket, draft) = writing.start_save().expect("a save");
+    writing.copy().for_save();
+    assert!(writing.apply(op(5, &["line 5"], &["five"])));
+    let saved = String::from_utf8(draft.edits().apply(text.as_bytes()).unwrap()).unwrap();
+    let mut wrote = written(&saved);
+    wrote.copied = true;
+    assert!(writing.saved(ticket, Told::Written(wrote), (0, Vec::new())));
+    writing.scanned(&scan_of(&saved.replace("line 9", "LINE 9")));
+    assert!(writing.conflict() && writing.recovers() && writing.due);
+    let (_, again) = writing.start_save().expect("the save of the keys");
+    assert_eq!(writing.copy().for_save().map(|c| c.held), Some(key ^ 1));
+    assert!(
+        again.is_over(&scan_of(&saved)),
+        "over the bytes that the save wrote"
+    );
+    let mine = String::from_utf8(again.edits().apply(saved.as_bytes()).unwrap()).unwrap();
+    assert!(mine.contains("\nfive\n"), "{mine}");
+}

@@ -108,6 +108,24 @@ impl Draft {
         }
     }
 
+    /// No edit yet over the bytes `written` that a save wrote, of `lines` lines: the base of the
+    /// keys typed during that save when the scan after it saw other bytes (DOC-44).
+    pub fn over_written(written: &Written, lines: usize) -> Self {
+        let base = Base {
+            stamp: Stamp {
+                len: written.len,
+                ..Stamp::default()
+            },
+            block: written.block,
+            sums: written.sums.clone(),
+        };
+        Self {
+            base,
+            edits: Edits::new(lines),
+            merged: None,
+        }
+    }
+
     pub fn base(&self) -> &Base {
         &self.base
     }

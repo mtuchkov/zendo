@@ -3,7 +3,7 @@
 //! that the save wrote, with the ops made since. A draft that leaves its base leaves the copy of
 //! the base too (DOC-37).
 use super::copy::Copy;
-use super::{Draft, SNAPSHOT_CHARS, Saving, Scan, Told, Writing};
+use super::{Draft, SNAPSHOT_CHARS, Saving, Scan, Told, Writing, Written};
 use crate::core::shared::Ticket;
 use crate::text::windows::Edits;
 use std::mem;
@@ -139,16 +139,19 @@ impl Writing {
         let mut draft = Draft::new(scan);
         // The ops made during the save count the lines of the bytes that it wrote: only a scan of
         // those bytes is their base (A6W-132). With no such op, any scan is a base.
-        let wrote = self.wrote.take().is_some_and(|wrote| wrote.is_of(scan));
+        let written = self.wrote.take();
+        let wrote = written.as_ref().is_some_and(|wrote| wrote.is_of(scan));
         let sent_lines = self.sent.as_ref().map(Edits::lines);
         let fits = (wrote && Some(draft.edits().lines()) == sent_lines) || self.since.is_empty();
-        let replayed = fits
-            && self.since.iter().all(|op| {
-                draft
-                    .edits_mut()
-                    .replace(op.at..op.at + op.removed.len(), op.added.clone())
-            });
+        let replayed = fits && self.replay(&mut draft);
         self.saving = Saving::Idle;
+        // Another program changed the file after the write: the ops made since go again over the
+        // copy of the bytes that the save wrote (DOC-44, WRITE-18).
+        if !replayed && let Some(again) = written.and_then(|wrote| self.over_written(&wrote)) {
+            (self.draft, self.over, self.conflict, self.recover) = (again, false, true, true);
+            self.since.clear();
+            return;
+        }
         // The copy holds the bytes that the save wrote: only a draft over them keeps it (DOC-37).
         if !(wrote && replayed) {
             self.copy = self.copy.left();
@@ -168,6 +171,23 @@ impl Writing {
         if !self.on && !self.draft.edits().edited() {
             self.copy = self.copy.left();
         }
+    }
+
+    /// The ops made since the save was sent, over `draft`: false when one is not over its lines.
+    fn replay(&self, draft: &mut Draft) -> bool {
+        self.since.iter().all(|op| {
+            draft
+                .edits_mut()
+                .replace(op.at..op.at + op.removed.len(), op.added.clone())
+        })
+    }
+
+    /// A draft over the bytes `wrote` that the save wrote, with the ops made since: none when the
+    /// copy of the base does not hold those bytes, or an op is not over their lines.
+    fn over_written(&self, wrote: &Written) -> Option<Draft> {
+        let lines = self.sent.as_ref()?.lines();
+        let mut draft = Draft::over_written(wrote, lines);
+        (wrote.copied && !self.since.is_empty() && self.replay(&mut draft)).then_some(draft)
     }
 
     /// The save kept the edits that it sent in `name~~` (DOC-38, DOC-43): they go from the draft,
