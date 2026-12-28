@@ -2,6 +2,7 @@
 //! and `up` and `down` in the chat input (docs/zendo/chat-history.md).
 
 use crate::common;
+use crate::start_instructions;
 use crate::common::session_key;
 use common::{app, ctrl, key, repo, typ, until};
 use std::fs;
@@ -12,7 +13,6 @@ use zendo::core::shared::session;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::KeyCode;
 use zendo::runtime::Driver as App;
-use zendo::text::zendo_dir;
 
 const A: &str = "docs/notes/2026-11-18-a.md";
 
@@ -280,15 +280,16 @@ fn answering(a: &mut App) {
 }
 
 // HISTORY-10, CLAUDE-9: a question in the queue behind `/new` is the first question of the new
-// thread: it goes with the prompt file of the repository, as the first question of the old thread
-// did.
+// thread: its session starts with the start instructions of the repository, as the session of the
+// old thread did, and the question does not carry them.
 #[tokio::test]
 async fn a_question_behind_a_queued_new_is_the_first_of_the_new_thread() {
     let root = repo("history-new-then-question", &[(A, "# A\n")]);
-    let prompt_file = zendo_dir::prompt_file(&root);
-    fs::create_dir_all(prompt_file.parent().unwrap()).unwrap();
-    fs::write(&prompt_file, "The first words of this repository.\n").unwrap();
+    let file = root.join(".zendo/instructions_on_session_start.md");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, "The start instructions of this repository.\n").unwrap();
     let mut a = app(&root);
+    a.look();
     a.open_file(root.join(A));
     answering(&mut a);
     typ(&mut a, "/new");
@@ -306,12 +307,16 @@ async fn a_question_behind_a_queued_new_is_the_first_of_the_new_thread() {
     let (first, last) = (&p[0], p.last().unwrap());
     assert!(last.1.ends_with("Question: what next?"), "{}", last.1);
     assert_ne!(last.0, first.0, "the question goes to the new thread");
-    let prime = "The first words of this repository.";
-    assert!(first.1.starts_with(prime), "{}", first.1);
+    let starts = start_instructions::starts(&root.join(".zendo/agent.log"));
+    let rules = "The start instructions of this repository.\n";
+    for (session, _) in [first, last] {
+        let start = starts.iter().find(|s| s.session == *session);
+        let text = start.and_then(|s| s.text.as_deref());
+        assert_eq!(text, Some(rules), "each thread starts with the file: {starts:?}");
+    }
     assert!(
-        last.1.starts_with(prime),
-        "the new thread gets the prompt file:\n{}",
-        last.1
+        p.iter().all(|(_, t)| !t.contains("The start instructions")),
+        "no question carries the file: {p:?}"
     );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
