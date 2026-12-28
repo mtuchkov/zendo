@@ -1,5 +1,5 @@
 pr = 449
-reviewed = "0f8cdd1a9da2463846f1af5da37140bf4353e1f8"
+reviewed = "34a26c8132ed451a75fa9d0b16a558e120dd3923"
 date = "2026-12-28"
 
 [tea]
@@ -13,43 +13,43 @@ reviewer = "done"
 critic = "agreed"
 
 [performance]
-compared = "origin/main ef59f4c5b -> ec8ded05352c774cc0049d1661132bcd0512bff4 ec8ded053"
+compared = "origin/main 6f74175d8 -> 34a26c8132ed451a75fa9d0b16a558e120dd3923 34a26c813"
 table = """
-| test | step | reference | gate | origin/main | ec8ded05352c774cc0049d1661132bcd0512bff4 | change | verdict |
+| test | step | reference | gate | origin/main | 34a26c8132ed451a75fa9d0b16a558e120dd3923 | change | verdict |
 |---|---|---|---|---|---|---|---|
-| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.903 ms | 0.919 ms | +1.8 % | within |
-| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.612 ms | 0.659 ms | +7.7 % | within |
-| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.892 ms | 0.883 ms | -1.0 % | within |
-| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.702 ms | 0.820 ms | +16.8 % | within |
-| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.532 ms | 0.521 ms | -2.1 % | within |
-| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.663 ms | 0.785 ms | +18.4 % | within |
-| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.846 ms | 0.713 ms | -15.7 % | within |
-| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.520 ms | 0.506 ms | -2.7 % | within |
-| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.532 ms | 0.510 ms | -4.1 % | within |
-| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.736 ms | 0.533 ms | -27.6 % | within |
-| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.923 ms | 0.867 ms | -6.1 % | within |
-| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.612 ms | 0.803 ms | +31.2 % | within |
-| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.792 ms | 0.756 ms | -4.5 % | within |
-| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.707 ms | 0.849 ms | +20.1 % | within |
-| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.512 ms | 0.516 ms | +0.8 % | within |
-| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.661 ms | 0.661 ms | +0.0 % | within |
-| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.710 ms | 0.703 ms | -1.0 % | within |
-| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.511 ms | 0.507 ms | -0.8 % | within |
-| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.511 ms | 0.518 ms | +1.4 % | within |
-| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.619 ms | 0.681 ms | +10.0 % | within |
-| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 7.912 ms | 8.327 ms | +5.2 % | within |
-| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 3.860 ms | 3.873 ms | +0.3 % | within |
-| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.633 ms | 3.802 ms | +4.7 % | within |
-| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.854 ms | 4.319 ms | +12.1 % | within |
-| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.330 ms | 3.532 ms | +6.1 % | within |
-| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.699 ms | 4.883 ms | +3.9 % | within |
-| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.321 ms | 3.252 ms | -2.1 % | within |
-| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.740 ms | 6.427 ms | -4.6 % | within |
-| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.655 ms | 0.647 ms | -1.2 % | within |
-| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.762 ms | 0.637 ms | -16.4 % | within |
-| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.886 ms | 10.283 ms | -5.5 % | lower the reference |
-| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.538 ms | 0.619 ms | +15.1 % | within |
-| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.569 ms | 0.543 ms | -4.6 % | within |
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.904 ms | 0.914 ms | +1.1 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.638 ms | 0.644 ms | +0.9 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.638 ms | 0.774 ms | +21.3 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.632 ms | 0.686 ms | +8.5 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.473 ms | 0.511 ms | +8.0 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.577 ms | 0.618 ms | +7.1 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.879 ms | 0.723 ms | -17.7 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.470 ms | 0.508 ms | +8.1 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.475 ms | 0.507 ms | +6.7 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.520 ms | 0.537 ms | +3.3 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.922 ms | 0.865 ms | -6.2 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.621 ms | 0.628 ms | +1.1 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.645 ms | 0.901 ms | +39.7 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.627 ms | 0.765 ms | +22.0 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.479 ms | 0.523 ms | +9.2 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.510 ms | 0.590 ms | +15.7 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.713 ms | 0.726 ms | +1.8 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.465 ms | 0.502 ms | +8.0 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.475 ms | 0.515 ms | +8.4 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.740 ms | 0.665 ms | -10.1 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.069 ms | 8.568 ms | +6.2 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.131 ms | 4.037 ms | -2.3 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.848 ms | 3.796 ms | -1.4 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.251 ms | 3.975 ms | -6.5 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.716 ms | 3.644 ms | -1.9 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.487 ms | 4.307 ms | -4.0 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.268 ms | 3.149 ms | -3.6 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.541 ms | 7.101 ms | +8.6 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.723 ms | 0.670 ms | -7.3 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.724 ms | 0.767 ms | +5.9 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 9.924 ms | 9.998 ms | +0.7 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.564 ms | 0.604 ms | +7.1 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.618 ms | 0.565 ms | -8.6 % | within |
 """
 
 [[finding]]
@@ -420,4 +420,264 @@ rule = "Tests: a test fails without the code that it verifies"
 where = "crates/zendo-core/src/core/docs/navigation/library/undo.rs:178 (let _ = self.take_asked(op); in refused_undo); undo_tests.rs each_answer_takes_its_ask"
 summary = "The take-out on a refusal is not covered by any test."
 fix = "Assert the effect of the take on a refusal: for example, ask in workspace 1, get a refusal, switch to 3, then a Done Ok of the same op with no new ask must give ws == 3 (the session), not 1."
+outcome = "fixed"
+
+[[finding]]
+id = "B-20"
+part = "requirements"
+severity = "medium"
+rule = "FILES-127, FILES-137, FAIL-6"
+where = "crates/zendo-runtime/src/runtime/docs/perform_folder.rs:140 (`lock_files`)"
+summary = "The delete holds one open lock file per file of the folder, also for the move into the trash. A probe with 1500 files under `ulimit -Sn 1024` (the usual Linux session default; macOS shells default to 256) gives `Err(Failed(\"the lock folder …/.zendo/locks does not work (Too many open files (os error 24)): make it a folder that zendo can write\"))`, and nothing goes. So an ordinary folder of about 1000 files on Linux, or about 250 on macOS, cannot be deleted or put into the trash. The message names the wrong cause and the wrong cure. The known limit in the body says \"refused with the error of the system\", which is not what the user sees, and it does not give the threshold. The user did not accept this limit (see B-26). Each delete also leaves one lock file per file in `~/.zendo/locks` for good."
+fix = "Check each file under its lock one at a time (atomic::check_locked), so the open files stay few, and remove a lock file that the check made; a lock that fails on the limit of open files names that limit (d27f24d5e)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-21"
+part = "requirements"
+severity = "medium"
+rule = "FILES-130, FILES-131 (data loss)"
+where = "perform_folder.rs:148-151 (`fs::remove_dir_all(path)`)"
+summary = "`remove_dir_all` removes whatever the folder holds when it runs, including a file that another program makes there after the checks under the locks. Probe (a file written in the `alive` hook, after the checks): head `Ok(())`, new file kept: **false**. With the earlier removal by listed paths: `Directory not empty`, new file kept: **true**. A file that nobody counted is lost in the window of the removal, which for a large folder lasts as long as the removal runs. The link-swap safety of item 18 is real and must stay."
+fix = "Move the folder to a hidden name beside it first, check its inode and its print there, and remove it only then; else move it back and refuse (55c14b2ce)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-22"
+part = "requirements"
+severity = "low"
+rule = "FAIL-9, earlier B-9"
+where = "perform_folder.rs:148"
+summary = "`alive()` is now checked once, before `remove_dir_all`. A panic of another thread during the removal no longer stops it, so the fix of B-9 is undone. The body still says B-9 \"fixed: before each removal\" and lists \"a stop at a panic (FAIL-9)\"."
+fix = "Recorded under Known limits as waiting for the user: a confirmed delete that started its removal completes even when another thread panics; the B-9 row of the description is corrected."
+outcome = "fixed"
+
+[[finding]]
+id = "B-23"
+part = "requirements"
+severity = "low"
+rule = "FILES-133"
+where = "crates/zendo-core/src/core/docs/navigation/library/prompt.rs:80-83 (`ask_again`) with folder.rs:228 (`prompt_asked = Some(prompt)`)"
+summary = "When a delete waits for a move, the second question opens again with its old `ready`, which is already past. A `y`, or a held `y` that the terminal sends as presses, answers the shown-again question at once. The test `a_delete_that_waits_asks_the_second_question_again` checks only the count."
+fix = "Reset the wait of the second question when it opens again (ask_again calls wait_again) (3b5758a9d)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-24"
+part = "requirements"
+severity = "low"
+rule = "Tests (a test fails without its code)"
+where = "crates/zendo-core/src/core/app/files_moves.rs:94-96 (`leave_write` in `folder_goes`)"
+summary = "Half of item 2, \"write mode on a document in the folder ends, after its save, when the delete goes\", has no test. With those three lines removed, all files_apply tests, the folder/delete/write flow tests and work_said still pass (critic red run)."
+fix = "Add write_mode_ends_when_the_delete_of_its_folder_goes (06012f7e5)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-25"
+part = "tea"
+severity = "low"
+rule = "ADR 0048 rule 2"
+where = "crates/zendo-core/src/core/app/overlay_keys.rs:20-28"
+summary = "The root reads the kind of the library prompt (`FilePrompt::DeleteAll`) to decide whether to send `covered`. `Library::wait_again` already decides on its own data, so the root duplicates a library decision and imports `FilePrompt`."
+fix = "Send covered for each key of another overlay; the library decides (58745a4de)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-26"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md Process (architecture note), PR body accuracy"
+where = "/data0/tmp-s4/bug-notes/80/449-body-new.md:349-460, 107-129, 303-347"
+summary = "(a) The Architecture note is not updated for the fold fixes. It does not name the new library messages `Deleting`, `Covered`, the ticket and `text` of `CountFolder`, `FileOp::DeleteAll.unsaved`, `FilePrompt::DeleteAll.changed`, the new pub field `library::View::being_deleted` and the pub fns `docs::Msg::library_deleting` and `library_covered`. It does not mention the root ending and holding write mode for a delete (`folder_goes`, `start_write`), the coordination of `Navigation::in_view`, the root's check of the prompt kind (B-25), or the new runtime refusal from disk facts (`perform_folder::unsaved_in`) and the locks (CORE-3 row). (b) \"On 2026-12-27 the user accepted … the known limits below\" now also covers limits added after that date: the frame wait, the mount after the check, the lock-file limit. These wait for the user and must be marked so. (c) The B-9 row is stale (B-22). (d) The review table has no rows for the 20 items of the fold review."
+fix = "Update the Architecture note, the lists and the review table; mark the later known limits as waiting for the user."
+outcome = "fixed"
+
+[[finding]]
+id = "B-27"
+part = "requirements"
+severity = "low"
+rule = "FILES-138"
+where = "/data0/tmp-s4/bug-notes/80/fold-undo-before-after.md (row \"The place is taken…\")"
+summary = "\"the action stays only while its place is taken\" is wrong: FILES-138 also keeps the action when its item has unsaved text."
+fix = "Name both causes of a kept action in the before/after table for the user."
+outcome = "fixed"
+
+[[finding]]
+id = "B-28"
+part = "requirements"
+severity = "low"
+rule = "WRITE-17, FAIL-1"
+where = "crates/zendo-platform/src/atomic/lock.rs:165-174 (`check_locked`)"
+summary = "The check unlinks the lock file while a writer may wait on it. That writer then gets the flock on the unlinked file, and the next writer creates a new lock file. Probe `probe_check_locked_unlink_race`: \"second writer got the lock while the first holds it: **true**\". A read of zendo in that window finds no lock file and reads without the lock, so it can see a write halfway; this happens within one zendo too, not only with \"another zendo\". The body records only the two-writers part, as a limit waiting for the user. It is a regression that this change brings into the lock protocol."
+fix = "Remove the lock file while the check still holds its lock, and check after each lock that the name still names the open lock file, else take it again (2b93d3365)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-29"
+part = "requirements"
+severity = "low"
+rule = "FILES-131, FAIL-6"
+where = "perform_folder.rs:169-170, 178-180"
+summary = "(a) If the removal fails and the move back fails, the refusal names only the hidden name and drops the error of the move back. Probe P4: `stopped after 0 of 5 files, 5 left in .x.zendo-delete-2563128-0/: Permission denied`. The user is not told that `x/` is now that hidden folder, or where it is. The changed path does it right (P5: `x/ is now /…/docs/.x.zendo-delete-…-0 and could not go back: …`). (b) A failed move aside gives a bare system error with no folder name: P2 `File exists (os error 17)`; also EBUSY/EXDEV for a mount point, and `no free name`."
+fix = "Say how far the removal came and where the folder is now when it cannot go back, and name the folder and the hidden name when it cannot move aside (6b5eb8abc)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-30"
+part = "requirements"
+severity = "low"
+rule = "FILES-131, Known limits"
+where = "perform_folder.rs:156-182"
+summary = "A crash, kill or power loss between the move aside and the end of the removal leaves the folder, or what is left of it, under `.x.zendo-delete-<pid>-<n>`. This also covers a crash before the move back of a refused delete, for example one that keeps a file made after the checks. zendo never shows, restores or cleans that name; the tree does not show a hidden name. The body does not list this."
+fix = "At the start, find the folders of unfinished deletes, move each one whose zendo does not run back to its free name, name the others with the whole path, delete none (0e3dd5817, FILES-151)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-31"
+part = "tea"
+severity = "low"
+rule = "comment accuracy"
+where = "crates/zendo-core/src/core/app/overlay_keys.rs:19-21 (and the message of 58745a4de)"
+summary = "\"while a question about a file is open\": the code sends `covered` for every key of another overlay, with or without a question; the library ignores it without one."
+fix = "Say that each key of another overlay goes to the library, which acts only while the second question is open (39dfd416d)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-32"
+part = "requirements"
+severity = "medium"
+rule = "WRITE-17, FAIL-1 (regression of this PR; rest of B-28)"
+where = "crates/zendo-platform/src/atomic/lock.rs:235-300 (`read_with`, `read_within_up_to`)"
+summary = "The readers open the lock file by name and lock it with `take`, with no name check. Sequence: a check holds lock file F1, a reader opens F1 and waits, the check removes the name and lets go. A writer then makes F2 and takes it at once, and the reader gets F1 and reads during the write. Probe `probe_rf3_reader_that_waited_on_a_removed_lock_file_waits_for_a_writer` fails on the head: \"it ended with no pause … the reader read while a writer held the lock\". A read halfway through an in-place write can come back as the text of a document. 2b93d3365 (\"a writer or a reader … checks that the name still names its open file\") and the body (\"a reader sees the lock file\") say this is fixed."
+fix = "Both reads check after the lock that the name still names their lock file, else take it again or read as with no lock file (7dc823d63)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-33"
+part = "requirements"
+severity = "low"
+rule = "FILES-151 (\"else name its whole path\")"
+where = "crates/zendo-core/src/core/docs/navigation/library/left.rs:27-57; status.rs:54"
+summary = "Each `Out::Flash` is a `status::Msg::Say`, and a Say replaces the message on screen. With one free and one taken folder, the \"it is in <full path>\" flash goes almost at once: the \"it is back\" flash of the put back replaces it. With several free folders only the last \"it is back\" stays, and other flashes at start can replace them too. The only place where the user learns the path can vanish."
+fix = "One message names every folder once each move back answered (d47aab495)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-34"
+part = "requirements"
+severity = "low"
+rule = "B-30 decision (\"whose pid is not a running zendo\"); FILES-151"
+where = "crates/zendo-runtime/src/runtime/docs/perform_left.rs:45"
+summary = "(a) `proc_alive(pid, None)` counts any process. If another program reuses the pid (likely after a reboot, the crash case), the folder stays hidden with no message for as long as that program runs. (b) `kill(pid,0)` gives EPERM for a process of another user. `is_ok()` then counts it as not running, and its folder can go back while that zendo may still remove it. The body states (a) as a fact. It is not marked \"waits for the user\" and is not a known limit."
+fix = "Count a process as running only when it is a zendo by its name from /proc or libproc, and count EPERM as running (c3ffa8dcc)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-35"
+part = "requirements"
+severity = "low"
+rule = "FILES-151, FAIL-6"
+where = "crates/zendo-runtime/src/runtime/docs/perform_files.rs:204-208"
+summary = "Two zendos that start at the same time both find the folder and both send `PutBackLeft`. The second one says \"a delete of x did not finish; it is in <aside>: x is taken\", or gives ENOENT, although the folder is back at `x`. The check then rename can also replace an empty folder that someone made at `x` in between (a rename over an empty folder; no data lost)."
+fix = "A folder that is gone when its move back runs moves nothing (b54a35617); the window of the check and the rename is a known limit that waits for the user, with the call that would close it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-36"
+part = "requirements"
+severity = "low"
+rule = "B-30 decision (\"one test per branch\"); Tests"
+where = "left_tests.rs:42-79, perform_left_tests.rs:61-86, new.rs:292; files-undo.md:62"
+summary = "(a) One library test covers all branches: free, taken, running, back and refused. The runtime test covers taken and free together. (b) No test fails if the start stops sending `FindLeft`: removing the line `library::find_left` from `first_asks` breaks nothing. (c) The FILES-151 row sits between FILES-145 and FILES-146, and in files-undo.md, while the move aside is in files-actions.md (FILES-130, FILES-132)."
+fix = "One test for each branch, a test of the start, and the row of FILES-151 in the order of the numbers (b667c8ae7)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-37"
+part = "tea"
+severity = "low"
+rule = "architecture note accuracy"
+where = "80/449-body-new.md, line 469 and the test list (line 276)"
+summary = "The note says that the lock files that a check makes are removed in `atomic/lock.rs`. The removal is now in `atomic/lock_check.rs`, a `#[path]` child of lock.rs. The check does not count `remove_file`, so no list changes, but the note should name the file. The B-29 test list presents `a_changed_folder_that_cannot_go_back_says_where_it_is` as test first, but it passes without the fix."
+fix = "Name lock_check.rs in the note, and mark the test that passed without its fix as coverage."
+outcome = "fixed"
+
+[[finding]]
+id = "B-38"
+part = "requirements"
+severity = "low"
+rule = "architecture-note and description accuracy"
+where = "80/449-body-new.md:66-67; commit b54a35617 (title and body); 449-body-new.md:497"
+summary = "The body says: \"A folder that is gone when its move back runs, as another zendo moved it back, moves nothing and gives no message\". The commit b54a35617 says the same (\"say nothing of a folder that another zendo moved back\"). In that case the name is there, so `put_back_left` gives `Ok(true)` and the library says \"a delete of x did not finish; it is back\" (perform_files.rs:207, left.rs:57). Only a folder that is gone from both places gives no message. Also, the sentence \"The reads of that file moved to `perform_reads.rs`\" now follows the `lock.rs` sentence, so \"that file\" reads as `lock.rs`."
+fix = "The description says that a folder that another zendo moved back gives that it is back, and names perform_files.rs."
+outcome = "fixed"
+
+[[finding]]
+id = "B-39"
+part = "requirements"
+severity = "low"
+rule = "FILES-151; B-34 decision; known limits"
+where = "crates/zendo-runtime/src/runtime/docs/perform_left.rs:47,60-66"
+summary = "Two residual cases of \"a running zendo\" are neither handled nor listed under Known limits. (a) A later zendo that has the pid of the crashed one counts as running, so the folder stays hidden with no message while that zendo runs. (b) A zendo started under a file name without `zendo` (a renamed binary or a link; `comm` and `pbi_comm` come from the exec name) counts as not running. Its live delete can then be moved back during its removal. The removal then fails, and the folder comes back with part of its files gone (files that the user confirmed for delete)."
+fix = "Own the folder only when the process started before its change time, by the name zendo or the name of this program (a5dcbbbf7)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-40"
+part = "requirements"
+severity = "low"
+rule = "Tests; B-34 decision (\"tests for a reused pid and for EPERM\")"
+where = "crates/zendo-runtime/src/runtime/docs/perform_left_tests.rs:80-97"
+summary = "The tests for a reused pid and for EPERM give made-up facts to `runs_as_zendo`. No test calls `board::proc_there` or `procs::name`: the running-zendo test takes the `pid == process::id()` shortcut. If `proc_there` always gave `Some(false)`, or `name` always `None`, no test would fail. On macOS, CI never runs `procs::macos::name` (it compiles there, see below)."
+fix = "Add tests with real processes in tests/sessions_term/zendo_runs.rs (62e452fc3)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-41"
+part = "requirements"
+severity = "low"
+rule = "Tests (TDD, tests verify FILES-151); B-39 decision (\"tests for both\")"
+where = "crates/zendo-runtime/src/runtime/docs/perform_left.rs:47-53; crates/zendo-runtime/src/procs/linux.rs:43-51"
+summary = "No test checks the two times that B-39 compares. (a) The ctime of the aside folder: `left_of` takes the `pid == process::id()` shortcut in every runtime test, and the tests of `zendo_runs` pass the time in themselves. (b) The clock of `linux::started`: the own-pid test checks only `> UNIX_EPOCH` and `<= now`. Run C replaced `aside_at` with `None` and dropped `btime`, so `started` became 1970 plus the uptime. Every test of the PR still passed, yet a later zendo with the pid counted as the owner again, which is B-39 (a) back. Only my probe failed (`234422 s` against `1798474792 s`)."
+fix = "Read the change time in changed_at and test it, and test that the start of a process is a time of the wall clock (246aa2810)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-42"
+part = "requirements"
+severity = "low"
+rule = "FILES-151; Known limits (\"every known limit waits for the user\")"
+where = "crates/zendo-runtime/src/board/mod.rs:120-139; 80/449-body-new.md Known limits"
+summary = "Two residual cases are not listed. (i) The rule counts a renamed zendo only when it has this zendo's name. Example: zendo A runs as `zd` and deletes; zendo B starts as `zendo`. A counts as not running, so B moves A's folder back while A removes it, which is B-39 (b) with two names. (ii) The start and the ctime both come from the wall clock. On Linux, a forward step of the clock after the move aside moves `btime`. On macOS, a backward step between the start and the move aside has the same effect. Either way a live owner looks started after the folder, so the folder can go back during its removal. Both are rare, and no file the user kept is lost: the files that come back were confirmed for delete."
+fix = "A margin of 5 s for the owner of a folder (f0e8a4fa0); the renamed zendo of another name and larger steps of the clock are known limits that wait for the user."
+outcome = "fixed"
+
+[[finding]]
+id = "B-43"
+part = "requirements"
+severity = "low"
+rule = "FAIL default (no panic on a bad dependency)"
+where = "crates/zendo-runtime/src/board/mod.rs:140"
+summary = "`aside + OWNER_MARGIN` uses `impl Add<Duration> for SystemTime`, which panics on overflow. That needs a folder ctime within 5 s of `i64::MAX` seconds plus a live pid in the folder name. It happens only on a crafted or corrupt file system: the kernel sets ctime from the clock, and git or tar cannot carry it."
+fix = "Add the margin with checked_add (3f0f2178b)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-44"
+part = "requirements"
+severity = "low"
+rule = "Known limits; the code comment states the rule"
+where = "board/mod.rs:121-124; body line 75"
+summary = "With the margin, a later zendo that took the pid within 5 s of the move aside now counts as the owner. That folder then stays aside until a later start, and no file is lost. The comment and the body still say \"a later zendo ... does not count\" without that exception, and Known limits does not name this cost."
+fix = "Name the exception of the margin in the comment (34a26c813), in the description and in a known limit."
+outcome = "fixed"
+
+[[finding]]
+id = "B-45"
+part = "requirements"
+severity = "low"
+rule = "Code format (width 100)"
+where = "board/mod.rs:124"
+summary = "The rewrapped doc comment has a line of 134 characters. rustfmt 1.100.1 `--check` passes because it does not wrap comments, so no check fails."
+fix = "Wrap the comment at 100 columns (6ed158bf1)."
 outcome = "fixed"
