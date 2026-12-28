@@ -26,6 +26,7 @@ use crate::runtime::test_app;
 use crate::runtime::{Executor, Router};
 use crate::{keys, runtime};
 use ratatui::backend::TestBackend;
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::Duration;
@@ -2702,10 +2703,22 @@ fn a_way_out_names_the_saves_behind_a_move_that_never_answers() {
 /// no move and no write of the core and no move of the tree waits for one, then until no command
 /// runs and no answer waits.
 async fn all_answers(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>) {
+    all_answers_seen(app, executor, answers, |_| {}).await;
+}
+
+/// As `all_answers`; `seen` sees the core after each answer: a text of the status bar goes when its
+/// time is over (FLASH), which the answers of a slow disk can pass before they end.
+async fn all_answers_seen(
+    app: &mut App,
+    executor: &Executor,
+    answers: &mut UnboundedReceiver<Msg>,
+    seen: impl Fn(&App),
+) {
     // First the answers that the core waits for: no move that went to the runtime, no write and no
     // move of the tree waits; a late answer of the disk under load is not lost (TIS-3). A move or a
     // write that waits for a choice of the user gets no answer.
     let settled = |app: &App| {
+        seen(app);
         let tree = query::docs(app).tree_moves_under(Path::new("/")).is_some();
         query::docs(app).moves_waiting(true).len() == query::docs(app).moves_waiting(false).len()
             && query::docs(app).writes_none_run()
@@ -2717,7 +2730,8 @@ async fn all_answers(app: &mut App, executor: &Executor, answers: &mut Unbounded
         .drain(answers, |answer| {
             step::update(app, answer, clock::now())
                 .into_iter()
-                .for_each(|c| executor.run(c))
+                .for_each(|c| executor.run(c));
+            seen(app);
         })
         .await;
 }
@@ -3275,8 +3289,14 @@ async fn a_refused_title_move_takes_back_each_move_after_it() {
             ("a.md", &moves, Some(("a.md", "# A\n1\n"))),
             false,
         );
-        all_answers(&mut app, &executor, &mut answers).await;
-        let said = query::status(&app).view().said.unwrap_or_default();
+        // Each text that the status bar says on the way: a text goes when its time is over.
+        let said = RefCell::new(String::new());
+        let note = |app: &App| {
+            let shown = query::status(app).view().said.unwrap_or_default();
+            said.borrow_mut().push_str(&shown);
+        };
+        all_answers_seen(&mut app, &executor, &mut answers, note).await;
+        let said = said.into_inner();
         let waits = query::docs(&app).moves_wait();
         saves_now(&mut app, &executor, &root, &[("a.md", "# A\n2\n")], false);
         all_answers(&mut app, &executor, &mut answers).await;
