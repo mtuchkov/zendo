@@ -143,3 +143,50 @@ fn new_alone_is_no_question_that_waits() {
     t.queue.push(queued("next", false, None));
     assert!(t.question_waits());
 }
+
+// FORK-25: a thread keeps the last four texts that went to the agent, the last one last.
+#[test]
+fn a_thread_keeps_its_last_four_texts_sent() {
+    let mut t = Thread::default();
+    for text in ["one", "two", "three", "four", "five"] {
+        t.said(text.into());
+    }
+    assert_eq!(t.sent_last().texts, ["two", "three", "four", "five"]);
+}
+
+// FORK-25: after a restart, with no text sent in this run, a thread offers its last three user
+// messages as the agent replayed them: the agent skips the texts that Claude Code writes itself,
+// such as the mark of a stopped turn, so the question before it is among them.
+#[test]
+fn a_thread_with_no_text_sent_offers_its_replayed_user_messages() {
+    let mut t = Thread::default();
+    let now = testing::now();
+    for (user, text) in [
+        (true, "Question: first"),
+        (false, "one"),
+        (true, "Question: second"),
+        (false, "two"),
+        (true, "[Request interrupted by user]"),
+    ] {
+        let item = if user {
+            Item::User(text.into())
+        } else {
+            Item::Agent(text.into())
+        };
+        t.push(item, now);
+    }
+    assert_eq!(
+        t.sent_last().texts,
+        [
+            "[Request interrupted by user]",
+            "Question: second",
+            "Question: first"
+        ]
+    );
+    t.said("Question: third".into());
+    assert_eq!(
+        t.sent_last().texts,
+        ["Question: third"],
+        "a text sent in this run comes first"
+    );
+}

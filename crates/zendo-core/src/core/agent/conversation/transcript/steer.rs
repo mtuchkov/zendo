@@ -5,8 +5,9 @@
 //! its data (ADR 0048, rule 2); the agent group tells it what the agent can do (`Steering`).
 use super::{Item, Out, Outgoing, Thread};
 use crate::core::shared::agent::{
-    Priority, SteerOutcome, SteerText, Steering, Way, ZendoMeta, wire_id,
+    Attachment, Priority, SteerOutcome, SteerText, Steering, Way, ZendoMeta, wire_id,
 };
+use std::iter;
 use std::time::{Duration, Instant};
 
 /// The time that the agent has to answer a steering request; after it, zendo holds the message
@@ -133,12 +134,15 @@ fn hold_now(t: &mut Thread, key: &str, now: Instant) -> Vec<Out> {
         return Vec::new();
     }
     let ticket = next_urgent(t);
-    let mut sequence = Vec::new();
+    let (mut sequence, mut joined) = (Vec::new(), String::new());
     for s in t.steers.iter_mut().filter(waiting) {
         let agent = !matches!(s.at, Held::Zendo);
         sequence.push((wire_id(s.out.n), (!agent).then(|| text_of(&s.out))));
+        joined.push_str(&as_written(&s.out));
         s.at = sent_at(ticket, now, agent, true);
     }
+    // The adapter writes the sequence as one user message, its texts joined (FORK-25).
+    t.said(joined);
     let zendo = Some(ZendoMeta::Sequence(sequence));
     vec![steer_out(
         key,
@@ -220,13 +224,16 @@ pub(super) fn steered(
 /// The adapter of zendo handed the messages `ids` to the agent (INTER-6): proof that the agent got
 /// each, also one that zendo took back for a slow answer (CLAUDE-74, C-5 of #132).
 pub(super) fn handed_over(t: &mut Thread, ids: &[String], now: Instant) {
-    let mut read = Vec::new();
+    let (mut read, mut said) = (Vec::new(), Vec::new());
     for s in &mut t.steers {
         if s.at != Held::Read && ids.contains(&wire_id(s.out.n)) {
             s.at = Held::Read;
             read.push(s.out.question.clone());
+            said.push(s.out.text.clone());
         }
     }
+    // The agent has the messages now: a copy of its session may end with one (FORK-25).
+    said.into_iter().for_each(|text| t.said(text));
     read.into_iter().for_each(|q| show_read(t, q, now));
 }
 
@@ -250,6 +257,23 @@ fn agent_held(t: &Thread) -> Vec<String> {
 /// A message that the agent got shows at the place where it went, with `↪` (INTER-6).
 fn show_read(t: &mut Thread, question: String, now: Instant) {
     t.push(Item::Steered(question), now);
+}
+
+/// The text of a message as the adapter of zendo writes it into the agent session: its text, then
+/// the link of each file, `[@name](file://path)`; an image goes as an image (FORK-25).
+fn as_written(out: &Outgoing) -> String {
+    let links = out.attach.iter().filter_map(|a| match a {
+        Attachment::File(p) => {
+            let name = p.file_name().map(|n| n.to_string_lossy().into_owned());
+            Some(format!(
+                "[@{}](file://{})",
+                name.unwrap_or_default(),
+                p.display()
+            ))
+        }
+        Attachment::Image(_) => None,
+    });
+    iter::once(out.text.clone()).chain(links).collect()
 }
 
 /// The text of a message with its attachments, as one part of a steering request.

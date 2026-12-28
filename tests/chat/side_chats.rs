@@ -108,12 +108,17 @@ async fn a_copy_is_a_new_session_of_the_agent() {
         from: parent.clone(),
         servers_of: thread.clone(),
         read_only: false,
+        ticket: 7,
     });
-    let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if *key == side)).await;
-    let Some(Event::Session { id, resumed, .. }) = seen.last() else {
+    let seen = until(&mut rx, |e| matches!(e, Event::Forked { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if *key == side)).await;
+    let Some(Event::Forked {
+        id, ticket, from, ..
+    }) = seen.last()
+    else {
         panic!("no copy: {seen:?}")
     };
-    assert!(!resumed);
+    // FORK-25, TICKET-1: the answer names the ask and the session that the agent copied.
+    assert_eq!((*ticket, from), (7, &parent), "the answer names its ask");
     assert_ne!(id, &parent, "the copy is a new session");
     let forks = record(&dir, "mock-forks.json");
     assert_eq!(forks.len(), 1, "{forks:?}");
@@ -157,9 +162,10 @@ async fn a_read_only_copy_answers_no_to_each_permission() {
         from: parent,
         servers_of: "x".into(),
         read_only: true,
+        ticket: 8,
     });
-    let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "x side")).await;
-    let Some(Event::Session { id, .. }) = seen.last() else {
+    let seen = until(&mut rx, |e| matches!(e, Event::Forked { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "x side")).await;
+    let Some(Event::Forked { id, .. }) = seen.last() else {
         panic!("no copy: {seen:?}")
     };
     let id = id.clone();
@@ -206,8 +212,9 @@ async fn an_agent_without_a_copy_or_a_read_only_mode_says_so() {
         from: parent,
         servers_of: "y".into(),
         read_only: true,
+        ticket: 9,
     });
-    let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "y side")).await;
+    let seen = until(&mut rx, |e| matches!(e, Event::Forked { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "y side")).await;
     assert!(
         matches!(seen.last(), Some(Event::Refused { text, .. }) if text.contains("cannot copy")),
         "{seen:?}"
@@ -224,8 +231,9 @@ async fn an_agent_without_a_copy_or_a_read_only_mode_says_so() {
         from: parent,
         servers_of: "z".into(),
         read_only: true,
+        ticket: 10,
     });
-    let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "z side")).await;
+    let seen = until(&mut rx, |e| matches!(e, Event::Forked { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "z side")).await;
     assert!(
         matches!(seen.last(), Some(Event::Refused { text, .. }) if text.contains("no read-only mode")),
         "{seen:?}"
@@ -248,8 +256,9 @@ async fn an_agent_that_refuses_the_read_only_mode_gives_no_side_chat() {
         from: parent,
         servers_of: "r".into(),
         read_only: true,
+        ticket: 11,
     });
-    let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "r side")).await;
+    let seen = until(&mut rx, |e| matches!(e, Event::Forked { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "r side")).await;
     assert!(
         matches!(seen.last(), Some(Event::Refused { text, .. }) if text.contains("read-only mode")),
         "{seen:?}"
@@ -271,10 +280,11 @@ async fn a_closed_side_chat_does_not_come_back_as_a_session() {
         from: parent,
         servers_of: "c".into(),
         read_only: true,
+        ticket: 12,
     });
     until(
         &mut rx,
-        |e| matches!(e, Event::Session { key, .. } if key == "c side"),
+        |e| matches!(e, Event::Forked { key, .. } if key == "c side"),
     )
     .await;
     h.send(Cmd::Forget {
@@ -287,7 +297,7 @@ async fn a_closed_side_chat_does_not_come_back_as_a_session() {
         attach: vec![],
         reads: vec![],
     });
-    let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "c side")).await;
+    let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Forked { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "c side")).await;
     assert!(
         matches!(seen.last(), Some(Event::Error { text, .. }) if text.contains("open a new one")),
         "{seen:?}"

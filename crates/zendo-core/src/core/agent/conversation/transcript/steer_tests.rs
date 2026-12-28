@@ -3,7 +3,9 @@
 use super::super::{Item, Msg, Out, Outgoing, Threads, update};
 use super::ANSWER_WITHIN;
 use crate::core::shared::ToolUse;
-use crate::core::shared::agent::{Priority, SteerOutcome, Steering, Way, ZendoMeta, wire_id};
+use crate::core::shared::agent::{
+    Attachment, Priority, SteerOutcome, Steering, Way, ZendoMeta, wire_id,
+};
 use crate::core::times;
 
 const K: &str = "k";
@@ -791,4 +793,100 @@ fn a_fork_after_an_answer_outside_a_turn_ended_shares_it() {
     update(&mut th, share, later);
     let items = format!("{:?}", th["f"].items().to_vec());
     assert_eq!(items, r#"[User("first"), Agent("one"), Agent("late")]"#);
+}
+
+// FORK-25: the texts that went to the agent as user messages stay the texts that a copy of the
+// session may end with, also after the end of their turn: a question, a message of `chat.send`
+// that the agent got, and an urgent send, which the adapter writes as one message of its texts
+// joined.
+#[test]
+fn the_texts_that_reached_the_agent_stay_after_the_turn() {
+    let mut th = running(Steering::Hold);
+    let a = held_a(&mut th);
+    ask(&mut th, "b", Way::Later);
+    let outs = ask(&mut th, "c", Way::SteerNow);
+    assert!(!steers(&outs).is_empty(), "the urgent send goes");
+    answer(&mut th, &tickets(&outs)[0], SteerOutcome::Injected);
+    end(&mut th, "end_turn", false);
+    assert!(waiting(&th).is_empty(), "no message waits: {a}");
+    let sent = th[K].sent_last();
+    assert_eq!(
+        sent.texts,
+        ["first", "abc"],
+        "the question and the urgent send; the held message went in it"
+    );
+}
+
+// FORK-25 (B-14 of #454): a message of `chat.send` that the adapter of zendo holds is not in the
+// agent session yet: four of them keep the question of the turn among the texts sent; at its
+// hand-over a message is sent.
+#[test]
+fn held_messages_keep_the_question_until_their_hand_over() {
+    let mut th = running(Steering::Hold);
+    let ids: Vec<String> = ["a", "b", "c", "d"]
+        .into_iter()
+        .map(|m| {
+            ask(&mut th, m, Way::Send);
+            let id = id_of(&th, m);
+            answer(&mut th, &id, SteerOutcome::Held);
+            id
+        })
+        .collect();
+    assert_eq!(th[K].sent_last().texts, ["first", "a", "b", "c", "d"]);
+    let handed = Msg::HandedOver {
+        key: K.into(),
+        ids: vec![ids[0].clone()],
+    };
+    update(&mut th, handed, times::now());
+    assert_eq!(th[K].sent_last().texts[..2], ["first", "a"]);
+}
+
+// FORK-25 (B-15 of #454): an urgent send is one text as the adapter of zendo writes it: the text of
+// each message, then the link of each of its files.
+#[test]
+fn an_urgent_send_is_written_with_the_links_of_its_files() {
+    let mut th = running(Steering::Hold);
+    let with_file = Outgoing {
+        attach: vec![Attachment::File("/r/x.md".into())],
+        ..outgoing("a")
+    };
+    let msg = Msg::Ask {
+        key: K.into(),
+        out: with_file,
+        way: Way::Later,
+    };
+    update(&mut th, msg, times::now());
+    ask(&mut th, "b", Way::SteerNow);
+    let sent = th[K].sent_last().texts;
+    assert_eq!(sent[1], "a[@x.md](file:///r/x.md)b", "{sent:?}");
+}
+
+// FORK-25 (B-13 of #454): after a restart the replay joins the user messages that come one after
+// the other, also the mark of a stopped turn that Claude Code wrote before the next question: the
+// thread offers its replayed messages as replayed, so a copy may end inside one.
+#[test]
+fn a_replayed_thread_offers_its_joined_user_messages_as_replayed() {
+    let mut th = Threads::default();
+    for (user, text) in [
+        (true, "Question: first"),
+        (false, "one"),
+        (true, "[Request interrupted by user for tool use]"),
+        (true, "Question: second"),
+    ] {
+        let replay = Msg::Replay {
+            key: K.into(),
+            user,
+            text: text.into(),
+        };
+        update(&mut th, replay, times::now());
+    }
+    let sent = th[K].sent_last();
+    assert!(sent.replayed);
+    assert_eq!(
+        sent.texts,
+        [
+            "[Request interrupted by user for tool use]Question: second",
+            "Question: first"
+        ]
+    );
 }

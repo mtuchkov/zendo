@@ -52,6 +52,22 @@ impl Agent {
                 self.route(Msg::send(agent::Cmd::Answer { request, option }), at, out)
             }
             SideOut::Ask(ask) => out.push(Out::Ask(Cmd::Forks(ask))),
+            SideOut::Fork {
+                key,
+                from,
+                servers_of,
+                read_only,
+                ticket,
+            } => {
+                let fork = agent::Cmd::Fork {
+                    key,
+                    from,
+                    servers_of,
+                    read_only,
+                    ticket,
+                };
+                self.route(Msg::send(fork), at, out)
+            }
             SideOut::Opened { key, input } => out.push(Out::SideOpened { key, input }),
             SideOut::Tells(tells) => out.push(Out::SideTells(tells)),
             SideOut::Pending(pending) => out.push(Out::SidePending(pending)),
@@ -73,8 +89,13 @@ impl Agent {
             }),
             SideOut::Failed { ticket } => out.push(Out::SideFailed { ticket }),
             // The group read these: the tab went with its chat input above, no one listens for
-            // a full agent session, and the late event of a closed tab is for the group alone.
-            SideOut::Closed { .. } | SideOut::Full | SideOut::Late(_) => {}
+            // a full agent session, and the late event of a closed tab and the check of a copy
+            // that came are for the group alone.
+            SideOut::Closed { .. }
+            | SideOut::Full
+            | SideOut::Late(_)
+            | SideOut::ForkCame(_)
+            | SideOut::ForkOfOther(_) => {}
         }
     }
 

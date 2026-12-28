@@ -63,6 +63,12 @@ impl Msg {
         Msg::Conversation(conversation::Msg::thread_hold(key, out))
     }
 
+    /// The question that the tab `key` held went to the agent as `text`, with its boundary: a copy
+    /// of its session ends with it (FORK-25).
+    pub fn thread_said(key: String, text: String) -> Msg {
+        Msg::Conversation(conversation::Msg::thread_said(key, text))
+    }
+
     /// The text `sent` went to Claude Code in the thread `key`; the thread shows `shown`, with the
     /// line `info` (SESSIONS-4).
     pub fn thread_to_cli(key: String, sent: String, shown: String, info: Option<String>) -> Msg {

@@ -552,3 +552,138 @@ fn a_failed_fork_shares_the_history_of_its_next_fork() {
         "{items}"
     );
 }
+
+/// The agent commands among `cmds`.
+fn to_agent(cmds: &[Cmd]) -> impl Iterator<Item = &agent_types::Cmd> {
+    cmds.iter().filter_map(|c| match c {
+        Cmd::Agent(c) => c.to_agent(),
+        _ => None,
+    })
+}
+
+/// The fork that `cmds` ask the agent for, for the tab `key`: its ticket and the session that it
+/// copies.
+fn fork_asked(cmds: &[Cmd], key: &str) -> Option<(u64, String)> {
+    to_agent(cmds).find_map(|c| match c {
+        agent_types::Cmd::Fork {
+            key: k,
+            ticket,
+            from,
+            ..
+        } if k == key => Some((*ticket, from.clone())),
+        _ => None,
+    })
+}
+
+/// The copy of the session `from` comes for the tab `key` as the answer `ticket`: the commands of
+/// the step.
+fn copy_came(app: &mut App, key: &str, ticket: u64, from: &str) -> Vec<Cmd> {
+    copy_told(app, key, (ticket, from), None)
+}
+
+/// The copy of `copy_came`, whose agent told `told` of its parent.
+fn copy_told(
+    app: &mut App,
+    key: &str,
+    (ticket, from): (u64, &str),
+    told: Option<agent_types::ForkParent>,
+) -> Vec<Cmd> {
+    let forked = Event::Forked {
+        key: key.into(),
+        id: format!("copy-{ticket}"),
+        ticket,
+        from: from.into(),
+        told,
+    };
+    step::update(app, Msg::agent(agent::Msg::Event(forked)), times::now())
+}
+
+/// The text of the prompt that `cmds` send to the thread `key`.
+fn prompt_to(cmds: &[Cmd], key: &str) -> Option<String> {
+    to_agent(cmds).find_map(|c| match c {
+        agent_types::Cmd::Prompt { key: k, text, .. } if k == key => Some(text.clone()),
+        _ => None,
+    })
+}
+
+// FORK-25, ASIDE-18, TICKET-1: a copy of another session than the thread of the fork does not
+// open: the agent forgets it, the tab says why, and the question goes back into the input of the
+// tab. The next question asks a new fork; while it waits, an answer to the earlier ask opens
+// nothing, and the copy of the new ask opens and gets the question.
+#[test]
+fn a_fork_opens_no_copy_of_another_session() {
+    let mut app = tests::app();
+    parent_thread(&mut app, false);
+    let (key, cmds) = fork_with_go(&mut app);
+    let (ticket, from) = fork_asked(&cmds, &key).expect("the fork goes to the agent");
+    assert_eq!(from, "p", "the fork copies the session of its thread");
+    let cmds = copy_came(&mut app, &key, ticket, "other");
+    let forgot =
+        to_agent(&cmds).any(|c| matches!(c, agent_types::Cmd::Forget { key: k } if *k == key));
+    assert!(forgot, "the agent forgets the copy: {cmds:?}");
+    assert!(
+        sent_to(&cmds, &key).is_empty(),
+        "no question goes: {cmds:?}"
+    );
+    let items = items_of(&app, &key);
+    assert!(
+        items.contains("is not of the thread of this tab"),
+        "{items}"
+    );
+    let input = app.agent.side_tabs(0)[0].input;
+    assert_eq!(app.agent.input_text(input), "go");
+    let (_, cmds) = step::run(&mut app, |app, cmds| {
+        chat::ask(app, cmds, "go".into(), ALL_KEY.into())
+    });
+    let (again, from) = fork_asked(&cmds, &key).expect("the question asks a new fork");
+    assert_eq!(from, "p");
+    let cmds = copy_came(&mut app, &key, ticket, "p");
+    assert!(
+        sent_to(&cmds, &key).is_empty(),
+        "the answer to the earlier ask opens nothing while the new one waits: {cmds:?}"
+    );
+    assert!(app.agent.side_fork_asked(&key), "the new ask still waits");
+    let cmds = copy_came(&mut app, &key, again, "p");
+    assert_eq!(sent_to(&cmds, &key), ["P"], "{cmds:?}");
+}
+
+// ASIDE-24, FORK-25: after the agent stopped, the next question of a side chat forks the session
+// of the side chat again, and the copy opens when the agent reports that session and its last user
+// message: the first question of the side chat, which went with its boundary.
+#[test]
+fn a_side_chat_after_a_stop_opens_the_copy_of_its_own_session() {
+    let mut app = tests::app();
+    parent_thread(&mut app, false);
+    let q = Question {
+        shown: "/side what is it".into(),
+        text: "/side what is it".into(),
+        ..Question::default()
+    };
+    let (_, cmds) = step::run(&mut app, |app, cmds| open_tab(app, cmds, q, ALL_KEY.into()));
+    let key = app.agent.side_tabs(0)[0].key.clone();
+    let (ticket, from) = fork_asked(&cmds, &key).expect("the side chat forks its thread");
+    let cmds = copy_came(&mut app, &key, ticket, &from);
+    let first = prompt_to(&cmds, &key).expect("the first question goes with its boundary");
+    heard(&mut app, turn_end(&key));
+    heard(
+        &mut app,
+        Event::Exited {
+            text: "stopped".into(),
+        },
+    );
+    let (_, cmds) = step::run(&mut app, |app, cmds| {
+        chat::ask(app, cmds, "and then".into(), ALL_KEY.into())
+    });
+    let (again, own) = fork_asked(&cmds, &key).expect("the next question forks again");
+    assert_eq!(
+        own,
+        format!("copy-{ticket}"),
+        "the side chat copies its own session"
+    );
+    let told = agent_types::ForkParent {
+        parent: own.clone(),
+        last_user: Some(first.chars().take(200).collect()),
+    };
+    let cmds = copy_told(&mut app, &key, (again, &own), Some(told));
+    assert_eq!(sent_to(&cmds, &key), ["P"], "the copy opens: {cmds:?}");
+}

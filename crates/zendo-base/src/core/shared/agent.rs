@@ -79,11 +79,13 @@ pub enum Cmd {
     },
     /// Fork the session `from` into a new thread `key`, with the MCP servers of the thread
     /// `servers_of`; a `read_only` fork answers no to each permission (ADR 0032, ASIDE-1, ASIDE-2).
+    /// The answer, `Event::Forked`, names `ticket` and `from` (TICKET-1, FORK-25).
     Fork {
         key: String,
         from: String,
         servers_of: String,
         read_only: bool,
+        ticket: u64,
     },
     /// Start a new session for `key` with the model of the agent that `model` names, if the agent
     /// has one; else with its default model (NAMES-12, NAMES-13).
@@ -101,6 +103,24 @@ pub enum Cmd {
         zendo: Option<ZendoMeta>,
         prompt: Vec<SteerText>,
     },
+}
+
+/// What the agent told of the parent of a copy (`_meta.zendo.fork` of the adapter of zendo): the
+/// session that it copied, and the start of the last user message of the copy, if it read one
+/// (FORK-25).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ForkParent {
+    pub parent: String,
+    pub last_user: Option<String>,
+}
+
+/// The texts that a thread sent last, one of which a copy of its session ends with; `replayed`:
+/// its user messages as the agent replayed them after a restart, where joined messages may hold
+/// it anywhere (FORK-25).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SentTexts {
+    pub texts: Vec<String>,
+    pub replayed: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -130,6 +150,16 @@ pub enum Event {
         key: String,
         id: String,
         resumed: bool,
+    },
+    /// The answer to `Cmd::Fork` with `ticket`: the thread `key` got the copy `id` of the session
+    /// `from`, and what the agent told of its parent, where it told it (ASIDE-1, TICKET-1,
+    /// FORK-25).
+    Forked {
+        key: String,
+        id: String,
+        ticket: u64,
+        from: String,
+        told: Option<ForkParent>,
     },
     UserText {
         key: String,

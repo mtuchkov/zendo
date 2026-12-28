@@ -25,6 +25,9 @@ use zendo::text::select::Region;
 use zendo::text::session_ids as ids;
 use zendo::{board, mcp, runtime};
 
+#[path = "fork_parents.rs"]
+mod parents;
+
 /// A board folder of its own for each test.
 fn board_dir(name: &str) -> PathBuf {
     let d = env::temp_dir().join(format!("zendo-test-forks-{name}-{}", process::id()));
@@ -233,11 +236,17 @@ fn app_with(root: &Path, dir: &Path, vars: &[(&str, &str)]) -> App {
 /// A repository with one file, an app whose mock agent records forks and prompts, and a board of
 /// its own.
 fn fork_app(name: &str) -> (PathBuf, PathBuf, App) {
+    fork_app_with(name, &[])
+}
+
+/// The repository, the board and the app of `fork_app`, whose mock agent also gets the variables
+/// `vars`.
+fn fork_app_with(name: &str, vars: &[(&str, &str)]) -> (PathBuf, PathBuf, App) {
     // No note: a question goes without a file, so the mock agent asks for no edit.
     let root = repo(name, &[("README.txt", "x\n")]);
     fs::create_dir_all(root.join(".zendo")).unwrap();
     let dir = board_dir(name);
-    let a = app_on(&root, &dir);
+    let a = app_with(&root, &dir, vars);
     (root, dir, a)
 }
 

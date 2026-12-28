@@ -6,6 +6,7 @@
 use super::Msg;
 use super::side_chats::Msg as Side;
 use crate::core::shared::Outgoing;
+use crate::core::shared::agent::{ForkParent, SentTexts};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -70,9 +71,38 @@ impl Msg {
         Msg::Sides(Side::TakePending(key))
     }
 
-    /// The fork of the session of the tab `key` went to the agent (FORK-13).
-    pub(in crate::core::agent) fn side_fork_asked(key: String) -> Msg {
-        Msg::Sides(Side::ForkAsked(key))
+    /// Fork the session `from` for the tab `key`, with the MCP servers of the thread `servers_of`
+    /// (FORK-13, FORK-25).
+    pub(in crate::core::agent) fn side_ask_fork(
+        key: String,
+        from: String,
+        servers_of: String,
+        read_only: bool,
+        last: SentTexts,
+    ) -> Msg {
+        Msg::Sides(Side::AskFork {
+            key,
+            from,
+            servers_of,
+            read_only,
+            last,
+        })
+    }
+
+    /// The agent copied the session `from` for the tab `key` as the answer `ticket`, and told
+    /// `told` of its parent (FORK-25).
+    pub(in crate::core::agent) fn side_forked(
+        key: String,
+        ticket: u64,
+        from: String,
+        told: Option<ForkParent>,
+    ) -> Msg {
+        Msg::Sides(Side::Forked {
+            key,
+            ticket,
+            from,
+            told,
+        })
     }
 
     /// A question goes to the fork of the tab `key`: the first one takes the boundary.

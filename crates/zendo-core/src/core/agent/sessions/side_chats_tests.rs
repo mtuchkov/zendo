@@ -457,3 +457,200 @@ fn the_view_gives_the_tabs_of_a_session_and_the_one_that_shows() {
     assert_eq!(s.view(0).tabs, [], "another session");
     assert_eq!(s.view(0).shown, None);
 }
+
+/// The fork of the session `from` for the tab `key`, as the root asks it: the ticket of the ask.
+fn ask_fork(sides: &mut SideChats, key: &str, from: &str) -> u64 {
+    ask_fork_after(sides, key, from, &[])
+}
+
+/// The fork of `ask_fork`, of a thread that sent the texts `last` last.
+fn ask_fork_after(sides: &mut SideChats, key: &str, from: &str, last: &[&str]) -> u64 {
+    let asked = sides.update(Msg::AskFork {
+        key: key.into(),
+        from: from.into(),
+        servers_of: key.into(),
+        read_only: false,
+        last: agent::SentTexts {
+            texts: last.iter().map(|t| t.to_string()).collect(),
+            replayed: false,
+        },
+    });
+    match &asked[..] {
+        [
+            Out::Fork {
+                key: k,
+                from: f,
+                ticket,
+                ..
+            },
+        ] if k == key && f == from => *ticket,
+        _ => panic!("the ask goes to the agent with a ticket: {asked:?}"),
+    }
+}
+
+/// What the side chats say of the copy of the session `from` that came for the tab `key` as the
+/// answer `ticket`.
+fn forked(sides: &mut SideChats, key: &str, ticket: u64, from: &str) -> Vec<Out> {
+    forked_told(sides, key, (ticket, from), None)
+}
+
+/// What the side chats say of the copy of `forked`, whose agent told `told` of its parent.
+fn forked_told(
+    sides: &mut SideChats,
+    key: &str,
+    (ticket, from): (u64, &str),
+    told: Option<(&str, Option<&str>)>,
+) -> Vec<Out> {
+    let told = told.map(|(parent, last)| agent::ForkParent {
+        parent: parent.into(),
+        last_user: last.map(String::from),
+    });
+    sides.update(Msg::Forked {
+        key: key.into(),
+        ticket,
+        from: from.into(),
+        told,
+    })
+}
+
+// FORK-25, TICKET-1, COMP-6: a tab opens only the copy of its last ask: an answer to an earlier
+// ask goes unseen, a copy of another session than the one that the tab asked to copy does not
+// open, and the copy that the tab asked for opens; after the tab closed, no answer opens.
+#[test]
+fn a_tab_opens_only_the_copy_that_it_asked_for() {
+    let mut s = SideChats::default();
+    let key = open_fork(&mut s, 0, 0, true).unwrap();
+    let first = ask_fork(&mut s, &key, "parent");
+    let last = ask_fork(&mut s, &key, "parent");
+    assert_ne!(first, last, "each ask has its own ticket");
+    assert!(s.fork_asked(&key));
+    let old = forked(&mut s, &key, first, "parent");
+    assert!(old.is_empty(), "an earlier ask waits no more: {old:?}");
+    let other = forked(&mut s, &key, last, "another");
+    assert!(
+        matches!(&other[..], [Out::ForkOfOther(k)] if *k == key),
+        "a copy of another session does not open: {other:?}"
+    );
+    let came = forked(&mut s, &key, last, "parent");
+    assert!(
+        matches!(&came[..], [Out::ForkCame(k)] if *k == key),
+        "the copy that the tab asked for opens: {came:?}"
+    );
+    let side = open(&mut s, 0).unwrap();
+    let ticket = ask_fork(&mut s, &side, "parent");
+    s.update(Msg::Close(side.clone()));
+    let late = forked(&mut s, &side, ticket, "parent");
+    assert!(late.is_empty(), "a closed tab opens no copy: {late:?}");
+}
+
+// FORK-25, TICKET-1: the asks of two tabs at once keep their own tickets and parents: the copy of
+// each tab opens only in that tab.
+#[test]
+fn the_copies_of_two_tabs_open_each_in_its_own_tab() {
+    let mut s = SideChats::default();
+    let zero = open_fork(&mut s, 0, 0, true).unwrap();
+    let one = open_fork(&mut s, 1, 0, true).unwrap();
+    let t0 = ask_fork(&mut s, &zero, "s0");
+    let t1 = ask_fork(&mut s, &one, "s1");
+    let swapped = forked(&mut s, &zero, t1, "s1");
+    assert!(
+        swapped.is_empty(),
+        "the answer of the other tab: {swapped:?}"
+    );
+    let crossed = forked(&mut s, &one, t1, "s0");
+    assert!(matches!(&crossed[..], [Out::ForkOfOther(_)]), "{crossed:?}");
+    assert!(matches!(&forked(&mut s, &zero, t0, "s0")[..], [Out::ForkCame(k)] if *k == zero));
+    assert!(matches!(&forked(&mut s, &one, t1, "s1")[..], [Out::ForkCame(k)] if *k == one));
+}
+
+// FORK-25: where the agent tells the parent of a copy and the start of its last user message, the
+// copy opens only when they are the session that the tab asked to copy and a message that starts
+// as one of the texts that its thread sent last: cut at 200 code points, or longer by the link of
+// a file or a text joined to it; a last message that the agent could not read checks only the
+// parent.
+#[test]
+fn a_tab_opens_no_copy_whose_told_parent_or_last_message_differs() {
+    let mut s = SideChats::default();
+    let key = open_fork(&mut s, 0, 0, true).unwrap();
+    let long = format!("Notes folder: x\n{}\nQuestion: go", "word ".repeat(60));
+    let sent = ["Question: first", long.as_str()];
+    let t = ask_fork_after(&mut s, &key, "p", &sent);
+    let came = |o: &[Out]| matches!(o, [Out::ForkCame(k)] if *k == key);
+    let other = |o: &[Out]| matches!(o, [Out::ForkOfOther(k)] if *k == key);
+    let start: String = long.chars().take(200).collect();
+    let told =
+        |s: &mut SideChats, parent, last| forked_told(s, &key, (t, "p"), Some((parent, last)));
+    assert!(
+        other(&told(&mut s, "q", Some("Question: first"))),
+        "another parent"
+    );
+    assert!(
+        other(&told(&mut s, "p", Some("a question of another thread"))),
+        "another message"
+    );
+    assert!(
+        came(&told(&mut s, "p", Some(&start))),
+        "the start of the last text, cut at 200"
+    );
+    assert!(
+        came(&told(&mut s, "p", Some("Question: first"))),
+        "the text before it"
+    );
+    assert!(
+        came(&told(&mut s, "p", None)),
+        "a message that the agent could not read"
+    );
+    assert!(
+        came(&forked_told(&mut s, &key, (t, "p"), None)),
+        "an agent that tells nothing"
+    );
+    let link = Some("Question: first[@a.md](file:///r/a.md)");
+    assert!(
+        came(&told(&mut s, "p", link)),
+        "a short text with the link of its file"
+    );
+    let joined = Some("Question: firstAlso say LEMON.");
+    assert!(
+        came(&told(&mut s, "p", joined)),
+        "a text joined with the next one"
+    );
+}
+
+// FORK-25 (B-13 of #454): after a restart the replay joins user messages, such as the mark of a
+// stopped turn and the next question, or two questions with only tool calls between them: a
+// copy whose last user message is inside a replayed message opens; inside a text that went in
+// this run, it does not.
+#[test]
+fn a_copy_may_end_inside_a_replayed_message() {
+    let mut s = SideChats::default();
+    let key = open_fork(&mut s, 0, 0, true).unwrap();
+    let joined = "[Request interrupted by user for tool use]Question: second".to_string();
+    let questions = "Question: aQuestion: b".to_string();
+    let ask = |s: &mut SideChats, replayed| {
+        let last = agent::SentTexts {
+            texts: vec![joined.clone(), questions.clone()],
+            replayed,
+        };
+        let asked = s.update(Msg::AskFork {
+            key: key.clone(),
+            from: "p".into(),
+            servers_of: key.clone(),
+            read_only: false,
+            last,
+        });
+        match &asked[..] {
+            [Out::Fork { ticket, .. }] => *ticket,
+            _ => panic!("{asked:?}"),
+        }
+    };
+    let t = ask(&mut s, true);
+    for last in ["Question: second", "Question: b"] {
+        let told = Some(("p", Some(last)));
+        let came = forked_told(&mut s, &key, (t, "p"), told);
+        assert!(matches!(&came[..], [Out::ForkCame(_)]), "{last}: {came:?}");
+    }
+    let t = ask(&mut s, false);
+    let told = Some(("p", Some("Question: second")));
+    let other = forked_told(&mut s, &key, (t, "p"), told);
+    assert!(matches!(&other[..], [Out::ForkOfOther(_)]), "{other:?}");
+}

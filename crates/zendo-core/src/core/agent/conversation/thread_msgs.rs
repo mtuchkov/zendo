@@ -95,6 +95,11 @@ impl Msg {
         Msg::Transcript(T::Hold { key, out })
     }
 
+    /// The question that the tab `key` held went to the agent as `text` (FORK-25).
+    pub(in crate::core::agent) fn thread_said(key: String, text: String) -> Msg {
+        Msg::Transcript(T::Said { key, text })
+    }
+
     /// The text `sent` went to Claude Code in the thread `key`; the thread shows `shown`, with the
     /// line `info` (SESSIONS-4).
     pub(in crate::core::agent) fn thread_to_cli(

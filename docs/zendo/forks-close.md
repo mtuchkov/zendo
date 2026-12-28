@@ -4,7 +4,7 @@ approved: "2026-12-10"
 revision: "1"
 date: "2026-12-10"
 parent: "zendo.md"
-prev: "forks.md"
+prev: "forks-parent.md"
 next: "forks-talk.md"
 level: "how a fork closes: by its tab, and with a new thread of its parent in zendo or in Claude Code"
 note: "Split by topic from forks.md on 2026-12-10, with FORK-8 and FORK-19 (approved by the user on 2026-12-03) and FORK-21. FORK-22 and FORK-23 are new identifiers from the decision of the user on 2026-12-10 in chat: every way to start a new thread closes the forks in the same way. Approved by the user on 2026-12-10. On 2026-12-10 the user approved the new text of FORK-22: any agent in a terminal, and the exception of a fork in its terminal."
@@ -12,7 +12,7 @@ note: "Split by topic from forks.md on 2026-12-10, with FORK-8 and FORK-19 (appr
 
 # Forks: close
 
-Parent: [zendo](zendo.md). Previous: [Forks](forks.md). Next:
+Parent: [zendo](zendo.md). Previous: [Forks: the parent of a copy](forks-parent.md). Next:
 [Forks: parent and talk](forks-talk.md).
 
 A [fork](forks.md) closes when the user closes its tab, and when its parent starts a new thread.
