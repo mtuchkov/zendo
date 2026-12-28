@@ -6,7 +6,8 @@ sources:
   - "The user (relayed): \"zendo should stop accepting user input and wait for background jobs completion\""
   - "0028-a-core-that-decides-and-a-runtime-that-does.md"
   - "0050-the-compiler-holds-the-rules-of-the-core.md"
-  - "../../zendo/internals/file-writes/quit-waits.md (WRITE-7, WRITE-41 to WRITE-45, WRITE-49, WRITE-54, WRITE-55)"
+  - "../../zendo/internals/file-writes/file-writes.md (WRITE-7)"
+  - "../../zendo/internals/file-writes/quit-waits.md (WRITE-41 to WRITE-45, WRITE-49, WRITE-54, WRITE-55)"
   - "../../zendo/internals/file-writes/quit-services.md (WRITE-46 to WRITE-48, WRITE-50 to WRITE-53)"
 ---
 
@@ -36,8 +37,8 @@ The proposal, which waits for the review of the user, is the third option.
 - **The foreground ends with the input.** Once the steps of the quit decided it, zendo takes no
   input but the window of the quit and a question over it, and waits for its writes with no time
   limit. A write that fails, or gives no answer for 10 s, opens the window of the quit.
-- **The background gets one notice.** Once no write waits or failed, the core returns the command
-  of the notice: the programs of the terminals get their hang-up, the journal of the board takes
+- **The background gets one notice.** Once no write waits or failed, and the runtime told after
+  the steps of the quit that no change in order runs, the core returns the command of the notice: the programs of the terminals get their hang-up, the journal of the board takes
   no new ask, and the subscriptions of the core end, so the watches and the language servers
   stop. The runtime tells the count of what still stops. Two seconds later the core returns the
   command of the kill: what is left is killed, and the ask of the board is waited for no longer.
@@ -53,3 +54,14 @@ them and report what still stops.
   offers only the forced close.
 - The router of the runtime still names which commands in order the quit waits for: a known limit
   of CORE-3 in ADR 0050.
+
+## Verification
+
+- `the_exit_waits_for_the_writes` (WRITE-7) and `back_in_the_window_of_the_quit_keeps_the_services`
+  (WRITE-46): the quit waits for its writes, and the services get no notice before them.
+- `the_notice_and_the_kill_are_commands_of_the_core`, `the_ending_decides_the_notice_and_the_kill`
+  and `a_change_in_order_of_the_steps_of_the_quit_comes_before_the_notice`: the core decides the
+  notice after a fact of the changes in order that follows the steps of the quit, and the kill 2 s
+  later.
+- The snapshot `tests/snapshots/quit-programs.frames`: the line of the programs that stop, and the
+  window that offers only force close.

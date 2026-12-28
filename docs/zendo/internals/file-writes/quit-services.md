@@ -29,9 +29,9 @@ services that ended do not come back (WRITE-52).
 
 ## The end of the exit
 
-The end of the exit keeps one limit of 2 s for what still runs when zendo ends with no wait of the
-quit: after the forced close, when the loop ends with no quit, as at an error of the draw or a lost
-terminal, and at the drop of the executor (WRITE-53). A write that the limit cuts off keeps its
+The end of the exit keeps one limit of 2 s for what still runs when zendo ends (WRITE-53): after
+the wait, for the commands that the quit does not wait for; after the forced close; when the loop
+ends with no quit, as at an error of the draw or a lost terminal; and at the drop of the executor. A write that the limit cuts off keeps its
 backup, which the next start reconciles (FAIL-7).
 
 ## Architecturally significant requirements
@@ -51,10 +51,10 @@ backup, which the next start reconciles (FAIL-7).
 **`the_notice_and_the_kill_are_commands_of_the_core`** (unit test; verifies WRITE-46, WRITE-47,
 WRITE-50)
 
-- Given a quit that the steps decided while a change in order runs.
+- Given a quit that the steps decided, and then the fact that a change in order runs.
 - When the change ends, and the time goes on 2 s.
-- Then the core gives the notice once and ends its subscriptions, and 2 s later asks once for the
-  kill.
+- Then the core gives no notice before the fact that the change ended; then it gives the notice once
+  and ends its subscriptions, and 2 s later asks once for the kill.
 
 ## Detailed requirements
 
@@ -62,9 +62,9 @@ WRITE-50)
 | -- | ------- | ----------- | ------ |
 | WRITE-47 | Unwanted | If a program of a terminal does not end within 2 s of the notice of the quit, then the system shall kill it. | Issue #73 |
 | WRITE-50 | Unwanted | If an ask of the board still runs 2 s after the notice of the quit, then the system shall wait for it no longer. | Issue #73 |
-| WRITE-48 | State | While the quit waits only for programs that stop, the status bar shall show one line that says how many programs stop. | Issue #73 |
+| WRITE-48 | State | While the quit waits only for programs that stop and its window does not show, the status bar shall show one line that says how many programs stop. | Issue #73 |
 | WRITE-51 | Unwanted | If the programs that stop have given no answer for 10 s, then the system shall show them in the window of the quit. | Issue #73 |
 | WRITE-52 | State | While the services have the notice of the quit, the window of the quit shall offer only the key to force the close. | Issue #73 |
-| WRITE-53 | Unwanted | If zendo ends with no wait of the quit, then the system shall give the commands that still run at most 2 s (FAIL-7). | Issue #73 |
+| WRITE-53 | Event | When zendo ends, the system shall give the commands that still run at most 2 s (FAIL-7). | Issue #73 |
 
 The unit tests name the requirements that they verify.

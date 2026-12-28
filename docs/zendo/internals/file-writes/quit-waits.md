@@ -15,7 +15,7 @@ Decision: [ADR 0056](../../../architecture/decisions/0056-the-quit-in-three-clas
 
 When the user quits, zendo first asks about the agent sessions and terminal commands that run
 (SESSIONS-6, TERM-18, BG-4); the question can keep zendo open. Then zendo takes no more input but
-the window of the quit and a question over it, stays on the screen until its own writes end, and
+for the window of the quit or a question on top, stays on the screen until its own writes end, and
 closes by itself (WRITE-7, WRITE-55). The screen and the clock go on; the agents and the terminals
 run until the notice of [The stop of the services](quit-services.md).
 
@@ -53,8 +53,8 @@ offers only force close (WRITE-52).
 
 | ID | Pattern | Requirement | Source |
 | -- | ------- | ----------- | ------ |
-| WRITE-41 | State | While the quit waits for writes, the status bar shall show one line that names the files that it waits for, says that zendo closes when they end, and counts the seconds of the wait and, for more than one file, the files written. | Issue #73 |
-| WRITE-55 | State | While the quit waits, the system shall drop each key, paste and click but those of the window of the quit and of a question over it. | Issue #73 |
+| WRITE-41 | State | While the quit waits for writes and its window does not show, the status bar shall show one line that names the files that it waits for, says that zendo closes when they end, and counts the seconds of the wait and, for more than one file, the files written. | Issue #73 |
+| WRITE-55 | State | While the quit waits, the system shall drop each paste, and each key and click unless the window of the quit or a question is the top overlay. | Issue #73 |
 | WRITE-42 | Unwanted | If a write that the quit waits for has given no answer for 10 s, then the system shall show the window of the quit with the file and its seconds with no answer. | Issue #73 |
 | WRITE-43 | Unwanted | If a write that the quit waits for fails, then the system shall show the window of the quit with each failed file and its error. | Issue #73 |
 | WRITE-44 | Event | When the user presses the key to force the close in the window of the quit, the system shall end without the writes of the window. | Issue #73 |
