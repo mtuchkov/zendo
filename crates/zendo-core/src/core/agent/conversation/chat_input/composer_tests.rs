@@ -89,6 +89,31 @@ fn only_chips_send_the_default_question() {
     );
 }
 
+// CLAUDE-68: a text chip sent alone, with no context and no default question of an action, goes
+// without a question of zendo (issue #78); a default question of an action still goes after it.
+#[test]
+fn a_chip_alone_without_a_default_question_sends_only_its_text() {
+    let mut c = Composer::default();
+    c.add_chip("paste".into(), Some("pasted".into()), None, false);
+    assert_eq!(
+        c.take_question(&Default::default()).text.trim_end(),
+        "⟦pasted⟧",
+        "no question of the changes after a pasted text"
+    );
+    c.set_default("Say it here.".into(), "the mark");
+    c.add_chip("say".into(), Some("place".into()), None, false);
+    assert_eq!(
+        c.take_question(&Default::default()).text,
+        "⟦place⟧ Say it here."
+    );
+    c.add_chip("paste".into(), Some("again".into()), None, false);
+    assert_eq!(
+        c.take_question(&Default::default()).text.trim_end(),
+        "⟦again⟧",
+        "the default question went with the chip of its action"
+    );
+}
+
 // ADR 0008, CLAUDE-28: `/` and a part of a name open the commands; tab takes the selected one.
 #[test]
 fn slash_suggests_the_commands_and_tab_takes_one() {

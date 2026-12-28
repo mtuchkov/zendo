@@ -15,8 +15,14 @@ ratatui = "0.30.2"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 sha2 = "0.10"
-tokio = { version = "1.54.1", features = ["macros", "rt", "sync", "time"] }
+# Only the parts of tokio that the tea demo uses (#192): `rt` for `tokio::spawn` and
+# `AbortHandle`, `sync` for the channels, `time` for the timers. The tests add `macros` below.
+tokio = { version = "1.54.1", features = ["rt", "sync", "time"] }
 toml = "1.2.1"
+
+[dev-dependencies]
+# `#[tokio::test]`: only the tests use it (#192).
+tokio = { version = "1.54.1", features = ["macros"] }
 
 [lints]
 workspace = true
