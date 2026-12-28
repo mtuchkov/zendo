@@ -1,5 +1,5 @@
 //! Read mode: the cursor line and its keys.
-use super::{App, Commands, Pass, PointerMsg, version};
+use super::{App, Commands, Pass, PointerMsg, Region, version};
 use crate::core::app::work::{recap, review};
 use crate::core::app::{
     chat, cmd, conflict, delta, docs_calls, events, files, files_apply, fit, float, info, input,
@@ -12,6 +12,7 @@ use crate::core::shared::editor_io;
 use crate::core::shared::link_ask::NoLink;
 use crate::core::{agent, docs};
 use crate::keys::{Pane, ReadAct};
+use crate::text::select;
 
 #[path = "read_large.rs"]
 pub(in crate::core) mod large;
@@ -46,10 +47,35 @@ pub(in crate::core) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<
     if act.name().starts_with("select_") {
         files_apply::docs_msg(app, cmds, docs::Msg::read_select());
     }
+    if act == ReadAct::AddToChat {
+        drag_to_reader(app, cmds);
+    }
     files_apply::docs_msg(app, cmds, docs::Msg::Wish(docs::Wish::ReadMark));
     read_action(app, cmds, act, page);
     let stop = docs::Wish::SoftStop(act.name());
     files_apply::docs_msg(app, cmds, docs::Msg::Wish(stop));
+}
+
+/// `add_to_chat` right after a drag of the mouse over the note: the key ended the drag, which
+/// becomes the selection of read mode, so the chip holds the text that the drag selected, not the
+/// paragraph under the cursor (NOTE-18).
+fn drag_to_reader(app: &mut App, cmds: &mut Commands) {
+    let Some(s) = app.pointer.ended().filter(|s| s.region == Region::Note) else {
+        return;
+    };
+    let key = fit::shown_key(app, Pass::Front);
+    let place = |app: &App, (x, y): (u16, u16)| {
+        let row = app.docs.read_scroll() + usize::from(y.saturating_sub(s.rect.y));
+        let text = app.docs.read_row_text(key, row).unwrap_or_default();
+        docs::Msg::read_place(
+            row,
+            select::col_at(text, usize::from(x.saturating_sub(s.rect.x))),
+        )
+    };
+    let (from, to) = (place(app, s.anchor), place(app, s.head));
+    files_apply::docs_msg(app, cmds, from);
+    files_apply::docs_msg(app, cmds, docs::Msg::read_select());
+    files_apply::docs_msg(app, cmds, to);
 }
 
 fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {

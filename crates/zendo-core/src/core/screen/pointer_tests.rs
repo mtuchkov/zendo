@@ -390,3 +390,46 @@ fn a_focus_goes_to_the_parent() {
     assert_eq!(p.update(Msg::Focus(Focus::Tree)), [Out::Focus(Focus::Tree)]);
     assert_eq!(p.view(NO_TEXT), before, "the gesture is as it was");
 }
+
+// NOTE-18: a clear, as a key makes it, ends the final selection and keeps it for the key; the
+// next clear or press drops it, and a selection that is not final or holds no text is none.
+#[test]
+fn a_clear_keeps_the_final_selection_that_it_ended() {
+    let mut p = Pointer::default();
+    press(&mut p, Region::Note, 2, 3);
+    drag(&mut p, (7, 1), KeyModifiers::NONE);
+    p.update(Msg::Clear);
+    assert_eq!(p.ended(), None, "a drag with the button down is not final");
+    press(&mut p, Region::Note, 2, 3);
+    drag(&mut p, (7, 1), KeyModifiers::NONE);
+    release(&mut p, KeyModifiers::NONE, NO_TEXT);
+    let sel = p.view(NO_TEXT).sel;
+    p.update(Msg::Clear);
+    assert!(p.view(NO_TEXT).sel.is_none(), "the clear ends it");
+    assert_eq!(p.ended(), sel, "the key takes it");
+    p.update(Msg::Clear);
+    assert_eq!(p.ended(), None, "the next key ends nothing");
+    press(&mut p, Region::Note, 2, 3);
+    drag(&mut p, (7, 1), KeyModifiers::NONE);
+    release(&mut p, KeyModifiers::NONE, NO_TEXT);
+    p.update(Msg::Clear);
+    p.update(Msg::Press(None));
+    assert_eq!(p.ended(), None, "a press drops it");
+}
+
+// NOTE-18, PANES-50: a selection of the rows of the transcript is the transcript's own: a clear
+// keeps none of it for a key.
+#[test]
+fn a_clear_keeps_no_selection_of_the_transcript_rows() {
+    let mut p = Pointer::default();
+    press_rows(&mut p, 2, 3);
+    drag(&mut p, (7, 1), KeyModifiers::NONE);
+    let ctx = Context {
+        transcript: true,
+        note: false,
+    };
+    release(&mut p, KeyModifiers::NONE, ctx);
+    assert!(p.view(ctx).sel.is_some(), "a final selection of rows");
+    p.update(Msg::Clear);
+    assert_eq!(p.ended(), None);
+}

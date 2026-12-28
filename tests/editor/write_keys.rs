@@ -4,6 +4,7 @@ use crate::common;
 use crate::common::docs_mode;
 use common::{app, draw, key, repo, typ};
 use std::fs;
+use std::path::PathBuf;
 use std::time::Duration;
 use zendo::core::agent;
 use zendo::core::app::query;
@@ -11,7 +12,7 @@ use zendo::core::app::{Focus, Mode};
 use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::keys::Pane;
-use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";
@@ -293,6 +294,88 @@ async fn the_cursor_keeps_its_column_through_a_short_row() {
         (row + 4, col),
         "{:?}",
         query::docs(&a).edit_lines()
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A note with one paragraph that wraps into many rows at the width 50, the rows where `Bravo`
+/// and `Charlie` start, and the rows of the read view.
+fn wrapped(name: &str) -> (PathBuf, Driver, usize) {
+    let rel = "docs/notes/2026-11-12-rows.md";
+    let words = "Alpha one is here and it goes on for a while. Bravo two is here and it goes on \
+        for a while. Charlie three is here and it goes on for a while. Delta four is here and it \
+        goes on for a while.";
+    let root = repo(name, &[(rel, &format!("# Rows\n\n{words}\n"))]);
+    let mut a = app(&root);
+    draw(&mut a, 50, 30);
+    let rows = common::shown(&a, read_place::Pass::Front).text.clone();
+    let at = rows.iter().position(|r| r.starts_with("Bravo")).unwrap();
+    assert!(
+        rows[at + 2].contains("Delta"),
+        "the paragraph wraps: {rows:#?}"
+    );
+    (root, a, at)
+}
+
+/// The text of the last chip of the chat input.
+fn last_chip(a: &Driver) -> String {
+    let label = common::input::chips(a).pop().expect("a chip");
+    common::input::chip_text(a, &label).unwrap_or_default()
+}
+
+// NOTE-18: in read mode, `add_to_chat` with two rows of a paragraph selected by the keys adds
+// those rows, not the whole paragraph.
+#[tokio::test]
+async fn add_to_chat_adds_the_rows_that_the_keys_selected() {
+    let (root, mut a, at) = wrapped("flow-add-key-rows");
+    a.reader(docs::Msg::read_place(at, 0));
+    key(&mut a, KeyCode::Char('v'));
+    key(&mut a, KeyCode::Char('j'));
+    a.on_key(KeyEvent::new(KeyCode::Char('+'), KeyModifiers::SHIFT));
+    let chip = last_chip(&a);
+    assert!(chip.contains("> Bravo two"), "{chip}");
+    assert!(
+        !chip.contains("Alpha") && !chip.contains("Delta"),
+        "only the rows: {chip}"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// NOTE-18: in read mode, `add_to_chat` right after a drag of the mouse over two rows of a
+// paragraph adds the rows that the drag selected, not the whole paragraph.
+#[tokio::test]
+async fn add_to_chat_adds_the_rows_that_the_mouse_selected() {
+    let (root, mut a, at) = wrapped("flow-add-mouse-rows");
+    let screen = draw(&mut a, 50, 30);
+    let rows = common::shown(&a, read_place::Pass::Front).text.clone();
+    let y = screen.iter().position(|r| r.contains("Bravo two")).unwrap();
+    let col = |row: &str, part: &str| row[..row.find(part).unwrap()].chars().count();
+    let x = col(&screen[y], "Bravo");
+    let next = rows[at + 1].trim_end();
+    assert!(next.contains("Charlie"), "{rows:#?}");
+    let to = col(&screen[y + 1], next) + next.chars().count() - 1;
+    let mouse = |a: &mut Driver, kind, x: usize, y: usize| {
+        a.on_mouse(MouseEvent {
+            kind,
+            column: x as u16,
+            row: y as u16,
+            modifiers: KeyModifiers::NONE,
+        });
+    };
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), to, y + 1);
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), to, y + 1);
+    draw(&mut a, 50, 30);
+    a.on_key(KeyEvent::new(KeyCode::Char('+'), KeyModifiers::SHIFT));
+    draw(&mut a, 50, 30);
+    let chip = last_chip(&a);
+    assert!(
+        chip.contains("> Bravo two") && chip.contains("Charlie"),
+        "{chip}"
+    );
+    assert!(
+        !chip.contains("Alpha") && !chip.contains("Delta"),
+        "only the rows: {chip}"
     );
     let _ = fs::remove_dir_all(&root);
 }
