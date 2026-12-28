@@ -127,6 +127,25 @@ fn a_chip_over_the_default_question_takes_its_place() {
     assert_eq!(c.input().text(), "⟦sel⟧ ⟦paste⟧ ", "after the chip");
 }
 
+// CLAUDE-61, CLAUDE-87: a label that ends in a backslash, as the start of a selection can, does not
+// escape the close mark: the chip stays a chip and its text goes.
+#[test]
+fn a_label_that_ends_in_a_backslash_keeps_its_chip() {
+    let mut c = Composer::default();
+    let label = c.add_chip(
+        "rewrite this :1:1 dir\\".into(),
+        Some("the place".into()),
+        None,
+        false,
+    );
+    assert_eq!(label, "⟦rewrite this :1:1 dir⟧");
+    assert_eq!(
+        c.take_question(&Default::default()).text.trim_end(),
+        "⟦the place⟧",
+        "the chip brings its text"
+    );
+}
+
 // CLAUDE-71: text chips sent alone go with no question of zendo, also while a context waits
 // (issue #78).
 #[test]

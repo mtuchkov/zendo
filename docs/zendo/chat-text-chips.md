@@ -60,8 +60,10 @@ Tests that verify detailed requirements: `a_text_chip_says_its_first_chars_and_i
 `a_typed_char_or_delete_takes_the_place_of_the_default_question`,
 `the_ask_about_the_selection_shows_its_question_selected`,
 `a_chip_over_the_default_question_takes_its_place` (CLAUDE-86),
-`the_label_names_the_task_the_place_and_the_selection`, `ctrl_t_suggests_only_templates` and
-`no_free_session_puts_new_and_the_task_into_the_input` (CLAUDE-87),
+`the_label_names_the_task_the_place_and_the_selection`, `ctrl_t_suggests_only_templates`,
+`no_free_session_puts_new_and_the_task_into_the_input`,
+`a_label_that_ends_in_a_backslash_keeps_its_chip`, `a_chip_that_goes_first_cleans_its_label` and
+the scenario `say_chip` (CLAUDE-87),
 `a_file_chip_says_its_folder_tail_and_name_head` (CLAUDE-21), `files_match_by_start_part_and_typo`
 (CLAUDE-22), `templates_are_named_ones_and_those_of_templates_folders`,
 `ctrl_t_suggests_only_templates` (CLAUDE-25), `at_adds_a_file_chip_that_moves_and_goes_as_one`

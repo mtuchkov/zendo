@@ -103,6 +103,31 @@ fn a_chip_of_a_question_gets_a_label_from_its_text() {
     );
 }
 
+// SPEC-10, CLAUDE-61, CLAUDE-87: the label of a chip that goes before the draft holds no marks and
+// does not end in a backslash, as a file name can, and the chip brings its text.
+#[test]
+fn a_chip_that_goes_first_cleans_its_label() {
+    let mut c = Composer::default();
+    c.put_first(
+        "/new The task.",
+        &format!("turn into specs: a{OPEN}b{CLOSE}\\"),
+        "Rules.",
+    );
+    assert_eq!(
+        c.chips()
+            .iter()
+            .map(|ch| ch.label.as_str())
+            .collect::<Vec<_>>(),
+        ["⟦turn into specs: a[b]⟧"]
+    );
+    let q = c.take_question(&Default::default());
+    assert!(
+        q.text.contains("Rules."),
+        "the text of the chip goes: {:?}",
+        q.text
+    );
+}
+
 // SPEC-10: a text with a chip goes before the draft; the chip keeps its text, with new lines and
 // marks, and the text goes with the question only while the chip is in the input.
 #[test]

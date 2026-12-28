@@ -35,7 +35,17 @@ pub fn text_label(text: &str) -> String {
 /// A chip that brings an instruction says the instruction and then what it acts on, as
 /// `use this template: ates/spec.md` or `write here :12:5` (CLAUDE-87).
 pub fn task_label(instruction: &str, what: &str) -> String {
-    format!("{instruction} {what}").trim().to_string()
+    clean_label(&format!("{instruction} {what}"))
+}
+
+/// A label as a chip can hold it: a mark in it is a bracket, and it ends in no `\` and no space,
+/// as a `\` before the close mark would escape it (CLAUDE-61, CLAUDE-87).
+pub fn clean_label(base: &str) -> String {
+    base.replace(OPEN, "[")
+        .replace(CLOSE, "]")
+        .trim()
+        .trim_end_matches(|c: char| c == '\\' || c.is_whitespace())
+        .to_string()
 }
 
 /// A file chip says the last 4 chars of its folder and the first 10 chars of its name: `ates/specificat`.

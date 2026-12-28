@@ -131,4 +131,9 @@ fn the_label_names_the_task_the_place_and_the_selection() {
     );
     assert_eq!(say_label((0, 0), Some("short")), "rewrite this :1:1 short");
     assert_eq!(say_label((0, 0), Some(" \n")), "rewrite this :1:1");
+    // A backslash at the end would escape the close mark of the chip (CLAUDE-61).
+    assert_eq!(
+        say_label((0, 0), Some("dir\\\\\\")),
+        "rewrite this :1:1 dir"
+    );
 }

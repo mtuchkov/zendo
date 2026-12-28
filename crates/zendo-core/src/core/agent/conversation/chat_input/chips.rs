@@ -3,6 +3,7 @@
 use super::Composer;
 use crate::core::shared::Chip;
 use crate::core::shared::agent::Attachment;
+use crate::core::shared::chip_text::clean_label;
 pub use crate::core::shared::chip_text::{
     CLOSE, OPEN, body_of, chip_ranges, escape, inline, label_of, text_label, unescape, unknown,
 };
@@ -59,7 +60,7 @@ impl Composer {
         context: &str,
     ) {
         let chip = Chip {
-            label: format!("{OPEN}{label}{CLOSE}"),
+            label: format!("{OPEN}{}{CLOSE}", clean_label(label)),
             context: Some(escape(context)),
             attach: None,
         };
@@ -114,8 +115,9 @@ impl Composer {
 
     /// `⟦base⟧`, or `⟦base 2⟧`, `⟦base 3⟧`… when a chip in the input has it.
     fn free_label(&self, base: &str) -> String {
-        // A label has no marks of its own: they would end the chip (CLAUDE-61).
-        let base = base.replace(OPEN, "[").replace(CLOSE, "]");
+        // A label has no marks of its own and no `\` at its end: they would end the chip or
+        // escape its end (CLAUDE-61).
+        let base = clean_label(base);
         let taken = |l: &str| self.chips.iter().any(|c| c.label == l);
         (1..)
             .map(|n| {
