@@ -79,22 +79,6 @@ pub fn joined_at(parts: &[Part], (part, char): (usize, usize)) -> (String, usize
     (out, place)
 }
 
-/// The rows of the line of the text that holds the row `row` of the `count` rows whose
-/// continuations `cont` gives: from the row that starts it to the last row that continues it
-/// (PANES-71).
-pub fn line_around(
-    row: usize,
-    count: usize,
-    cont: impl Fn(usize) -> Option<Cont>,
-) -> (usize, usize) {
-    let first = (1..=row).rev().find(|&r| cont(r).is_none()).unwrap_or(0);
-    let last = (row + 1..count)
-        .take_while(|&r| cont(r).is_some())
-        .last()
-        .unwrap_or(row);
-    (first, last)
-}
-
 #[cfg(test)]
 #[path = "rejoin_tests.rs"]
 mod tests;

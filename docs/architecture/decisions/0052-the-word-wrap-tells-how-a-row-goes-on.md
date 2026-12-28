@@ -43,9 +43,8 @@ zendo takes option 3.
   wrap of a code file set it; a line break of the text, an annotation and the head set none.
 - The geometry of read mode keeps the marks in a column beside the text, the code and the
   annotation columns, and puts it together from the blocks as it does them (DOC-7, BUDGET-1).
-- `rejoin::joined` makes the text of a selection, and `rejoin::line_around` with
-  `rejoin::joined_at` the line of a row for the search of a link, with the place of the cursor in
-  it.
+- `rejoin::joined` makes the text of a selection, and `rejoin::joined_at` the line of a row for
+  the search of a link, with the place of the cursor in it.
 - A drag of the mouse in read mode takes its text from the rows of the model, as the transcript
   does (PANES-50), and no longer from the cells of the last frame.
 

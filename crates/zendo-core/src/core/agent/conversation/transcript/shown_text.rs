@@ -64,7 +64,11 @@ impl<'a> Shown<'a> {
     /// How row `row` continues the row above it where the wrap broke a line of the text; none
     /// for a row that starts a line, and past the last row (PANES-70).
     pub fn cont(&self, row: usize) -> Option<Cont> {
-        self.text_cont(row).and_then(|(_, cont)| cont)
+        match self.of(row) {
+            Of::Item(i, k) => item_row(self, &self.rows_of(i), i, k).and_then(|row| row.cont),
+            Of::After(k) => self.after_row(k).cont,
+            Of::Past => None,
+        }
     }
 
     /// The text of row `row` and how it continues the row above it, from one read of the rows of
@@ -87,14 +91,22 @@ impl<'a> Shown<'a> {
     /// The line of the text that holds the place `(row, char)`, with the char of the place in
     /// it: the rows that the wrap broke joined as the source holds them, so that a path or a link
     /// over several rows is whole (PANES-71). None past the last row.
+    /// Each row of the line is read once (BUDGET-1).
     pub fn line_at(&self, (row, col): (usize, usize)) -> Option<(String, usize)> {
-        self.text(row)?;
-        let (a, b) = rejoin::line_around(row, self.len(), |r| self.cont(r));
-        let texts: Vec<(String, Option<Cont>)> = (a..=b)
-            .map(|r| self.text_cont(r).unwrap_or_default())
-            .collect();
+        let here = self.text_cont(row)?;
+        // Up while a row continues the row above it, down while the next row continues.
+        let mut texts = vec![here];
+        let mut first = row;
+        while first > 0 && texts[0].1.is_some() {
+            first -= 1;
+            texts.insert(0, self.text_cont(first).unwrap_or_default());
+        }
+        let below = (row + 1..)
+            .map_while(|r| self.text_cont(r))
+            .take_while(|(_, cont)| cont.is_some());
+        texts.extend(below);
         let parts: Vec<Part> = texts.iter().map(|(t, c)| Part::whole(t, *c)).collect();
-        Some(rejoin::joined_at(&parts, (row - a, col)))
+        Some(rejoin::joined_at(&parts, (row - first, col)))
     }
 
     /// The item of row `row`, when the row is of an item, with its rows and its first row.

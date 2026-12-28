@@ -28,7 +28,9 @@ mouse in read mode copies no annotation, as the keys do. A selection in a table 
 with its marks (FILES-123), and write mode copies the source as it is. The head of a note above its
 text, the title and the recap, copies row by row, and so does a drag in a large document, whose
 view keeps no rows ([Large documents](../internals/document/large-documents.md)) (Design). What the view draws in place of a mark of
-markdown stays as it shows: the `•` of a list item, the `│` of a quote, the indent of a code block.
+markdown stays as it shows: the `•` of a list item, the `│` of a quote, the indent of a code block,
+and a tab of a code file as its spaces. The query that a selection gives the find panel keeps its
+own rule ([Find a selection](../find-selection.md), FIND-19).
 
 **Links.** A path or a web address that the wrap broke over rows is one link. The user opens it
 from any of its rows, also when it takes three rows or more ([Links](links.md)).
@@ -40,7 +42,7 @@ The copy and the search of a link read that, and use no second guess of where a 
 
 | ID       | Pattern | Requirement | Source |
 | -------- | ------- | ----------- | ------ |
-| PANES-70 | Event   | When the user copies text of the transcript, or of the note pane in read mode below the head of the note, or adds it to the chat, the system shall join each row that the word wrap broke to the row before it with the space of the break, or with no char where the wrap cut a word, and shall keep each line break of the text. | User, 2026-12-27 |
+| PANES-70 | Event   | When the user copies text of the transcript, or of the note pane in read mode below the head of the note and outside a large document, or adds it to the chat, the system shall join each row that the word wrap broke to the row before it with the space of the break, or with no char where the wrap cut a word, and shall keep each line break of the text. | User, 2026-12-27 |
 | PANES-71 | Event   | When the user opens a link in the note pane in read mode or in the transcript whose text the word wrap broke over rows, the system shall open the whole target from each of its rows. | User, 2026-12-27 |
 
 ### Acceptance tests
@@ -83,3 +85,4 @@ Tests that verify the requirements also: `a_drag_in_read_mode_joins_the_rows_tha
 | Shall a drag in a large document join its wrapped rows too? The default: it copies the cells of the screen row by row, as before. | PANES-70 | User |
 | Shall a copy give the marks of markdown (`-`, `>`, the fence of a code block) in place of what the view draws (`•`, `│`, the indent of a code block)? The default: it copies what the view draws. | PANES-70 | User |
 | Two spaces or more at a break of the wrap copy as one space. Is that enough? The default: yes. | PANES-70 | User |
+| Shall the query that a selection gives the find panel join a word that the wrap cut with nothing, as a copy does? The default: it keeps FIND-19, a space. | FIND-19 | User |

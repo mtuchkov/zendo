@@ -1,5 +1,5 @@
 //! The text of rows that the word wrap broke, as the source holds it.
-use super::{Cont, Part, joined, joined_at, line_around};
+use super::{Cont, Part, joined, joined_at};
 
 fn cont(above: usize, lead: usize, space: bool) -> Option<Cont> {
     Some(Cont { above, lead, space })
@@ -54,8 +54,7 @@ fn a_selection_takes_its_chars_and_no_lead() {
     assert_eq!(joined(&rows), "two three four");
 }
 
-// PANES-71: the char of a place in a continued row is found in the joined line, and the rows of the
-// line around a row run from the row that starts it to the last row that continues it.
+// PANES-71: the char of a place in a continued row is found in the joined line.
 #[test]
 fn a_place_in_a_row_is_found_in_its_line() {
     let rows = [
@@ -67,9 +66,4 @@ fn a_place_in_a_row_is_found_in_its_line() {
         joined_at(&rows, (2, 1)),
         ("open /a/b/c/d.md/e.md".into(), 17)
     );
-    let conts = [None, cont(9, 0, false), cont(7, 0, false), None];
-    let of = |r: usize| conts[r];
-    assert_eq!(line_around(1, 4, of), (0, 2));
-    assert_eq!(line_around(0, 4, of), (0, 2));
-    assert_eq!(line_around(3, 4, of), (3, 3));
 }

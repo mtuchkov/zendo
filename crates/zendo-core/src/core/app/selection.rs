@@ -33,8 +33,7 @@ pub(in crate::core) fn selection_text(app: &App) -> String {
 }
 
 /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
-/// mode, a row that the wrap continued joins the row above it as the wrap tells (FIND-19,
-/// PANES-70).
+/// mode, a row that wraps the line before joins with a space (FIND-19).
 pub(in crate::core) fn find_seed(app: &App) -> String {
     let in_table = || {
         app.docs
@@ -135,7 +134,9 @@ pub(in crate::core) fn released(app: &mut App, cmds: &mut Commands, sel: Selecti
 /// copies the cells of the screen (DOC-27).
 fn reads_rows(app: &App) -> bool {
     let key = fit::shown_key(app, Pass::Front);
-    info::reads(app, Pass::Front) && app.docs.read_row_text(key, 0).is_some()
+    info::reads(app, Pass::Front)
+        && !app.docs.large_shows()
+        && app.docs.read_row_text(key, 0).is_some()
 }
 
 /// The text of a drag of the mouse in the note in read mode, from the rows of the model: each
