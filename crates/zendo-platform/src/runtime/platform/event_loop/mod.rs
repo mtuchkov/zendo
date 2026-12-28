@@ -96,7 +96,12 @@ pub async fn run_on<B: Backend<Error: 'static> + Send + 'static, P: Program>(
             exit::way_out(drawn, app, &mut executor, &mut results, given_up)?;
             frame_at = app.frame_wait().map(|wait| time::Instant::now() + wait);
         }
-        if leaves(&mut screen, app, &mut executor, (given_up, &mut dirty)) {
+        if leaves(
+            &mut screen,
+            app,
+            (&mut executor, &mut results),
+            (given_up, &mut dirty),
+        ) {
             return Ok(());
         }
         if dirty {
@@ -104,14 +109,7 @@ pub async fn run_on<B: Backend<Error: 'static> + Send + 'static, P: Program>(
         }
         // The sources follow the subscriptions of the model as it is now (SUB-2).
         subscribe(app, &executor);
-        // The time of the next timed change of the model; two timer messages are never closer
-        // than `TIMER_GAP`.
-        let wake = app
-            .next_wake()
-            .map(|at| time::Instant::from_std(at).max(ticked + TIMER_GAP));
-        let due = executor
-            .due()
-            .map(|at| time::Instant::from_std(at).max(kept + TIMER_GAP));
+        let (wake, due) = next_times(app, &executor, (ticked, kept));
         #[cfg(any(test, feature = "testing"))]
         if let Some(watch) = testing::watcher() {
             watch.waits(
@@ -278,6 +276,22 @@ fn of_core<C: Debug>(commands: Vec<C>) -> Vec<C> {
     commands
 }
 
+/// The time of the next timed change of the model and of the next work of the services that is
+/// due; two timer messages are never closer than `TIMER_GAP`, after `ticked` and `kept`.
+fn next_times<P: Program>(
+    app: &P,
+    executor: &Executor<P::Route>,
+    (ticked, kept): (time::Instant, time::Instant),
+) -> (Option<time::Instant>, Option<time::Instant>) {
+    let wake = app
+        .next_wake()
+        .map(|at| time::Instant::from_std(at).max(ticked + TIMER_GAP));
+    let due = executor
+        .due()
+        .map(|at| time::Instant::from_std(at).max(kept + TIMER_GAP));
+    (wake, due)
+}
+
 /// The most results that the loop takes before it draws again.
 const RESULTS_AT_ONCE: usize = 256;
 
@@ -290,16 +304,20 @@ const RESULTS_AT_ONCE: usize = 256;
 fn leaves<P: Program>(
     screen: &mut Screen<P::Hits>,
     app: &mut P,
-    executor: &mut Executor<P::Route>,
+    (executor, results): (
+        &mut Executor<P::Route>,
+        &mut mpsc::UnboundedReceiver<MsgOf<P>>,
+    ),
     (given_up, dirty): (&mut Option<String>, &mut bool),
 ) -> bool {
     let screen = RefCell::new(screen);
     // A new fact of the changes in order, or steps of the quit that keep zendo open, draw; steps
-    // that wait for a fact of the runtime do not, so the loop waits for that fact.
+    // that wait for a fact of the runtime do not, so the loop waits for that fact. The answers
+    // that wait go before a fact (WRITE-46).
     let tell = |app: &mut P, executor: &Executor<P::Route>, told: Told| {
         let fact = matches!(told, Told::InOrder(_));
-        let msg = app.message(told);
-        send(app, executor, msg);
+        let messages = exit::told_after_answers(app, told, results);
+        send_all(app, executor, messages);
         *dirty |= fact || !app.quit();
     };
     // The program ends: the last frame is written within its limit, and its write is in the

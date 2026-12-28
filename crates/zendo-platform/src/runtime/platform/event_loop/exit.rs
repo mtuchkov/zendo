@@ -99,6 +99,23 @@ fn in_order<P: Program>(
     app.in_order().is_some()
 }
 
+/// The messages of the loop for `told`: before a fact of the changes in order, each answer that
+/// waits in `results`, in its order. The lane sends the answer of a change before it says that no
+/// change runs, so an answer can wait when the exit reads the fact; the program judges the fact
+/// only with it (WRITE-43, WRITE-46, COMP-6).
+pub fn told_after_answers<P: Program>(
+    app: &mut P,
+    told: Told,
+    results: &mut UnboundedReceiver<MsgOf<P>>,
+) -> Vec<MsgOf<P>> {
+    let mut messages: Vec<MsgOf<P>> = Vec::new();
+    if matches!(told, Told::InOrder(_)) {
+        messages.extend(iter::from_fn(|| results.try_recv().ok()));
+    }
+    messages.push(app.message(told));
+    messages
+}
+
 /// The exit as the loop calls it after each step (WRITE-7): none while no quit is asked.
 pub fn leaving<P: Program>(
     app: &mut P,
