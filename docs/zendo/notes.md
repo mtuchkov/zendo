@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "panes/panes.md"
 next: "notes-tables.md"
 level: "the note pane: read mode and write mode"
-note: "Rewrite of the reference of zendo 0.9.1. On 2026-12-01 the text of NOTE-5, 6, 17 and 18 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 adds NOTE-36, whose text the user gave on 2026-11-30. The user approved this document on 2026-12-11 in chat. Revision 3 (2026-12-27) adds NOTE-52 from the decision of the user of that day (relayed): the head names the file, and each heading stays in its place in the text; it waits for the review of the user."
+note: "Rewrite of the reference of zendo 0.9.1. On 2026-12-01 the text of NOTE-5, 6, 17 and 18 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 adds NOTE-36, whose text the user gave on 2026-11-30. The user approved this document on 2026-12-11 in chat. Revision 3 (2026-12-27) adds NOTE-52 from the decision of the user of that day (relayed): the head names the file, and each heading stays in its place in the text; it waits for the review of the user. Later on 2026-12-27 the user decided (relayed) that the head keeps the name of the file, the date, the tags, `[ → spec ]` and the recap, in the words of the user: \"system metadata and zendo buttons should stay; I was talking about content\"; no content of the note goes into the head."
 ---
 
 # Notes
