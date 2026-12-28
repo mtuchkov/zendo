@@ -8,8 +8,8 @@ use super::{Pass, Writer};
 use crate::core::shared::row_span::{RowSpan, Start, WrittenRows, spans_at};
 use crate::text::decor::Decor;
 
-/// The key of the rows of write mode and the live cursor line with whether it shows as source.
-pub(super) type WriteKey = (u64, (usize, bool));
+/// The key of the rows of write mode and the live cursor line.
+pub(super) type WriteKey = (u64, usize);
 
 /// The window of write mode and the spans of its rows.
 pub(super) struct Written {
@@ -50,7 +50,7 @@ impl Writer {
         let found = seen
             .written_document()
             .filter(|d| d.key() == key)
-            .and_then(|d| Some((d.kept(), d.live().filter(|l| (l.cursor, l.raw) == at)?)))
+            .and_then(|d| Some((d.kept(), d.live().filter(|l| l.cursor == at)?)))
             .filter(|(kept, live)| kept.block_of_line(live.cursor).is_some());
         found.map_or((0, None), |(kept, live)| {
             words_of(kept, live, (head, limit))
@@ -69,8 +69,7 @@ impl Writer {
     ) -> Written {
         let seen = self.seen(pass);
         let model = seen.written_document().filter(|d| d.key() == key);
-        let found =
-            model.and_then(|d| Some((d.kept(), d.live().filter(|l| (l.cursor, l.raw) == at)?)));
+        let found = model.and_then(|d| Some((d.kept(), d.live().filter(|l| l.cursor == at)?)));
         let scroll = seen.reader().scroll();
         let shown = found.and_then(|(kept, live)| {
             window(&WindowOf {

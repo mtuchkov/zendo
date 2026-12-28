@@ -240,15 +240,15 @@ impl Document {
 
     /// Write mode: the document with the live block of the cursor line `cursor`, with that line as
     /// source when `raw` (DOC-7, MODEL-7).
-    pub(in crate::core) fn with_live(mut self, at: (usize, bool)) -> Document {
+    pub(in crate::core) fn with_live(mut self, at: usize) -> Document {
         self.relive(Some(at));
         self
     }
 
     /// Write mode: the live block of the cursor line `cursor`, with that line as source when `raw`,
     /// rendered again from the blocks as they are now; none in read mode (DOC-7, MODEL-7).
-    fn relive(&mut self, at: Option<(usize, bool)>) {
-        self.live = at.and_then(|(cursor, raw)| self.kept.live(cursor, raw));
+    fn relive(&mut self, at: Option<usize>) {
+        self.live = at.and_then(|cursor| self.kept.live(cursor));
         self.lives += usize::from(self.live.is_some());
     }
 

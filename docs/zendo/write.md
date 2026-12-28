@@ -65,6 +65,7 @@ NOTE-23), `the_same_char_in_both_views`, `hidden_lines_do_not_shift_the_cursor`,
 `write_mode_wraps_as_read_mode_and_keeps_the_head` (NOTE-31),
 `write_mode_shows_each_heading_in_its_place`,
 `leaving_write_mode_on_a_heading_keeps_the_head_in_sight` (NOTE-31, NOTE-52),
-`entering_write_mode_from_the_head_keeps_the_head_in_sight` (NOTE-28, NOTE-31),
+`entering_write_mode_from_the_head_keeps_the_head_in_sight`,
+`the_cursor_to_the_editor_keeps_its_screen_row_only_in_the_text` (NOTE-28, NOTE-31),
 `rows_know_their_start_in_the_source`,
 `a_row_spans_two_source_lines`, `the_cursor_row_keeps_its_words` (NOTE-32).

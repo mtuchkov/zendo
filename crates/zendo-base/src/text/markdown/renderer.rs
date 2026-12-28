@@ -58,6 +58,18 @@ impl Renderer {
         self.prose(raw, mark);
     }
 
+    /// Whether the logical line is the title line of the note: the first line with text after the
+    /// front matter, when it is `# `. It shows as a heading (NOTE-52), and its words count none
+    /// (LENGTH-4).
+    pub(super) fn title_line(&mut self, logical: &Logical) -> bool {
+        let text = logical.text.trim_start();
+        if !self.title_ahead || logical.verbatim || text.is_empty() {
+            return false;
+        }
+        self.title_ahead = false;
+        !self.fence && logical.table.is_none() && text.starts_with("# ")
+    }
+
     /// A line of the front matter: wrapped by its words, with no highlight in the wrap, so that the
     /// rows are the same with the kinds of its highlight and without them (DOC-3). A whole render
     /// puts the kinds of its pieces on the chars of its rows.

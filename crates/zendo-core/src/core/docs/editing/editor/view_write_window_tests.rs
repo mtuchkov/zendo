@@ -211,7 +211,7 @@ fn check(
     kept.update(&src, width, limit);
     let cursor = at.0;
     fit(&mut kept, cursor, scroll, height);
-    let live = kept.live(cursor, true).expect("a live block");
+    let live = kept.live(cursor).expect("a live block");
     let decor = filled(&kept);
     let of = WindowOf {
         kept: &kept,
@@ -426,7 +426,7 @@ proptest! {
         let at = (row, cursor.index(lines[row].chars().count() + 1));
         let mut kept = Kept::code(lang);
         kept.update(&lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
-        let live = kept.live(row, true).expect("a live block");
+        let live = kept.live(row).expect("a live block");
         let decor = filled(&kept);
         let of = WindowOf { kept: &kept, live: &live, head, scroll, height, word_limit: 0, decor: &decor };
         let w = window(&of).expect("a window");
@@ -488,8 +488,8 @@ fn the_window_colors_only_the_rows_of_the_screen_and_the_margin() {
     let mut kept = Kept::new(true);
     kept.update(&src, 40, None);
     let (live, far_live) = (
-        kept.live(1_000, true).expect("a live block"),
-        kept.live(9_000, true).expect("a live block"),
+        kept.live(1_000).expect("a live block"),
+        kept.live(9_000).expect("a live block"),
     );
     let (renders, colored) = (kept.renders(), counts::rows_colored());
     let of = WindowOf {
@@ -563,7 +563,7 @@ fn a_scroll_after_an_opened_comment_shows_the_colors_of_the_whole() {
         "the line of the comment only"
     );
     let (scroll, height, cursor) = (200, 30, 215);
-    let live = kept.live(cursor, true).expect("a live block");
+    let live = kept.live(cursor).expect("a live block");
     let decor = filled(&kept);
     let of = WindowOf {
         kept: &kept,

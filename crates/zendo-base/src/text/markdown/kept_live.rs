@@ -6,9 +6,8 @@ use super::{BlockState, Inked, Kept, render_from};
 /// The block of the cursor line with that line as source, and its place in the blocks.
 #[derive(Clone)]
 pub struct Live {
-    /// The source line of the cursor, and whether it shows as source.
+    /// The source line of the cursor, which shows as source.
     pub cursor: usize,
-    pub raw: bool,
     /// The first source line of the live part, its first row in the blocks, the rows that it has
     /// there, the words before it and its words there.
     pub line: usize,
@@ -28,11 +27,10 @@ impl Live {
 }
 
 impl Kept {
-    /// The live block of the cursor line `cursor`, with that line as source when `raw`: the block
-    /// of the line, or the line alone in a block that is not rendered; none after the last line. A
-    /// line of code shows its source on each row: the line of the cursor renders the same (DOC-8).
+    /// The live block of the cursor line `cursor`, with that line as source: the block of the line,
+    /// or the line alone in a block that is not rendered; none after the last line. A line of code shows its source on each row: the line of the cursor renders the same (DOC-8).
     /// It takes the model to change: a view, which reads the model, renders no live block.
-    pub fn live(&mut self, cursor: usize, raw: bool) -> Option<Live> {
+    pub fn live(&mut self, cursor: usize) -> Option<Live> {
         let v = self.view(self.block_of_line(cursor)?)?;
         let k = cursor - v.line;
         let (line, row, rows, words_before, words, src) = match v.state {
@@ -46,11 +44,10 @@ impl Kept {
             ),
             _ => (v.line, v.row, v.rows, v.words_before, v.words, v.src),
         };
-        let raw_line = (raw && !v.at.is_code()).then_some(cursor - line);
+        let raw_line = (!v.at.is_code()).then_some(cursor - line);
         let (block, _) = render_from(src, self.width, v.at.clone(), raw_line, true);
         Some(Live {
             cursor,
-            raw,
             line,
             row,
             rows,

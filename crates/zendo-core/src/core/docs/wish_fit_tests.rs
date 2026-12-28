@@ -65,7 +65,7 @@ fn read(key: u64) -> Fit {
 }
 
 /// Write mode of the pass in front, under the key 7, with the cursor line `live`.
-fn written(live: (usize, bool)) -> Fit {
+fn written(live: usize) -> Fit {
     Fit::Written {
         pass: Pass::Front,
         key: 7,
@@ -124,11 +124,11 @@ fn write_mode_renders_its_rows_and_follows_the_cursor_line() {
     );
     d.update(Msg::editor_mode(Mode::Write), at);
     assert_eq!(d.written_live_in(Pass::Front, 7), None, "no rows yet");
-    fit(&mut d, written((0, true)));
-    assert_eq!(d.written_live_in(Pass::Front, 7), Some(Some((0, true))));
-    assert!(fit(&mut d, written((0, true))).is_empty(), "the same line");
-    fit(&mut d, written((1, true)));
-    assert_eq!(d.written_live_in(Pass::Front, 7), Some(Some((1, true))));
+    fit(&mut d, written(0));
+    assert_eq!(d.written_live_in(Pass::Front, 7), Some(Some(0)));
+    assert!(fit(&mut d, written(0)).is_empty(), "the same line");
+    fit(&mut d, written(1));
+    assert_eq!(d.written_live_in(Pass::Front, 7), Some(Some(1)));
 }
 
 // DOC-10, DOC-25: the window of a screen of 8 rows at the top: the screen and its margin.

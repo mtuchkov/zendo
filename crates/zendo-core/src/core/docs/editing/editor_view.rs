@@ -11,8 +11,8 @@ use ratatui::layout::Rect;
 use ratatui::text::Line;
 use std::path::Path;
 
-/// The key of the rows of write mode and the live cursor line with whether it shows as source.
-type WriteKey = (u64, (usize, bool));
+/// The key of the rows of write mode and the live cursor line.
+type WriteKey = (u64, usize);
 
 impl Editing {
     /// Draw read mode of the editor of the pass `pass` (DOC-10): the rows of the key `key` under

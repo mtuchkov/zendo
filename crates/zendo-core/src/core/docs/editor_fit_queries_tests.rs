@@ -49,7 +49,7 @@ fn written(n: usize) -> Docs {
     let change = DocumentChange {
         path: "/r/w.md".into(),
         limit: Some(0..40),
-        live: Some((0, false)),
+        live: Some(0),
         ..change(7, &[])
     };
     edit(&mut d, editor::Msg::Written(Box::new(change)));
@@ -98,7 +98,7 @@ fn the_group_tells_the_document_of_read_mode() {
 fn the_group_tells_the_document_of_write_mode() {
     let mut d = written(100);
     let front = Pass::Front;
-    assert_eq!(d.written_live_in(front, 7), Some(Some((0, false))));
+    assert_eq!(d.written_live_in(front, 7), Some(Some(0)));
     assert_eq!(d.written_live_in(front, 8), None, "another key");
     assert_eq!(d.written_current_in(front, 7, (0, 5)), Some(true));
     assert_eq!(d.written_current_in(front, 7, (150, 160)), Some(false));

@@ -127,16 +127,16 @@ fn the_group_draws_write_mode_and_tells_its_rows() {
         width: 20,
         head: vec![],
         limit: None,
-        live: Some((2, true)),
+        live: Some(2),
     };
     edit(&mut d, editor::Msg::Written(Box::new(change)));
-    let key = (7, (2, true));
+    let key = (7, 2);
     let rows = d.written_rows_in(Pass::Front, key, 1, 4);
     assert_eq!(rows.line_row(2), Some(rows.total - 1), "the last row");
     assert_eq!(
         d.written_words_in(Pass::Front, key, (1, 0)).0,
-        3,
-        "the words of the text, the title too"
+        2,
+        "the words of prose, not the title (LENGTH-4)"
     );
     let mut term = test_terminal(20, 4);
     let head = [ratatui::text::Line::raw("w.md")];

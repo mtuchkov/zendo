@@ -21,7 +21,7 @@ fn rows_of(text: &str, row: usize, col: usize) -> WrittenRows {
     let mut w = Writer::default();
     w.start_on(text, "/r/w.md".into());
     editor::update(&mut w, Msg::Cursor { row, col }, times::now());
-    let live = (row, true);
+    let live = row;
     let change = DocumentChange {
         key: KEY,
         path: "/r/w.md".into(),

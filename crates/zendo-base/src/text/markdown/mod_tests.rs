@@ -67,6 +67,41 @@ fn every_heading_shows_in_its_place_after_front_matter() {
     assert!(rows.windows(2).all(|p| p[0] < p[1]), "in order: {lines:?}");
 }
 
+// LENGTH-4, NOTE-52 (#74): the title line, the first line with text after the front matter, shows as
+// a heading and counts no words; a second `# ` line and the prose count theirs.
+#[test]
+fn the_title_shows_and_counts_no_words() {
+    for (src, title, rest) in [
+        (
+            "---\ntitle: x\n---\n# other title\n\n# zendo\n\none two",
+            "other title",
+            3,
+        ),
+        ("# other title\n\none two three", "other title", 3),
+        ("one\n\n# zendo", "zendo", 2),
+    ] {
+        let r = super::inked(&plain(src), 30, true);
+        let rows: Vec<(String, usize)> = r
+            .lines
+            .iter()
+            .map(|l| l.text.trim().to_string())
+            .zip(r.words.iter().copied())
+            .collect();
+        let shown = rows.iter().find(|(t, _)| t == title).map(|r| r.1);
+        let first = !src.starts_with("one");
+        assert_eq!(
+            shown,
+            Some(usize::from(!first)),
+            "the row `{title}` of {src:?}: {rows:?}"
+        );
+        assert_eq!(
+            r.words.iter().sum::<usize>(),
+            rest,
+            "the words of {src:?}: {rows:?}"
+        );
+    }
+}
+
 #[test]
 fn inline_links_and_code() {
     let spans = inline(

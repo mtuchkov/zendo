@@ -76,8 +76,8 @@ pub enum Msg {
     /// Write mode: the document of the read view takes the lines of the editor, with the key, the
     /// width and the limit of the change; its `src` is empty (DOC-7).
     Written(Box<geometry::Change>),
-    /// Write mode: the live block follows the cursor line, which shows as source or not (DOC-7).
-    Live((usize, bool)),
+    /// Write mode: the live block follows the cursor line, which shows as source (DOC-7).
+    Live(usize),
     /// The core asks a source for the annotations of the document of the note pane, with the
     /// places of the structure, a source line and its rows, reserved at once (DOC-20).
     AskAnnotations(Vec<(usize, usize)>),

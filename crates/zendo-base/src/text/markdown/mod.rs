@@ -127,6 +127,7 @@ pub fn raw_inked(text: &str, width: usize) -> Vec<Row> {
 struct Renderer {
     width: usize,
     hide_tags: bool,
+    title_ahead: bool,
     out: Vec<Row>,
     fence: bool,
     skip_blank: bool,

@@ -2005,11 +2005,10 @@ async fn write_mode_renders_and_reads_only_the_window() {
         screen[y].contains(&line),
         "the typed text on the row of the cursor {y}: {screen:#?}"
     );
-    // The first key after the moves: the fit can make one block at the end of the margin current.
     let made = blocks_made(&a) - made;
     assert!(
-        made <= 3,
-        "the block of the cursor line, its live render and a block of the margin: {made}"
+        made <= 2,
+        "the block of the cursor line, and its live render: {made}"
     );
     let before = blocks_made(&a);
     typ(&mut a, "y");

@@ -183,11 +183,10 @@ pub(in crate::core) fn write_key(app: &App, pass: Pass, width: usize) -> u64 {
     stamp((&path, query::docs(app).version_in(pass), width))
 }
 
-/// The cursor line of write mode of the pass, and whether it shows as source: always, also on a
-/// heading, which is a row of the text as in read mode (NOTE-30, NOTE-52). The model renders its
-/// block live (DOC-7).
-pub(in crate::core) fn live_at(app: &App, pass: Pass) -> (usize, bool) {
-    (query::docs(app).cursor_in(pass).0, true)
+/// The cursor line of write mode of the pass, which shows as source, also on a heading: a row of
+/// the text as in read mode (NOTE-30, NOTE-52). The model renders its block live (DOC-7).
+pub(in crate::core) fn live_at(app: &App, pass: Pass) -> usize {
+    query::docs(app).cursor_in(pass).0
 }
 
 #[path = "write_shown.rs"]

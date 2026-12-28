@@ -40,7 +40,7 @@ pub enum Fit {
         width: usize,
         height: usize,
         margin: usize,
-        live: (usize, bool),
+        live: usize,
         plain_past: u64,
     },
     /// Write mode of the pass: the rows `rows` of the text of its editor render under the key
@@ -50,13 +50,13 @@ pub enum Fit {
         key: u64,
         width: usize,
         rows: Range<usize>,
-        live: (usize, bool),
+        live: usize,
         plain_past: u64,
     },
 }
 
 /// The rows of write mode to render: the key, the width, the rows and the cursor line.
-type Rows = (u64, usize, Range<usize>, (usize, bool));
+type Rows = (u64, usize, Range<usize>, usize);
 
 impl Docs {
     /// The fit that the root asks: the group decides it with its facts.

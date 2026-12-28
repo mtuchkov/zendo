@@ -101,8 +101,8 @@ impl Msg {
         Msg::Editor(editor::Msg::Written(change))
     }
 
-    /// Write mode: the live block follows the cursor line, which shows as source or not (DOC-7).
-    pub(in crate::core::docs) fn editor_live(line: (usize, bool)) -> Msg {
+    /// Write mode: the live block follows the cursor line, which shows as source (DOC-7).
+    pub(in crate::core::docs) fn editor_live(line: usize) -> Msg {
         Msg::Editor(editor::Msg::Live(line))
     }
 

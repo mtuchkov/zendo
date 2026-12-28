@@ -120,7 +120,7 @@ fn check(
 ) -> Result<(), TestCaseError> {
     // A note has a head over its text; each line of its text, a heading too, is a row of the text.
     let head = usize::from(!code);
-    let live = kept.live(cursor, true).expect("a live block");
+    let live = kept.live(cursor).expect("a live block");
     let kept = &*kept;
     for t in themes() {
         for (i, v) in (0..kept.block_count()).filter_map(|i| Some((i, kept.view(i)?))) {
@@ -258,7 +258,7 @@ fn check_plain(kept: &mut Kept, (scroll, height): (usize, usize)) -> Result<(), 
     let cursor = kept
         .view(kept.blocks_in(scroll..scroll + 1).start)
         .map_or(0, |v| v.line);
-    let live = kept.live(cursor, true).expect("a live block");
+    let live = kept.live(cursor).expect("a live block");
     let kept = &*kept;
     for t in themes() {
         let read = read_window::window(

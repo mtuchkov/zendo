@@ -33,12 +33,12 @@ impl Writer {
 
     /// The live block of the document of write mode of the pass, while it is of the key `key`: its
     /// cursor line, and whether that line shows as source (DOC-7, MODEL-7).
-    pub fn written_live_in(&self, pass: Pass, key: u64) -> Option<Option<(usize, bool)>> {
+    pub fn written_live_in(&self, pass: Pass, key: u64) -> Option<Option<usize>> {
         let d = self
             .seen(pass)
             .written_document()
             .filter(|d| d.key() == key)?;
-        Some(d.live().map(|l| (l.cursor, l.raw)))
+        Some(d.live().map(|l| l.cursor))
     }
 
     /// Whether the blocks of the rows `from..to` of the document of write mode of the pass, of the

@@ -77,9 +77,9 @@ pub struct Change {
     /// The rows from the top that must be current: the screen and the margin, a screen above it
     /// too; an edit renders up to their end; none for all of them (DOC-10, DOC-25).
     pub limit: Option<Range<usize>>,
-    /// Write mode: the source line of the cursor, and whether it shows as source; the model renders
-    /// its block live (DOC-7). None in read mode.
-    pub live: Option<(usize, bool)>,
+    /// Write mode: the source line of the cursor, which shows as source; the model renders its
+    /// block live (DOC-7). None in read mode.
+    pub live: Option<usize>,
 }
 
 /// The asks for the highlight of the code of the window of an editor (DOC-3, ASYNC-4), which the
