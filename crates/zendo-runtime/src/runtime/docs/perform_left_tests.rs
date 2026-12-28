@@ -79,7 +79,7 @@ fn a_left_folder_goes_back_only_to_a_free_name() {
     let went = put_back_left(away.clone(), path.clone());
     assert!(matches!(
         went,
-        News::Left(Left::Back { result: Ok(()), .. })
+        News::Left(Left::Back { result: Ok(true), .. })
     ));
     assert_eq!(fs::read_to_string(path.join("sub/a.md")).unwrap(), "# A\n");
     assert!(!away.exists());
@@ -103,4 +103,20 @@ fn another_program_with_the_number_is_no_running_zendo() {
 #[test]
 fn a_process_of_another_user_counts_as_running() {
     assert!(runs_as_zendo(None, || None));
+}
+
+// FILES-151: a folder that is gone when its move back runs, as another zendo moved it back, moves
+// nothing, and the answer says that its name is there.
+#[test]
+fn a_left_folder_that_is_gone_moves_nothing() {
+    let root = test_folder::temp("left-back-gone");
+    test_folder::make_repo(&root);
+    let away = aside(&root, "x", ENDED);
+    let path = root.join("docs/x");
+    fs::rename(&away, &path).unwrap();
+    let went = put_back_left(away.clone(), path.clone());
+    assert!(matches!(went, News::Left(Left::Back { result: Ok(true), .. })));
+    let gone = put_back_left(away, root.join("docs/y"));
+    assert!(matches!(gone, News::Left(Left::Back { result: Ok(false), .. })));
+    assert!(path.join("sub/a.md").is_file());
 }

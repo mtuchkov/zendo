@@ -40,9 +40,13 @@ impl Library {
                 let said = (!stays.is_empty()).then(|| Out::Flash(stays.join("; ")));
                 back.chain(said).collect()
             }
+            // A folder that was gone, as another zendo moved it back, says nothing.
+            Left::Back {
+                result: Ok(false), ..
+            } => Vec::new(),
             Left::Back {
                 path,
-                result: Ok(()),
+                result: Ok(true),
                 ..
             } => {
                 let name = self.rel(&path);

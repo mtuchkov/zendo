@@ -61,7 +61,7 @@ fn a_left_folder_goes_back_only_to_a_free_name_of_an_ended_delete() {
     let went = Left::Back {
         aside: "/zendo-left/docs/.free.zendo-delete-77-0".into(),
         path: "/zendo-left/docs/free".into(),
-        result: Ok(()),
+        result: Ok(true),
     };
     let said = "a delete of docs/free did not finish; it is back";
     assert_eq!(f.update(Msg::Left(went), at()), [Out::Flash(said.into())]);
@@ -76,4 +76,17 @@ fn a_left_folder_goes_back_only_to_a_free_name_of_an_ended_delete() {
         f.update(Msg::Left(refused), at()),
         [Out::Flash(said.into())]
     );
+}
+
+// COMP-4, FILES-151: a folder that was gone when its move back ran, as another zendo moved it
+// back, gives no message.
+#[test]
+fn a_folder_that_was_gone_says_nothing() {
+    let mut f = library();
+    let gone = Left::Back {
+        aside: "/zendo-left/docs/.free.zendo-delete-77-0".into(),
+        path: "/zendo-left/docs/free".into(),
+        result: Ok(false),
+    };
+    assert!(f.update(Msg::Left(gone), at()).is_empty());
 }

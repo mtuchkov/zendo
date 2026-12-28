@@ -122,14 +122,15 @@ pub struct LeftDelete {
 }
 
 /// What the runtime tells of the folders of deletes that did not finish (FILES-151): the ones
-/// that it found, and the move of one back to its name, or why it did not go back.
+/// that it found, and the move of one back to its name, or why it did not go back. `Ok(false)`:
+/// the folder was gone, as another zendo moved it back or someone removed it, and nothing moved.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Left {
     Found(Vec<LeftDelete>),
     Back {
         aside: PathBuf,
         path: PathBuf,
-        result: Result<(), String>,
+        result: Result<bool, String>,
     },
 }
 

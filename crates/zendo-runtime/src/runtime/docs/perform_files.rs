@@ -200,11 +200,16 @@ pub(in crate::runtime) fn file_op_when(
 }
 
 /// Moves the folder `aside` of a delete that did not finish back to `path`, while no file or folder
-/// has that name: else it stays where it is (FILES-151).
+/// has that name: else it stays where it is. A folder that is gone, as another zendo moved it back,
+/// moves nothing and says only whether its name is there (FILES-151).
 pub(in crate::runtime) fn put_back_left(aside: PathBuf, path: PathBuf) -> News {
-    let result = match fs::symlink_metadata(&path) {
-        Ok(_) => Err(format!("{} is taken", name(&path))),
-        Err(_) => set_aside(&aside, &path).map_err(|error| error.to_string()),
+    let there = |path: &Path| fs::symlink_metadata(path).is_ok();
+    let result = match (there(&aside), there(&path)) {
+        (false, back) => Ok(back),
+        (true, true) => Err(format!("{} is taken", name(&path))),
+        (true, false) => set_aside(&aside, &path)
+            .map(|()| true)
+            .map_err(|e| e.to_string()),
     };
     News::Left(Left::Back {
         aside,
