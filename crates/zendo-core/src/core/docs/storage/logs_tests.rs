@@ -321,3 +321,51 @@ fn the_tree_list_keeps_the_newest_100_actions() {
     assert_eq!(tree.len(), 100);
     assert_eq!(tree.first(), Some(&made("/r/1")), "the oldest went");
 }
+
+// NOTE-35, UNDO-4: a loglet in any workspace keeps its name from a new note.
+#[test]
+fn a_loglet_of_another_workspace_keeps_its_name() {
+    let at = testing::clock().1;
+    let mut logs = with("docs/a.md");
+    logs.update(Msg::Workspace(2), at);
+    assert!(logs.has("docs/a.md"));
+}
+
+// UNDO-4: the document of write mode follows a rename, goes with a delete, and a new start of
+// write mode, as on a new note, forgets it: a save then stays in the workspace of the save.
+#[test]
+fn the_document_of_write_mode_follows_a_rename_and_a_delete() {
+    let at = testing::clock().1;
+    let saved_in = |logs: &mut Logs, rel: &str, ws: usize| {
+        let mut save = put(rel);
+        if let Msg::Put { ws: n, .. } = &mut save {
+            *n = ws;
+        }
+        logs.update(save, at);
+    };
+    let has_in = |logs: &mut Logs, rel: &str, ws: usize| {
+        logs.update(Msg::Workspace(ws), at);
+        logs.get(rel).is_some()
+    };
+    let mut logs = Logs::default();
+    logs.update(Msg::WriteStarts(1), at);
+    logs.update(Msg::Resume("docs/a.md".into()), at);
+    let rename = Msg::Rename {
+        old: "docs/a.md".into(),
+        new: "docs/b.md".into(),
+    };
+    logs.update(rename, at);
+    saved_in(&mut logs, "docs/b.md", 2);
+    assert!(
+        has_in(&mut logs, "docs/b.md", 1),
+        "the rename keeps its workspace"
+    );
+    logs.update(Msg::Remove("docs/b.md".into()), at);
+    saved_in(&mut logs, "docs/b.md", 2);
+    assert!(has_in(&mut logs, "docs/b.md", 2), "a delete forgets it");
+    logs.update(Msg::WriteStarts(1), at);
+    logs.update(Msg::Resume("docs/c.md".into()), at);
+    logs.update(Msg::WriteStarts(3), at);
+    saved_in(&mut logs, "docs/c.md", 3);
+    assert!(has_in(&mut logs, "docs/c.md", 3), "a new start forgets it");
+}

@@ -108,7 +108,7 @@ pub(super) fn click_external_question(app: &mut App, cmds: &mut Commands, p: &Po
 /// save is one external operation (UNDO-4, UNDO-6, UNDO-15).
 pub(in crate::core) fn resume_log(app: &mut App, cmds: &mut Commands) {
     // The edits of write mode belong to the workspace where it starts (UNDO-4).
-    let ws = docs::Msg::Logs(docs::LogsMsg::Workspace(app.state.session));
+    let ws = docs::Msg::Logs(docs::LogsMsg::WriteStarts(app.state.session));
     files_apply::docs_msg(app, cmds, ws);
     files_apply::docs_msg(app, cmds, docs::Msg::Wish(docs::Wish::ResumeLog));
 }

@@ -45,6 +45,10 @@ FILES-139)
 - Given a link in the repository to a folder outside the trusted folder.
 - When the user deletes a file in it. Then the question says that the delete cannot be undone.
 
+Other tests that verify FILES-136: `a_delete_comes_back_after_a_restart`,
+`the_undo_does_not_depend_on_the_view`, `each_workspace_undoes_its_own_edits`, and those of
+`library/undo_tests.rs` and `storage/logs_tests.rs`.
+
 ## Detailed requirements
 
 | ID        | Pattern    | Requirement | Source |
@@ -60,9 +64,6 @@ FILES-139)
 | FILES-150 | Ubiquitous | The system shall keep at most 100 actions in the undo list of the file tree of each workspace, and drop the oldest first. | User, 2026-12-27 |
 
 The thread, the session and the edit history of a deleted file do not come back with it.
-
-FILES-136 tests: `a_delete_comes_back_after_a_restart`, `the_undo_does_not_depend_on_the_view`,
-`each_workspace_undoes_its_own_edits`, and those of `library/undo_tests.rs`, `storage/logs_tests.rs`.
 
 ## Open points
 

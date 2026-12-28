@@ -73,6 +73,9 @@ pub enum Msg {
     Loaded(Box<Loglets>, usize),
     /// The user works in the workspace `n` now.
     Workspace(usize),
+    /// Write mode starts in the workspace `n`: the edits of the document that it resumes belong
+    /// to it; a new note resumes nothing, so its saves stay in the workspace of each save (UNDO-4).
+    WriteStarts(usize),
     /// The workspace `n` is closed for good: its lists go (UNDO-20).
     Close(usize),
     /// A change of the list of the file tree (FILES-136).
@@ -121,8 +124,20 @@ impl Logs {
                 self.run = at.timestamp_nanos_opt().unwrap_or_default();
                 false
             }
-            Msg::Remove(rel) => self.each(|docs| docs.remove(&rel).is_some()),
-            Msg::Rename { old, new } => self.each(|docs| rename(docs, &old, new.clone())),
+            Msg::Remove(rel) => {
+                self.editing = self.editing.take().filter(|(r, _)| *r != rel);
+                self.each(|docs| docs.remove(&rel).is_some())
+            }
+            Msg::Rename { old, new } => {
+                if let Some((rel, _)) = self.editing.as_mut().filter(|(r, _)| *r == old) {
+                    rel.clone_from(&new);
+                }
+                self.each(|docs| rename(docs, &old, new.clone()))
+            }
+            Msg::WriteStarts(n) => {
+                (self.active, self.editing) = (n, None);
+                false
+            }
             Msg::Workspace(n) => {
                 self.active = n;
                 false
@@ -154,12 +169,10 @@ impl Logs {
         self.ws.get(&ws)?.tree.last()
     }
 
-    /// The history keeps the loglet of the document `rel` in the active workspace (UNDO-4,
-    /// NOTE-35).
+    /// The history keeps a loglet of the document `rel` in some workspace: a new note does not
+    /// take its name (UNDO-4, NOTE-35).
     pub fn has(&self, rel: &str) -> bool {
-        self.ws
-            .get(&self.active)
-            .is_some_and(|lists| lists.docs.contains_key(rel))
+        self.ws.values().any(|lists| lists.docs.contains_key(rel))
     }
 
     /// The history of the document `rel` in the active workspace, when it has one.

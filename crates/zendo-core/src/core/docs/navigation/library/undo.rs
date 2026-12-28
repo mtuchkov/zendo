@@ -119,6 +119,7 @@ impl Library {
     /// folder go into it with the identity of their item, which the runtime reads first; the trash
     /// sheds what is over its limit after a delete into it (FILES-136, FILES-144).
     pub(super) fn remember(&mut self, op: &FileOp, body: Option<&str>) -> Vec<Out> {
+        let asked = self.take_asked(op);
         if let Some((_, entry)) = self.history.undoing.take_if(|(undone, _)| undone == op) {
             return vec![Out::Tree(TreeChange::Remove(entry))];
         }
@@ -156,21 +157,25 @@ impl Library {
             _ => return Vec::new(),
         };
         let clean = matches!(undo, Undo::Deleted { .. }).then(|| self.clean_trash());
-        let at = self
-            .history
-            .asked_in
-            .iter()
-            .position(|(asked, _)| asked == op);
-        let ws = at.map_or(self.session, |at| self.history.asked_in.remove(at).1);
+        let ws = asked.unwrap_or(self.session);
         [Some(Out::Do(Cmd::Identify { undo, ws })), clean]
             .into_iter()
             .flatten()
             .collect()
     }
 
+    /// The workspace where the user asked for `op`, the newest such ask, which its answer takes
+    /// out, whether the runtime did the operation or refused it (FILES-136).
+    pub(super) fn take_asked(&mut self, op: &FileOp) -> Option<usize> {
+        let asked = &mut self.history.asked_in;
+        let at = asked.iter().rposition(|(asked, _)| asked == op)?;
+        Some(asked.remove(at).1)
+    }
+
     /// The runtime refused `op`: an undo whose place is taken, or that waits for a backup, keeps
     /// its action; for each other cause the action leaves the list (FILES-138).
     pub(super) fn refused_undo(&mut self, op: &FileOp, refusal: &Refusal) -> Option<Out> {
+        let _ = self.take_asked(op);
         let (_, entry) = self.history.undoing.take_if(|(undone, _)| undone == op)?;
         let stays = matches!(refusal, Refusal::Exists | Refusal::Waits { .. });
         (!stays).then_some(Out::Tree(TreeChange::Remove(entry)))

@@ -456,3 +456,30 @@ fn only_the_check_that_waits_counts() {
     assert!(f.update(fits(), now()).is_empty(), "a second answer");
     fake_disk::remove_dir_all(&root);
 }
+
+// COMP-4, FILES-136: each answer takes its ask out, also a refusal, and the newest ask counts: an
+// action asked again after a refusal goes into the list of the workspace of the second ask.
+#[test]
+fn each_answer_takes_its_ask() {
+    let (root, mut f) = library("asks");
+    let op = FileOp::MakeFolder {
+        path: root.join("new"),
+    };
+    f.update(Msg::Session(1), now());
+    f.asked_in_workspace(&[Out::File(op.clone())]);
+    let refused = Msg::Done {
+        op: op.clone(),
+        result: Err(Refusal::Exists),
+    };
+    f.update(refused, now());
+    f.update(Msg::Session(2), now());
+    f.asked_in_workspace(&[Out::File(op.clone())]);
+    f.update(Msg::Session(3), now());
+    let out = done(&mut f, op, None);
+    let ws = out.iter().find_map(|o| match o {
+        Out::Do(Cmd::Identify { ws, .. }) => Some(*ws),
+        _ => None,
+    });
+    assert_eq!(ws, Some(2), "{out:?}");
+    fake_disk::remove_dir_all(&root);
+}
