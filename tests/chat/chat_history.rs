@@ -2,8 +2,8 @@
 //! and `up` and `down` in the chat input (docs/zendo/chat-history.md).
 
 use crate::common;
-use crate::start_instructions;
 use crate::common::session_key;
+use crate::start_instructions;
 use common::{app, ctrl, key, repo, typ, until};
 use std::fs;
 use std::path::Path;
@@ -312,7 +312,11 @@ async fn a_question_behind_a_queued_new_is_the_first_of_the_new_thread() {
     for (session, _) in [first, last] {
         let start = starts.iter().find(|s| s.session == *session);
         let text = start.and_then(|s| s.text.as_deref());
-        assert_eq!(text, Some(rules), "each thread starts with the file: {starts:?}");
+        assert_eq!(
+            text,
+            Some(rules),
+            "each thread starts with the file: {starts:?}"
+        );
     }
     assert!(
         p.iter().all(|(_, t)| !t.contains("The start instructions")),

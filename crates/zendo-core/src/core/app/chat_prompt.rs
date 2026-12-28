@@ -1,5 +1,6 @@
 //! The text of a question with its context: the rules of the file, its path, the line of the
-//! cursor, the context of the chat input and the posts of the board.
+//! cursor, the context of the chat input and the posts of the board; and the start instructions of
+//! a session, which go apart from the text (CLAUDE-9).
 use super::{ALL_KEY, App, Commands, NEW_KEY, Pass, Path, PathBuf};
 use crate::core::app::{board, info, side_info, version};
 
@@ -18,15 +19,6 @@ pub(super) fn prompt_text(
     (doc, with_doc): (Option<PathBuf>, bool),
 ) -> (String, (Option<PathBuf>, Option<PathBuf>)) {
     let mut text = String::new();
-    if fresh
-        || !app
-            .agent
-            .threads()
-            .get(key)
-            .is_some_and(|t| t.primed_for_next())
-    {
-        first_words(app, &mut text);
-    }
     let mut file = (None, None);
     if let Some(p) = doc {
         file = (file_lines(app, &p, key, fresh, &mut text), Some(p));
@@ -54,13 +46,11 @@ pub(super) fn prompt_text(
     (text, file)
 }
 
-/// The prompt file of the repository, which starts a new thread; with no file nothing: zendo has no
-/// words of its own for it (CLAUDE-9).
-pub(in crate::core) fn first_words(app: &App, text: &mut String) {
-    if let Some(words) = app.docs.library_view().prompt_text {
-        text.push_str(words);
-        text.push_str("\n\n");
-    }
+/// The start instructions of the repository as the file is now, for a session that a command
+/// starts; none with no file: zendo has no words of its own for them. They never go into the text
+/// of a question (CLAUDE-9).
+pub(in crate::core) fn instructions(app: &App) -> Option<String> {
+    app.docs.library_view().instructions.map(str::to_string)
 }
 
 /// The lines of a question for the document of the note pane: its file, its rules and the current

@@ -77,8 +77,9 @@ pub struct Library {
     /// has.
     looks: u64,
     looked: u64,
-    /// The text of the prompt file of the repository, as the last look found it.
-    first_words: Option<String>,
+    /// The text of the start instructions of the repository, and whether the file of their old
+    /// name is there, as the last look found them (CLAUDE-9, CLAUDE-85).
+    instructions: (Option<String>, bool),
     /// The paths that a look was asked about.
     asked: BTreeSet<PathBuf>,
     /// What the looks told of the notes folder, and the files whose read was busy (WRITE-24).

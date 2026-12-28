@@ -296,7 +296,7 @@ fn a_throwaway_question_sets_the_name_model_first() {
             &sent[..],
             [
                 Cmd::Agent(agent::Cmd::Model { key, model }),
-                Cmd::Agent(agent::Cmd::Prompt { key: k, text, attach, known: None, reads }),
+                Cmd::Agent(agent::Cmd::Prompt { key: k, text, attach, known: None, reads, instructions: None }),
             ] if key == "(image) a" && model == "light" && k == key && text == "name it"
                 && *attach == [Attachment::Image("/a.png".into())] && reads.is_empty()
         ),

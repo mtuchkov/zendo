@@ -374,6 +374,7 @@ fn the_tail_is_the_end_of_the_rows() {
                 command: false,
                 n: 1,
                 fresh: false,
+                instructions: None,
             },
             known: None,
         },
@@ -520,6 +521,7 @@ fn the_status_line_of_a_long_turn_names_its_running_step() {
         command: false,
         n: 0,
         fresh: false,
+        instructions: None,
     };
     support::transcript(
         agent_in(&mut app),
@@ -572,6 +574,7 @@ fn the_status_line_names_the_last_step_that_runs() {
         command: false,
         n: 0,
         fresh: false,
+        instructions: None,
     };
     support::transcript(
         agent_in(&mut app),
@@ -730,6 +733,7 @@ fn outgoing(k: usize) -> Outgoing {
         command: false,
         n: 0,
         fresh: false,
+        instructions: None,
     }
 }
 

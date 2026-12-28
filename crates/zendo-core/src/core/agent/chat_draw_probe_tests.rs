@@ -519,6 +519,7 @@ fn thread_probe_of_a_long_turn() {
         command: false,
         n: 0,
         fresh: false,
+        instructions: None,
     };
     support::transcript(
         agent_in(&mut app),

@@ -211,6 +211,37 @@ fn the_root_hears_the_events_that_need_it() {
     );
 }
 
+// CLAUDE-84, COMP-4: a session that started without the start instructions shows one line in its
+// thread that names the file; the root hears nothing of it. A new session goes up with whether it
+// resumed, for the line of the old name (CLAUDE-85).
+#[test]
+fn a_session_without_the_start_instructions_says_so_in_its_thread() {
+    let (mut g, now, key) = (running(), testing::now(), session_key(0));
+    let session = Event::Session {
+        key: key.clone(),
+        id: "s-1".into(),
+        resumed: false,
+    };
+    let out = g.update(Msg::from(session), times::at(now));
+    assert!(
+        matches!(&out[..], [Out::Heard(Heard::Session { key: k, resumed: false })] if *k == key),
+        "{out:?}"
+    );
+    let none = Event::NoInstructions { key: key.clone() };
+    assert!(g.update(Msg::from(none), times::at(now)).is_empty());
+    let items = g
+        .threads()
+        .get(&key)
+        .map(|t| t.items.to_vec())
+        .unwrap_or_default();
+    let line = "this agent takes no start instructions, so it did not get \
+                .zendo/instructions_on_session_start.md";
+    assert!(
+        matches!(&items[..], [Item::Info(t)] if t == line),
+        "{items:?}"
+    );
+}
+
 // ACT-6, ACT-8: a tool call shows its file from the root of the repository, and the first line of
 // its error; the group knows the root from the start of the run.
 #[test]

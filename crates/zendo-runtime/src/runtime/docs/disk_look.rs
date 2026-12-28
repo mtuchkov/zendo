@@ -51,7 +51,8 @@ pub fn look(look: &Look) -> Seen {
             .filter(|path| !path.exists())
             .cloned()
             .collect(),
-        prompt: fs::read_to_string(zendo_dir::prompt_file(&look.root)).ok(),
+        instructions: fs::read_to_string(zendo_dir::instructions_file(&look.root)).ok(),
+        old_prompt: zendo_dir::old_prompt_file(&look.root).exists(),
         git: git_moved(look.open.as_deref().unwrap_or(&look.root)),
         stamps: look
             .stamp

@@ -26,6 +26,7 @@ fn outgoing(text: &str) -> Outgoing {
         command: false,
         n: 1,
         fresh: false,
+        instructions: None,
     }
 }
 
@@ -202,7 +203,6 @@ fn a_question_waits_or_goes_to_the_agent() {
     assert!(
         t.busy == Some(at.instant)
             && t.turn == Some(1)
-            && t.primed
             && matches!(&t.items.to_vec()[..], [Item::User(q)] if q == "one")
     );
     let two = update(

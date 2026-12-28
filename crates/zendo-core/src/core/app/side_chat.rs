@@ -176,6 +176,8 @@ pub(super) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
         from,
         servers_of,
         read_only: !fork,
+        // A fork starts a session: it gets the start instructions as the file is now (CLAUDE-9).
+        instructions: chat::instructions(app),
     };
     events::to_agent(app, cmds, cmd);
 }
@@ -201,6 +203,7 @@ pub(super) fn side_forked(app: &mut App, cmds: &mut Commands, key: &str) {
         text,
         attach: out.attach,
         reads: out.reads,
+        instructions: out.instructions,
     };
     events::to_agent(app, cmds, cmd);
 }

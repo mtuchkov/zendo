@@ -286,6 +286,7 @@ impl AgentLink {
             text,
             attach,
             reads: Vec::new(),
+            instructions: None,
         };
         let cmds = model.into_iter().chain([prompt]);
         cmds.filter_map(|cmd| self.send(cmd)).collect()

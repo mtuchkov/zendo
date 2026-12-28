@@ -48,6 +48,7 @@ async fn edit_is_proposed_and_applied_only_after_allow() {
         text,
         attach: vec![],
         reads: vec![],
+        instructions: None,
     });
 
     let mut streamed = String::new();
@@ -116,6 +117,7 @@ async fn shell_is_blocked_and_resume_replays() {
         text: "Question: run a shell command".into(),
         attach: vec![],
         reads: vec![],
+        instructions: None,
     });
     let mut blocked = false;
     let mut replayed = false;
@@ -168,6 +170,7 @@ async fn images_and_files_go_with_the_prompt() {
         text: "Question: [image shot.png] [file spec.md] what is this?".into(),
         attach,
         reads: vec![],
+        instructions: None,
     });
     let mut streamed = String::new();
     loop {

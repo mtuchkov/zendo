@@ -237,6 +237,7 @@ fn after_rows() -> Vec<(&'static str, Vec<Row>)> {
         command: false,
         n: 1,
         fresh: false,
+        instructions: None,
     };
     let mut queue = Thread::default();
     queue.queue = vec![

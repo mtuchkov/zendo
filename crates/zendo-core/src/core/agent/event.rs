@@ -16,8 +16,9 @@ use std::path::Path;
 /// the profile, the state, the attention and the side chats that the root keeps (COMP-3).
 #[derive(Debug)]
 pub enum Heard {
-    /// The thread `key` got its session: a side chat sends its first question (ASIDE-3).
-    Session { key: String },
+    /// The thread `key` got its session, an earlier one that it resumed or a new one: a side chat
+    /// sends its first question (ASIDE-3).
+    Session { key: String, resumed: bool },
     /// The agent asks the user in the thread `key` (ACT-4, ACT-11).
     Question { key: String, ask: Box<Ask> },
     /// The turn of the thread `key` ended with `stop`.
@@ -131,6 +132,7 @@ impl Agent {
             }
             Event::TurnEnd { key, stop } => To::Root(Heard::TurnEnd { key, stop }),
             Event::Refused { key, text } => return self.side_refused(key, text, at, out),
+            Event::NoInstructions { key } => To::Thread(no_instructions(key)),
             Event::Error { key, text } => To::Root(Heard::Error { key, text }),
             Event::Exited { text } => To::Root(Heard::Exited { text }),
             Event::Commands { list } => {
@@ -183,7 +185,7 @@ impl Agent {
     /// chat that waited for it.
     fn session(&mut self, key: String, id: String, resumed: bool, at: At, out: &mut Vec<Out>) {
         self.route(Msg::thread_session(key.clone(), id, resumed), at, out);
-        out.push(Out::Heard(Heard::Session { key }));
+        out.push(Out::Heard(Heard::Session { key, resumed }));
     }
 
     /// The agent edits without a question to the user (CLAUDE-33); the tool line shows it. The answer
@@ -298,6 +300,14 @@ fn blocked(key: String, title: String) -> Talk {
     Talk::thread_item(key, Item::Blocked(title))
 }
 
+/// The line of a thread whose session started without the start instructions: the agent takes
+/// none (CLAUDE-84).
+fn no_instructions(key: String) -> Talk {
+    let line = "this agent takes no start instructions, so it did not get \
+                .zendo/instructions_on_session_start.md";
+    Talk::thread_item(key, Item::Info(line.into()))
+}
+
 /// The thread an event belongs to.
 fn event_key(e: &Event) -> Option<String> {
     match e {
@@ -311,7 +321,8 @@ fn event_key(e: &Event) -> Option<String> {
         | Event::Question { key, .. }
         | Event::Blocked { key, .. }
         | Event::TurnEnd { key, .. }
-        | Event::Refused { key, .. } => Some(key.clone()),
+        | Event::Refused { key, .. }
+        | Event::NoInstructions { key } => Some(key.clone()),
         Event::Error { key, .. } => key.clone(),
         _ => None,
     }

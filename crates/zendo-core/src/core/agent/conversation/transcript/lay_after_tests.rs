@@ -87,6 +87,7 @@ fn the_rows_of_a_turn_keep_their_count_at_each_time() {
         command: false,
         n: 1,
         fresh: false,
+        instructions: None,
     });
     let status = status(&th, 80, t0).expect("a status row");
     assert_eq!(

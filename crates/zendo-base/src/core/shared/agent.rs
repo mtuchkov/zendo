@@ -45,18 +45,21 @@ pub enum Cmd {
     /// `known` is a session id saved from an earlier run.
     /// `attach`: files and images that go with the prompt. `reads`: the notes that the question
     /// reads, attached or named in its text: it goes when their writes end (COMMAND-7, S72-9).
+    /// `instructions`: the start instructions of a session that the prompt starts (CLAUDE-9).
     Prompt {
         key: String,
         known: Option<String>,
         text: String,
         attach: Vec<Attachment>,
         reads: Vec<PathBuf>,
+        instructions: Option<String>,
     },
     /// Open the session of `key` before the first prompt: an earlier session replays its
-    /// messages, and the agent sends its commands.
+    /// messages, and the agent sends its commands. `instructions` as for `Prompt` (CLAUDE-9).
     Open {
         key: String,
         known: Option<String>,
+        instructions: Option<String>,
     },
     /// Answer a permission request. `None` cancels it.
     Answer {
@@ -77,11 +80,13 @@ pub enum Cmd {
     },
     /// Fork the session `from` into a new thread `key`, with the MCP servers of the thread
     /// `servers_of`; a `read_only` fork answers no to each permission (ADR 0032, ASIDE-1, ASIDE-2).
+    /// `instructions`: the start instructions of the fork (CLAUDE-9).
     Fork {
         key: String,
         from: String,
         servers_of: String,
         read_only: bool,
+        instructions: Option<String>,
     },
     /// Start a new session for `key` with the model of the agent that `model` names, if the agent
     /// has one; else with its default model (NAMES-12, NAMES-13).
@@ -177,6 +182,11 @@ pub enum Event {
     Refused {
         key: String,
         text: String,
+    },
+    /// The session of `key` started without the start instructions that zendo gave: the agent takes
+    /// none (CLAUDE-84).
+    NoInstructions {
+        key: String,
     },
     Exited {
         text: String,

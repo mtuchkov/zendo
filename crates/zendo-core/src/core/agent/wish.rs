@@ -128,6 +128,7 @@ impl Agent {
                     text: prompt,
                     attach: vec![],
                     reads: vec![],
+                    instructions: None,
                 };
                 self.route(Msg::send(ask), at, out);
                 self.route(Msg::recap_job(key, rel, hash, String::new(), true), at, out);

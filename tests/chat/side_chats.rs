@@ -71,6 +71,7 @@ async fn open(h: &AgentHandle, rx: &mut UnboundedReceiver<Event>, key: &str) -> 
     h.send(Cmd::Open {
         key: key.into(),
         known: None,
+        instructions: None,
     });
     match until(
         rx,
@@ -108,6 +109,7 @@ async fn a_copy_is_a_new_session_of_the_agent() {
         from: parent.clone(),
         servers_of: thread.clone(),
         read_only: false,
+        instructions: None,
     });
     let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if *key == side)).await;
     let Some(Event::Session { id, resumed, .. }) = seen.last() else {
@@ -130,6 +132,7 @@ async fn a_copy_is_a_new_session_of_the_agent() {
         text: "Question: what does the parser do?".into(),
         attach: vec![],
         reads: vec![],
+        instructions: None,
     });
     until(
         &mut rx,
@@ -157,6 +160,7 @@ async fn a_read_only_copy_answers_no_to_each_permission() {
         from: parent,
         servers_of: "x".into(),
         read_only: true,
+        instructions: None,
     });
     let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "x side")).await;
     let Some(Event::Session { id, .. }) = seen.last() else {
@@ -171,6 +175,7 @@ async fn a_read_only_copy_answers_no_to_each_permission() {
         text,
         attach: vec![],
         reads: vec![],
+        instructions: None,
     });
     let seen = until(
         &mut rx,
@@ -206,6 +211,7 @@ async fn an_agent_without_a_copy_or_a_read_only_mode_says_so() {
         from: parent,
         servers_of: "y".into(),
         read_only: true,
+        instructions: None,
     });
     let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "y side")).await;
     assert!(
@@ -224,6 +230,7 @@ async fn an_agent_without_a_copy_or_a_read_only_mode_says_so() {
         from: parent,
         servers_of: "z".into(),
         read_only: true,
+        instructions: None,
     });
     let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "z side")).await;
     assert!(
@@ -248,6 +255,7 @@ async fn an_agent_that_refuses_the_read_only_mode_gives_no_side_chat() {
         from: parent,
         servers_of: "r".into(),
         read_only: true,
+        instructions: None,
     });
     let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "r side")).await;
     assert!(
@@ -271,6 +279,7 @@ async fn a_closed_side_chat_does_not_come_back_as_a_session() {
         from: parent,
         servers_of: "c".into(),
         read_only: true,
+        instructions: None,
     });
     until(
         &mut rx,
@@ -286,6 +295,7 @@ async fn a_closed_side_chat_does_not_come_back_as_a_session() {
         text: "again".into(),
         attach: vec![],
         reads: vec![],
+        instructions: None,
     });
     let seen = until(&mut rx, |e| matches!(e, Event::Session { key, .. } | Event::Error { key: Some(key), .. } | Event::Refused { key, .. } if key == "c side")).await;
     assert!(

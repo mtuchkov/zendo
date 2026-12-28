@@ -1,6 +1,6 @@
 //! The messages and the out-messages of the agent group in the root, and what the group heard from
 //! the agent that the root does.
-use super::{App, Commands, Event, Item, agent};
+use super::{App, Commands, Event, Item, SESSIONS, agent};
 use crate::core::agent::{Heard, Out as AgentOut};
 use crate::core::app::shown;
 use crate::core::app::{
@@ -71,12 +71,30 @@ fn keep_session(app: &mut App, cmds: &mut Commands, key: &str) {
 /// profile, the state, the attention and the side chats (COMP-3).
 fn heard(app: &mut App, cmds: &mut Commands, heard: Heard) {
     match heard {
-        Heard::Session { key } => side_chat::side_forked(app, cmds, &key),
+        Heard::Session { key, resumed } => session_started(app, cmds, &key, resumed),
         Heard::Question { key, ask } => questions::on_question(app, cmds, key, ask),
         Heard::TurnEnd { key, stop } => turn_end(app, cmds, key, stop),
         Heard::Error { key, text } => on_error(app, cmds, key, text),
         Heard::Exited { text } => on_exited(app, cmds, text),
         Heard::NotSent { key } => question_not_sent(app, cmds, key),
+    }
+}
+
+/// The thread `key` got its session: a side chat sends its first question (ASIDE-3). A new
+/// thread asks for the rename of the start instructions while only their old name is there, and
+/// zendo does not read it (CLAUDE-85).
+fn session_started(app: &mut App, cmds: &mut Commands, key: &str, resumed: bool) {
+    side_chat::side_forked(app, cmds, key);
+    let thread = session_of(key) < SESSIONS || is_tab(key);
+    if !resumed && thread && app.docs.library_view().only_old_prompt {
+        let line = "rename .zendo/prompt.md to .zendo/instructions_on_session_start.md: \
+                    zendo reads only the new name";
+        let item = Item::Info(line.into());
+        agent_msg(
+            app,
+            cmds,
+            core_agent::Msg::thread_item(key.to_string(), item),
+        );
     }
 }
 

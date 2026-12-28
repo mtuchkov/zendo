@@ -76,7 +76,7 @@ impl Library {
         self.repo = seen.repo;
         self.worktrees = seen.worktrees;
         self.absent = seen.absent;
-        self.first_words = seen.prompt;
+        self.instructions = (seen.instructions, seen.old_prompt);
         self.rule_stamps = seen.stamps;
         self.branches.extend(seen.branches);
         let here = seen
@@ -210,10 +210,20 @@ impl Library {
         new
     }
 
-    /// The text that starts each new thread: the prompt file of the repository as the last look
-    /// found it; none with no file, as zendo has no words of its own for it (CLAUDE-9).
-    pub fn prompt_text(&self) -> Option<&str> {
-        self.first_words.as_deref()
+    /// The start instructions of each agent session of a thread: the file of the repository as the
+    /// last look found it; none with no file or only blanks in it, as zendo has no words of its
+    /// own for it (CLAUDE-9).
+    pub fn instructions(&self) -> Option<&str> {
+        self.instructions
+            .0
+            .as_deref()
+            .filter(|t| !t.trim().is_empty())
+    }
+
+    /// Only the file of the old name of the start instructions is there: zendo does not read it
+    /// (CLAUDE-85).
+    pub fn only_old_prompt(&self) -> bool {
+        self.instructions.0.is_none() && self.instructions.1
     }
 
     /// The project structure file is there, as the last look found it.

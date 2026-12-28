@@ -63,6 +63,7 @@ fn out(q: &str, n: usize) -> Outgoing {
         command: false,
         n,
         fresh: false,
+        instructions: None,
     }
 }
 
@@ -94,6 +95,7 @@ fn queued(text: &str, fresh: bool, sent: Option<&str>) -> Outgoing {
         command: false,
         n: 0,
         fresh,
+        instructions: None,
     }
 }
 
@@ -102,33 +104,27 @@ fn queued(text: &str, fresh: bool, sent: Option<&str>) -> Outgoing {
 // that `/new`.
 #[test]
 fn the_next_question_sees_the_thread_behind_a_queued_new() {
-    let mut t = Thread {
-        primed: true,
-        ..Thread::default()
-    };
+    let mut t = Thread::default();
     t.files.push(Some("a.md".into()));
-    assert!(
-        t.primed_for_next() && t.sent_lately_for_next("a.md"),
-        "no `/new`: this thread"
-    );
+    assert!(t.sent_lately_for_next("a.md"), "no `/new`: this thread");
     t.queue.push(queued("one more", false, None));
     assert!(
-        t.primed_for_next() && t.sent_lately_for_next("a.md"),
+        t.sent_lately_for_next("a.md"),
         "a question in the queue: this thread"
     );
     t.queue.push(queued("", true, None));
     assert!(
-        !t.primed_for_next() && !t.sent_lately_for_next("a.md"),
+        !t.sent_lately_for_next("a.md"),
         "behind `/new`: a new thread"
     );
     t.queue.push(queued("first", false, Some("b.md")));
     assert!(
-        t.primed_for_next() && t.sent_lately_for_next("b.md") && !t.sent_lately_for_next("a.md"),
+        t.sent_lately_for_next("b.md") && !t.sent_lately_for_next("a.md"),
         "behind its first question"
     );
     t.queue.push(queued("a task", true, None));
     assert!(
-        t.primed_for_next() && !t.sent_lately_for_next("b.md"),
+        !t.sent_lately_for_next("b.md"),
         "`/new <text>` starts the next thread itself"
     );
 }

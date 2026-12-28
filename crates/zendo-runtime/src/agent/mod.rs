@@ -11,6 +11,7 @@ mod model;
 mod questions;
 mod sessions;
 mod settings;
+mod start;
 mod state;
 mod tool_events;
 
@@ -100,9 +101,10 @@ async fn apply(conn: &mut Conn, cmd: Cmd) -> Result<(), agent_client_protocol::E
             known,
             text,
             attach,
+            instructions,
             ..
         } => {
-            let id = conn.session(&key, known).await?;
+            let id = conn.session(&key, known, instructions.as_deref()).await?;
             match conn.shared.intercept(&id, &text) {
                 Some(action) => settings::run(&conn.cx, &conn.shared, key, id, action)?,
                 None => conn.turn(
@@ -111,7 +113,14 @@ async fn apply(conn: &mut Conn, cmd: Cmd) -> Result<(), agent_client_protocol::E
                 )?,
             }
         }
-        Cmd::Open { key, known } => conn.open_thread(key, known).await?,
+        Cmd::Open {
+            key,
+            known,
+            instructions,
+        } => {
+            conn.open_thread(key, known, instructions.as_deref())
+                .await?
+        }
         Cmd::Answer { request, option } => {
             // Taken out first: the answer runs with no lock held.
             let answer = conn.shared.state().answers.remove(&request);
@@ -132,12 +141,14 @@ async fn apply(conn: &mut Conn, cmd: Cmd) -> Result<(), agent_client_protocol::E
             from,
             servers_of,
             read_only,
+            instructions,
         } => {
             conn.fork(fork::Fork {
                 key,
                 from,
                 servers_of,
                 read_only,
+                instructions,
             })
             .await
         }

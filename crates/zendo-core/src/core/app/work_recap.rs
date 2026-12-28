@@ -135,6 +135,7 @@ pub(in crate::core) fn start_recap(
             text: prompt,
             attach: vec![],
             reads: vec![],
+            instructions: None,
         },
     );
 }

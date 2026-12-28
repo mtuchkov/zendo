@@ -23,6 +23,7 @@ fn question(q: &str) -> Outgoing {
         command: false,
         n: 0,
         fresh: false,
+        instructions: None,
     }
 }
 

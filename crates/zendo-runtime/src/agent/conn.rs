@@ -1,5 +1,6 @@
 //! The connection to the agent: the handshake, what the agent can do, and the session of each
 //! thread key.
+use super::start::Start;
 use super::{
     Agent, Arc, Event, HashMap, InitializeRequest, PathBuf, PromptRequest, ProtocolVersion,
     SessionId, Shared, close_session, model_session, open_session,
@@ -12,13 +13,15 @@ use std::collections::hash_map;
 
 type Error = agent_client_protocol::Error;
 
-/// What the agent can do: whether it loads sessions, takes images, closes and forks sessions.
+/// What the agent can do: whether it loads sessions, takes images, closes and forks sessions, and
+/// takes start instructions (CLAUDE-9).
 #[derive(Clone, Copy)]
 pub(super) struct Caps {
     load: bool,
     pub(super) image: bool,
     close: bool,
     fork: bool,
+    instructions: bool,
 }
 
 /// A connection after its handshake: what the agent can do, and the session of each thread key.
@@ -89,6 +92,7 @@ async fn handshake(cx: &ConnectionTo<Agent>, shared: &Shared) -> Result<Caps, Er
         image: caps.prompt_capabilities.image,
         close: sessions.close.is_some(),
         fork: sessions.fork.is_some(),
+        instructions: sessions.system_prompt.is_some(),
     };
     let name = init
         .agent_info
@@ -116,34 +120,46 @@ impl Conn {
         })
     }
 
-    /// The session of `key`, opened when it has none yet.
+    /// What a session starts with: the folder, and the start instructions `text` where the agent
+    /// takes them (CLAUDE-9).
+    pub(super) fn start<'a>(&'a self, text: Option<&'a str>) -> Start<'a> {
+        Start {
+            cwd: &self.cwd,
+            text,
+            takes: self.caps.instructions,
+        }
+    }
+
+    /// The session of `key`, opened when it has none yet, with the start instructions
+    /// `instructions` (CLAUDE-9).
     pub(super) async fn session(
         &mut self,
         key: &str,
         known: Option<String>,
+        instructions: Option<&str>,
     ) -> Result<SessionId, Error> {
         if let Some(id) = self.sessions.get(key) {
             return Ok(id.clone());
         }
-        let id = open_session(
-            &self.cx,
-            &self.shared,
-            key,
-            known,
-            self.caps.load,
-            &self.cwd,
-        )
-        .await?;
+        let start = self.start(instructions);
+        let id = open_session(&self.cx, &self.shared, key, known, self.caps.load, start).await?;
         self.sessions.insert(key.to_string(), id.clone());
         Ok(id)
     }
 
-    /// Open the session of `key` before its first prompt, when it has none yet.
+    /// Open the session of `key` before its first prompt, when it has none yet, with the start
+    /// instructions `instructions` (CLAUDE-9).
     pub(super) async fn open_thread(
         &mut self,
         key: String,
         known: Option<String>,
+        instructions: Option<&str>,
     ) -> Result<(), Error> {
+        let start = Start {
+            cwd: &self.cwd,
+            text: instructions,
+            takes: self.caps.instructions,
+        };
         if let hash_map::Entry::Vacant(e) = self.sessions.entry(key) {
             let id = open_session(
                 &self.cx,
@@ -151,7 +167,7 @@ impl Conn {
                 e.key(),
                 known,
                 self.caps.load,
-                &self.cwd,
+                start,
             )
             .await?;
             e.insert(id);
@@ -192,6 +208,7 @@ impl Conn {
         let can = super::fork::Can {
             fork: self.caps.fork,
             close: self.caps.close,
+            takes: self.caps.instructions,
             cwd: &self.cwd,
         };
         super::fork::adopt(&self.cx, &self.shared, &mut self.sessions, can, fork).await;
@@ -199,7 +216,7 @@ impl Conn {
 
     /// A new session of `key` with the model `model`, in place of its old one.
     pub(super) async fn model(&mut self, key: String, model: &str) -> Result<(), Error> {
-        let id = model_session(&self.cx, &self.shared, &key, model, &self.cwd).await?;
+        let id = model_session(&self.cx, &self.shared, &key, model, self.start(None)).await?;
         if let Some(old) = self.sessions.insert(key, id) {
             self.shared.forget(&old);
             close_session(&self.cx, old, self.caps.close).await;
