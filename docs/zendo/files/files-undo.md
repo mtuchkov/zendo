@@ -59,6 +59,7 @@ Other tests that verify FILES-136: `a_delete_comes_back_after_a_restart`,
 | FILES-143 | Ubiquitous | The file tree, the find panel and the watch of the disk shall not show the trash. | User, 2026-12-27 |
 | FILES-144 | Event      | When zendo starts, and after each delete into the trash, the system shall remove the oldest items of the trash until it holds at most 1 GB. | User, 2026-12-27 |
 | FILES-145 | Unwanted   | If the item of an answered delete cannot go into the trash although its question said that the trash keeps it, then the system shall delete nothing and shall say why. | Design |
+| FILES-151 | Event | When zendo starts, the system shall move each folder `.<name>.zendo-delete-<pid>-<n>` of an unfinished delete whose process `<pid>` does not run back to `<name>` when `<name>` is free, and say so, else name its whole path, and shall delete none. | Design (waits for the user) |
 | FILES-146 | Unwanted   | If another run of zendo changed `.zendo/db.log.json` after this run last read or wrote it, then the system shall not write the file and shall say that another zendo keeps the undo history of the project. | Design |
 | FILES-149 | Ubiquitous | The trash shall hold a `.gitignore` with `*`, so that git does not see the trash, and the system shall change neither the `.gitignore` of the repository nor `.git/info/exclude` for it. | User, 2026-12-27 |
 | FILES-150 | Ubiquitous | The system shall keep at most 100 actions in the undo list of the file tree of each workspace, and drop the oldest first. | Design, 2026-12-27; waits for the user |

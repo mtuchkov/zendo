@@ -104,6 +104,8 @@ fn library(ask: library_io::Cmd, context: &Context) -> library_io::News {
         } => undo::counted(&context.trusted, ticket, (root, path), text),
         Ask::CheckKeep { root, path } => undo::kept(&context.trusted, root, path),
         Ask::CleanTrash { trash } => undo::cleaned(&trash),
+        Ask::FindLeft { roots } => super::perform_left::found(&roots),
+        Ask::PutBackLeft { aside, path } => files::put_back_left(aside, path),
         Ask::Identify { undo, ws } => undo::identified(undo, ws),
         Ask::CheckUndo { entry } => undo::checked(entry),
         Ask::LookAtDisk(look) => News::Seen(Box::new(disk_look::look(&look))),

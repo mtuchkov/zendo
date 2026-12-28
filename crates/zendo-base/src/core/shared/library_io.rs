@@ -54,6 +54,11 @@ pub enum Cmd {
     /// Remove the oldest items of the trash `trash` until it holds at most `trash::TOTAL`
     /// (FILES-144).
     CleanTrash { trash: PathBuf },
+    /// Look in the folders `roots` for the folders of deletes that did not finish (FILES-151).
+    FindLeft { roots: Vec<PathBuf> },
+    /// Move the folder `aside` of a delete that did not finish back to `path`, while no file or
+    /// folder has that name (FILES-151).
+    PutBackLeft { aside: PathBuf, path: PathBuf },
     /// The identity of the item of the action `undo` after it, for the undo list of the workspace
     /// `ws`, where the user asked for the action (FILES-136, FILES-138).
     Identify { undo: Undo, ws: usize },
@@ -93,6 +98,8 @@ impl Cmd {
             | Cmd::CountFolder { .. }
             | Cmd::CheckKeep { .. }
             | Cmd::CleanTrash { .. }
+            | Cmd::FindLeft { .. }
+            | Cmd::PutBackLeft { .. }
             | Cmd::Identify { .. }
             | Cmd::CheckUndo { .. }
             | Cmd::LookAtDisk(_)
@@ -100,6 +107,29 @@ impl Cmd {
             | Cmd::WorktreeDiff { .. } => None,
         }
     }
+}
+
+/// A folder of a delete that did not finish, as the runtime found it (FILES-151): `aside`, its
+/// hidden name `.<name>.zendo-delete-<pid>-<n>` beside `path`, its own name; `running`: a process
+/// `<pid>` runs, so that the delete may still run; `free`: no file or folder has the name `path`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LeftDelete {
+    pub aside: PathBuf,
+    pub path: PathBuf,
+    pub running: bool,
+    pub free: bool,
+}
+
+/// What the runtime tells of the folders of deletes that did not finish (FILES-151): the ones
+/// that it found, and the move of one back to its name, or why it did not go back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Left {
+    Found(Vec<LeftDelete>),
+    Back {
+        aside: PathBuf,
+        path: PathBuf,
+        result: Result<(), String>,
+    },
 }
 
 /// The requests of the library that a newer one makes old (TICKET-6, TICKET-7).
@@ -162,6 +192,8 @@ pub enum News {
     KeepChecked { path: PathBuf, keep: Keep },
     /// The trash was cleaned, with the folders that it dropped; or why not (FILES-144).
     TrashCleaned(Result<Vec<PathBuf>, String>),
+    /// The folders of deletes that did not finish (FILES-151).
+    Left(Left),
     /// The identity of the item of the action `undo` of the workspace `ws`; none when it cannot be
     /// read.
     Identified {

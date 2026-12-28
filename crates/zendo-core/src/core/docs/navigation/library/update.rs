@@ -48,6 +48,8 @@ impl Library {
             }
             Msg::Done { op, result } => self.done(op, result, now.local),
             Msg::Undo { newest } => self.ask_undo(newest),
+            Msg::FindLeft => vec![self.find_left()],
+            Msg::Left(left) => self.left(left),
             Msg::UndoChecked { entry, fact } => self.undo_checked(entry, fact),
             Msg::Loaded {
                 ticket,
@@ -287,6 +289,8 @@ impl Library {
             | Msg::KeepChecked { .. }
             | Msg::TrashCleaned(_)
             | Msg::CleanTrash
+            | Msg::FindLeft
+            | Msg::Left(_)
             | Msg::FieldKey { .. }
             | Msg::FieldPaste(_)
             | Msg::Structure(_)

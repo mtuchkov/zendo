@@ -13,7 +13,7 @@ use crate::text::shared::Shared;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-pub use crate::core::shared::library_io::{Asked, Cmd, News};
+pub use crate::core::shared::library_io::{Asked, Cmd, Left, News};
 
 /// A message of the library.
 #[derive(Clone, Debug)]
@@ -254,6 +254,10 @@ pub enum Msg {
     },
     /// zendo starts: the runtime cleans the trash (FILES-144).
     CleanTrash,
+    /// zendo starts: the runtime looks for the folders of deletes that did not finish (FILES-151).
+    FindLeft,
+    /// What the runtime found of them, or did with one (FILES-151).
+    Left(Left),
     /// The trash was cleaned, or why not (FILES-144).
     TrashCleaned(Result<Vec<PathBuf>, String>),
     /// The worktree `wt` of the worktree view, with its base and the name of the base: the runtime

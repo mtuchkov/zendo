@@ -106,6 +106,11 @@ impl Msg {
         Msg::Library(library::Msg::CleanTrash)
     }
 
+    /// zendo starts: the runtime looks for the folders of deletes that did not finish (FILES-151).
+    pub(in crate::core::docs) fn library_find_left() -> Msg {
+        Msg::Library(library::Msg::FindLeft)
+    }
+
     /// Read the documents again.
     pub(in crate::core::docs) fn library_reload() -> Msg {
         Msg::Library(library::Msg::Reload)

@@ -8,6 +8,7 @@ use crate::atomic;
 use crate::atomic::Locked;
 use crate::core::app::{BaseHash, FileOp, Refusal};
 use crate::core::shared::Trashed;
+use crate::core::shared::library_io::{Left, News};
 use crate::runtime::docs::write_locked::{Over, under_lock};
 use crate::runtime::perform::Context;
 use crate::text::markdown;
@@ -196,6 +197,20 @@ pub(in crate::runtime) fn file_op_when(
         }
         FileOp::MakeFolder { path } => fs::create_dir_all(path).map(|()| None).map_err(failed),
     }
+}
+
+/// Moves the folder `aside` of a delete that did not finish back to `path`, while no file or folder
+/// has that name: else it stays where it is (FILES-151).
+pub(in crate::runtime) fn put_back_left(aside: PathBuf, path: PathBuf) -> News {
+    let result = match fs::symlink_metadata(&path) {
+        Ok(_) => Err(format!("{} is taken", name(&path))),
+        Err(_) => set_aside(&aside, &path).map_err(|error| error.to_string()),
+    };
+    News::Left(Left::Back {
+        aside,
+        path,
+        result,
+    })
 }
 
 /// Moves the folder `from` of a delete to the name `to` beside it, or back: a rename, which takes a

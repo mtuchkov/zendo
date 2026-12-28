@@ -94,6 +94,12 @@ impl Msg {
         Msg::Navigation(navigation::Msg::library_clean_trash())
     }
 
+    /// zendo starts: the runtime looks for the folders of deletes that did not finish, and the
+    /// library moves them back or names them (FILES-151).
+    pub fn library_find_left() -> Msg {
+        Msg::Navigation(navigation::Msg::library_find_left())
+    }
+
     /// Read the documents again.
     pub fn library_reload() -> Msg {
         Msg::Navigation(navigation::Msg::library_reload())

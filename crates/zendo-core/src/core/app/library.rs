@@ -39,6 +39,11 @@ pub(in crate::core) fn clean_trash(app: &mut App, cmds: &mut Commands) {
     send(app, cmds, docs::Msg::library_clean_trash());
 }
 
+/// zendo starts: the folders of deletes that did not finish come back (FILES-151).
+pub(in crate::core) fn find_left(app: &mut App, cmds: &mut Commands) {
+    send(app, cmds, docs::Msg::library_find_left());
+}
+
 /// Read the documents again.
 pub(in crate::core) fn reload(app: &mut App, cmds: &mut Commands) {
     send(app, cmds, docs::Msg::library_reload());

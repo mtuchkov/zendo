@@ -289,6 +289,7 @@ fn first_asks(
     events::agent_msg(app, cmds, find_api);
     files::reload(app, cmds);
     library::clean_trash(app, cmds);
+    library::find_left(app, cmds);
     if connect {
         with_agent(app, cmds, user);
     }
