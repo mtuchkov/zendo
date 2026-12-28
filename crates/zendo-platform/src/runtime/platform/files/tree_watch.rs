@@ -37,6 +37,9 @@ pub(in crate::runtime) const FULL: Duration = Duration::from_secs(60);
 const CHECK: Duration = Duration::from_secs(1);
 /// More changed folders than this in a burst: one full walk costs less than their walks.
 const MANY: usize = 64;
+/// The most passes of `follow` in one round: folders that another program makes again and again
+/// wait for the next round, after the events, the subscription and the sinks.
+const PASSES: usize = 8;
 
 /// The outlets of the source of the tree, which the root gives, each the sink of the owner of its
 /// answers (ADR 0043): the facts of the tree, the stop of the watch at its limit (FILES-104), and
@@ -104,8 +107,10 @@ pub(crate) fn watch_tree(
             Some(k) if k.scan == scan && !k.due(interval) => (k, false),
             _ => (full(told, sink, (scan, knows), next(&mut revs)), true),
         };
-        follow(&mut watching, &mut now, whole, (told, &sinks), &mut revs);
-        let woke = watching.wait(now.left(interval).min(CHECK));
+        let settled = follow(&mut watching, &mut now, whole, (told, &sinks), &mut revs);
+        // A follow that goes on waits for no time: the next round goes on with it.
+        let most = settled.then(|| now.left(interval).min(CHECK));
+        let woke = watching.wait(most.unwrap_or_default());
         // A change after the end of the subscription, or of another scan, tells nothing.
         let Some(still) = watched(&wanted).filter(|_| !sink.is_closed()) else {
             return;
@@ -116,7 +121,8 @@ pub(crate) fn watch_tree(
             Woke::Lost => Some(now.full_after(every)),
             Woke::Paths { paths, dropped } => {
                 let mut changed = now.change(told, sink, &paths, (every, &mut revs));
-                watching.forget(dropped.iter().chain(&mem::take(&mut changed.renewed)));
+                watching.forget(&dropped);
+                watching.renew(mem::take(&mut changed.renewed));
                 Some(changed)
             }
         };
@@ -126,15 +132,22 @@ pub(crate) fn watch_tree(
 /// The watches follow the folders of `now`, when they changed since the last follow or the limit
 /// grew. `whole`: the folders come from a full walk. A walk of the folders that got their watch
 /// now may find a folder made between the walk and the watch of its parent: it gets its watch in
-/// the next pass, until the folders stay the same (FILES-101).
+/// the next pass, until the folders stay the same, at most `PASSES` passes (FILES-101). True when
+/// the watches follow the folders; false when the next round goes on.
 fn follow(
     watching: &mut Watching,
     now: &mut Known,
     mut whole: bool,
     (told, sinks): (&ToldTree, &Sinks),
     revs: &mut u64,
-) {
-    while watching.followed != Some(now.rev) || watching.may_start_again(|| now.folders().len()) {
+) -> bool {
+    let settled = |watching: &Watching, now: &Known| {
+        watching.followed == Some(now.rev) && !watching.may_start_again(|| now.folders().len())
+    };
+    for _ in 0..PASSES {
+        if settled(watching, now) {
+            return true;
+        }
         let (msg, added) = watching.follow(&now.folders(), mem::take(&mut whole));
         watching.followed = Some(now.rev);
         msg.into_iter().for_each(|msg| sinks.tell(msg));
@@ -142,8 +155,9 @@ fn follow(
         if !added.is_empty() && added.len() <= MANY && now.rewalk(told, &*sinks.tree, &added) {
             now.rev = next(revs);
         }
-        watching.forget(&mem::take(&mut now.renewed));
+        watching.renew(mem::take(&mut now.renewed));
     }
+    settled(watching, now)
 }
 
 /// The time between two full walks: a minute while the watch works, else `every`. The changed

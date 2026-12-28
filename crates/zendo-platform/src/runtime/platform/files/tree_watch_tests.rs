@@ -144,9 +144,18 @@ struct Fake {
     /// Right before the first watch of the first folder, the second folder is made: a folder
     /// that comes between the walk and the watch of its parent, of which no watch tells.
     makes: Option<(PathBuf, PathBuf)>,
+    /// At the watch of this folder another folder takes its place, and the watch answers that the
+    /// folder went: a folder made again after the watch of its parent failed.
+    replaces: Option<PathBuf>,
+    /// Each watch of a folder in this folder renames it to `s<n>`, up to `CHURN` times: another
+    /// program that makes folders again and again; the number counts the renames.
+    churn: Option<(PathBuf, usize)>,
 }
 
-static FAKES: [Mutex<Option<Fake>>; 10] = [const { Mutex::new(None) }; 10];
+/// The most renames of a churn of a test: a source that never gives its loop back ends there.
+const CHURN: usize = 10_000;
+
+static FAKES: [Mutex<Option<Fake>>; 12] = [const { Mutex::new(None) }; 12];
 
 struct FakeWatcher<const N: usize>;
 
@@ -161,6 +170,13 @@ impl<const N: usize> Watcher for FakeWatcher<N> {
         if let Some((_, made)) = fake.makes.take_if(|(at, _)| at == folder) {
             fs::create_dir(made).unwrap();
         }
+        if fake.replaces.take_if(|at| at == folder).is_some() {
+            replace(folder);
+            return Err(Refused::Gone);
+        }
+        if let Some(churn) = fake.churn.as_mut() {
+            churned(churn, folder);
+        }
         fake.watched.insert(folder.to_path_buf());
         Ok(())
     }
@@ -173,6 +189,23 @@ impl<const N: usize> Watcher for FakeWatcher<N> {
             .unwrap()
             .watched
             .remove(folder);
+    }
+}
+
+/// Another folder, with another inode, takes the place of `folder`: it is made before the old one
+/// goes, so it cannot get the inode of the old one.
+fn replace(folder: &Path) {
+    let new = folder.with_extension("new");
+    fs::create_dir(&new).unwrap();
+    fs::remove_dir_all(folder).unwrap();
+    fs::rename(&new, folder).unwrap();
+}
+
+/// A folder of the churn `(dir, renames)` gets a new name at its watch.
+fn churned((dir, renames): &mut (PathBuf, usize), folder: &Path) {
+    if folder.parent() == Some(dir.as_path()) && *renames < CHURN {
+        *renames += 1;
+        fs::rename(folder, dir.join(format!("s{renames}"))).unwrap();
     }
 }
 
@@ -546,6 +579,54 @@ fn a_folder_made_before_the_watch_of_its_parent_gets_a_watch() {
         with_fake::<9, _>(|f| f.watched.contains(&root.join("a/b"))),
         "the watch of a/b"
     );
+}
+
+// FILES-101: `a/b` goes after the walk and before its watch, and another `a/b` comes right after
+// the failed watch: the walk after the watch of `a` finds the new `a/b`, and it gets its watch in
+// the same follow, not at the full walk a minute later.
+#[test]
+fn a_folder_made_again_after_its_failed_watch_gets_a_watch() {
+    let root = repo("gone-then-new", &["a/b/x.md"]);
+    let (mut k, told, _inbox, _sink) = known(&root, None);
+    let mut watching = Watching::new(fake::<10>(1_000));
+    with_fake::<10, _>(|f| f.replaces = Some(root.join("a/b")));
+    let (queue, _got) = tokio_sync_mpsc::unbounded_channel();
+    follow(&mut watching, &mut k, true, (&told, &sinks(&queue)), &mut 1);
+    assert!(
+        with_fake::<10, _>(|f| f.watched.contains(&root.join("a/b"))),
+        "the watch of the new a/b"
+    );
+}
+
+// FILES-101: another program renames the folders of the notes again and again, each right after
+// its watch, so each walk after a watch finds a new folder: the source still ends when its
+// subscription ends, while the churn goes on, and does not first follow the churn to its end.
+#[test]
+fn a_churn_of_folders_lets_the_subscription_end() {
+    let root = repo("churn", &["notes/s0/n.md"]);
+    let notes = root.join("notes");
+    let scan = Scan {
+        root: root.clone(),
+        want: Want::Text { worktree: None },
+        notes: Some(notes.clone()),
+        named: Vec::new(),
+    };
+    let backend = fake::<11>(1_000);
+    with_fake::<11, _>(|f| f.churn = Some((notes, 0)));
+    let (queue, _inbox) = tokio_sync_mpsc::unbounded_channel();
+    let (watched, sinks) = (Arc::new(Mutex::new(Some(scan))), sinks(&queue));
+    let (ended, end) = std_sync_mpsc::channel();
+    let wanted = Arc::clone(&watched);
+    thread::spawn(move || {
+        let known = (Duration::from_secs(30), test_sources::KNOWS);
+        watch_tree(known, wanted, sinks, &ToldTree::default(), backend);
+        drop(ended.send(()));
+    });
+    let renames = || with_fake::<11, _>(|f| f.churn.as_ref().map_or(0, |c| c.1));
+    wait_until("the churn of the folders of the notes", || renames() >= 3);
+    *watched.lock().unwrap() = None;
+    assert!(end.recv_timeout(WITHIN).is_ok(), "the end of the source");
+    assert!(renames() < CHURN, "the source followed the whole churn");
 }
 
 // FILES-101: a burst tells all its paths, and as dropped only the paths of the events that drop
