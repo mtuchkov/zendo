@@ -151,8 +151,8 @@ async fn ask_after_a_drag_sends_the_drag() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// NOTE-5: in read mode, `ask` right after a drag of the mouse that starts and ends inside a row
-// sends exactly the text of the drag, the chars of the press and of the release in it.
+// NOTE-5: in read mode, `ask` right after a drag of the mouse that ends inside a row sends exactly
+// the text of the drag, the chars of the press and of the release in it.
 #[tokio::test]
 async fn ask_sends_the_exact_text_of_a_drag() {
     for (i, d) in DRAGS.iter().enumerate() {

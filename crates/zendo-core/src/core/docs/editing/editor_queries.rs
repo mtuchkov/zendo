@@ -126,6 +126,15 @@ impl Editing {
         self.writer.read_drag_text(key, ends, lines)
     }
 
+    /// The places of a drag of the mouse in read mode, start before end (PANES-70, NOTE-18).
+    pub(in crate::core::docs) fn read_drag_places(
+        &self,
+        key: Option<u64>,
+        ends: ((usize, usize), (usize, usize)),
+    ) -> ((usize, usize), (usize, usize)) {
+        self.writer.read_drag_places(key, ends)
+    }
+
     /// The selection of read mode is in a table (PANES-34).
     pub(in crate::core::docs) fn read_selects_in_table(&self, key: Option<u64>) -> bool {
         self.writer.read_selects_in_table(key)

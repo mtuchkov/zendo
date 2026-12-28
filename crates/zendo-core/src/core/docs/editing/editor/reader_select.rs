@@ -129,18 +129,25 @@ pub fn drag_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
     match boxtable::in_table(&rows, rel(lo, anchor), rel(lo, head)).filter(|_| !lines) {
         Some(t) => t.text(&rows).trim().to_string(),
         None => {
-            let (start, end) = (anchor.min(head), anchor.max(head));
-            let past = text
-                .text(start.0)
-                .is_some_and(|row| start.1 >= row.trim_end().chars().count());
-            let start = if past && start.0 < end.0 {
-                (start.0 + 1, 0)
-            } else {
-                start
-            };
-            let text = rows_text(text, note, |r| cont.cont(r), (start, end));
+            let ends = drag_places(text, anchor, head);
+            let text = rows_text(text, note, |r| cont.cont(r), ends);
             select::without_margin(&text.lines().collect::<Vec<_>>())
         }
+    }
+}
+
+/// The places of a drag of the mouse from `anchor` to `head`, start before end: a start right of
+/// the text of its row starts on the next row. The release of the drag and a key right after it
+/// take their text from these places (PANES-70, NOTE-18).
+pub fn drag_places<T: Texts + ?Sized>(text: &T, anchor: Pos, head: Pos) -> (Pos, Pos) {
+    let (start, end) = (anchor.min(head), anchor.max(head));
+    let past = text
+        .text(start.0)
+        .is_some_and(|row| start.1 >= row.trim_end().chars().count());
+    if past && start.0 < end.0 {
+        ((start.0 + 1, 0), end)
+    } else {
+        (start, end)
     }
 }
 

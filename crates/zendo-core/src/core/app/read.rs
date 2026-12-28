@@ -12,7 +12,6 @@ use crate::core::shared::editor_io;
 use crate::core::shared::link_ask::NoLink;
 use crate::core::{agent, docs};
 use crate::keys::{Pane, ReadAct};
-use crate::text::select;
 
 #[path = "read_large.rs"]
 pub(in crate::core) mod large;
@@ -66,25 +65,20 @@ fn takes_selection(act: ReadAct) -> bool {
 }
 
 /// A key that acts on the selection right after a drag of the mouse over the note: the key ended
-/// the drag, which becomes the selection of read mode, so the key takes the text that the drag
-/// selected, not the paragraph under the cursor (NOTE-5, NOTE-18).
+/// the drag, which becomes the selection of read mode at the places from which the release took
+/// its text, so the key takes the text that the drag selected, not the paragraph under the cursor
+/// (NOTE-5, NOTE-18, PANES-70).
 fn drag_to_reader(app: &mut App, cmds: &mut Commands) {
     let Some(s) = app.pointer.ended().filter(|s| s.region == Region::Note) else {
         return;
     };
     let key = fit::shown_key(app, Pass::Front);
-    let place = |app: &App, (x, y): (u16, u16)| {
-        let row = app.docs.read_scroll() + usize::from(y.saturating_sub(s.rect.y));
-        let text = app.docs.read_row_text(key, row).unwrap_or_default();
-        docs::Msg::read_place(
-            row,
-            select::col_at(text, usize::from(x.saturating_sub(s.rect.x))),
-        )
+    let Some((from, to)) = app.docs.read_drag_places(key, s.cells()) else {
+        return;
     };
-    let (from, to) = (place(app, s.anchor), place(app, s.head));
-    files_apply::docs_msg(app, cmds, from);
+    files_apply::docs_msg(app, cmds, docs::Msg::read_place(from.0, from.1));
     files_apply::docs_msg(app, cmds, docs::Msg::read_select());
-    files_apply::docs_msg(app, cmds, to);
+    files_apply::docs_msg(app, cmds, docs::Msg::read_place(to.0, to.1));
 }
 
 fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
