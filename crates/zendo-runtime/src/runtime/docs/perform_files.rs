@@ -137,7 +137,7 @@ pub(in crate::runtime) fn file_op_when(
     match op {
         FileOp::Delete { path } => fs::remove_file(path).map(|()| None).map_err(failed),
         FileOp::DeleteAll { path, count } => {
-            super::perform_folder::delete_all(path, count).map(|()| None)
+            super::perform_folder::delete_all(path, count, &atomic::alive).map(|()| None)
         }
         // `remove_dir` deletes only an empty folder: what it holds stays (FILES-126).
         FileOp::DeleteFolder { path } => {

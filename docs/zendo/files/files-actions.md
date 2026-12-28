@@ -28,9 +28,9 @@ the selection, and `tab` completes a folder name. The question and its field tak
 status bar while the question is open (PANES-49).
 
 `delete` on a folder asks; after `y` an empty folder goes, and a folder with files asks again with
-its count. No unsaved text is lost: such a folder stays. Git can bring back a tracked file, not a
-file that the tree hides, so the question counts those apart. Today the tabs of the files that
-zendo deletes stay, and a choice of one says that its file is not here.
+its count. No unsaved text is lost: such a folder stays. Git cannot bring back a file that it does
+not track; the question counts apart the files that the tree does not show: ignored, hidden, or
+not text.
 
 ## Detailed requirements
 
@@ -41,7 +41,7 @@ zendo deletes stay, and a choice of one says that its file is not here.
 | FILES-12 | Event | When the user runs the action `tree.delete` on a file, the system shall ask, and delete the file only after the action `question.yes`. | User, 2026-11-12 |
 | FILES-126 | Event | When the user runs the action `tree.delete` on a folder, the system shall ask, and after the action `question.yes` delete the folder when it is empty. | User, issue #80 |
 | FILES-127 | Event | When the folder of an answered delete holds files or folders, the system shall ask again with the number of its files, of its folders and of its files that the tree does not show, and shall delete the folder with all that it holds only after the action `question.yes`. | User, issue #80 |
-| FILES-133 | Unwanted | If the action `question.yes` comes before the second question of the delete of a folder shows, less than 700 ms after it shows, or as the repeat of a held key, then the system shall not take it as the answer. | User, issue #80; 700 ms: EVID-41 |
+| FILES-133 | Unwanted | If the action `question.yes` comes before the second question of the delete of a folder shows, less than 700 ms after it shows or after the last action `question.yes`, or as the repeat of a held key, then the system shall not take it as the answer. | User, issue #80; 700 ms: EVID-41 |
 | FILES-129 | Unwanted | If a file in the folder of a delete has text that is not saved or a backup that waits for the choice of the user, then the system shall delete nothing and shall name the file. | Design; issue #80 |
 | FILES-130 | Unwanted | If the files or the folders in the folder of a delete changed after the system counted them for the question, then the system shall delete nothing and shall count them again for the question. | Design; issue #80 |
 | FILES-131 | Unwanted | If the delete of a folder stops on a failure, then the system shall keep each file that it did not delete yet, and shall show the failure with the number of files deleted and left. | Design; issue #80 |

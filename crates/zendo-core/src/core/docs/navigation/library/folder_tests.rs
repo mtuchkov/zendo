@@ -111,33 +111,70 @@ fn an_empty_folder_goes_after_its_count() {
 }
 
 // COMP-4, FILES-127, FILES-133: the second question shows the count; `y` counts only from
-// `READY_AFTER` on, and only as a key that goes down, not as the repeat of a held key.
+// `READY_AFTER` on, and only as a key that goes down. An early `y`, or the repeat of a held key,
+// starts the wait again.
 #[test]
 fn the_second_question_takes_y_only_after_its_time() {
     let (root, mut f) = library("ready");
     let t0 = testing::now();
     asked_and_counting(&mut f, &root, t0);
     assert!(counted(&mut f, &root, Ok(FULL), t0).is_empty());
-    let asks = FilePrompt::DeleteAll {
+    let asks = |ready| FilePrompt::DeleteAll {
         rel: "docs".into(),
         count: Some(FULL),
-        ready: Some(t0 + READY_AFTER),
+        ready: Some(ready),
     };
-    assert_eq!(f.prompt(), Some(&asks));
+    assert_eq!(f.prompt(), Some(&asks(t0 + READY_AFTER)));
     let early = t0 + READY_AFTER - Duration::from_millis(1);
     assert!(
         key_at(&mut f, &root, down('y'), early).is_empty(),
         "a y before the time"
     );
-    assert_eq!(f.prompt(), Some(&asks), "the question stays");
-    let late = t0 + READY_AFTER;
+    assert_eq!(
+        f.prompt(),
+        Some(&asks(early + READY_AFTER)),
+        "the wait starts again"
+    );
+    let late = early + READY_AFTER;
     let held = (KeyCode::Char('y'), KeyEventKind::Repeat);
     assert!(key_at(&mut f, &root, held, late).is_empty(), "a held y");
-    assert_eq!(f.prompt(), Some(&asks), "the question stays");
-    let out = key_at(&mut f, &root, down('y'), late);
+    assert_eq!(
+        f.prompt(),
+        Some(&asks(late + READY_AFTER)),
+        "the wait starts again"
+    );
+    let out = key_at(&mut f, &root, down('y'), late + READY_AFTER);
     let path = root.join("docs");
     assert_eq!(out, [Out::File(FileOp::DeleteAll { path, count: FULL })]);
     assert_eq!(f.prompt(), None);
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, FILES-133: a held `y` that the terminal sends as presses every 30 ms never answers; a
+// `y` after a pause of `READY_AFTER` does.
+#[test]
+fn a_held_yes_never_answers() {
+    let (root, mut f) = library("held");
+    let t0 = testing::now();
+    asked_and_counting(&mut f, &root, t0);
+    counted(&mut f, &root, Ok(FULL), t0);
+    let presses = (0..100).map(|n| t0 + Duration::from_millis(30 * n));
+    let last = presses
+        .inspect(|at| {
+            assert!(
+                key_at(&mut f, &root, down('y'), *at).is_empty(),
+                "a held y at {at:?}"
+            );
+        })
+        .last()
+        .unwrap();
+    assert!(
+        matches!(f.prompt(), Some(FilePrompt::DeleteAll { .. })),
+        "the question stays"
+    );
+    let out = key_at(&mut f, &root, down('y'), last + READY_AFTER);
+    let path = root.join("docs");
+    assert_eq!(out, [Out::File(FileOp::DeleteAll { path, count: FULL })]);
     fake_disk::remove_dir_all(&root);
 }
 

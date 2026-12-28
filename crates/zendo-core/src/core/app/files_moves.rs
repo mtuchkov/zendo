@@ -77,19 +77,10 @@ pub(in crate::core) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path,
     library::reload(app, cmds);
 }
 
-/// The files in the folder `path` whose text is not saved: the text of the editor in front, or a
-/// write that runs or failed (FILES-129).
+/// The files in the folder `path` whose text is not saved, from the repository (FILES-129).
 pub(super) fn unsaved_in(app: &App, path: &Path) -> Vec<String> {
-    let front = app.docs.edit_dirty().then(|| app.docs.edit_path().cloned());
-    let writes = app.docs.writes_running().into_iter();
-    let mut files: Vec<String> = (front.flatten().into_iter())
-        .chain(writes.chain(app.docs.writes_failed()))
-        .filter(|file| file.starts_with(path))
-        .map(|file| info::rel(app, &file))
-        .collect();
-    files.sort();
-    files.dedup();
-    files
+    let files = app.docs.unsaved_under(path);
+    files.iter().map(|file| info::rel(app, file)).collect()
 }
 
 /// The thread, the session and the history of a deleted file go with it: its name is free

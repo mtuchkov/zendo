@@ -1,10 +1,18 @@
 //! The count and the delete of a folder with all that it holds, on the disk.
 use super::{count, delete_all};
 use crate::core::app::Refusal;
+use std::cell::Cell;
+use std::io;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
 use std::{env, fs};
 use zendo_test_support::test_folder;
+
+/// zendo goes on: no panic stops its removals.
+fn live() -> io::Result<()> {
+    Ok(())
+}
 
 /// A repository of the test `name` with the folder `docs/x`: `a.md`, `sub/b.md`, a file that
 /// `.gitignore` names, a hidden file, a file that is not text, and an empty folder; beside it
@@ -53,7 +61,7 @@ fn a_delete_takes_all_and_a_link_as_a_link() {
     symlink(root.join("outside.md"), x.join("sub/link.md")).unwrap();
     symlink(root.join("docs"), x.join("up")).unwrap();
     let counted = count(&root, &x).unwrap();
-    assert_eq!(delete_all(&x, &counted), Ok(()));
+    assert_eq!(delete_all(&x, &counted, &live), Ok(()));
     assert!(!x.exists(), "the folder is gone");
     assert_eq!(
         fs::read_to_string(root.join("outside.md")).unwrap(),
@@ -71,7 +79,7 @@ fn a_changed_folder_deletes_nothing() {
     let (root, x) = repo("folder-changed");
     let counted = count(&root, &x).unwrap();
     fs::write(x.join("sub/new.md"), "# N\n").unwrap();
-    assert_eq!(delete_all(&x, &counted), Err(Refusal::Changed));
+    assert_eq!(delete_all(&x, &counted, &live), Err(Refusal::Changed));
     for file in ["a.md", "sub/b.md", "sub/new.md", "picture.bin"] {
         assert!(x.join(file).is_file(), "{file} stays");
     }
@@ -84,7 +92,7 @@ fn a_waiting_backup_deletes_nothing() {
     let (root, x) = repo("folder-backup");
     fs::write(x.join("a.md~~"), "# A before\n").unwrap();
     let counted = count(&root, &x).unwrap();
-    let refused = delete_all(&x, &counted);
+    let refused = delete_all(&x, &counted, &live);
     assert!(
         matches!(&refused, Err(Refusal::Waits { path, .. }) if path.ends_with("docs/x/a.md")),
         "{refused:?}"
@@ -104,7 +112,7 @@ fn a_stopped_delete_keeps_the_rest_and_says_how_far() {
     let locked = x.join("sub");
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
     let counted = count(&root, &x).unwrap();
-    let refused = delete_all(&x, &counted);
+    let refused = delete_all(&x, &counted, &live);
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
     let Err(Refusal::Failed(why)) = refused else {
         panic!("a failure: {refused:?}");
@@ -117,4 +125,73 @@ fn a_stopped_delete_keeps_the_rest_and_says_how_far() {
     );
     assert!(x.join("sub/b.md").is_file(), "the rest stays");
     assert!(!x.join("a.md").exists());
+}
+
+// FILES-129, S73-9: a backup `name~~` whose `name` is gone still waits: the folder stays, and the
+// refusal names its file.
+#[test]
+fn a_backup_with_no_file_deletes_nothing() {
+    let (root, x) = repo("folder-orphan");
+    fs::write(x.join("gone.md~~"), "# Only copy\n").unwrap();
+    let counted = count(&root, &x).unwrap();
+    let refused = delete_all(&x, &counted, &live);
+    assert!(
+        matches!(&refused, Err(Refusal::Waits { path, .. }) if path.ends_with("docs/x/gone.md")),
+        "{refused:?}"
+    );
+    assert!(x.join("gone.md~~").is_file() && x.join("a.md").is_file());
+}
+
+// FILES-132: a folder path that is itself a link to a folder is not counted and not deleted: the
+// files of its target stay.
+#[test]
+fn a_linked_folder_keeps_its_target() {
+    let (root, x) = repo("folder-linked");
+    let link = root.join("docs/link");
+    symlink(&x, &link).unwrap();
+    let counted = count(&root, &x).unwrap();
+    let not = count(&root, &link);
+    assert!(not.is_err_and(|why| why.contains("link/ is not a folder")));
+    assert!(delete_all(&link, &counted, &live).is_err());
+    assert!(x.join("a.md").is_file() && x.join("sub/b.md").is_file());
+}
+
+// FILES-130: a file whose text changed with the same size after the count keeps the folder.
+#[test]
+fn a_changed_text_of_the_same_size_deletes_nothing() {
+    let (root, x) = repo("folder-same-size");
+    let counted = count(&root, &x).unwrap();
+    fs::write(x.join("a.md"), "# Z\n").unwrap();
+    let later = SystemTime::now() + Duration::from_secs(3600);
+    fs::File::options()
+        .write(true)
+        .open(x.join("a.md"))
+        .and_then(|file| file.set_modified(later))
+        .unwrap();
+    assert_eq!(delete_all(&x, &counted, &live), Err(Refusal::Changed));
+    assert_eq!(fs::read_to_string(x.join("a.md")).unwrap(), "# Z\n");
+}
+
+// FAIL-9, FILES-131: once zendo ends by a panic, the delete stops before its next removal, and
+// says how far it came.
+#[test]
+fn a_delete_stops_when_zendo_ends() {
+    let (root, x) = repo("folder-panic");
+    let counted = count(&root, &x).unwrap();
+    let calls = Cell::new(0);
+    let alive = || {
+        calls.set(calls.get() + 1);
+        match calls.get() {
+            1 | 2 => Ok(()),
+            _ => Err(io::Error::other("zendo ends")),
+        }
+    };
+    let refused = delete_all(&x, &counted, &alive);
+    assert_eq!(
+        refused,
+        Err(Refusal::Failed(
+            "stopped after 2 of 5 files, 3 left in x/: zendo ends".into()
+        ))
+    );
+    assert!(x.join("ignored.md").is_file() && x.join("sub/b.md").is_file());
 }

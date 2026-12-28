@@ -206,6 +206,12 @@ impl Editing {
         self.save_in(Pass::Front).dirty
     }
 
+    /// The files of the editors with a change that no save wrote: the note pane and the float
+    /// (FILES-129).
+    pub(in crate::core::docs) fn unsaved_docs(&self) -> Vec<PathBuf> {
+        self.writer.unsaved_docs()
+    }
+
     /// The documents that the editors hold: the one of the float, and the one of the note pane.
     pub(in crate::core::docs) fn written_docs(&self) -> Vec<PathBuf> {
         self.writer.written_docs()

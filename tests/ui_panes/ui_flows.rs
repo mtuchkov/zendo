@@ -206,7 +206,8 @@ fn second_question(a: &Driver) -> Option<FolderCount> {
 }
 
 // FILES-127, FILES-133 (issue #80): a folder with files asks a second question with its count;
-// a `y` within 700 ms of it is dropped, and a `y` after deletes the folder with all that it holds.
+// a `y` within 700 ms of it is dropped and starts the wait again, and a `y` 700 ms after the last
+// one deletes the folder with all that it holds.
 #[test]
 fn a_folder_with_files_asks_twice_and_goes_whole() {
     let (root, mut a) = asked_twice("flow-del-full");
@@ -235,6 +236,9 @@ fn a_folder_with_files_asks_twice_and_goes_whole() {
     key(&mut a, KeyCode::Char('y'));
     assert!(root.join("docs/zendo/zendo.md").is_file(), "a y too early");
     assert!(second_question(&a).is_some(), "the question stays");
+    // The early `y` starts the wait again (FILES-133).
+    a.pass(Duration::from_millis(699));
+    assert!(wake_at(&a).is_some(), "the y still waits");
     a.pass(Duration::from_millis(1));
     assert!(wake_at(&a).is_none(), "the wake came");
     let screen = draw(&mut a, 140, 30);

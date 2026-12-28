@@ -14,6 +14,7 @@ use crate::core::shared::large_read;
 use crate::core::shared::large_read::{Failure, Scan, Stamp};
 use crate::core::shared::library_io;
 use crate::core::shared::read_place;
+use crate::core::shared::{FileOp, FolderCount};
 use crate::core::times;
 use crate::core::{docs, ui};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
@@ -1116,5 +1117,28 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
     assert!(
         cmds.iter().any(cancel),
         "the scan of the document that the note pane left is cancelled: {cmds:?}"
+    );
+}
+
+// FILES-129: write mode of a large document in a folder holds the delete of the folder with all
+// that it holds: no command goes, and the status bar names the file.
+#[test]
+fn a_folder_with_a_large_document_in_write_mode_stays() {
+    let mut app = writing(&text(20_000));
+    typed(&mut app, "new ");
+    assert_eq!(app.docs.large_unsaved(), Some(true));
+    let op = FileOp::DeleteAll {
+        path: PathBuf::from("/r"),
+        count: FolderCount::default(),
+    };
+    let cmds = run(&mut app, |app, cmds| files_apply::file_op(app, cmds, op));
+    assert!(
+        !cmds.iter().any(|cmd| matches!(cmd, Cmd::File(_))),
+        "no delete: {cmds:?}"
+    );
+    assert!(
+        flash(&app).contains("unsaved text in") && flash(&app).contains("big.log"),
+        "{}",
+        flash(&app)
     );
 }

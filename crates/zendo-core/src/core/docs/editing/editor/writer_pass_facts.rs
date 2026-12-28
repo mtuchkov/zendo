@@ -11,6 +11,14 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 impl Writer {
+    /// The files of the editors with a change that no save wrote: the note pane and the float,
+    /// each with its own draft (FILES-129).
+    pub fn unsaved_docs(&self) -> Vec<PathBuf> {
+        let seen = [Pass::Screen, Pass::Front].map(|pass| self.seen(pass));
+        let dirty = seen.into_iter().filter(|seen| seen.editor().dirty);
+        dirty.filter_map(|seen| seen.path().cloned()).collect()
+    }
+
     /// The editor of the pass is in write mode: the float, or the note pane in write mode
     /// (ACTIVE-2).
     pub fn writes_in(&self, pass: Pass) -> bool {

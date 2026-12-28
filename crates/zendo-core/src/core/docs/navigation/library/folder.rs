@@ -93,9 +93,10 @@ impl Library {
     }
 
     /// A key on the second question. `y` deletes only when the count is there and `ready` is
-    /// past, and only as a key that goes down, not as the repeat of a held key; an earlier `y`
-    /// is dropped. Any other key that goes down is no; a repeat or a release changes nothing
-    /// (FILES-133).
+    /// past, and only as a key that goes down. Any other `y` that goes down or repeats starts the
+    /// wait again, so that a held key, which many terminals send as presses, never answers: the
+    /// user lets it go and presses again. Any other key that goes down is no; a release changes
+    /// nothing (FILES-133).
     fn key_delete_all(
         &mut self,
         prompt: FilePrompt,
@@ -103,22 +104,27 @@ impl Library {
         act: Option<QuestionAct>,
         now: Instant,
     ) -> Option<Out> {
-        let FilePrompt::DeleteAll { rel, count, ready } = &prompt else {
+        let FilePrompt::DeleteAll { rel, count, ready } = prompt else {
             return None;
         };
-        let down = k.kind == KeyEventKind::Press;
         let yes = act == Some(QuestionAct::Yes);
-        let answer = match (count, ready) {
-            (Some(count), Some(ready)) if down && yes && now >= *ready => Some(FileOp::DeleteAll {
-                path: self.store.root.join(rel),
-                count: *count,
-            }),
-            _ => None,
+        let (down, up) = (
+            k.kind == KeyEventKind::Press,
+            k.kind == KeyEventKind::Release,
+        );
+        let due = ready.is_some_and(|ready| now >= ready);
+        let ready = match (count, yes && !up) {
+            (Some(count), true) if down && due => {
+                let path = self.store.root.join(&rel);
+                return Some(Out::File(FileOp::DeleteAll { path, count }));
+            }
+            (Some(_), true) => Some(now + READY_AFTER),
+            _ => ready,
         };
-        if answer.is_none() && (yes || !down) {
-            self.prompt = Some(prompt);
+        if yes || !down {
+            self.prompt = Some(FilePrompt::DeleteAll { rel, count, ready });
         }
-        answer.map(Out::File)
+        None
     }
 }
 

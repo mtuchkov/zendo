@@ -1,5 +1,5 @@
 //! The count and the delete of a folder with all that it holds, for the delete of the file tree
-//! (FILES-127, FILES-130 to FILES-132). The core decides; here the disk is read and changed.
+//! (FILES-127, FILES-129 to FILES-132). The core decides; here the disk is read and changed.
 use crate::atomic;
 use crate::core::app::Refusal;
 use crate::core::shared::FolderCount;
@@ -7,6 +7,7 @@ use crate::core::shared::tree::{Scan, Want};
 use crate::runtime::platform::tree_walk::Walk;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 use std::{fs, io, iter};
 
 /// One thing in a folder: a file, a link or a folder.
@@ -14,6 +15,7 @@ struct Entry {
     path: PathBuf,
     dir: bool,
     len: u64,
+    modified: Option<SystemTime>,
 }
 
 /// What the folder `path` of the repository `root` holds, or why it could not be read: the
@@ -41,26 +43,23 @@ pub(in crate::runtime) fn count(root: &Path, path: &Path) -> Result<FolderCount,
 }
 
 /// Deletes the folder `path` with all that it holds, while it holds what the question counted
-/// (`asked`): else nothing goes (FILES-130), and nothing goes while a file in it has a backup
-/// that waits (FILES-129). A link goes as a link (FILES-132). The files go first, then the
-/// folders from the deepest; at the first failure the rest stays, and the refusal says how far
-/// it came (FILES-131).
-pub(in crate::runtime) fn delete_all(path: &Path, asked: &FolderCount) -> Result<(), Refusal> {
+/// (`asked`): else nothing goes (FILES-130), and nothing goes while a backup in it waits
+/// (FILES-129). A link goes as a link (FILES-132). The files go first, then the folders from the
+/// deepest. Before each removal zendo must be `alive` (FAIL-9); at the first failure the rest
+/// stays, and the refusal says how far it came (FILES-131).
+pub(in crate::runtime) fn delete_all(
+    path: &Path,
+    asked: &FolderCount,
+    alive: &dyn Fn() -> io::Result<()>,
+) -> Result<(), Refusal> {
     let failed = |error: io::Error| Refusal::Failed(error.to_string());
     let entries = entries(path).map_err(failed)?;
     if print(&entries) != asked.print {
         return Err(Refusal::Changed);
     }
     let (dirs, files): (Vec<&Entry>, Vec<&Entry>) = entries.iter().partition(|entry| entry.dir);
-    if let Some((file, why)) = files
-        .iter()
-        .find_map(|file| atomic::backup_waits(&file.path).map(|why| (file, why)))
-    {
-        let why = why.to_string();
-        return Err(Refusal::Waits {
-            path: file.path.clone(),
-            why,
-        });
+    if let Some(waits) = files.iter().find_map(|file| backup_waits(&file.path)) {
+        return Err(waits);
     }
     let total = files.len();
     let stopped = |done: usize, error: io::Error| {
@@ -71,19 +70,47 @@ pub(in crate::runtime) fn delete_all(path: &Path, asked: &FolderCount) -> Result
         );
         Refusal::Failed(format!("{what}: {error}"))
     };
-    files
-        .iter()
-        .enumerate()
-        .try_for_each(|(done, file)| fs::remove_file(&file.path).map_err(|e| stopped(done, e)))?;
+    let remove = |remove: fn(&Path) -> io::Result<()>, at: &Path| alive().and_then(|()| remove(at));
+    files.iter().enumerate().try_for_each(|(done, file)| {
+        remove(|at| fs::remove_file(at), &file.path).map_err(|e| stopped(done, e))
+    })?;
     let folders = dirs.iter().rev().map(|dir| dir.path.as_path());
     folders
         .chain(iter::once(path))
-        .try_for_each(|dir| fs::remove_dir(dir).map_err(|e| stopped(total, e)))
+        .try_for_each(|dir| remove(|at| fs::remove_dir(at), dir).map_err(|e| stopped(total, e)))
+}
+
+/// The refusal for the file `path` while a backup waits for the choice of the user: its own
+/// `path~~`, or `path` itself as a backup `name~~`, also when `name` is gone (FILES-129, S73-9).
+/// The refusal names the file of the backup, so that the question of the backup can show.
+fn backup_waits(path: &Path) -> Option<Refusal> {
+    if let Some(why) = atomic::backup_waits(path) {
+        let why = why.to_string();
+        return Some(Refusal::Waits {
+            path: path.to_path_buf(),
+            why,
+        });
+    }
+    let backup = atomic::is_backup(path) && atomic::holds_backup(path);
+    backup.then(|| {
+        let file = path
+            .file_name()
+            .and_then(|n| n.to_str()?.strip_suffix("~~"));
+        Refusal::Waits {
+            path: file.map_or_else(|| path.to_path_buf(), |file| path.with_file_name(file)),
+            why: format!("the backup {} waits for a choice", name(path)),
+        }
+    })
 }
 
 /// All that the folder `path` holds, at any depth, in path order. A link is an entry of its
-/// own, and the walk does not follow it (FILES-132).
+/// own, and the walk does not follow it (FILES-132); `path` itself must be a folder, not a link
+/// to one.
 fn entries(path: &Path) -> io::Result<Vec<Entry>> {
+    if !fs::symlink_metadata(path)?.is_dir() {
+        let not = format!("{}/ is not a folder", name(path));
+        return Err(io::Error::new(io::ErrorKind::NotADirectory, not));
+    }
     let mut out = Vec::new();
     walk(path, &mut out)?;
     out.sort_by(|a, b| a.path.cmp(&b.path));
@@ -100,19 +127,21 @@ fn walk(dir: &Path, out: &mut Vec<Entry>) -> io::Result<()> {
         out.push(Entry {
             dir: meta.is_dir(),
             len: meta.len(),
+            modified: meta.modified().ok(),
             path,
         });
         Ok(())
     })
 }
 
-/// The hash of the paths, the kinds and the sizes of the files of `entries`; the size of a folder
-/// is left out, since a file system can keep it after its entries change.
+/// The hash of the paths, the kinds, and the sizes and the times of the last change of the files
+/// of `entries`; those of a folder are left out, since a file system changes them with its
+/// entries (FILES-130).
 fn print(entries: &[Entry]) -> u64 {
     let mut hasher = DefaultHasher::new();
     entries.iter().for_each(|entry| {
-        let len = if entry.dir { 0 } else { entry.len };
-        (&entry.path, entry.dir, len).hash(&mut hasher);
+        let file = (!entry.dir).then_some((entry.len, entry.modified));
+        (&entry.path, entry.dir, file).hash(&mut hasher);
     });
     hasher.finish()
 }

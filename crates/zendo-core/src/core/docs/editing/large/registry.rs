@@ -273,6 +273,17 @@ impl LargeDocs {
         self.shown_owner()?.writing()
     }
 
+    /// The files of the large documents whose write mode holds edits that no save wrote, also of
+    /// one that the view does not show (FILES-129).
+    pub fn unsaved_paths(&self) -> Vec<PathBuf> {
+        let unsaved = |large: &&Large| large.writing().is_some_and(Writing::unsaved);
+        self.owners
+            .values()
+            .filter(unsaved)
+            .map(|large| large.path.clone())
+            .collect()
+    }
+
     /// The owner of the document of the view.
     pub(super) fn shown_owner(&self) -> Option<&Large> {
         self.owners.get(&self.view.as_ref()?.doc())
