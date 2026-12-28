@@ -118,9 +118,8 @@ pub(in crate::runtime) fn unsaved_in(path: &Path, unsaved: &[PathBuf]) -> Option
 pub(in crate::runtime) type IntoTrash<'a> = (&'a Trashed, &'a dyn Fn(&Trashed) -> io::Result<()>);
 
 /// `delete_all`, with the disk of each path from `device`. With `trash`, the folder goes into the
-/// trash as a whole after the same checks, and nothing is deleted (FILES-137). The checks run
-/// under the locks of zendo on the files, taken in path order, so that no write of another zendo
-/// runs between the checks and the removals (WRITE-17).
+/// trash as a whole after the same checks, and nothing is deleted (FILES-137). Each file is
+/// checked under the lock of zendo (WRITE-17).
 fn delete_on(
     path: &Path,
     asked: &FolderCount,
@@ -132,14 +131,11 @@ fn delete_on(
     if print(&listed) != asked.print {
         return Err(Refusal::Changed);
     }
-    let _held = lock_files(locks, &listed).map_err(failed)?;
+    check_files(locks, &listed)?;
+    // A change during the checks keeps the folder too.
     let entries = entries(path, device).map_err(failed)?;
     if print(&entries) != asked.print {
         return Err(Refusal::Changed);
-    }
-    let mut files = entries.iter().filter(|entry| !entry.dir);
-    if let Some(waits) = files.find_map(backup_waits) {
-        return Err(waits);
     }
     if let Some((to, into)) = trash {
         return alive().and_then(|()| into(to)).map_err(failed);
@@ -151,10 +147,16 @@ fn delete_on(
         .map_err(|error| stopped(path, asked.files, device, &error))
 }
 
-/// The locks of zendo on the files of `entries` that are no link, in path order (WRITE-17).
-fn lock_files(locks: &Path, entries: &[Entry]) -> io::Result<Vec<atomic::Locked>> {
-    let files = entries.iter().filter(|entry| !entry.dir && !entry.link);
-    files.map(|file| atomic::lock(locks, &file.path)).collect()
+/// Each file of `entries` that is no link, under the lock of zendo one at a time in path order: no
+/// write of zendo runs in it while its backup is checked, the files that the delete opens stay
+/// few, and a file that zendo never wrote keeps no lock file (WRITE-17, FILES-129).
+fn check_files(locks: &Path, entries: &[Entry]) -> Result<(), Refusal> {
+    let failed = |error: io::Error| Refusal::Failed(error.to_string());
+    let mut files = entries.iter().filter(|entry| !entry.dir && !entry.link);
+    files.try_for_each(|file| {
+        let waits = atomic::check_locked(locks, &file.path, || backup_waits(file));
+        waits.map_err(failed)?.map_or(Ok(()), Err)
+    })
 }
 
 /// The refusal of a delete of the folder `path` of `total` files that stopped on `error`: how far

@@ -436,3 +436,21 @@ fn a_count_follows_the_view_of_the_tree() {
     let markdown = count(&root, &x, false).unwrap();
     assert_eq!((markdown.files, markdown.hidden), (8, 5), "{markdown:?}");
 }
+
+// FILES-127, WRITE-17: a folder of many files goes, with one open lock file at a time, and the
+// check of the locks leaves no lock file of the deleted files behind.
+#[test]
+fn a_folder_of_many_files_goes_and_leaves_no_lock_files() {
+    let (root, x) = repo("folder-many");
+    let many = x.join("many");
+    fs::create_dir_all(&many).unwrap();
+    (0..1500).for_each(|n| fs::write(many.join(format!("{n}.md")), "# N\n").unwrap());
+    let locks = locks(&root);
+    let counted = count(&root, &x, true).unwrap();
+    assert_eq!(counted.files, 1505);
+    let deleted = delete_all(&x, &counted, (&locks, &live), None);
+    assert_eq!(deleted, Ok(()));
+    assert!(!x.exists(), "the folder is gone");
+    let left = fs::read_dir(&locks).map_or(0, Iterator::count);
+    assert_eq!(left, 0, "no lock file stays");
+}

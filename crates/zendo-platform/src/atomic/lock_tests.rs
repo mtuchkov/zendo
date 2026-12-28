@@ -1,8 +1,8 @@
 //! The lock of zendo on real files, each test with its files and its lock files in a folder of
 //! its own.
 use super::{
-    Duration, File, LOCK_TRIES, Path, PathBuf, ReadStep, fs, hold, io, lock, lock_file, open_lock,
-    read, read_with, read_within, try_lock, up_to,
+    Duration, EMFILE, File, LOCK_TRIES, Path, PathBuf, ReadStep, check_locked, fs, hold, io, lock,
+    lock_file, open_failed, open_lock, read, read_with, read_within, try_lock, up_to,
 };
 use crate::atomic::in_place;
 use crate::atomic::pauses;
@@ -586,4 +586,32 @@ fn a_backup_is_a_name_that_names_a_file() {
         unix_fs::symlink(&target, &backup).unwrap();
         assert_eq!(super::holds_backup(&backup), waits, "{what}");
     }
+}
+
+// WRITE-17: a check under the lock of a file that zendo never wrote leaves no lock file; the lock
+// file of a file that zendo wrote stays.
+#[test]
+fn a_check_under_the_lock_leaves_no_new_lock_file() {
+    let (d, locks) = dirs("check-locked");
+    let new = d.join("new.md");
+    fs::write(&new, "a").unwrap();
+    assert_eq!(check_locked(&locks, &new, || 7).unwrap(), 7);
+    let left = fs::read_dir(&locks).map_or(0, Iterator::count);
+    assert_eq!(left, 0, "no lock file stays");
+    let old = d.join("old.md");
+    fs::write(&old, "b").unwrap();
+    drop(lock(&locks, &old).unwrap());
+    check_locked(&locks, &old, || ()).unwrap();
+    let left = fs::read_dir(&locks).map_or(0, Iterator::count);
+    assert_eq!(left, 1, "the lock file of a file that zendo wrote stays");
+}
+
+// FAIL-6: a lock that fails on the limit of open files of the process names that limit, not the
+// lock folder.
+#[test]
+fn too_many_open_files_names_the_limit() {
+    let error = open_failed(Path::new("/locks"), io::Error::from_raw_os_error(EMFILE));
+    let why = error.to_string();
+    assert!(why.starts_with("zendo has too many files open"), "{why}");
+    assert!(!why.contains("lock folder"), "{why}");
 }
