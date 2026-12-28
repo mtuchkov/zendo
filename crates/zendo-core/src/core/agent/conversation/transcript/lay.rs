@@ -61,8 +61,13 @@ pub(in crate::core) fn item_inked(it: &Item, w: usize) -> ItemInks {
         ..Default::default()
     };
     match it {
-        Item::User(s) => {
-            let (rows, chips) = user_inked(question_of(s), w);
+        Item::User(s) | Item::Steered(s) => {
+            let mark = if matches!(it, Item::Steered(_)) {
+                STEERED
+            } else {
+                USER
+            };
+            let (rows, chips) = user_inked_with(question_of(s), w, mark);
             ItemInks {
                 rows,
                 chips,
@@ -114,9 +119,22 @@ pub(in crate::core) fn question_of(s: &str) -> &str {
 /// A message of the user: a block of the selection color, with `›` in the accent color; and the
 /// places of its chips: each `⟦…⟧` shows as a chip with a label from its text (CLAUDE-62,
 /// CLAUDE-64).
+/// The mark of a message of the user, and of one that steered a turn (INTER-6): the view draws it,
+/// and a copy leaves it out.
+pub(in crate::core::agent) const USER: &str = " › ";
+pub(in crate::core::agent) const STEERED: &str = " ↪ ";
+
+/// The rows of a message of the user `s` at the width `w`, and its chips, for a test.
+#[cfg(test)]
 pub(in crate::core::agent) fn user_inked(s: &str, w: usize) -> (Vec<Row>, MessageChips) {
+    user_inked_with(s, w, USER)
+}
+
+/// The rows of a message of the user `s` at the width `w`, with the mark `mark` before the first
+/// row, and its chips.
+fn user_inked_with(s: &str, w: usize, mark: &str) -> (Vec<Row>, MessageChips) {
     let (pieces, contents) = message_pieces(s, Ink::of(Hue::Fg), chip_inks());
-    let mut wrapped = markdown::wrap_with(pieces, w.saturating_sub(1), " › ", "   ");
+    let mut wrapped = markdown::wrap_with(pieces, w.saturating_sub(1), mark, "   ");
     if let Some(first) = wrapped.first_mut().and_then(|row| row.first_mut()) {
         first.1.ink = Ink::of(Hue::Acc).bold();
     }

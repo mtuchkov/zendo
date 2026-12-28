@@ -25,7 +25,7 @@ pub fn name_prompt(taken: &[String], items: &Items) -> String {
 /// tool calls.
 fn content(i: &Item) -> Option<(&'static str, String)> {
     match i {
-        Item::User(s) => Some(("user", s.clone())),
+        Item::User(s) | Item::Steered(s) => Some(("user", s.clone())),
         Item::Agent(s) => Some(("agent", s.clone())),
         Item::Tools { uses, .. } => Some((
             "tools",

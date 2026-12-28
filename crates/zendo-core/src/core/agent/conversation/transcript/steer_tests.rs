@@ -157,7 +157,7 @@ fn a_send_during_a_turn_goes_to_the_agent_and_waits_for_its_step() {
     assert!(waiting(&th).is_empty());
     let last = th[K].items().last().cloned();
     assert!(
-        matches!(&last, Some(Item::User(q)) if q == "↪ a"),
+        matches!(&last, Some(Item::Steered(q)) if q == "a"),
         "{last:?}"
     );
 }

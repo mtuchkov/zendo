@@ -40,7 +40,7 @@ fn guess(it: &Item, w: usize) -> (usize, usize) {
         Item::Info(s) => (s.len(), 1),
         Item::Question(_) => (1024, 1 + 1024 / w.clamp(1, 64)),
         // A replayed question shows its question, not the context before it (review W45-4).
-        Item::User(s) => {
+        Item::User(s) | Item::Steered(s) => {
             let q = lay::question_of(s);
             (q.len(), 1 + q.len() / w.clamp(1, 64))
         }

@@ -210,7 +210,7 @@ fn agent_held(t: &Thread) -> Vec<String> {
 
 /// A message that the agent got shows at the place where it went, with `↪` (INTER-6).
 fn show_read(t: &mut Thread, question: String, now: Instant) {
-    t.push(Item::User(format!("↪ {question}")), now);
+    t.push(Item::Steered(question), now);
 }
 
 /// A request that got no answer within `ANSWER_WITHIN` at `now`: zendo holds its messages again,
