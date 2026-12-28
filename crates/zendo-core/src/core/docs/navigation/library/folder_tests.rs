@@ -1,6 +1,5 @@
 //! The delete of a folder in the library alone (COMP-4): the first question, the count, the
 //! second question and its time, and the command.
-use super::READY_AFTER;
 use crate::core::docs::fake_disk;
 use crate::core::docs::navigation::library::{FilePrompt, Library, Msg, Out};
 use crate::core::shared::library_io::Cmd;
@@ -9,6 +8,9 @@ use crate::keys::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, Keymap, Questio
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo_test_support::testing;
+
+/// The wait of `y` in the second question: 2 s, the choice of the user (FILES-133).
+const WAIT: Duration = Duration::from_secs(2);
 
 const FULL: FolderCount = FolderCount {
     files: 3,
@@ -111,7 +113,7 @@ fn an_empty_folder_goes_after_its_count() {
 }
 
 // COMP-4, FILES-127, FILES-133: the second question shows the count; `y` counts only from
-// `READY_AFTER` on, and only as a key that goes down. An early `y`, or the repeat of a held key,
+// `WAIT` on, and only as a key that goes down. An early `y`, or the repeat of a held key,
 // starts the wait again.
 #[test]
 fn the_second_question_takes_y_only_after_its_time() {
@@ -124,26 +126,26 @@ fn the_second_question_takes_y_only_after_its_time() {
         count: Some(FULL),
         ready: Some(ready),
     };
-    assert_eq!(f.prompt(), Some(&asks(t0 + READY_AFTER)));
-    let early = t0 + READY_AFTER - Duration::from_millis(1);
+    assert_eq!(f.prompt(), Some(&asks(t0 + WAIT)));
+    let early = t0 + WAIT - Duration::from_millis(1);
     assert!(
         key_at(&mut f, &root, down('y'), early).is_empty(),
         "a y before the time"
     );
     assert_eq!(
         f.prompt(),
-        Some(&asks(early + READY_AFTER)),
+        Some(&asks(early + WAIT)),
         "the wait starts again"
     );
-    let late = early + READY_AFTER;
+    let late = early + WAIT;
     let held = (KeyCode::Char('y'), KeyEventKind::Repeat);
     assert!(key_at(&mut f, &root, held, late).is_empty(), "a held y");
     assert_eq!(
         f.prompt(),
-        Some(&asks(late + READY_AFTER)),
+        Some(&asks(late + WAIT)),
         "the wait starts again"
     );
-    let out = key_at(&mut f, &root, down('y'), late + READY_AFTER);
+    let out = key_at(&mut f, &root, down('y'), late + WAIT);
     let path = root.join("docs");
     assert_eq!(out, [Out::File(FileOp::DeleteAll { path, count: FULL })]);
     assert_eq!(f.prompt(), None);
@@ -151,7 +153,7 @@ fn the_second_question_takes_y_only_after_its_time() {
 }
 
 // COMP-4, FILES-133: a held `y` that the terminal sends as presses every 30 ms never answers; a
-// `y` after a pause of `READY_AFTER` does.
+// `y` after a pause of `WAIT` does.
 #[test]
 fn a_held_yes_never_answers() {
     let (root, mut f) = library("held");
@@ -172,9 +174,30 @@ fn a_held_yes_never_answers() {
         matches!(f.prompt(), Some(FilePrompt::DeleteAll { .. })),
         "the question stays"
     );
-    let out = key_at(&mut f, &root, down('y'), last + READY_AFTER);
+    let out = key_at(&mut f, &root, down('y'), last + WAIT);
     let path = root.join("docs");
     assert_eq!(out, [Out::File(FileOp::DeleteAll { path, count: FULL })]);
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, FILES-133: the first repeat of the `y` that answered the first question, sent as a press
+// after a repeat delay of 1 s (the longest of Windows), does not answer the second question.
+#[test]
+fn a_long_repeat_delay_does_not_answer() {
+    let (root, mut f) = library("delay");
+    let t0 = testing::now();
+    asked_and_counting(&mut f, &root, t0);
+    counted(&mut f, &root, Ok(FULL), t0 + Duration::from_millis(5));
+    let repeat = t0 + Duration::from_secs(1);
+    assert!(
+        key_at(&mut f, &root, down('y'), repeat).is_empty(),
+        "the first repeat of the held y"
+    );
+    assert!(
+        matches!(f.prompt(), Some(FilePrompt::DeleteAll { ready: Some(r), .. }) if *r == repeat + WAIT),
+        "the wait starts again: {:?}",
+        f.prompt()
+    );
     fake_disk::remove_dir_all(&root);
 }
 
@@ -193,7 +216,7 @@ fn a_yes_before_the_second_question_is_dropped() {
     let shown = t0 + Duration::from_millis(5);
     assert!(counted(&mut f, &root, Ok(FULL), shown).is_empty());
     assert!(
-        matches!(f.prompt(), Some(FilePrompt::DeleteAll { count: Some(_), ready: Some(r), .. }) if *r == shown + READY_AFTER),
+        matches!(f.prompt(), Some(FilePrompt::DeleteAll { count: Some(_), ready: Some(r), .. }) if *r == shown + WAIT),
         "the second question asks, with its time from when it shows: {:?}",
         f.prompt()
     );

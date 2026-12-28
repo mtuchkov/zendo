@@ -8,10 +8,11 @@ use crate::keys::{KeyEvent, KeyEventKind, QuestionAct};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// After the second question shows, `y` waits this long, so that the user notices the second
-/// question before a `y` counts: the end of the attentional blink with a margin, 500 ms, plus a
-/// slow cycle of perception, 200 ms (FILES-133; the timing skill, EVID-41).
-pub const READY_AFTER: Duration = Duration::from_millis(700);
+/// After the second question shows, and after each early `y`, `y` waits this long, so that the
+/// user reads the second question before a `y` counts, and the first repeat of a held key comes
+/// within the wait: 2 s, the decision of the user of 2026-12-27, in place of the 700 ms derived
+/// from the timing skill (FILES-133).
+pub const READY_AFTER: Duration = Duration::from_secs(2);
 
 impl Library {
     /// `y` on the first question: the runtime counts what the folder `rel` holds, and the question
@@ -96,8 +97,8 @@ impl Library {
     /// past, and only as a key that goes down. Any other `y` that goes down or repeats starts the
     /// wait again, so that a held key, which many terminals send as presses, does not answer while
     /// its repeats come faster than the wait: the user lets it go and presses again. A first repeat
-    /// later than the wait looks like a press (a known limit that the user kept). Any other key
-    /// that goes down is no; a release changes nothing (FILES-133).
+    /// later than the wait looks like a press (a known limit: the usual repeat delays are shorter).
+    /// Any other key that goes down is no; a release changes nothing (FILES-133).
     fn key_delete_all(
         &mut self,
         prompt: FilePrompt,

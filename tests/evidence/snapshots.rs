@@ -140,8 +140,8 @@ fn tree() {
 }
 
 // EVID-27, EVID-28, EVID-30, FILES-127, FILES-133: the second question of the delete of a folder
-// with files, which shows the count: at the question the keys show only `n`; 700 ms later `y`
-// shows too, from when it counts.
+// with files, which shows the count: at the question the keys show only `n`; 2 s later `y` shows
+// too, from when it counts.
 #[test]
 fn delete_folder_question() {
     let files = [
@@ -163,7 +163,7 @@ fn delete_folder_question() {
     a.send_at(Msg::Key(yes), at);
     let shown = frame_at(&mut a, at);
     let ready = app::At {
-        instant: at.instant + Duration::from_millis(700),
+        instant: at.instant + Duration::from_secs(2),
         local: at.local,
     };
     let counts = frame_at(&mut a, ready);

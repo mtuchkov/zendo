@@ -1,10 +1,10 @@
 //! The count and the delete of a folder with all that it holds, on the disk.
-use super::{count, delete_all};
+use super::{count, count_on, delete_all, delete_on};
 use crate::core::app::Refusal;
 use std::cell::Cell;
 use std::io;
-use std::os::unix::fs::{PermissionsExt, symlink};
-use std::path::PathBuf;
+use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 use std::{env, fs};
 use zendo_test_support::test_folder;
@@ -194,4 +194,69 @@ fn a_delete_stops_when_zendo_ends() {
         ))
     );
     assert!(x.join("ignored.md").is_file() && x.join("sub/b.md").is_file());
+}
+
+/// The disk of each path as the system tells it, but a folder named `mnt`, where another disk is
+/// mounted.
+fn mnt_mounted(path: &Path, meta: &fs::Metadata) -> u64 {
+    meta.dev() + u64::from(path.file_name() == Some("mnt".as_ref()))
+}
+
+// FILES-134: another disk mounted on a folder in the folder of a delete: the count does not go
+// into it, the delete takes nothing, and the refusal names it.
+#[test]
+fn a_mounted_disk_in_the_folder_deletes_nothing() {
+    let (root, x) = repo("folder-mount");
+    fs::create_dir_all(x.join("sub/mnt")).unwrap();
+    fs::write(x.join("sub/mnt/disk.md"), "# D\n").unwrap();
+    let why = "x/sub/mnt is another disk mounted in the folder";
+    assert_eq!(count_on(&root, &x, mnt_mounted), Err(why.to_string()));
+    let counted = count(&root, &x).unwrap();
+    let refused = delete_on(&x, &counted, &live, mnt_mounted);
+    assert_eq!(refused, Err(Refusal::Failed(why.into())));
+    assert!(x.join("sub/mnt/disk.md").is_file() && x.join("a.md").is_file());
+}
+
+// FILES-134: a folder that is itself the mount point of another disk is not counted and not
+// deleted.
+#[test]
+fn a_folder_that_is_a_mounted_disk_deletes_nothing() {
+    let (root, x) = repo("folder-mount-self");
+    let mnt = root.join("docs/mnt");
+    fs::rename(&x, &mnt).unwrap();
+    let why = "mnt is another disk mounted in the folder";
+    assert_eq!(count_on(&root, &mnt, mnt_mounted), Err(why.to_string()));
+    let counted = count(&root, &mnt).unwrap();
+    let refused = delete_on(&mnt, &counted, &live, mnt_mounted);
+    assert_eq!(refused, Err(Refusal::Failed(why.into())));
+    assert!(mnt.join("a.md").is_file());
+}
+
+// FILES-127, FILES-25: a folder of the notes outside the repository, as the tree gives it with its
+// whole path: the count names as hidden only the files that the notes of the tree do not show,
+// and the delete takes the folder and leaves the notes beside it.
+#[test]
+fn a_notes_folder_outside_the_repository_counts_and_goes() {
+    let (root, _) = repo("folder-notes");
+    let notes = test_folder::temp("folder-notes-outside");
+    let old = notes.join("old");
+    fs::create_dir_all(&old).unwrap();
+    for (file, text) in [
+        ("a.md", "# A\n"),
+        ("b.md", "# B\n"),
+        (".hidden.md", "# H\n"),
+    ] {
+        fs::write(old.join(file), text).unwrap();
+    }
+    fs::write(old.join("picture.bin"), [0u8, 159]).unwrap();
+    fs::write(notes.join("keep.md"), "# K\n").unwrap();
+    let counted = count(&root, &old).unwrap();
+    assert_eq!(
+        (counted.files, counted.folders, counted.hidden),
+        (4, 0, 2),
+        "{counted:?}"
+    );
+    assert_eq!(delete_all(&old, &counted, &live), Ok(()));
+    assert!(!old.exists() && notes.join("keep.md").is_file());
+    let _ = fs::remove_dir_all(&notes);
 }

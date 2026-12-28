@@ -2,7 +2,9 @@
 use crate::common;
 use crate::common::docs_mode;
 use common::{app, ctrl, draw, key, repo, typ, until};
-use std::fs;
+use std::env;
+use std::fs::{self, Permissions};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use zendo::core::agent;
@@ -17,6 +19,7 @@ use zendo::core::shared::state::Recap;
 use zendo::core::shared::tree::{Kind, View as TreeView};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::Driver;
+use zendo_test_support::test_folder;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";
 
@@ -206,8 +209,8 @@ fn second_question(a: &Driver) -> Option<FolderCount> {
 }
 
 // FILES-127, FILES-133 (issue #80): a folder with files asks a second question with its count;
-// a `y` within 700 ms of it is dropped and starts the wait again, and a `y` 700 ms after the last
-// one deletes the folder with all that it holds.
+// a `y` within 2 s of it is dropped and starts the wait again, and a `y` 2 s after the last one
+// deletes the folder with all that it holds.
 #[test]
 fn a_folder_with_files_asks_twice_and_goes_whole() {
     let (root, mut a) = asked_twice("flow-del-full");
@@ -232,12 +235,12 @@ fn a_folder_with_files_asks_twice_and_goes_whole() {
         wake_at(&a).is_some(),
         "the y of the question waits for a wake"
     );
-    a.pass(Duration::from_millis(699));
+    a.pass(Duration::from_millis(1999));
     key(&mut a, KeyCode::Char('y'));
     assert!(root.join("docs/zendo/zendo.md").is_file(), "a y too early");
     assert!(second_question(&a).is_some(), "the question stays");
     // The early `y` starts the wait again (FILES-133).
-    a.pass(Duration::from_millis(699));
+    a.pass(Duration::from_millis(1999));
     assert!(wake_at(&a).is_some(), "the y still waits");
     a.pass(Duration::from_millis(1));
     assert!(wake_at(&a).is_none(), "the wake came");
@@ -253,12 +256,11 @@ fn a_folder_with_files_asks_twice_and_goes_whole() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// FILES-129 (issue #80): a folder with a file whose text is not saved stays whole, and the status
-// bar names the file.
-#[test]
-fn a_folder_with_unsaved_text_stays() {
-    let root = repo("flow-del-unsaved", &files());
-    let mut a = app(&root);
+/// New text in the note `docs/zendo/notes.md`, the delete of `docs/zendo`, its first `y` and the
+/// wait of 2 s of the second question, in which the save after a pause of 1.5 s runs. Where
+/// `locked`, the folder has no write right, so that the save fails.
+fn typed_then_delete(root: &Path, locked: bool) -> Driver {
+    let mut a = app(root);
     a.open_file(root.join("docs/zendo/notes.md"));
     a.focus_on(Focus::Note);
     a.freeze();
@@ -267,10 +269,27 @@ fn a_folder_with_unsaved_text_stays() {
     assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     typ(&mut a, "more ");
     let mut a = reselect(a, "docs/zendo");
+    if locked {
+        fs::set_permissions(root.join("docs/zendo"), Permissions::from_mode(0o555)).unwrap();
+    }
     key(&mut a, KeyCode::Delete);
     key(&mut a, KeyCode::Char('y'));
-    a.pass(Duration::from_millis(700));
+    a.pass(Duration::from_secs(2));
     key(&mut a, KeyCode::Char('y'));
+    a
+}
+
+// FILES-129 (issue #80): a folder with a file whose text no save could write stays whole, and the
+// status bar names the file.
+#[test]
+fn a_folder_with_unsaved_text_stays() {
+    // Setup: a folder with no write right that an interrupted run left gets it back, so that the
+    // setup of `repo` removes it.
+    let left = env::temp_dir().join(format!("zendo-ui-flow-del-unsaved-{}", test_folder::tag()));
+    let _ = fs::set_permissions(left.join("docs/zendo"), Permissions::from_mode(0o755));
+    let root = repo("flow-del-unsaved", &files());
+    let a = typed_then_delete(&root, true);
+    fs::set_permissions(root.join("docs/zendo"), Permissions::from_mode(0o755)).unwrap();
     assert!(
         root.join("docs/zendo/zendo.md").is_file(),
         "the folder stays"
@@ -280,6 +299,24 @@ fn a_folder_with_unsaved_text_stays() {
         said.contains("unsaved text in docs/zendo/notes.md"),
         "{said}"
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// FILES-130, FILES-133 (issue #80): text that the save writes while the second question waits
+// changes the folder: nothing is deleted, the folder is counted again and the question asks again.
+#[test]
+fn text_saved_in_the_wait_counts_the_folder_again() {
+    let root = repo("flow-del-saved", &files());
+    let a = typed_then_delete(&root, false);
+    let text = fs::read_to_string(root.join("docs/zendo/notes.md")).unwrap();
+    assert!(text.contains("more "), "the save wrote the text: {text}");
+    assert!(
+        root.join("docs/zendo/zendo.md").is_file(),
+        "the folder stays"
+    );
+    assert!(second_question(&a).is_some(), "the question asks again");
+    let said = query::status(&a).view().said.unwrap_or_default();
+    assert!(said.contains("it is counted again"), "{said}");
     let _ = fs::remove_dir_all(&root);
 }
 

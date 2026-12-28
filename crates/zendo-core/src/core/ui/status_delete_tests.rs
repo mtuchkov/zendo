@@ -39,7 +39,7 @@ fn the_second_question_names_the_count() {
 #[test]
 fn the_key_of_yes_shows_at_its_time() {
     let now = testing::now();
-    let ready = now + Duration::from_millis(700);
+    let ready = now + Duration::from_secs(2);
     assert_eq!(keys("y", Some(ready), now), "n");
     assert_eq!(keys("y", None, now), "n");
     assert_eq!(keys("y", Some(ready), ready), "y / n");

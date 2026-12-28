@@ -4,8 +4,10 @@ use crate::atomic;
 use crate::core::app::Refusal;
 use crate::core::shared::FolderCount;
 use crate::core::shared::tree::{Scan, Want};
+use crate::docs::tree::notes_of;
 use crate::runtime::platform::tree_walk::Walk;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use std::{fs, io, iter};
@@ -21,25 +23,49 @@ struct Entry {
 /// What the folder `path` of the repository `root` holds, or why it could not be read: the
 /// files of the text view of the tree count as shown, the rest as hidden (FILES-127).
 pub(in crate::runtime) fn count(root: &Path, path: &Path) -> Result<FolderCount, String> {
-    let entries =
-        entries(path).map_err(|error| format!("could not read {}/: {error}", name(path)))?;
+    count_on(root, path, DEVICE)
+}
+
+/// The disk of a path, from its metadata; a test gives its own to stand for a mounted disk.
+type Device = fn(&Path, &fs::Metadata) -> u64;
+
+/// The disk of a path as the system tells it.
+const DEVICE: Device = |_, meta| meta.dev();
+
+/// `count`, with the disk of each path from `device`.
+fn count_on(root: &Path, path: &Path, device: Device) -> Result<FolderCount, String> {
+    let entries = entries(path, device).map_err(|error| match error.kind() {
+        io::ErrorKind::CrossesDevices => error.to_string(),
+        _ => format!("could not read {}/: {error}", name(path)),
+    })?;
     let files = entries.iter().filter(|entry| !entry.dir).count();
-    let scan = Scan {
-        root: root.to_path_buf(),
-        want: Want::Under {
-            under: path.to_path_buf(),
-            text: true,
-        },
-        notes: None,
-        named: Vec::new(),
-    };
-    let shown = Walk::of(&scan).map_or(0, |walk| walk.all().files.len());
+    let shown = shown(root, path);
     Ok(FolderCount {
         files,
         folders: entries.len() - files,
         hidden: files.saturating_sub(shown),
         print: print(&entries),
     })
+}
+
+/// The files under the folder `path` that the tree shows: of the text view for a folder of the
+/// repository `root`, else of the notes outside it, whose rows hold the whole path (FILES-25).
+fn shown(root: &Path, path: &Path) -> usize {
+    let under = path.starts_with(root);
+    let scan = Scan {
+        root: root.to_path_buf(),
+        want: Want::Under {
+            under: path.to_path_buf(),
+            text: true,
+        },
+        notes: (!under).then(|| path.to_path_buf()),
+        named: Vec::new(),
+    };
+    if under {
+        Walk::of(&scan).map_or(0, |walk| walk.all().files.len())
+    } else {
+        notes_of(&scan).len()
+    }
 }
 
 /// Deletes the folder `path` with all that it holds, while it holds what the question counted
@@ -52,8 +78,18 @@ pub(in crate::runtime) fn delete_all(
     asked: &FolderCount,
     alive: &dyn Fn() -> io::Result<()>,
 ) -> Result<(), Refusal> {
+    delete_on(path, asked, alive, DEVICE)
+}
+
+/// `delete_all`, with the disk of each path from `device`.
+fn delete_on(
+    path: &Path,
+    asked: &FolderCount,
+    alive: &dyn Fn() -> io::Result<()>,
+    device: Device,
+) -> Result<(), Refusal> {
     let failed = |error: io::Error| Refusal::Failed(error.to_string());
-    let entries = entries(path).map_err(failed)?;
+    let entries = entries(path, device).map_err(failed)?;
     if print(&entries) != asked.print {
         return Err(Refusal::Changed);
     }
@@ -105,24 +141,35 @@ fn backup_waits(path: &Path) -> Option<Refusal> {
 
 /// All that the folder `path` holds, at any depth, in path order. A link is an entry of its
 /// own, and the walk does not follow it (FILES-132); `path` itself must be a folder, not a link
-/// to one.
-fn entries(path: &Path) -> io::Result<Vec<Entry>> {
-    if !fs::symlink_metadata(path)?.is_dir() {
+/// to one. The walk does not go into another disk: a folder on another disk than the folder of
+/// `path`, `path` too, is refused (FILES-134).
+fn entries(path: &Path, device: Device) -> io::Result<Vec<Entry>> {
+    let meta = fs::symlink_metadata(path)?;
+    if !meta.is_dir() {
         let not = format!("{}/ is not a folder", name(path));
         return Err(io::Error::new(io::ErrorKind::NotADirectory, not));
     }
+    let parent = path.parent().unwrap_or(path);
+    let disk = device(path, &meta);
+    if device(parent, &fs::metadata(parent)?) != disk {
+        return Err(mounted(path, path));
+    }
     let mut out = Vec::new();
-    walk(path, &mut out)?;
+    walk(path, path, (disk, device), &mut out)?;
     out.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(out)
 }
 
-fn walk(dir: &Path, out: &mut Vec<Entry>) -> io::Result<()> {
+/// The things under `dir` of the folder `folder`, all on the disk `disk`.
+fn walk(folder: &Path, dir: &Path, disk: (u64, Device), out: &mut Vec<Entry>) -> io::Result<()> {
     fs::read_dir(dir)?.try_for_each(|entry| {
         let path = entry?.path();
         let meta = fs::symlink_metadata(&path)?;
         if meta.is_dir() {
-            walk(&path, out)?;
+            if (disk.1)(&path, &meta) != disk.0 {
+                return Err(mounted(folder, &path));
+            }
+            walk(folder, &path, disk, out)?;
         }
         out.push(Entry {
             dir: meta.is_dir(),
@@ -144,6 +191,19 @@ fn print(entries: &[Entry]) -> u64 {
         (&entry.path, entry.dir, file).hash(&mut hasher);
     });
     hasher.finish()
+}
+
+/// The refusal of the folder `at` in the folder `folder`, or `folder` itself, on which another
+/// disk is mounted (FILES-134).
+fn mounted(folder: &Path, at: &Path) -> io::Error {
+    let rel = at.strip_prefix(folder).unwrap_or(at);
+    let shown = if rel.as_os_str().is_empty() {
+        name(folder)
+    } else {
+        format!("{}/{}", name(folder), rel.display())
+    };
+    let why = format!("{shown} is another disk mounted in the folder");
+    io::Error::new(io::ErrorKind::CrossesDevices, why)
 }
 
 /// The name of a folder for a message: the user knows where it is (FAIL-6).
