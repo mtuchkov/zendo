@@ -59,6 +59,17 @@ fn ended(inbox: &UnboundedReceiver<Got>, owned: usize) {
     });
 }
 
+/// Puts the note `name` into the folder of the notes of `root` whole: a file beside the folder,
+/// then a rename into it. A look of the source sees no note or the whole note. `std_fs::write`
+/// creates the note before it writes it: a look between the two, which the watch of the folder
+/// starts at the create, sees an empty note, and the write can end in a later tick of the clock
+/// of the file system, so the next look sees a newer note and tells a second change.
+fn put_note(root: &Path, name: &str, text: &str) {
+    let beside = root.join(format!("{name}.part"));
+    std_fs::write(&beside, text).unwrap();
+    std_fs::rename(&beside, root.join("docs").join(name)).unwrap();
+}
+
 /// The next message of a source, within `wait`.
 fn next(inbox: &mut UnboundedReceiver<Got>, wait: Duration) -> Option<Got> {
     let end = Instant::now() + wait;
@@ -95,7 +106,7 @@ fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
     );
     one_more_look::<0>();
     assert!(inbox.try_recv().is_err(), "nothing changed: no message");
-    std_fs::write(root.join("docs/a.md"), "# A\n").unwrap();
+    put_note(&root, "a.md", "# A\n");
     let Some(Got::Disk(library_io::News::Seen(seen))) = next(&mut inbox, WITHIN) else {
         panic!("a new note is a change")
     };
