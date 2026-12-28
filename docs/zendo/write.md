@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "notes-syntaxes.md"
 next: "say.md"
 level: "write mode: the live view, hard wrap, the cursor between modes, edit keys"
-note: "Draft, split from notes.md. Not reviewed by the user. On 2026-12-01 the text of NOTE-19 and 20 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Draft, split from notes.md. Not reviewed by the user. On 2026-12-01 the text of NOTE-19 and 20 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-27 (issue #86) the prose of the wrap names the line end of `write.line_end`, and the select keys name `ctrl-shift-j` in a legacy terminal."
 ---
 
 # Write mode
@@ -21,17 +21,20 @@ the text does not move when the mode changes.
 zendo breaks a line at a word when it gets longer than the text column (76 chars by default; `width`
 in the config, and `alt-=` and `alt--` for a repository). A list item goes on under
 its marker and a quote with `>`, so read mode joins the lines again. Headings, table rows, code and
-front matter keep their length.
+front matter keep their length. This line end is the line end of `write.line_end` (`ctrl-j`,
+`shift-enter`); `enter` parts the paragraph
+([Paragraphs and line ends](panes/text-input/paragraphs.md)).
 
 The cursor stays on the same char when the mode changes, at the same height on the screen: zendo
 matches the chars of the formatted text with the chars of the source and skips the markup.
 
 `ctrl-shift-h j k l`, `ctrl-shift` and the arrows, and Shift and the arrows select (`alt-shift` and
-an arrow: a word); `ctrl-shift-s` or `alt-s` says it here, `ctrl-shift-a` or `alt-a` adds the
-selection or the line to the chat, `ctrl-shift-c` or `ctrl-g` (in any terminal) saves and opens the
-chat; `ctrl-c`, `ctrl-x` and `ctrl-v` copy, cut and paste with the system clipboard; `ctrl-b`,
-`ctrl-i`, `ctrl-u` and `alt-c` make the selection or the word bold, italic, underlined or code.
-Lists, numbered lists and code blocks go on by themselves
+an arrow: a word); a terminal without the kitty keyboard protocol sends `ctrl-shift-j` as `ctrl-j`,
+the line end, so there `shift-down` and `alt-shift-j` select down; `ctrl-shift-s` or `alt-s` says it
+here, `ctrl-shift-a` or `alt-a` adds the selection or the line to the chat, `ctrl-shift-c` or
+`ctrl-g` (in any terminal) saves and opens the chat; `ctrl-c`, `ctrl-x` and `ctrl-v` copy, cut and
+paste with the system clipboard; `ctrl-b`, `ctrl-i`, `ctrl-u` and `alt-c` make the selection or the
+word bold, italic, underlined or code. Lists, numbered lists and code blocks go on by themselves
 ([Formatting](panes/text-input/text-formatting.md)). When the user leaves write mode, and the file
 has no `# ` title, or it is a doc outside the notes folder without front matter, the agent writes
 the missing part in a background session without tools; zendo adds only that part and changes

@@ -8,6 +8,7 @@ prev: "../keymap.md"
 next: "../key-change.md"
 children:
   - "text-formatting.md"
+  - "paragraphs.md"
   - "date-selector.md"
   - "undo.md"
   - "undo-documents.md"
@@ -29,7 +30,8 @@ text fields take these keys from `[textbox]` of the keymap; each rich editor has
 its own section, `[write]` or `[chat]`.
 
 A rich editor also formats markdown as the user types: marks, lists, quotes, tasks and code blocks
-are in [Formatting](text-formatting.md); `//` and the date selector are in
+are in [Formatting](text-formatting.md), the line ends of write mode in
+[Paragraphs and line ends](paragraphs.md); `//` and the date selector are in
 [Date selector](date-selector.md). Every input has undo and redo: see [Undo and redo](undo.md).
 
 ## Architecturally significant requirements

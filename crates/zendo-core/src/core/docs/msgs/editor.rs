@@ -10,9 +10,15 @@ use ratatui::layout::Rect;
 use std::path::PathBuf;
 
 impl Msg {
-    /// A new line: prose goes on with the list and closes a fence; code keeps the indent.
+    /// A new line: prose parts the paragraph, goes on with the list and closes a fence; code keeps
+    /// the indent (TEXT-19).
     pub fn editor_newline() -> Msg {
         Msg::Editing(editing::Msg::editor_newline())
+    }
+
+    /// One line end that read mode joins: the paragraph goes on (TEXT-22).
+    pub fn editor_line_end() -> Msg {
+        Msg::Editing(editing::Msg::editor_line_end())
     }
 
     /// A key that the editor takes as text: a typed char, or a key of the date selector (TEXT-15,

@@ -109,9 +109,11 @@ fn continues(l: &Logical, t: &str, mark: Mark) -> bool {
         && !is_rule(lt);
     let hard_break = l.text.ends_with("  ") || l.text.ends_with('\\');
     let quote = lt.starts_with('>');
+    // A quote line with no text parts the paragraphs of the quote (TEXT-12).
+    let bare = |s: &str| s.trim_start_matches(['>', ' ', '\t']).is_empty();
     open && !hard_break
         && if quote {
-            t.starts_with('>')
+            t.starts_with('>') && !bare(lt) && !bare(t)
         } else {
             !starts_block(t)
         }
@@ -180,9 +182,12 @@ pub(super) fn bullet(s: &str) -> Option<&str> {
             return Some(r);
         }
     }
+    number(s).map(|n| &s[n.len() + 1..])
+}
+
+/// The number of a numbered item with its `.` or `)`: `7.` of `7. seven`.
+pub(super) fn number(s: &str) -> Option<&str> {
     let digits = s.chars().take_while(|c| c.is_ascii_digit()).count();
-    if digits > 0 && s[digits..].starts_with(". ") {
-        return Some(&s[digits + 2..]);
-    }
-    None
+    let rest = &s[digits..];
+    (digits > 0 && (rest.starts_with(". ") || rest.starts_with(") "))).then(|| &s[..digits + 1])
 }

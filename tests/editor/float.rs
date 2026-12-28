@@ -647,11 +647,11 @@ fn title(a: &mut App, text: &str) {
     typ(a, text);
 }
 
-/// Type lines of text in write mode, one after the other.
+/// Type lines of text in write mode, one after the other, each after one line end (TEXT-22).
 fn lines(a: &mut App, lines: &[&str]) {
     for (i, l) in lines.iter().enumerate() {
         if i > 0 {
-            key(a, KeyCode::Enter);
+            ctrl(a, 'j');
         }
         typ(a, l);
     }

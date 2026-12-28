@@ -624,3 +624,42 @@ fn the_file_of_the_text_tells_the_editor_whether_it_is_prose() {
         assert_eq!(!w.editor().text().contains("//"), prose, "{path}: the date");
     }
 }
+
+// TEXT-19, TEXT-22, TEXT-26: the line ends of write mode: in prose `newline` parts the paragraph
+// and `line_end` goes on with it; in code both keep the indent of the line.
+#[test]
+fn the_line_ends_part_or_go_on_by_the_file() {
+    for (path, newline, line_end) in [
+        ("/r/a.md", "  one \n\n  two", "  one \n  two"),
+        ("/r/a.rs", "  one \n  two", "  one \n  two"),
+    ] {
+        for (msg, want) in [(Msg::Newline, newline), (Msg::LineEnd, line_end)] {
+            let mut w = Writer::default();
+            let start = Msg::StartOn {
+                text: "  one two".into(),
+                path: path.into(),
+            };
+            update(&mut w, start, times::now());
+            update(&mut w, Msg::Mode(Mode::Write), times::now());
+            update(&mut w, Msg::Cursor { row: 0, col: 6 }, times::now());
+            assert_eq!(update(&mut w, msg.clone(), times::now()), [Out::Edited]);
+            assert_eq!(w.editor().text(), want, "{path} {msg:?}");
+        }
+    }
+}
+
+// TEXT-27: a move of the cursor off the empty line that `newline` made takes the line away, and
+// the update tells that the text changed.
+#[test]
+fn a_move_off_the_empty_line_of_a_line_end_takes_it_away() {
+    let mut w = writer("one");
+    w.editor_mut().move_to_end();
+    update(&mut w, Msg::Newline, times::now());
+    assert_eq!(w.editor().text(), "one\n\n");
+    let up = Msg::Vertical {
+        delta: -1,
+        width: 80,
+    };
+    assert_eq!(update(&mut w, up, times::now()), [Out::Edited]);
+    assert_eq!(w.editor().text(), "one\n");
+}

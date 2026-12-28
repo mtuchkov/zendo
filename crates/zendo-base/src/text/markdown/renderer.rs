@@ -2,7 +2,7 @@
 //! front matter, as code, or as prose.
 use super::{
     Hue, Ink, Logical, Mark, Piece, Renderer, Row, Tone, bullet, hard_wrap, heading, inline,
-    only_tags, pad, piece, task_box, wrap_rows,
+    number, only_tags, pad, piece, task_box, wrap_rows,
 };
 use crate::text::highlight::Kind;
 use crate::text::rejoin::Cont;
@@ -156,8 +156,13 @@ impl Renderer {
         let indent = raw.len() - trimmed.len();
         let pad_in = " ".repeat(indent.min(8));
         if let Some(rest) = bullet(trimmed) {
-            // A task shows its box; a click on it checks the task (TEXT-14).
-            let first = format!("{pad_in}{} ", task_box(trimmed).unwrap_or('•'));
+            // A task shows its box; a click on it checks the task (TEXT-14). A numbered item
+            // shows its number.
+            let mark = task_box(trimmed).map_or_else(
+                || number(trimmed).map_or_else(|| "•".to_string(), str::to_string),
+                String::from,
+            );
+            let first = format!("{pad_in}{mark} ");
             let hang = " ".repeat(first.width());
             let rows = wrap_rows(inline(rest, base), width, &first, &hang);
             self.out

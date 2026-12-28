@@ -142,7 +142,8 @@ fn write_mode_closes_fences_and_counts_on() {
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "eight");
     key(&mut a, KeyCode::Enter);
-    // Enter on the empty item ends the list: the line is empty again.
+    // Enter on the empty item ends the list: the item becomes an empty line, and the cursor goes
+    // to a new line under it.
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "```sh");
     key(&mut a, KeyCode::Enter);
@@ -151,11 +152,64 @@ fn write_mode_closes_fences_and_counts_on() {
     let tail: Vec<&str> = lines
         .iter()
         .rev()
-        .take(5)
+        .take(6)
         .rev()
         .map(String::as_str)
         .collect();
-    assert_eq!(tail, ["7. seven", "8. eight", "```sh", "ls", "```"]);
+    assert_eq!(tail, ["7. seven", "8. eight", "", "```sh", "ls", "```"]);
+    let _ = fs::remove_dir_all(&root);
+}
+
+// TEXT-8, TEXT-9: after the end of a list in write mode, an empty line keeps the next line out of
+// the last item (#86).
+#[test]
+fn ending_a_list_in_write_mode_leaves_an_empty_line() {
+    let (root, mut a) = writing("text-write-list-end");
+    typ(&mut a, "- a");
+    key(&mut a, KeyCode::Enter);
+    typ(&mut a, "b");
+    key(&mut a, KeyCode::Enter);
+    key(&mut a, KeyCode::Enter);
+    typ(&mut a, "7. x");
+    let lines = query::docs(&a).edit_lines();
+    let tail: Vec<&str> = lines
+        .iter()
+        .rev()
+        .take(4)
+        .rev()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(tail, ["- a", "- b", "", "7. x"]);
+    let _ = fs::remove_dir_all(&root);
+}
+
+// TEXT-19, TEXT-22, TEXT-27: in write mode, enter starts a new paragraph and ctrl-j goes on with
+// the paragraph; the empty line that enter made goes when the cursor leaves it untouched.
+#[test]
+fn write_mode_parts_paragraphs_and_the_line_end_goes_on() {
+    let root = repo("text-write-paragraphs", &files());
+    let mut a = app(&root);
+    draw(&mut a, 120, 30);
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 120, 30);
+    a.editor(docs::Msg::editor_cursor(2, usize::MAX));
+    key(&mut a, KeyCode::Enter);
+    typ(&mut a, "one");
+    ctrl(&mut a, 'j');
+    typ(&mut a, "two");
+    press(&mut a, KeyCode::Enter, KeyModifiers::SHIFT);
+    typ(&mut a, "three");
+    key(&mut a, KeyCode::Enter);
+    let lines = query::docs(&a).edit_lines();
+    assert_eq!(lines[lines.len() - 3..], ["three", "", ""]);
+    key(&mut a, KeyCode::Up);
+    let lines = query::docs(&a).edit_lines();
+    assert_eq!(lines[lines.len() - 3..], ["two", "three", ""]);
+    key(&mut a, KeyCode::Esc);
+    assert_eq!(
+        fs::read_to_string(root.join(NOTE)).unwrap(),
+        "# Text\n\nThe first paragraph.\n\none\ntwo\nthree\n"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -164,7 +218,8 @@ fn write_mode_closes_fences_and_counts_on() {
 fn a_backtick_on_lines_makes_a_code_block() {
     let (root, mut a) = writing("text-write-code");
     typ(&mut a, "a = 1");
-    key(&mut a, KeyCode::Enter);
+    // One line end of the paragraph (TEXT-22).
+    ctrl(&mut a, 'j');
     typ(&mut a, "b = 2");
     // Write mode joins the lines of a paragraph: shift and left select back to the first line.
     (0..11).for_each(|_| press(&mut a, KeyCode::Left, KeyModifiers::SHIFT));

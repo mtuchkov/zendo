@@ -164,6 +164,37 @@ fn hard_wrapped_paragraphs_and_items_are_rewrapped() {
     assert_eq!((r.rows[0], r.rows[1], r.rows[2]), (0, 0, 0));
 }
 
+/// The rows of read mode of `src`, with no spaces at their end.
+fn read_rows(src: &str) -> Vec<String> {
+    let r = render(&plain(src), 80, &THEMES[0], false);
+    r.lines
+        .iter()
+        .map(|l| text(l).trim_end().to_string())
+        .collect()
+}
+
+// TEXT-28: a numbered item shows its number, also after a bullet item, with `.` or `)`; a bullet
+// item shows `•`.
+#[test]
+fn numbered_items_show_their_number() {
+    let lines = read_rows("- banana\n\n7. seven\n12. twelve");
+    assert_eq!(lines, ["• banana", "", "7. seven", "12. twelve"]);
+    assert_eq!(read_rows("1) one\n2) two"), ["1) one", "2) two"]);
+}
+
+// TEXT-12, NOTE-1: a quote line with no text parts the paragraphs of a quote.
+#[test]
+fn quote_paragraphs_stay_apart() {
+    let lines = read_rows("> one\n> two\n>\n> three");
+    assert!(lines.iter().any(|l| l.ends_with("one two")), "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.ends_with("three") && !l.contains("two")),
+        "{lines:?}"
+    );
+}
+
 #[test]
 fn front_matter_and_code_stay_as_they_are() {
     let src = plain("---\ntitle: x\ndate: 2026\n---\n\n```\nlet a = 1;\nlet b = 2;\n```");

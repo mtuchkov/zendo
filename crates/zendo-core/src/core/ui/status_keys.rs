@@ -219,6 +219,8 @@ fn note_keys(app: &App, fr: &Cache, t: &Theme, note: &NoteKeys) -> Bar {
                 Pane::Write,
                 &[
                     ("done", "read"),
+                    // TEXT-22: the key of the line end that arrives in every terminal.
+                    ("line_end", "line end"),
                     ("chat", "chat"),
                     ("add_to_chat", "to chat"),
                     ("say", "say here"),

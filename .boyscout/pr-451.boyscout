@@ -1,0 +1,143 @@
+pr = 451
+reviewed = "69491565ad38e01196547bd95e42a0ba6c3c0e6f"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Failure requirements (a fix of behavior that no requirement covers adds a requirement)"
+where = "docs/zendo/panes/text-input/text-formatting.md: TEXT-8, TEXT-9, TEXT-12"
+summary = "The empty line under an ended list was only in the prose; the old text of TEXT-8 and TEXT-12 was met by the old code too, and TEXT-9 had no empty-item case."
+fix = "TEXT-8, TEXT-9 and TEXT-12 state the empty line under the list or the quote, TEXT-9 gets the empty item; same IDs, the specification stays a draft for the review of the user."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "TEXT-8"
+where = "crates/zendo-base/src/text/editor/edit.rs: Editor::split_line"
+summary = "Enter on an empty item added an empty line also with no text above: a lone item gave an empty first line, a blank line above gave two."
+fix = "Split only when a line with text is above; otherwise clear the item and keep the cursor on it. Test an_empty_item_with_no_text_above_stays_one_empty_line."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "TEXT-27"
+where = "crates/zendo-base/src/text/editor/paragraph.rs: Editor::leave_made_line"
+summary = "With two empty lines of the user in the text, leaving the empty line of a line end took one of the user's empty lines, or left two against the text of TEXT-27."
+fix = "The line end counts the empty lines it made (made.rs) and leaving takes back exactly those, but the line of the cursor; TEXT-27 reworded in the draft; unit cases and a property over texts with two empty lines in a row."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "The accepted study of the line ends: the status bar names ctrl-j"
+where = "crates/zendo-core/src/core/ui/status_keys.rs"
+summary = "The hint of the line end stood ninth in the write bar and gave way at 160 columns."
+fix = "The hint comes right after esc read; the_status_bar_names_hjkl checks it at 160 columns; the snapshot bars shows it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "TEXT-9, TEXT-28"
+where = "crates/zendo-base/src/text/markdown/blocks.rs: number"
+summary = "Read mode did not know N) items, so 1) a and 2) b showed as one row."
+fix = "number accepts ) too; numbered_items_show_their_number covers it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Defects (a stale comment)"
+where = "tests/ui_panes/jumps.rs"
+summary = "The old doc comment of write_lines stayed above the new one."
+fix = "The stale line is deleted."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Defects (a document that states wrong behavior); DOC-35, DOC-32"
+where = "docs/zendo/panes/text-input/paragraphs.md; the description of the pull request"
+summary = "The single line end of both keys was stated for a note past the budget of DOC-35, which keeps the normal writer; it holds for write mode of a large document."
+fix = "paragraphs.md and the description name write mode of a large document (DOC-32)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "medium"
+rule = "TEXT-27; TEXT-8, TEXT-9, TEXT-12 (the list or the quote ends with an empty line under it)"
+where = "crates/zendo-base/src/text/editor/made.rs"
+summary = "The count of made empty lines took in the line that the end of a list or a quote clears, so leaving for a line of text took every empty line and the next line joined the item again."
+fix = "Leaving keeps one empty line where the run stands between two lines of text that were not next to each other before; TEXT-27 reworded; unit cases and property kinds for an empty item and an empty quote line with the next block right under them."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "low"
+rule = "Accuracy of the description of the pull request"
+where = "PR #451 description"
+summary = "The TEXT-27 bullet kept the old condition, and the description put leave_made_line in paragraph.rs."
+fix = "The description gives the new rule and names made.rs."
+outcome = "fixed"
+
+[performance]
+compared = "origin/main 6f74175d8 -> 69491565ad38e01196547bd95e42a0ba6c3c0e6f 69491565a"
+table = """
+| test | step | reference | gate | origin/main | 69491565ad38e01196547bd95e42a0ba6c3c0e6f | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.830 ms | 0.878 ms | +5.8 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.785 ms | 0.704 ms | -10.3 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.880 ms | 1.007 ms | +14.4 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.662 ms | 0.741 ms | +11.9 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.477 ms | 0.534 ms | +11.9 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.594 ms | 0.799 ms | +34.5 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.891 ms | 0.790 ms | -11.3 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.468 ms | 0.522 ms | +11.5 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.492 ms | 0.531 ms | +7.9 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.518 ms | 0.557 ms | +7.5 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.968 ms | 0.913 ms | -5.7 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.819 ms | 0.723 ms | -11.7 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.936 ms | 0.808 ms | -13.7 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.762 ms | 0.815 ms | +7.0 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.482 ms | 0.517 ms | +7.3 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.642 ms | 0.697 ms | +8.6 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.952 ms | 0.934 ms | -1.9 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.475 ms | 0.516 ms | +8.6 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.490 ms | 0.521 ms | +6.3 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.678 ms | 0.639 ms | -5.8 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.177 ms | 8.085 ms | -1.1 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.513 ms | 4.103 ms | -9.1 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 4.528 ms | 3.728 ms | -17.7 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.482 ms | 3.998 ms | -10.8 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 4.160 ms | 3.679 ms | -11.6 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.248 ms | 4.286 ms | +0.9 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.390 ms | 3.123 ms | -7.9 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 7.314 ms | 6.188 ms | -15.4 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.783 ms | 0.659 ms | -15.8 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.690 ms | 0.663 ms | -3.9 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.183 ms | 10.249 ms | +0.6 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.586 ms | 0.617 ms | +5.3 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.869 ms | 0.736 ms | -15.3 % | within |
+"""
