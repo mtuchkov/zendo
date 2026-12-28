@@ -1,0 +1,223 @@
+pr = 449
+reviewed = "20c3b509a3e336beb3ee6e83e2c2a83a15a9270f"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main ef59f4c5b -> 20c3b509a3e336beb3ee6e83e2c2a83a15a9270f 20c3b509a"
+table = """
+| test | step | reference | gate | origin/main | 20c3b509a3e336beb3ee6e83e2c2a83a15a9270f | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.913 ms | 0.866 ms | -5.1 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.663 ms | 0.768 ms | +15.8 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.831 ms | 0.751 ms | -9.6 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.700 ms | 0.683 ms | -2.4 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.535 ms | 0.514 ms | -3.9 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.749 ms | 0.618 ms | -17.5 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.657 ms | 0.793 ms | +20.7 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.507 ms | 0.504 ms | -0.6 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.510 ms | 0.506 ms | -0.8 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.529 ms | 0.530 ms | +0.2 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.911 ms | 0.922 ms | +1.2 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.842 ms | 0.651 ms | -22.7 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.836 ms | 0.731 ms | -12.6 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.706 ms | 0.876 ms | +24.1 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.527 ms | 0.510 ms | -3.2 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.664 ms | 0.831 ms | +25.2 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.903 ms | 0.886 ms | -1.9 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.512 ms | 0.501 ms | -2.1 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.515 ms | 0.518 ms | +0.6 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.557 ms | 0.732 ms | +31.4 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.214 ms | 8.188 ms | -0.3 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.546 ms | 4.254 ms | -6.4 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 4.330 ms | 3.884 ms | -10.3 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.621 ms | 3.966 ms | -14.2 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 4.279 ms | 3.609 ms | -15.7 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.491 ms | 4.395 ms | -2.1 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.378 ms | 3.402 ms | +0.7 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.292 ms | 6.461 ms | +2.7 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.691 ms | 0.712 ms | +3.0 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.674 ms | 0.659 ms | -2.2 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.416 ms | 9.828 ms | -5.6 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.619 ms | 0.623 ms | +0.6 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.620 ms | 0.756 ms | +21.9 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "high"
+rule = "AGENTS.md, Code: a source file has at most 300 lines of code"
+where = "crates/zendo-core/src/core/docs/navigation/library/update.rs:187"
+summary = "The change added 2 lines to a file at the limit: library/update.rs had 302 lines of code and the code-size check failed."
+fix = "Join the two FileOp::Move arms of Library::done into one arm and move the answer of a move into Library::move_done, so done has fewer branches."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "FILES-126"
+where = "crates/zendo-core/src/core/docs/navigation/tree/keys.rs:189"
+summary = "The delete took any folder row, also a section row of the structure view, whose path is only its first location, so the action could hit something other than what the row shows."
+fix = "Take only a folder row that is not a section row; test delete_on_a_section_row_tells_no_folder."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md, Documentation and requirement authority"
+where = "docs/zendo/files/files-actions.md:26"
+summary = "The source of FILES-126 named only the user, while the rule of an empty folder was a default of the design; a paragraph was not wrapped at 100 characters."
+fix = "Name the source 'User, issue #80; Design (empty only, open for the user)' and wrap the paragraph."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "high"
+rule = "FILES-133; FILES-127"
+where = "crates/zendo-core/src/core/docs/navigation/library/folder.rs:109"
+summary = "A terminal without the kitty protocol sends a held key as presses, so a y held a little longer deleted the whole folder at the end of the wait of the second question."
+fix = "Each early press or repeat of y starts the wait again; FILES-133 counts the wait also from the last press; test a_held_yes_never_answers."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "medium"
+rule = "FILES-129; WRITE-26; WRITE-30"
+where = "crates/zendo-runtime/src/runtime/docs/perform_folder.rs:55"
+summary = "A backup name~~ whose file is gone still waits, and the delete removed it, though it can be the only copy of a text."
+fix = "Refuse the delete when an entry is a backup that holds text, and name its file; test a_backup_with_no_file_deletes_nothing."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "medium"
+rule = "FILES-129"
+where = "crates/zendo-core/src/core/app/files_moves.rs:82"
+summary = "The check of unsaved text saw only the editor in front and the writes, not a large document in write mode nor the second draft behind a float."
+fix = "Add the query Docs::unsaved_under over both drafts, every large document in write mode and the running and failed writes; test a_folder_with_a_large_document_in_write_mode_stays."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "low"
+rule = "FILES-132"
+where = "crates/zendo-runtime/src/runtime/docs/perform_folder.rs:21"
+summary = "When the path is a link to a folder, the count and the delete followed it and deleted the files of the target."
+fix = "Refuse unless the path itself is a folder (symlink_metadata); test a_linked_folder_keeps_its_target."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "low"
+rule = "FILES-130"
+where = "crates/zendo-runtime/src/runtime/docs/perform_folder.rs:111"
+summary = "The print of the count held the size but not the time of each file, so a text changed with the same size was deleted with no new count."
+fix = "Hash the modified time of each file in the print; test a_changed_text_of_the_same_size_deletes_nothing."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "low"
+rule = "FAIL-9"
+where = "crates/zendo-runtime/src/runtime/docs/perform_folder.rs:77"
+summary = "The gate of a live zendo was checked once before a loop of many deletes."
+fix = "Check the gate before each removal and stop with the counts of FILES-131; test a_delete_stops_when_zendo_ends."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md, Documentation and requirement authority (only behavior valid in every milestone)"
+where = "docs/zendo/files/files-actions.md:32"
+summary = "The specification stated temporary behavior of the tabs of deleted files, and its sentence about git was not right."
+fix = "Drop the sentence about the tabs from the specification, keep it in the description of the pull request, and correct the sentence about git."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "requirements"
+severity = "low"
+rule = "Consistency of user text"
+where = "crates/zendo-base/src/keys/actions_later.rs:104"
+summary = "The help and both keymaps still said 'delete the file or empty folder'."
+fix = "Say 'delete the file or folder' in the help and in both keymaps."
+outcome = "fixed"
+
+[[finding]]
+id = "B-12"
+part = "requirements"
+severity = "medium"
+rule = "FILES-133"
+where = "crates/zendo-core/src/core/docs/navigation/library/folder.rs:115"
+summary = "With a system repeat delay longer than 700 ms, the first repeat of the y that answered the first question came after the wait and deleted the folder."
+fix = "The user chose a longer wait: 2 s, above the longest usual repeat delay; the residual is a known limit; test a_long_repeat_delay_does_not_answer."
+outcome = "fixed"
+
+[[finding]]
+id = "B-13"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md, Tests; FILES-129"
+where = "crates/zendo-core/src/core/docs/editing/editor/writer_pass_facts.rs:16"
+summary = "No test told the two drafts apart: the float could be dropped from the check of unsaved text with every test green."
+fix = "Add the test a_float_with_unsaved_text_names_its_file."
+outcome = "fixed"
+
+[[finding]]
+id = "B-14"
+part = "tea"
+severity = "low"
+rule = "Boyscout part I: each new pub item of a pillar is in the architecture note"
+where = "crates/zendo-core/src/core/docs/writes_queries.rs:19"
+summary = "The architecture note did not list the new pub query Docs::unsaved_under of the docs pillar."
+fix = "List Docs::unsaved_under in the row of new pub items."
+outcome = "fixed"
+
+[[finding]]
+id = "B-15"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md, Documentation (EARS, one reading); FILES-133"
+where = "docs/zendo/files/files-actions.md:44"
+summary = "'After the last action question.yes' had two readings: a release maps to the action too, and 'last' did not say 'before this one'."
+fix = "State that a key goes down, count from the last press or repeat of that key, and name a repeat that the terminal reports."
+outcome = "fixed"
+
+[[finding]]
+id = "B-16"
+part = "requirements"
+severity = "low"
+rule = "FILES-134"
+where = "crates/zendo-runtime/src/runtime/docs/perform_folder.rs:154"
+summary = "On btrfs a subvolume has its own device number but is not a mount point, so such a folder is refused with a wrong reason; the known limits did not say it."
+fix = "Add the case to the known limits of the description of the pull request."
+outcome = "fixed"
+
+[[finding]]
+id = "B-17"
+part = "requirements"
+severity = "low"
+rule = ".skills/git-commit: the title says what the change does"
+where = "Title of the pull request"
+summary = "The title described only the first version: the delete of an empty folder."
+fix = "Retitle to 'fix(tree): delete a folder with all it holds after a second question'."
+outcome = "fixed"
