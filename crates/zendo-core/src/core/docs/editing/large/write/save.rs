@@ -45,6 +45,7 @@ impl Writing {
         }
         // A merge with no key typed during it is a write: the view keeps its lines until the scan of
         // the merge, and the draft starts over it (DOC-38).
+        let merge = matches!(told, Told::Merged(_)) && self.since.is_empty();
         let told = match told {
             Told::Merged(written) if self.since.is_empty() => Told::Written(written),
             told => told,
@@ -82,6 +83,8 @@ impl Writing {
                     .map(|line| line.chars().take(SNAPSHOT_CHARS).collect())
                     .collect(),
             ));
+            // The old windows count other lines than the merged file: no key until its scan.
+            self.over &= !merge;
             return true;
         }
         (self.saving, self.conflict, self.refused) =
