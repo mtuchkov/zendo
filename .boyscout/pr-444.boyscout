@@ -1,0 +1,83 @@
+pr = 444
+reviewed = "785d08290b192b60eeb9afb49d6a1e3689c6ddb9"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main 31d3ae727 -> 785d08290b192b60eeb9afb49d6a1e3689c6ddb9 785d08290"
+table = """
+| test | step | reference | gate | origin/main | 785d08290b192b60eeb9afb49d6a1e3689c6ddb9 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.909 ms | 0.903 ms | -0.7 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.871 ms | 0.661 ms | -24.1 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.857 ms | 0.835 ms | -2.6 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.675 ms | 0.841 ms | +24.6 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.510 ms | 0.517 ms | +1.4 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.601 ms | 0.758 ms | +26.1 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.902 ms | 0.842 ms | -6.7 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.508 ms | 0.515 ms | +1.4 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.526 ms | 0.536 ms | +1.9 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.542 ms | 0.539 ms | -0.6 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.929 ms | 0.915 ms | -1.5 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.632 ms | 0.843 ms | +33.4 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.805 ms | 0.936 ms | +16.3 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.685 ms | 0.795 ms | +16.1 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.514 ms | 0.524 ms | +1.9 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.712 ms | 0.671 ms | -5.8 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.696 ms | 0.847 ms | +21.7 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.521 ms | 0.523 ms | +0.4 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.530 ms | 0.536 ms | +1.1 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.569 ms | 0.693 ms | +21.8 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.035 ms | 8.360 ms | +4.0 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.333 ms | 3.935 ms | -9.2 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.808 ms | 3.772 ms | -0.9 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.231 ms | 4.443 ms | +5.0 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.911 ms | 3.587 ms | -8.3 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.536 ms | 4.786 ms | +5.5 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.464 ms | 3.290 ms | -5.0 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.957 ms | 6.704 ms | -3.6 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.695 ms | 0.711 ms | +2.3 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.659 ms | 0.693 ms | +5.2 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 9.989 ms | 10.374 ms | +3.9 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.604 ms | 0.626 ms | +3.6 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.742 ms | 0.819 ms | +10.4 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md, Documentation (EARS, one testable meaning); CLAUDE-68"
+where = "docs/zendo/chat-text-chips.md:38"
+summary = "The condition 'no action gave the chat input a context' clashes with the text chip that brings its text as context (CLAUDE-42), so CLAUDE-68 could never apply."
+fix = "Name the actions that leave a question or a context apart from the chips: delta.ask, the ask about the selection, say here."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "CLAUDE-68; WORK-8"
+where = "docs/zendo/chat-text-chips.md:22"
+summary = "The prose said a chip alone goes with no question unless the action that made it gave one, which is wrong for a paste while the context of delta.ask waits."
+fix = "Say that an action gave the input one: say here, the ask about the selection, or delta.ask."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md, Tests (a test from the symptom of the issue); CLAUDE-68"
+where = "tests/chat/chat_flows.rs:743"
+summary = "No test showed the reported symptom in the input, which comes from a question that goes back into the input (CLAUDE-34, CLAUDE-47)."
+fix = "Add a flow test that queues a pasted chip, puts it back with esc, and checks that the input holds only the chip."
+outcome = "fixed"
