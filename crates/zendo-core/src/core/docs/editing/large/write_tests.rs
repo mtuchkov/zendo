@@ -261,7 +261,7 @@ fn with_copy(text: &str) -> (Writing, u64) {
 fn keys_typed_during_a_merging_save_are_saved_again() {
     let text: String = (0..20).map(|n| format!("line {n}\n")).collect();
     let (mut writing, key) = with_copy(&text);
-    let (ticket, _) = writing.start_save().expect("a save");
+    let (ticket, sent) = writing.start_save().expect("a save");
     assert_eq!(writing.copy().for_save().map(|c| c.held), Some(key));
     assert!(writing.apply(op(5, &["line 5"], &["five"])));
     let merged = text.replace("line 9", "theirs");
@@ -282,6 +282,11 @@ fn keys_typed_during_a_merging_save_are_saved_again() {
         mine.starts_with("zero\n") && mine.contains("\nfive\n"),
         "{mine}"
     );
+    assert_eq!(
+        draft.merged(),
+        Some(sent.edits()),
+        "the merge goes over the edits that the file holds (DOC-38)"
+    );
 }
 
 // WRITE-18, WRITE-26 (issue #72): keys typed while a save keeps the edits in `name~~` go again over
@@ -300,9 +305,10 @@ fn keys_typed_during_a_kept_save_are_saved_again() {
     assert!(!writing.saved(ticket, Told::Waits, (0, Vec::new())));
     writing.scanned(&scan_of(&(text.clone() + "theirs\n")));
     assert!(
-        writing.recovers() && writing.due,
-        "the retry waits for the choice"
+        writing.recovers() && !writing.due,
+        "while the backup waits, a scan starts no save (WRITE-26)"
     );
+    assert!(writing.start_save().is_some(), "the next save goes");
 }
 
 // DOC-38 (issue #72): a save that merged the edits into a changed file, with no key typed during

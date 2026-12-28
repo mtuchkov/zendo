@@ -24,8 +24,8 @@ impl Writing {
         if (self.conflict && !recover) || !self.draft.edits().edited() {
             return None;
         }
-        (self.saving, self.sent_lines, self.again, self.refused) =
-            (Saving::Sent, self.draft.edits().lines(), false, None);
+        (self.saving, self.sent, self.again, self.refused) =
+            (Saving::Sent, Some(self.draft.edits().clone()), false, None);
         Some((self.save.start().0, Box::new(self.draft.clone())))
     }
 
@@ -55,6 +55,10 @@ impl Writing {
             _ => self.copy.saved(None, true),
         }
         if matches!(told, Told::Kept | Told::Merged(_)) {
+            // The file holds the edits that the merge sent: the next merge is over them (DOC-38).
+            if matches!(told, Told::Merged(_)) {
+                self.draft.set_merged(self.sent.take());
+            }
             self.kept();
             return false;
         }
@@ -111,7 +115,10 @@ impl Writing {
             }
         }
         let again = mem::take(&mut self.again) && self.changed_since_save();
-        self.due = self.saving == Saving::Idle && (again || self.recover);
+        // A retry that met a backup that waits goes at the next save or quit, not at each scan:
+        // it cannot write until the user chooses (WRITE-26).
+        let retry = self.recover && self.refused != Some(false);
+        self.due = self.saving == Saving::Idle && (again || retry);
     }
 
     /// The draft over the scan of the file that the save wrote, with the ops made since. A scan
@@ -122,7 +129,8 @@ impl Writing {
         // The ops made during the save count the lines of the bytes that it wrote: only a scan of
         // those bytes is their base (A6W-132). With no such op, any scan is a base.
         let wrote = self.wrote.take().is_some_and(|wrote| wrote.is_of(scan));
-        let fits = (wrote && draft.edits().lines() == self.sent_lines) || self.since.is_empty();
+        let sent_lines = self.sent.as_ref().map(Edits::lines);
+        let fits = (wrote && Some(draft.edits().lines()) == sent_lines) || self.since.is_empty();
         let replayed = fits
             && self.since.iter().all(|op| {
                 draft
@@ -163,6 +171,7 @@ impl Writing {
         }
         let lines = self.draft.edits().file_lines();
         *self.draft.edits_mut() = Edits::new(lines);
+        self.draft.set_merged(None);
         (self.undo, self.redo) = (Vec::new(), Vec::new());
         (self.conflict, self.warned, self.asked) = (false, false, self.changes);
     }

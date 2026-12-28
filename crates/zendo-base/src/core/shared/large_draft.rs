@@ -87,6 +87,10 @@ impl Base {
 pub struct Draft {
     base: Base,
     edits: Edits,
+    /// The edits over the same base that a save already merged into the file: the next merge is
+    /// over the text that they make, so that only the edits made since meet the changes from
+    /// outside (DOC-38).
+    merged: Option<Edits>,
 }
 
 impl Draft {
@@ -100,6 +104,7 @@ impl Draft {
         Self {
             base,
             edits: Edits::new(scan.index.lines()),
+            merged: None,
         }
     }
 
@@ -116,6 +121,16 @@ impl Draft {
         &mut self.edits
     }
 
+    /// The edits that a save already merged into the file (DOC-38).
+    pub fn merged(&self) -> Option<&Edits> {
+        self.merged.as_ref()
+    }
+
+    /// The edits `merged` are in the file now, or none is.
+    pub fn set_merged(&mut self, merged: Option<Edits>) {
+        self.merged = merged;
+    }
+
     /// Whether `scan` saw the bytes of the base: the same length, the same blocks and the same
     /// sums. The times of the stamp are not compared: a file whose bytes did not change is no
     /// change (WRITE-10). A scan that saw other bytes, also with as many lines, makes the edits a
@@ -128,7 +143,9 @@ impl Draft {
 
     /// The memory that the draft holds: the edits and the sums of the base.
     pub fn memory(&self) -> usize {
-        self.edits.memory() + self.base.sums.capacity() * mem::size_of::<u64>()
+        self.edits.memory()
+            + self.merged.as_ref().map_or(0, Edits::memory)
+            + self.base.sums.capacity() * mem::size_of::<u64>()
     }
 }
 

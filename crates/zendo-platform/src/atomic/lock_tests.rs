@@ -2,7 +2,7 @@
 //! its own.
 use super::{
     Duration, File, LOCK_TRIES, Path, PathBuf, ReadStep, fs, hold, io, lock, lock_file, open_lock,
-    read, read_with, read_within, try_lock, up_to,
+    read, read_with, read_within, remove_lock, try_lock, up_to,
 };
 use crate::atomic::in_place;
 use crate::atomic::pauses;
@@ -586,4 +586,22 @@ fn a_backup_is_a_name_that_names_a_file() {
         unix_fs::symlink(&target, &backup).unwrap();
         assert_eq!(super::holds_backup(&backup), waits, "{what}");
     }
+}
+
+// DOC-41, WRITE-17 (issue #72): a hold on a lock file that another zendo removed meanwhile is not
+// current: no other zendo opens that file any more, so the hold keeps no one out.
+#[test]
+fn a_hold_on_a_removed_lock_file_is_not_current() {
+    let (dir, locks) = dirs("hold-current");
+    let path = dir.join("mark");
+    let held = hold(&locks, &path).unwrap().expect("the hold");
+    assert!(held.is_current(&locks, &path));
+    remove_lock(&locks, &path).unwrap();
+    assert!(!held.is_current(&locks, &path), "the lock file is gone");
+    let again = hold(&locks, &path).unwrap().expect("a new hold");
+    assert!(
+        !held.is_current(&locks, &path),
+        "a new lock file is another file"
+    );
+    assert!(again.is_current(&locks, &path));
 }

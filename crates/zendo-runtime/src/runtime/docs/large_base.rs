@@ -18,6 +18,9 @@ use crate::atomic;
 use crate::atomic::{Held, Step};
 use crate::core::shared::large_draft::{Base, Copy};
 
+/// The tries of the mark and the hold of this process at the start.
+const MARK_TRIES: usize = 3;
+
 /// The folder of the copies beside the folder of the locks `locks`.
 pub fn folder(locks: &Path) -> PathBuf {
     locks.parent().unwrap_or(Path::new(".")).join("bases")
@@ -87,14 +90,43 @@ pub fn forget(locks: &Path, key: u64) -> io::Result<()> {
 }
 
 /// The start of zendo: this zendo holds the lock of its process, with its mark in the folder, and
-/// then the copies that a crash left go; a copy that cannot go is told, and the next start tries
-/// again (DOC-41).
-pub fn start(locks: &Path) -> (Option<Held>, io::Result<()>) {
-    let mark = folder(locks).join(process::id().to_string());
-    let marked = fs::create_dir_all(folder(locks))
-        .and_then(|()| atomic::lock(locks, &mark)?.write(None, b""));
-    let held = atomic::hold(locks, &mark).ok().flatten();
-    (held, marked.and(clean(locks)))
+/// then the copies that a crash left go. The words name a failure, to show once; a copy that cannot
+/// go now goes at a next start (DOC-41, FAIL-1).
+pub fn start(locks: &Path) -> (Option<Held>, Option<String>) {
+    let bases = folder(locks);
+    let held = hold_mark(locks, &bases);
+    let cleaned = clean(locks);
+    let words = match (&held, cleaned) {
+        (Err(error), _) => format!(
+            "zendo holds no lock of its copies in {}: {error}",
+            bases.display()
+        ),
+        (Ok(_), Err(error)) => format!(
+            "zendo could not remove old copies in {}: {error}",
+            bases.display()
+        ),
+        (Ok(_), Ok(())) => return (held.ok(), None),
+    };
+    (held.ok(), Some(words))
+}
+
+/// The mark of this process in the folder `bases`, and the shared lock of it. A lock file that
+/// the cleanup of another zendo removed between the mark and the hold is no lock: the mark and the
+/// hold go again, a few times.
+fn hold_mark(locks: &Path, bases: &Path) -> io::Result<Held> {
+    let mark = bases.join(process::id().to_string());
+    let mut last = io::Error::other("no try");
+    for _ in 0..MARK_TRIES {
+        fs::create_dir_all(bases)?;
+        atomic::lock(locks, &mark)?.write(None, b"")?;
+        last = match atomic::hold(locks, &mark) {
+            Ok(Some(held)) if held.is_current(locks, &mark) => return Ok(held),
+            Ok(Some(_)) => io::Error::other("another zendo removed its lock file"),
+            Ok(None) => io::Error::other("another zendo holds its lock"),
+            Err(error) => error,
+        };
+    }
+    Err(last)
 }
 
 /// Removes the mark and the copies of each process whose lock no running zendo holds, with their

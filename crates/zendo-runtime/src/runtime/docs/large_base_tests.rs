@@ -178,8 +178,8 @@ fn the_start_removes_copies_that_a_crash_left() {
     for name in ["4000000001-3", "4000000002-7", "4000000002-8"] {
         fs::write(bases.join(name), "old").unwrap();
     }
-    let (mine, cleaned) = start(&locks);
-    cleaned.unwrap();
+    let (mine, words) = start(&locks);
+    assert_eq!(words, None, "nothing to tell");
     let mine = mine.expect("this zendo holds its lock");
     let marker = process::id().to_string();
     let sorted = |mut names: Vec<String>| {
@@ -228,8 +228,12 @@ fn a_start_holds_its_lock_and_leaves_no_lock_file_behind() {
         drop(lock(&locks, &bases.join(name)).unwrap());
         fs::write(bases.join(name), "old").unwrap();
     }
-    let (mine, cleaned) = start(&locks);
-    assert!(cleaned.is_err(), "a copy that cannot go is told");
+    let (mine, words) = start(&locks);
+    let words = words.expect("a copy that cannot go is told");
+    assert!(
+        words.contains("could not remove") && words.contains(&bases.display().to_string()),
+        "{words}"
+    );
     assert!(
         mine.is_some(),
         "the lock of this zendo is held all the same"
@@ -252,4 +256,35 @@ fn a_start_holds_its_lock_and_leaves_no_lock_file_behind() {
         with_copy - 1,
         "a removed copy leaves no lock file"
     );
+}
+
+// DOC-38, WRITE-12 (issue #72): keys typed during a save that merged, on a line that the save
+// changed, merge again over the text that the save sent: only the keys meet the change from
+// outside, so the file gets them with no question.
+#[test]
+fn keys_on_the_line_of_a_merged_save_merge_again() {
+    let text = long_text(50_000);
+    let (folder_of_files, locks, path) = big_file("merge-again", &text);
+    let sent = edited(&path, 1, "mine");
+    assert!(keep(&locks, &path, sent.base(), 0).unwrap());
+    fs::write(&path, text.replace("\nline 40000\n", "\ntheirs\n")).unwrap();
+    let copy = Some(Copy { held: 0, next: 1 });
+    assert!(matches!(
+        save(&locks, &path, &sent, copy).unwrap(),
+        Saved::Merged(_)
+    ));
+    let mut draft = sent.clone();
+    assert!(
+        draft
+            .edits_mut()
+            .replace(1..2, vec!["mine and more".into()])
+    );
+    draft.set_merged(Some(sent.edits().clone()));
+    let saved = save(&locks, &path, &draft, copy).unwrap();
+    assert!(matches!(saved, Saved::Merged(_)), "{saved:?}");
+    let both = text
+        .replace("\nline 40000\n", "\ntheirs\n")
+        .replace("\nline 1\n", "\nmine and more\n");
+    assert_eq!(fs::read_to_string(&path).unwrap(), both);
+    assert_eq!(names(&folder_of_files), ["big.md"], "no question");
 }

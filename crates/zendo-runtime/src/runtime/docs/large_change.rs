@@ -36,6 +36,12 @@ pub(super) fn over_change(
         return Ok(grown_text(draft, now).map_or(Change::Conflict, Change::Beside));
     };
     let mine = applied(draft, &base)?;
+    // The edits that a save already merged are in the file: the merge is over the text that they
+    // make, so that only the edits made since meet the changes from outside (DOC-38).
+    let base = match draft.merged() {
+        Some(merged) => merged.apply(&base).ok_or_else(not_over)?,
+        None => base,
+    };
     let texts = (
         str::from_utf8(&base),
         str::from_utf8(&mine),
@@ -48,6 +54,14 @@ pub(super) fn over_change(
         Some(merged) => Change::Merged(merged.into_bytes()),
         None => Change::Beside(mine.as_bytes().to_vec()),
     })
+}
+
+/// The merged edits of a draft are not over the lines of the copy of its base.
+fn not_over() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        "the merged edits are not over the lines of the copy",
+    )
 }
 
 /// The edits of `draft` over the first bytes of `now`, when they are the base of the draft and more

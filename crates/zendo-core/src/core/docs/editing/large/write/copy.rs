@@ -88,7 +88,8 @@ impl Copy {
             self.asked.cancel();
         }
         let (held, gone) = match (copied, moves) {
-            (false, _) => (None, vec![sent.held, sent.next]),
+            (false, true) => (None, vec![sent.held, sent.next]),
+            (false, false) => (Some(sent.held), vec![sent.next]),
             (true, true) => (Some(sent.next), vec![sent.held]),
             (true, false) => (Some(sent.held), vec![sent.next]),
         };

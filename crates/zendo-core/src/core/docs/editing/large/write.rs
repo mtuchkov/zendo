@@ -13,6 +13,7 @@
 use super::owner_save::Told;
 use super::{Draft, Scan, Written};
 use crate::core::shared::Latest;
+use crate::text::windows::Edits;
 use std::mem;
 
 /// One change of the lines of the edited document: the lines `at..at + removed.len()` became the
@@ -69,8 +70,9 @@ pub struct Writing {
     redo: Vec<Op>,
     /// The ops since the save was sent, for the draft over the scan of the saved file.
     since: Vec<Op>,
-    /// The lines of the document that the running save writes.
-    sent_lines: usize,
+    /// The edits that the running save sent: the lines of the document that it writes, and the
+    /// edits that a merge puts into the file (DOC-38).
+    sent: Option<Edits>,
     /// The bytes that the last save wrote, until the scan after it (A6W-132).
     wrote: Option<Written>,
     save: Latest<()>,
@@ -112,7 +114,7 @@ impl Writing {
             undo: Vec::new(),
             redo: Vec::new(),
             since: Vec::new(),
-            sent_lines: 0,
+            sent: None,
             wrote: None,
             save: Latest::new(()),
             saving: Saving::Idle,

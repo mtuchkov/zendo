@@ -104,3 +104,17 @@ fn a_save_over_an_asked_copy_makes_its_late_answer_old() {
         "the late answer is old"
     );
 }
+
+// DOC-38, WRITE-18 (issue #72): a merge with keys typed during it whose renewal failed keeps the
+// copy of the base, which still holds what the draft is over; only the part of the renewal goes.
+#[test]
+fn a_failed_renewal_of_a_merge_keeps_the_base_copy() {
+    let mut copy = Copy::default();
+    let (ticket, key) = copy.ask(5).unwrap();
+    assert!(copy.answered(ticket, true));
+    copy.for_save();
+    copy.saved(Some(false), false);
+    assert!(copy.held(), "the base copy stays");
+    assert_eq!(copy.take_gone(), [key ^ 1]);
+    assert_eq!(copy.for_save().map(|c| c.held), Some(key));
+}
