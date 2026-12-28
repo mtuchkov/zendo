@@ -4,6 +4,7 @@
 use super::steps::{dropped, saved_words, settled};
 use super::view::View;
 use super::{Large, LargeDocs, News, Out, Saved, Writing};
+use std::path::Path;
 
 impl LargeDocs {
     /// An answer of the runtime goes to the owner of its document; an answer for a document that
@@ -38,6 +39,16 @@ impl LargeDocs {
         outs.extend(words.map(Out::Flash));
         outs.extend(stays.then_some(Out::Stays));
         outs
+    }
+
+    /// The choice of the backup of `path` is on the disk: the save of each document of that file
+    /// that met the backup goes again now (WRITE-26).
+    pub(super) fn chosen(&mut self, path: &Path) -> Vec<Out> {
+        self.owners
+            .values_mut()
+            .filter(|owner| owner.path == path)
+            .flat_map(Large::backup_chosen)
+            .collect()
     }
 
     /// The outs of the answer `msg`, with the backup that a save met.

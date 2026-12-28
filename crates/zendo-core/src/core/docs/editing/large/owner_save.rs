@@ -96,14 +96,25 @@ impl Large {
         }
     }
 
-    /// The last save failed, and one more try may write the edits (WRITE-7, A6W-202).
+    /// The last save failed, and one more try may write the edits (WRITE-7, A6W-202); or the save
+    /// of a conflict met a backup that waits, and one more try may merge them (WRITE-26).
     pub fn retries(&self) -> bool {
         self.writing.as_ref().is_some_and(|writing| {
-            writing.refused() == Some(true)
-                && !writing.saving()
-                && (!writing.conflict() || writing.recovers())
-                && writing.draft().edits().edited()
+            let tries = match writing.refused() {
+                Some(true) => !writing.conflict() || writing.recovers(),
+                Some(false) => writing.conflict() && writing.recovers(),
+                None => false,
+            };
+            tries && !writing.saving() && writing.draft().edits().edited()
         })
+    }
+
+    /// The backup that a save met is chosen: that save goes again now (WRITE-26).
+    pub(super) fn backup_chosen(&mut self) -> Vec<Out> {
+        if !self.writing.as_mut().is_some_and(Writing::chosen) {
+            return Vec::new();
+        }
+        self.save()
     }
 
     /// After a scan ended: a save that was asked while one ran goes now.

@@ -1320,3 +1320,56 @@ fn a_kept_save_with_keys_typed_during_it_keeps_the_quit() {
     );
     assert!(!app.quit, "the quit stays for them: {}", flash(&app));
 }
+
+/// The app whose save of a conflict, after an append from outside, met a backup that waits: the
+/// edits are a conflict whose retry waits for the choice (WRITE-26).
+fn retry_after_a_waiting_backup() -> App {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "mine ");
+    let grown = text.clone() + "OUTSIDE-APPEND\n";
+    let scan = asks(&run(&mut app, tests::touched));
+    let (saved, save) = save_of(&answer_all(&mut app, &grown, scan), &text);
+    step(
+        &mut app,
+        told(save, Saved::Waits(waiting_beside(&grown, &saved))),
+    );
+    assert!(app.docs.large_conflict().unwrap() && app.docs.large_unsaved().unwrap());
+    app
+}
+
+// WRITE-7, WRITE-18, DOC-40 (issue #72): the quit gives a retry that met a backup that waits one
+// more try, as for a failed save, and the exit waits for it.
+#[test]
+fn a_retry_after_a_waiting_backup_goes_at_the_quit() {
+    let mut app = retry_after_a_waiting_backup();
+    let cmds = run(&mut app, conflict::quit);
+    assert!(saves(&cmds), "the quit tries again: {cmds:?}");
+}
+
+// WRITE-18, DOC-40 (issue #72): esc sends a retry that met a backup that waits to the save, in
+// place of the words that the edits cannot be saved.
+#[test]
+fn a_retry_after_a_waiting_backup_goes_at_esc() {
+    let mut app = retry_after_a_waiting_backup();
+    // The first esc closes the question of the backup, which shows over the document.
+    key(&mut app, KeyCode::Esc);
+    assert!(!app.docs.conflicts_view().shows, "the question is closed");
+    let cmds = key(&mut app, KeyCode::Esc);
+    assert!(saves(&cmds), "esc saves: {cmds:?}");
+}
+
+// WRITE-26, WRITE-18 (issue #72): the choice of the backup of the file starts the retry that waited
+// for it: the docs group tells the large document.
+#[test]
+fn the_choice_of_the_backup_starts_the_retry() {
+    use crate::core::shared::backup::{Found, Side};
+    use crate::core::shared::backup_io;
+    let mut app = retry_after_a_waiting_backup();
+    let chosen = backup_io::News::Found {
+        path: PathBuf::from("/r/big.log"),
+        found: Found::Chosen(Side::File),
+    };
+    let cmds = step(&mut app, Msg::docs(chosen));
+    assert!(saves(&cmds), "the retry goes: {cmds:?}");
+}

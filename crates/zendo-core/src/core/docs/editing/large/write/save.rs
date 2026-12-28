@@ -98,7 +98,11 @@ impl Writing {
             Saving::Written => self.rebase(scan),
             // The scan may see the write of the save before its answer: the answer decides.
             Saving::Sent => self.over = self.draft.is_over(scan),
-            Saving::Idle if self.draft.is_over(scan) => (self.over, self.conflict) = (true, false),
+            // The file holds the base again: the edits that a merge put into it are not there (DOC-38).
+            Saving::Idle if self.draft.is_over(scan) => {
+                (self.over, self.conflict) = (true, false);
+                self.draft.set_merged(None);
+            }
             Saving::Idle if !self.draft.edits().edited() => {
                 *self = Self {
                     on: self.on,
@@ -184,6 +188,15 @@ impl Writing {
             copy: self.copy.left(),
             ..Self::new(scan)
         };
+    }
+
+    /// The backup that the last save met is chosen: true when that save goes again (WRITE-26).
+    pub(in crate::core::docs::editing::large) fn chosen(&mut self) -> bool {
+        let waited = self.refused == Some(false);
+        if waited {
+            self.refused = None;
+        }
+        waited
     }
 
     /// A save of the conflict may go: after the scan that made it, or after its failure (DOC-40).

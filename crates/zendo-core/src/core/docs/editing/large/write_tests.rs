@@ -333,3 +333,23 @@ fn a_merged_save_keeps_the_view_until_its_scan() {
     );
     assert_eq!(writing.copy().take_gone(), [key], "the copy before it goes");
 }
+
+// DOC-38 (issue #72): a scan that sees the bytes of the base again, after a merge with keys typed
+// during it, finds the merged edits no longer in the file: the next merge is over the base.
+#[test]
+fn a_scan_of_the_base_forgets_the_merged_edits() {
+    let text: String = (0..20).map(|n| format!("line {n}\n")).collect();
+    let (mut writing, _) = with_copy(&text);
+    let (ticket, _) = writing.start_save().expect("a save");
+    writing.copy().for_save();
+    assert!(writing.apply(op(5, &["line 5"], &["five"])));
+    let mut wrote = written(&text.replace("line 9", "theirs"));
+    wrote.copied = true;
+    assert!(!writing.saved(ticket, Told::Merged(wrote), (0, Vec::new())));
+    assert!(writing.draft.merged().is_some());
+    writing.scanned(&scan_of(&text));
+    assert!(
+        writing.draft.merged().is_none(),
+        "the file holds the base again"
+    );
+}
