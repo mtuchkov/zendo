@@ -19,6 +19,7 @@ fn a_quit_writes_each_failed_text_again() {
     let failed = writes::News::Written {
         path: path.clone(),
         result: Err("no room".into()),
+        request: 0,
     };
     d.update(
         Msg::Storage(storage::Msg::Writes(writes::Msg::News(failed))),

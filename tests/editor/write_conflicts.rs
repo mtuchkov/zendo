@@ -1368,3 +1368,43 @@ async fn a_failed_keep_before_a_quit_says_no_words_of_the_quit() {
     assert!(!query::quit(&a), "no quit was asked");
     let _ = std_fs::remove_dir_all(&root);
 }
+
+// WRITE-3, NOTE-53: a write that failed after the leave of write mode is no save: write mode again
+// and its leave with no edit write the text.
+#[tokio::test]
+async fn a_failed_write_is_written_at_the_next_leave_with_no_edit() {
+    let root = repo("failed-leave-again", &[(A, "# A\n\nfirst\n")]);
+    let mut a = failed_save(&root, true);
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 120, 30);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode");
+    key(&mut a, KeyCode::Esc);
+    a.tick();
+    assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
+    let _ = std_fs::remove_dir_all(&root);
+}
+
+// WRITE-3, WRITE-18, NOTE-53 (S74-1): a keep of `name~~` that fails after the leave of write mode
+// is no save: write mode again and its leave with no edit keep the text of zendo.
+#[tokio::test]
+async fn a_failed_keep_after_the_leave_is_kept_at_the_next_leave_with_no_edit() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = repo("conflict-keep-fails-leave", &[(A, "# A\n\nfirst\n")]);
+    let notes = root.join("docs/notes");
+    let path = root.join(A);
+    let mut a = writes_first_line(&root);
+    std_fs::write(&path, "# A theirs\n\nfirst\n").unwrap();
+    std_fs::set_permissions(&notes, Permissions::from_mode(0o555)).unwrap();
+    key(&mut a, KeyCode::Esc);
+    a.tick();
+    let said = flash(&a);
+    std_fs::set_permissions(&notes, Permissions::from_mode(0o755)).unwrap();
+    assert!(said.contains("only in the editor"), "{said}");
+    assert!(!backup(&path).exists(), "the keep failed");
+    key(&mut a, KeyCode::Char('i'));
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode");
+    key(&mut a, KeyCode::Esc);
+    a.tick();
+    assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"));
+    let _ = std_fs::remove_dir_all(&root);
+}

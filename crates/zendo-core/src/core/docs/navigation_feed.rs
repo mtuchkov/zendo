@@ -7,6 +7,7 @@ use crate::core::shared::library_io::News as LibraryNews;
 use crate::core::shared::library_io::Out as LibraryOut;
 use crate::core::shared::read_place::Pass;
 use crate::core::shared::tree_io::Out as TreeOut;
+use std::mem;
 use std::path::Path;
 
 impl Docs {
@@ -96,6 +97,11 @@ impl Docs {
                     said.extend(self.navigation_said(out, at));
                 }
             }
+        }
+        // The look that the steps of undo and redo waited for came: they go on (UNDO-15).
+        if !self.after_look.is_empty() && self.waiting_load().is_none() {
+            let steps = mem::take(&mut self.after_look).into_iter();
+            said.push(Out::WritesGo(steps.map(|(_, step)| step).collect()));
         }
         said
     }

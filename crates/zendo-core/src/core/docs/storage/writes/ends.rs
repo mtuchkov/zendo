@@ -14,6 +14,9 @@ use std::path::{Path, PathBuf};
 pub(super) struct Ends {
     sent: HashMap<PathBuf, u64>,
     ended: HashMap<PathBuf, u64>,
+    /// The request of each path whose answer failed last: the last request that the failed write
+    /// stood for (WRITE-2).
+    failed: HashMap<PathBuf, u64>,
 }
 
 impl Ends {
@@ -33,6 +36,20 @@ impl Ends {
         self.sent.get(path).copied().unwrap_or(0)
     }
 
+    /// The write of `path` that stood for the requests up to `request` failed; with no number told,
+    /// the oldest request that is out.
+    fn fail(&mut self, path: &Path, request: u64) {
+        let oldest = self.ended.get(path).copied().unwrap_or(0) + 1;
+        self.failed.insert(path.to_path_buf(), request.max(oldest));
+    }
+
+    /// The request of `path` that failed last is the last one that went to the runtime: no newer
+    /// request can still tell how the writes of the path end.
+    fn failed_last(&self, path: &Path) -> bool {
+        let sent = self.sent.get(path).copied().unwrap_or(0);
+        self.failed.get(path).is_some_and(|failed| *failed >= sent)
+    }
+
     /// No request of `path` is out.
     pub(super) fn none_out(&self, path: &Path) -> bool {
         self.sent.get(path).copied().unwrap_or(0) <= self.ended.get(path).copied().unwrap_or(0)
@@ -42,14 +59,15 @@ impl Ends {
 /// The failed writes: a failure, the end of the requests, and the loads and deletes of their
 /// files (WRITE-3, WRITE-7, S76-14 to S76-21).
 impl Writes {
-    /// The write of `path` failed: its text waits, with no write that runs, on the file as it was;
-    /// the steps after it are gone (WRITE-3, S76-14).
-    pub(super) fn failed(&mut self, path: &Path) {
+    /// The write of `path` that stood for the requests up to `request` failed: its text waits, with
+    /// no write that runs, on the file as it was; the steps after it are gone (WRITE-3, S76-14).
+    pub(super) fn failed(&mut self, path: &Path, request: u64) {
         // The path is failed when the runtime has ended each of its requests: a later one may
         // still run (S76-19, S76-21).
         if let Some(waiting) = self.waiting.get_mut(path) {
             waiting.last_failed = true;
         }
+        self.ends.fail(path, request);
         // A last answer that failed starts no write.
         let _ = self.settle(path);
     }
@@ -70,6 +88,15 @@ impl Writes {
     #[cfg(test)]
     pub(in crate::core) fn sent_of(&self, path: &Path) -> u64 {
         self.ends.sent_of(path)
+    }
+
+    /// The last write of `path` failed, also while the runtime has not ended each of its requests
+    /// yet, but not while a newer request can still write the text: its text is not saved
+    /// (WRITE-3, S76-21).
+    pub(in crate::core::docs::storage) fn failed_of(&self, path: &Path) -> bool {
+        self.waiting.get(path).is_some_and(|waiting| {
+            waiting.failed || (waiting.last_failed && self.ends.failed_last(path))
+        })
     }
 
     /// The runtime ended the requests of the path `path` up to its request `done` (S76-21): each

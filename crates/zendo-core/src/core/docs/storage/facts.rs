@@ -15,6 +15,16 @@ impl Storage {
         self.writes.view().running
     }
 
+    /// The last write of `path` failed, also before the runtime ended its requests, or the keep of
+    /// its text in its backup failed: its text is not saved (WRITE-3, S74-1). While the moves that
+    /// wait take the file to `path`, its writes are under the name where the file is before them
+    /// (B4B-153).
+    pub(in crate::core::docs) fn write_failed(&self, path: &Path) -> bool {
+        [path.to_path_buf(), self.moving.source_of(path)]
+            .iter()
+            .any(|name| self.writes.failed_of(name) || self.conflicts.keep_failed(name))
+    }
+
     /// The files whose last write failed: their text is not saved (WRITE-7).
     pub(in crate::core::docs) fn writes_failed(&self) -> Vec<PathBuf> {
         self.writes.view().failed

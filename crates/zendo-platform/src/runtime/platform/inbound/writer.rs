@@ -32,6 +32,8 @@ pub struct Keys<R: Route> {
     pub failure: fn(&Path, &[R::Msg]) -> Option<String>,
     /// The request `new` takes the place of the request `old`, which never runs (WRITE-2).
     pub replace: fn(R::Cmd, R::Cmd) -> R::Cmd,
+    /// The answer of a write that stood for the requests up to the number given, which tells it.
+    pub numbered: fn(R::Msg, u64) -> R::Msg,
 }
 
 impl<R: Route> Clone for Keys<R> {
@@ -253,7 +255,9 @@ impl<R: Route> Shared<R> {
         let mut next = Some((first, stands));
         while let Some((command, stands)) = next {
             let write = (self.keys.write)(&command).is_some();
-            let answers = (self.does)(command);
+            let last = self.lock().get(&path).map_or(0, |q| q.done) + stands;
+            let number = |answer| (self.keys.numbered)(answer, last);
+            let answers: Vec<_> = (self.does)(command).into_iter().map(number).collect();
             let failed = (self.keys.failure)(&path, &answers).filter(|_| write);
             self.answer(answers);
             next = self.next(&path, (stands, write), failed);

@@ -17,6 +17,10 @@ pub enum Wish {
     /// The editor in front resumes the stored history of its document; with no file yet, nothing
     /// (UNDO-4, UNDO-6).
     ResumeLog,
+    /// Write mode started: when the last write of the document of the editor in front failed, the
+    /// editor marks its text as not saved, so that a save with no edit writes it again; else
+    /// nothing (WRITE-3, NOTE-53).
+    WriteStarted,
     /// `step` goes on when the writes of the document of the editor in front settle: the group
     /// tells `WritesWait` while one waits; with no file, nothing (UNDO-12).
     WritesThen(AfterWrite),
@@ -119,8 +123,14 @@ impl Docs {
             Wish::ResumeLog => self
                 .edit_rel()
                 .map_or_else(Vec::new, |rel| self.route(Msg::editor_resume_log(rel), at)),
+            Wish::WriteStarted => match self.edit_path().cloned() {
+                Some(path) if self.storage.write_failed(&path) => {
+                    self.route(Msg::editor_not_written(path), at)
+                }
+                _ => Vec::new(),
+            },
             Wish::WritesThen(step) => match self.edit_path().cloned() {
-                Some(path) => self.route(Msg::writes_then(path, step), at),
+                Some(path) => self.writes_then(path, step, at),
                 None => Vec::new(),
             },
             Wish::Anchor => self.route(Msg::editor_anchor(self.edit_anchor()), at),
@@ -186,6 +196,19 @@ impl Docs {
                 .display()
                 .to_string(),
         )
+    }
+
+    /// `step` waits for the writes of `path`; when none waits, for a look at the file, so that a
+    /// change from outside that the disk did not tell yet comes into the loglet first; the group
+    /// tells `WritesWait` (UNDO-12, UNDO-15).
+    fn writes_then(&mut self, path: PathBuf, step: AfterWrite, at: At) -> Vec<Out> {
+        let mut outs = self.route(Msg::writes_then(path.clone(), step), at);
+        if !outs.iter().any(|out| matches!(out, Out::WritesWait)) {
+            self.after_look.push((path, step));
+            outs.extend(self.route(Msg::library_reload(), at));
+            outs.push(Out::WritesWait);
+        }
+        outs
     }
 
     /// Write mode with changes and no edit for `pause`: the save is due.

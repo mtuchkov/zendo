@@ -101,13 +101,13 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
         )
     };
     assert!(
-        matches!(&write("mine\n", None, true)[..], [writes_io::News::Written { path, result: Ok(_) }] if *path == asked),
+        matches!(&write("mine\n", None, true)[..], [writes_io::News::Written { path, result: Ok(_), .. }] if *path == asked),
         "no file is there: the name of the core"
     );
     fs::write(&asked, "theirs\n").unwrap();
     let answers = write("mine\n", None, true);
     assert!(
-        matches!(&answers[..], [writes_io::News::Placed { asked: a, at }, writes_io::News::Written { path, result: Ok(_) }] if *a == asked && *at == free && *path == free),
+        matches!(&answers[..], [writes_io::News::Placed { asked: a, at }, writes_io::News::Written { path, result: Ok(_), .. }] if *a == asked && *at == free && *path == free),
         "{answers:?}"
     );
     assert_eq!(
@@ -120,7 +120,7 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     // A write that waited in the queue with the first name goes to the file of the note.
     let answers = write("mine two\n", Some("mine\n"), false);
     assert!(
-        matches!(&answers[..], [writes_io::News::Written { path, result: Ok(_) }] if *path == free),
+        matches!(&answers[..], [writes_io::News::Written { path, result: Ok(_), .. }] if *path == free),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&asked).unwrap(), "theirs\n");
@@ -136,7 +136,7 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     );
     let answers = write("theirs two\n", Some("theirs\n"), false);
     assert!(
-        matches!(&answers[..], [writes_io::News::Written { path, result: Ok(_) }] if *path == asked),
+        matches!(&answers[..], [writes_io::News::Written { path, result: Ok(_), .. }] if *path == asked),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&free).unwrap(), "mine two\n");
@@ -782,7 +782,7 @@ fn a_new_note_over_a_file_that_is_not_utf8_goes_beside_it() {
         &context(&dir),
     );
     assert!(
-        matches!(&answers[..], [writes_io::News::Placed { at, .. }, writes_io::News::Written { path, result: Ok(_) }] if *at == free && *path == free),
+        matches!(&answers[..], [writes_io::News::Placed { at, .. }, writes_io::News::Written { path, result: Ok(_), .. }] if *at == free && *path == free),
         "{answers:?}"
     );
     assert_eq!(fs::read(&asked).unwrap(), b"caf\xE9\n");
@@ -1689,7 +1689,7 @@ fn a_new_note_over_a_file_answers_its_place_before_its_write() {
     };
     let answers = perform(Cmd::docs(write), &context(&dir));
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes_io::News::Placed { asked: a, at })), Msg::Docs(docs::News::Writes(writes_io::News::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free),
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes_io::News::Placed { asked: a, at })), Msg::Docs(docs::News::Writes(writes_io::News::Written { path, result: Ok(_), .. }))] if *a == asked && *at == free && *path == free),
         "{answers:?}"
     );
     fs::remove_dir_all(dir.parent().unwrap()).unwrap();

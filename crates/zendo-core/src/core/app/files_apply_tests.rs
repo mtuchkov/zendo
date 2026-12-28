@@ -47,7 +47,15 @@ fn note_written(
     path: PathBuf,
     result: Result<text_shared::Shared, String>,
 ) {
-    told(app, cmds, writes_io::News::Written { path, result });
+    told(
+        app,
+        cmds,
+        writes_io::News::Written {
+            path,
+            result,
+            request: 0,
+        },
+    );
 }
 
 /// The notes that the Notes view of the tree shows, as the screen draws them (FILES-69): the notes
@@ -614,6 +622,7 @@ fn a_move_that_the_core_asks_for_takes_its_failed_write() {
         Msg::docs(writes_io::News::Written {
             path: old.clone(),
             result: Err("2026-11-20-a.md: no room".into()),
+            request: 0,
         }),
         Msg::docs(writes_io::News::Ended {
             path: old.clone(),

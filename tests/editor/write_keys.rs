@@ -4,7 +4,7 @@ use crate::common;
 use crate::common::docs_mode;
 use common::{app, draw, key, repo, typ};
 use std::fs;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode};
@@ -293,6 +293,47 @@ async fn the_cursor_keeps_its_column_through_a_short_row() {
         (row + 4, col),
         "{:?}",
         query::docs(&a).edit_lines()
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// NOTE-53: write mode that ends with no edit writes nothing: the file keeps its text and its
+// modified time. An edit then is written, so the test sees the writes of write mode.
+#[tokio::test]
+async fn write_mode_with_no_edit_leaves_the_file_as_it_was() {
+    let root = repo("flow-no-edit-no-write", &files());
+    let note = root.join(NOTE);
+    let old = SystemTime::UNIX_EPOCH + Duration::from_secs(978_307_200);
+    fs::File::options()
+        .write(true)
+        .open(&note)
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
+    let before = fs::read_to_string(&note).unwrap();
+    let mut a = app(&root);
+    draw(&mut a, 120, 30);
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 120, 30);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode");
+    key(&mut a, KeyCode::Esc);
+    a.tick();
+    draw(&mut a, 120, 30);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Read, "read mode again");
+    assert_eq!(fs::read_to_string(&note).unwrap(), before, "the same text");
+    assert_eq!(
+        fs::metadata(&note).unwrap().modified().unwrap(),
+        old,
+        "no write: the modified time stays"
+    );
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 120, 30);
+    typ(&mut a, "New ");
+    key(&mut a, KeyCode::Esc);
+    a.tick();
+    assert!(
+        fs::read_to_string(&note).unwrap().contains("New "),
+        "an edit is written"
     );
     let _ = fs::remove_dir_all(&root);
 }

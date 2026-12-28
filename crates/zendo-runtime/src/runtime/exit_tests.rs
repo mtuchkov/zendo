@@ -291,6 +291,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
                 Msg::docs(writes_io::News::Written {
                     path: at,
                     result: Ok(body),
+                    request: 0,
                 }),
             ];
         }
@@ -307,7 +308,11 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
     } else {
         Ok(body)
     };
-    vec![Msg::docs(writes_io::News::Written { path, result })]
+    vec![Msg::docs(writes_io::News::Written {
+        path,
+        result,
+        request: 0,
+    })]
 }
 
 /// The app with a write of `body` that the executor runs, and the quit asked.
@@ -1274,6 +1279,7 @@ fn failing_disk(command: Cmd, _: &Context) -> Vec<Msg> {
     vec![Msg::docs(writes_io::News::Written {
         path,
         result: Err("no room".into()),
+        request: 0,
     })]
 }
 
