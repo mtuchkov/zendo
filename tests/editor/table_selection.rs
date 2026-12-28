@@ -5,6 +5,7 @@ use common::{app, draw, key, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
+use ratatui::style::Color;
 use std::fs;
 use std::time::Duration;
 use zendo::core::app::Focus;
@@ -461,6 +462,56 @@ fn a_drag_straight_past_the_bottom_from_plain_text_is_no_selection() {
         a.clip().is_some_and(|c| c.starts_with("Line")),
         "{:?}",
         a.clip()
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// The text of the cells of `rows` whose background is `lit`, a row of the screen for each line.
+fn lit_text(rows: &[String], buf: &Buffer, lit: Color) -> String {
+    let lit_row = |(y, row): (usize, &String)| {
+        let cells = row.chars().enumerate();
+        let text: String = cells
+            .filter(|&(x, _)| buf[(x as u16, y as u16)].bg == lit)
+            .map(|(_, c)| c)
+            .collect();
+        Some(text.trim().to_string()).filter(|t| !t.is_empty())
+    };
+    let lines: Vec<String> = rows.iter().enumerate().filter_map(lit_row).collect();
+    lines.join("\n")
+}
+
+// PANES-41 (issue #91): `b2` is on the first row of the view; a drag from `b3` up past the top of
+// the view and left of the panel takes the column up to `b2`, and the copy is the text that the
+// view lights.
+#[test]
+fn a_drag_up_past_the_top_left_of_the_panel_copies_what_is_lit() {
+    let before: String = (1..=40).map(|i| format!("Line {i} of text.\n\n")).collect();
+    let after: String = (1..=40).map(|i| format!("After {i}.\n\n")).collect();
+    let table = "| a | b |\n|---|---|\n| a1 | b1 |\n| a2 | b2 |\n| a3 | b3 |\n| a4 | b4 |";
+    let note = format!("# Top\n\n{before}{table}\n\n{after}");
+    let root = repo("table-up-left", &[(NOTE, &note)]);
+    let mut a = app(&root);
+    draw(&mut a, 120, 30);
+    let b2 = common::shown(&a, read_place::Pass::Front)
+        .text
+        .iter()
+        .position(|r| r.contains("b2"))
+        .expect("the row of b2");
+    a.reader(docs::Msg::read_set_place(b2, b2, 0));
+    let screen = draw(&mut a, 120, 30);
+    let ((x, y), top) = (cell_at(&screen, "b3"), cell_at(&screen, "b2").1);
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    draw(&mut a, 120, 30);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), 0, top - 1);
+    let (shown, buf) = frame(&mut a);
+    // The rows above the status bar, whose badge has the color of a selection.
+    let lit = lit_text(&shown[..28], &buf, buf[(x as u16, y as u16)].bg);
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), 0, top - 1);
+    draw(&mut a, 120, 30);
+    assert_eq!(
+        (a.clip(), lit.as_str()),
+        (Some("b2\nb"), "b2\nb"),
+        "{screen:#?}"
     );
     let _ = fs::remove_dir_all(&root);
 }
