@@ -58,7 +58,6 @@ impl Agent {
             SideOut::Boundary(boundary) => out.push(Out::SideBoundary(boundary)),
             SideOut::Refork(from) => out.push(Out::SideRefork(from)),
             SideOut::Again => out.push(Out::SideAgain),
-            SideOut::Go(keys) => out.push(Out::SidesGo(keys)),
             SideOut::Number { n, ticket } => out.push(Out::SideNumber { n, ticket }),
             SideOut::Dirty { dirty, ticket } => out.push(Out::SideDirty { dirty, ticket }),
             SideOut::Outside {

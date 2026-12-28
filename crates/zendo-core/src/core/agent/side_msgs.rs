@@ -58,10 +58,9 @@ impl Msg {
         Msg::Sessions(sessions::Msg::side_take_tells(session))
     }
 
-    /// The first question `out` of the tab `key` waits for its fork; `waits`: for the end of the
-    /// turn of the thread too (FORK-13).
-    pub fn side_forking(key: String, out: Box<Outgoing>, waits: bool) -> Msg {
-        Msg::Sessions(sessions::Msg::side_forking(key, out, waits))
+    /// The first question `out` of the tab `key` waits for its fork.
+    pub fn side_forking(key: String, out: Box<Outgoing>) -> Msg {
+        Msg::Sessions(sessions::Msg::side_forking(key, out))
     }
 
     /// The first question of the tab `key` leaves it.
@@ -69,14 +68,9 @@ impl Msg {
         Msg::Sessions(sessions::Msg::side_take_pending(key))
     }
 
-    /// The first question of the tab `key` waits for the end of the turn of the thread, or no more.
-    pub fn side_waits(key: String, waits: bool) -> Msg {
-        Msg::Sessions(sessions::Msg::side_waits(key, waits))
-    }
-
-    /// The turn of the thread of agent session `session` ended (FORK-13).
-    pub fn side_turn_ended(session: usize) -> Msg {
-        Msg::Sessions(sessions::Msg::side_turn_ended(session))
+    /// The fork of the session of the tab `key` went to the agent (FORK-13).
+    pub fn side_fork_asked(key: String) -> Msg {
+        Msg::Sessions(sessions::Msg::side_fork_asked(key))
     }
 
     /// A question goes to the fork of the tab `key`: the first one takes the boundary.

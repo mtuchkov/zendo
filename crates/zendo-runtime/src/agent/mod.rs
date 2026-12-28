@@ -12,6 +12,7 @@ mod questions;
 mod sessions;
 mod settings;
 mod state;
+mod steer;
 mod tool_events;
 
 use acp::{kind_name, run};
@@ -20,7 +21,7 @@ use sessions::{close_session, model_session, open_session};
 use state::Shared;
 
 use crate::core::shared::agent::{
-    Attachment, Choice, Cmd, Command, DiffView, Event, ToolInfo, ToolState, image_mime,
+    Attachment, Choice, Cmd, Command, DiffView, Event, SteerText, ToolInfo, ToolState, image_mime,
 };
 use crate::text::osc52;
 use agent_client_protocol::schema::ProtocolVersion;
@@ -142,6 +143,19 @@ async fn apply(conn: &mut Conn, cmd: Cmd) -> Result<(), agent_client_protocol::E
             .await
         }
         Cmd::Model { key, model } => conn.model(key, &model).await?,
+        Cmd::Steer {
+            key,
+            ticket,
+            priority,
+            zendo,
+            prompt,
+        } => {
+            let image = conn.caps.image;
+            let to_blocks = |t: &SteerText| blocks(t.text.clone(), &t.attach, image);
+            steer::steer(conn, key, ticket, |session| {
+                steer::params_of(session, priority, zendo.as_ref(), &prompt, to_blocks)
+            });
+        }
     }
     Ok(())
 }

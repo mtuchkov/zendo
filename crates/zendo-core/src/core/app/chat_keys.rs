@@ -9,7 +9,7 @@ use crate::core::app::{
     at_keys, chat, cli, cmd, events, files_apply, fit, forks, info, questions, side_chat,
     side_info, steps, terminal,
 };
-use crate::core::shared::agent::{fork_id, is_side, strip_fork, strip_side};
+use crate::core::shared::agent::{Way, fork_id, is_side, strip_fork, strip_side};
 use crate::core::{agent as core_agent, docs};
 use crate::keys;
 use crate::keys::ChatAct;
@@ -160,7 +160,7 @@ fn send_to_claude_code(app: &mut App, cmds: &mut Commands) {
         .to_string();
     if strip_side(&typed).or(strip_fork(&typed)).is_some() {
         remember_input(app, cmds);
-        return chat::send_input(app, cmds);
+        return chat::send_input(app, cmds, Way::Send);
     }
     if fresh::strip_new(&typed).is_some() {
         cli::cli_blocks(app, cmds);
@@ -205,12 +205,12 @@ pub(in crate::core) fn clear_in_cli(app: &mut App, cmds: &mut Commands) {
     cli::send_to_cli(app, cmds);
 }
 
-/// `esc` while the agent answers: stop it, and put the queued questions back into the input
-/// (CLAUDE-34).
+/// `esc` while the agent answers: stop only the answer; the end of the stopped turn puts back
+/// what the agent did not read, once and in order (CLAUDE-34, CLAUDE-73).
 fn stop_answer(app: &mut App, cmds: &mut Commands, key: String) {
     questions::cancel_question(app, cmds, &key);
-    events::to_agent(app, cmds, agent::Cmd::Cancel { key: key.clone() });
-    queue_to_input(app, cmds, &key);
+    events::agent_msg(app, cmds, core_agent::Msg::thread_stopping(key.clone()));
+    events::to_agent(app, cmds, agent::Cmd::Cancel { key });
 }
 
 pub(in crate::core) fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
@@ -261,14 +261,36 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: impl FnOnce(usize) ->
             InputOut::Copy(text) => cmds.copy(text),
             // Claude Code takes the input while it runs in the session (SESSIONS-4).
             // A side chat asks its fork in zendo, also then (ASIDE-16).
-            InputOut::Send
+            // Claude Code has no urgent send: `chat.steer_now` is off there (CLIACT-9).
+            InputOut::Send(Way::SteerNow)
+                if app.agent.slot_runs(cli::active(app)) && !is_side(&info::key(app)) => {}
+            InputOut::Send(_)
                 if app.agent.slot_runs(cli::active(app)) && !is_side(&info::key(app)) =>
             {
                 send_to_claude_code(app, cmds)
             }
-            InputOut::Send => {
+            // `chat.steer_now` on an empty input gives the agent what waits (INTER-7); for an agent
+            // that cannot steer it sends nothing, the text stays, and the thread says why
+            // (CLAUDE-78, C-11 of #132).
+            InputOut::Send(Way::SteerNow)
+                if app.agent.input_empty(session) || cannot_steer_now(app) =>
+            {
+                let key = info::key(app);
+                events::agent_msg(app, cmds, core_agent::Msg::thread_steer_now(key));
+            }
+            InputOut::Send(way) => {
                 remember_input(app, cmds);
-                chat::send_input(app, cmds);
+                chat::send_input(app, cmds, way);
+            }
+            // A waiting message that `up` brings back leaves the waiting messages (INTER-14).
+            InputOut::Recalled(text) => {
+                let key = info::key(app);
+                events::agent_msg(app, cmds, core_agent::Msg::thread_take_back(key, text));
+            }
+            // A waiting message that the browse of the history leaves comes back (C-6 of #132).
+            InputOut::Unrecalled(text) => {
+                let key = info::key(app);
+                events::agent_msg(app, cmds, core_agent::Msg::thread_give_back(key, text));
             }
             // An edit tells no answer of the input.
             InputOut::Label(_)
@@ -284,6 +306,12 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: impl FnOnce(usize) ->
             | InputOut::Took => {}
         }
     }
+}
+
+/// The agent answers in the thread that shows and cannot steer (CLAUDE-78, CLAUDE-14).
+fn cannot_steer_now(app: &App) -> bool {
+    let threads = app.agent.threads();
+    threads.busy(&info::key(app)) && !threads.steering().steers()
 }
 
 /// An action of `[chat]` on the input, with its width and the history of the session, for the

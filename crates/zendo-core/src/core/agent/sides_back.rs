@@ -89,7 +89,6 @@ impl Agent {
                 self.answer(Msg::input_put_back(slot, text), at, out, drop_all);
             }
             if fork {
-                self.answer(Msg::side_waits(key, false), at, out, drop_all);
                 continue;
             }
             if let Some(old) = self.thread_session(&key) {

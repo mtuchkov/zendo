@@ -9,6 +9,7 @@ mod said;
 
 pub(in crate::core::agent) use msgs::News;
 
+use crate::core::shared::agent::Steering;
 use crate::core::shared::agent::api::{Api, Asked, Light};
 use crate::core::shared::agent::{self, Launch};
 use agent_log::AgentLog;
@@ -73,6 +74,8 @@ pub enum Out {
     Up(bool),
     /// The agent is ready, and copies a session, or not (ASIDE-6).
     Forks(bool),
+    /// What the agent can do with a message during a turn (INTER-1).
+    Steering(Steering),
     /// No light model answers: `question`, whose words were `prompt`, was not asked (NAMES-16).
     Unasked { question: Asked, prompt: String },
     /// Words for the status bar after the words that show: the log of the agent failed once

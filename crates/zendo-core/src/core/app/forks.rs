@@ -7,7 +7,7 @@ use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
 use crate::core::app::side_info::side_session;
 use crate::core::app::{chat, cli, cmd, events, info, questions, side_chat};
-use crate::core::shared::agent::{fork_id, strip_fork};
+use crate::core::shared::agent::{fork_id, fork_key, strip_fork};
 use crate::text::session_ids as ids;
 use io::Then;
 use pending::{WaitMsg, WaitOut, Waiting};
@@ -108,6 +108,14 @@ fn number_told(
         return info::flash(app, "this agent session has 5 forks: close one first");
     }
     side_chat::show_tab(app, cmds);
+    // The tab shows the history of its thread at once, as it is now: the items that ended and the
+    // question of a turn that runs, shared (FORK-1, FORK-13, FORK-24).
+    let fork = fork_key(ids::fork(parent, n));
+    let share = AgentMsg::thread_share(session_key(parent), fork.clone());
+    events::agent_msg(app, cmds, share);
+    // The agent copies its session now, from the history that it holds now, also with no question
+    // (FORK-13); a question waits for that session.
+    side_chat::send_fork(app, cmds, &fork);
     let strip = |t: &str| strip_fork(t).unwrap_or_default().to_string();
     let (shown, text) = (strip(&q.shown), strip(&q.text));
     if !text.is_empty() {
@@ -213,22 +221,6 @@ pub(in crate::core) fn end_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     cmd::save_state(app, cmds);
     tell_parent(app, cmds, id, "closed; its worktree and its branch stay.");
     side_chat::close_side_key(app, cmds, key);
-}
-
-/// The forks of the parent `key` whose first question waited for the end of its turn go now: the
-/// side chats tell which (FORK-13).
-pub(in crate::core) fn forks_after_turn(app: &mut App, cmds: &mut Commands, key: &str) {
-    let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) else {
-        return;
-    };
-    let outs = sides_msg(app, cmds, AgentMsg::side_turn_ended(s));
-    let go = outs.into_iter().flat_map(|o| match o {
-        AgentOut::SidesGo(keys) => keys,
-        _ => Vec::new(),
-    });
-    for k in go.collect::<Vec<_>>() {
-        side_chat::send_fork(app, cmds, &k);
-    }
 }
 
 /// The runtime told the number of the next fork: the action that waits for its ticket goes on

@@ -396,3 +396,16 @@ fn the_look_of_the_rows_after_the_items_is_written_out() {
         .collect();
     assert_look(&got, AFTER_LOOK);
 }
+
+// INTER-6: a message that steered a turn shows as a message of the user with the mark `↪` in the
+// place of `›`; its text stays as the user wrote it.
+#[test]
+fn a_steered_message_shows_its_mark() {
+    let inked = item_inked(&Item::Steered("use the tests".into()), 40);
+    let first: String = inked.rows[0]
+        .pieces()
+        .iter()
+        .map(|p| p.0.as_str())
+        .collect();
+    assert!(first.starts_with(" ↪ use the tests"), "{first:?}");
+}

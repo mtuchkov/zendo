@@ -25,9 +25,6 @@ pub enum SideOut {
     Refork(String),
     /// The press confirms the action that waited.
     Again,
-    /// The tabs `0` waited for the end of the turn of their thread, which ended: their first
-    /// questions go (FORK-13).
-    Go(Vec<String>),
     /// A question about the checkouts of the forks for the runtime (COMP-6).
     Ask(ForkCmd),
     /// The number of the new fork for the action that waits with `ticket`; none: no number is left.

@@ -74,7 +74,8 @@ part of zendo.
 | [Checklist](checklist.md)                    | The plan of the agent at the top of the transcript, closed and open |
 | [Transcript](transcript.md)                  | The time of each message; the question of the turn at the top of the transcript |
 | [A status line that is alive](live-status.md) | The thought, the waits of the agent, and the pulse in the status line |
-| [Interactivity of the chat](interactivity.md) | Steer a turn, open a step, the next question, the mode |
+| [Interactivity of the chat](interactivity.md) | Open a step, the next question, the mode |
+| [During an answer](chat-during-an-answer.md), [agents](chat-during-an-answer-agents.md) | Send, stop |
 | [Background processes](background.md)        | That background processes of the agent still run, which ones, their end, their stop |
 | [Terminal](terminal/terminal.md)             | Shell blocks, the `F5` and `[>]` terminals, their output for the agent |
 | [Attention](attention.md)                    | The bell and the blinking button when a turn ends; `[sound]`   |

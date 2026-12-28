@@ -2,8 +2,10 @@
 //! transcript, a child of the conversation (COMP-2, COMP-5).
 use super::Msg;
 use super::transcript::{Choice, Msg as T};
+use crate::core::shared::agent::{SteerOutcome, Steering, Way};
 use crate::core::shared::session::Message;
 use crate::core::shared::{Item, Outgoing};
+use std::time::Instant;
 
 impl Msg {
     /// The item `item` goes into the thread `key`.
@@ -18,7 +20,65 @@ impl Msg {
 
     /// The question `out` goes into the thread `key`: now, or into its queue while a turn runs.
     pub(in crate::core::agent) fn thread_ask(key: String, out: Outgoing) -> Msg {
-        Msg::Transcript(T::Ask { key, out })
+        Msg::thread_ask_by(key, out, Way::Later)
+    }
+
+    /// The question `out` goes into the thread `key`, sent the way `way` (INTER-1, CLAUDE-66).
+    pub(in crate::core::agent) fn thread_ask_by(key: String, out: Outgoing, way: Way) -> Msg {
+        Msg::Transcript(T::Ask { key, out, way })
+    }
+
+    /// `chat.steer_now` on an empty input in the thread `key` (INTER-7).
+    pub(in crate::core::agent) fn thread_steer_now(key: String) -> Msg {
+        Msg::Transcript(T::SteerNow { key })
+    }
+
+    /// What the agent can do with a message during a turn (INTER-1).
+    pub(in crate::core::agent) fn thread_steering(kind: Steering) -> Msg {
+        Msg::Transcript(T::Steering(kind))
+    }
+
+    /// The answer `outcome` to the steering request `ticket` of the thread `key` (COMP-6).
+    pub(in crate::core::agent) fn thread_steered(
+        key: String,
+        ticket: String,
+        outcome: SteerOutcome,
+    ) -> Msg {
+        Msg::Transcript(T::Steered {
+            key,
+            ticket,
+            outcome,
+        })
+    }
+
+    /// The adapter of zendo handed the messages `ids` of the thread `key` over (INTER-6).
+    pub(in crate::core::agent) fn thread_handed_over(key: String, ids: Vec<String>) -> Msg {
+        Msg::Transcript(T::HandedOver { key, ids })
+    }
+
+    /// The adapter of zendo dropped the messages `ids` of the thread `key` (CLAUDE-75).
+    pub(in crate::core::agent) fn thread_dropped(key: String, ids: Vec<String>) -> Msg {
+        Msg::Transcript(T::Dropped { key, ids })
+    }
+
+    /// The time is `at`: a steering request with no answer within its time is overdue (FAIL-1).
+    pub(in crate::core::agent) fn steer_tick(at: Instant) -> Msg {
+        Msg::Transcript(T::SteerTick(at))
+    }
+
+    /// The browse of the history left the message `text` of the thread `key` (INTER-14).
+    pub(in crate::core::agent) fn thread_give_back(key: String, text: String) -> Msg {
+        Msg::Transcript(T::GiveBack { key, text })
+    }
+
+    /// The user stopped the turn of the thread `key` (CLAUDE-34, HANDOFF-4).
+    pub(in crate::core::agent) fn thread_stopping(key: String) -> Msg {
+        Msg::Transcript(T::Stopping(key))
+    }
+
+    /// The user brought the message `text` of the thread `key` back with `up` (INTER-14).
+    pub(in crate::core::agent) fn thread_take_back(key: String, text: String) -> Msg {
+        Msg::Transcript(T::TakeBack { key, text })
     }
 
     /// The question `out` goes to the agent in the thread `key`, whose Claude session is `known`.
@@ -127,9 +187,9 @@ impl Msg {
         Msg::Transcript(T::Choose { key, choice })
     }
 
-    /// The thread `to` shows the copy of the thread `from` (FORK-1).
-    pub(in crate::core::agent) fn thread_copy(from: String, to: String) -> Msg {
-        Msg::Transcript(T::Copy { from, to })
+    /// The thread `to` shows the history of the thread `from` as it is now (FORK-1, FORK-24).
+    pub(in crate::core::agent) fn thread_share(from: String, to: String) -> Msg {
+        Msg::Transcript(T::Share { from, to })
     }
 
     /// The first question `question` of the tab `key` leaves its thread: the fork was not made.

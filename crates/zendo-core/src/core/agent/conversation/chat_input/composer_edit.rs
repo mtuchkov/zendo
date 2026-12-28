@@ -3,6 +3,7 @@
 //! on the edges. The parent gives the width of the input and the history of the session (COMP-7).
 use super::Composer;
 use crate::core::shared::At;
+use crate::core::shared::agent::Way;
 use crate::core::shared::history::Sent;
 use crate::keys::ChatAct;
 use crate::text::edit;
@@ -34,8 +35,13 @@ pub enum EditOut {
     Templates,
     /// The text that a copy or a cut takes (TEXT-4).
     Copy(String),
-    /// The input goes: `send` or `send now` on a message that is not in a code block.
-    Send,
+    /// The input goes, the way of its action: `send` on a message that is not in a code block,
+    /// `send now` or `steer now` (CLAUDE-72).
+    Send(Way),
+    /// `up` or `down` brought the message `0` of the history into the input (INTER-14).
+    Recalled(String),
+    /// `up` or `down` left the message `0` of the history that the input showed (INTER-14).
+    Unrecalled(String),
     /// `down` on the last row, while no message of the history shows: the chat tools take the
     /// cursor (TOOLS-6).
     Below,
@@ -47,7 +53,24 @@ pub fn update(composer: &mut Composer, msg: EditMsg, at: At) -> Vec<EditOut> {
     composer.edit(msg, at)
 }
 
+/// The messages of the history that a move left and brought (INTER-14, C-6 of #132).
+fn moved(before: Option<String>, after: Option<String>) -> Vec<EditOut> {
+    let left = before.map(EditOut::Unrecalled);
+    left.into_iter()
+        .chain(after.map(EditOut::Recalled))
+        .collect()
+}
+
 impl Composer {
+    /// `up` on the first row or `down` on the last one moves in the history: true when it did
+    /// (HISTORY-5, HISTORY-6).
+    fn browse(&mut self, act: ChatAct, w: usize, history: &[Sent]) -> bool {
+        match act {
+            ChatAct::Up => self.input().on_edge(-1, w) && self.recall_back(history),
+            _ => self.input().on_edge(1, w) && self.recall_forward(history),
+        }
+    }
+
     fn edit(&mut self, msg: EditMsg, at: At) -> Vec<EditOut> {
         let (act, w, history) = match msg {
             EditMsg::Type { c, dates } => {
@@ -68,6 +91,7 @@ impl Composer {
                 history,
             } => (act, width, history),
         };
+        let before = self.recall_shown(&history);
         match act {
             // `\` and Enter is a new line in every terminal, as in Claude Code: a terminal without the
             // kitty keyboard protocol sends Shift-Enter as a plain Enter.
@@ -77,7 +101,9 @@ impl Composer {
             }
             // In a code block, and after the fence that opens it, Enter is a new line (TEXT-10).
             ChatAct::Send if self.in_code() => self.input_mut().enter(true),
-            ChatAct::Send | ChatAct::SendNow => return vec![EditOut::Send],
+            ChatAct::Send => return vec![EditOut::Send(Way::Send)],
+            ChatAct::SendNow => return vec![EditOut::Send(Way::Later)],
+            ChatAct::SteerNow => return vec![EditOut::Send(Way::SteerNow)],
             ChatAct::Newline => self.input_mut().enter(true),
             // The clear can be undone; the chips stay for their labels (UNDO-1).
             ChatAct::Clear => self.input_mut().clear_text(),
@@ -89,8 +115,9 @@ impl Composer {
             ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete
                 if self.input().selection().is_none() && self.chip_key(act) => {}
             // On the edge of the input, up and down take the messages before (HISTORY-1, HISTORY-5).
-            ChatAct::Up if self.input().on_edge(-1, w) && self.recall_back(&history) => {}
-            ChatAct::Down if self.input().on_edge(1, w) && self.recall_forward(&history) => {}
+            ChatAct::Up | ChatAct::Down if self.browse(act, w, &history) => {
+                return moved(before, self.recall_shown(&history));
+            }
             ChatAct::Down if self.input().on_edge(1, w) => return vec![EditOut::Below],
             ChatAct::Backspace => self.input_mut().delete_selection_or(Editor::backspace),
             ChatAct::Delete => self.input_mut().delete(),

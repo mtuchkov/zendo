@@ -60,14 +60,9 @@ impl Msg {
         Msg::Sides(Side::TakeTells(session))
     }
 
-    /// The first question `out` of the tab `key` waits for its fork; `waits`: for the end of the
-    /// turn of the thread too (FORK-13).
-    pub(in crate::core::agent) fn side_forking(
-        key: String,
-        out: Box<Outgoing>,
-        waits: bool,
-    ) -> Msg {
-        Msg::Sides(Side::Forking { key, out, waits })
+    /// The first question `out` of the tab `key` waits for its fork.
+    pub(in crate::core::agent) fn side_forking(key: String, out: Box<Outgoing>) -> Msg {
+        Msg::Sides(Side::Forking { key, out })
     }
 
     /// The first question of the tab `key` leaves it.
@@ -75,14 +70,9 @@ impl Msg {
         Msg::Sides(Side::TakePending(key))
     }
 
-    /// The first question of the tab `key` waits for the end of the turn of the thread, or no more.
-    pub(in crate::core::agent) fn side_waits(key: String, waits: bool) -> Msg {
-        Msg::Sides(Side::Waits { key, waits })
-    }
-
-    /// The turn of the thread of agent session `session` ended (FORK-13).
-    pub(in crate::core::agent) fn side_turn_ended(session: usize) -> Msg {
-        Msg::Sides(Side::TurnEnded(session))
+    /// The fork of the session of the tab `key` went to the agent (FORK-13).
+    pub(in crate::core::agent) fn side_fork_asked(key: String) -> Msg {
+        Msg::Sides(Side::ForkAsked(key))
     }
 
     /// A question goes to the fork of the tab `key`: the first one takes the boundary.

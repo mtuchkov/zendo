@@ -173,6 +173,9 @@ pub struct ToolUse {
 #[derive(Clone, Debug)]
 pub enum Item {
     User(String),
+    /// A message of the user that steered a turn, as the user wrote it: the view draws its mark
+    /// `↪` (INTER-6).
+    Steered(String),
     Agent(String),
     Tools {
         uses: Vec<ToolUse>,

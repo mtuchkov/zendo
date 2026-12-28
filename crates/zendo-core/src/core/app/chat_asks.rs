@@ -6,7 +6,7 @@ use crate::core::app::{
     App, Attachment, Commands, Outgoing, PathBuf, Question, cli, events, forks, fresh, info,
     side_chat, side_info,
 };
-use crate::core::shared::agent::{is_tab, strip_fork, strip_side};
+use crate::core::shared::agent::{Way, is_tab, strip_fork, strip_side};
 
 /// Open the session of the chat before the first question: the last session shows its
 /// messages, and the agent sends its slash commands.
@@ -53,12 +53,24 @@ pub(in crate::core) fn ask_about(
     );
 }
 
-/// A question as the transcript shows it and as it goes to the agent (CLAUDE-59, CLAUDE-62).
+/// A question as the transcript shows it and as it goes to the agent (CLAUDE-59, CLAUDE-62);
+/// while the agent answers, it waits for the end of the turn (CLAUDE-66, SPEC-5).
 pub(in crate::core) fn ask_question(
     app: &mut App,
     cmds: &mut Commands,
     q: Question,
     scope: String,
+) {
+    ask_question_by(app, cmds, q, scope, Way::Later);
+}
+
+/// A question that the user sent the way `way` (CLAUDE-72).
+pub(in crate::core) fn ask_question_by(
+    app: &mut App,
+    cmds: &mut Commands,
+    q: Question,
+    scope: String,
+    way: Way,
 ) {
     let (shown, question) = (q.shown.trim().to_string(), q.text.trim().to_string());
     // `/side`, `/btw` and `/fork` are commands of zendo: a tab of the second row (ASIDE-7, FORK-6).
@@ -107,13 +119,19 @@ pub(in crate::core) fn ask_question(
             ..q
         },
         &scope,
-        is_new,
+        (is_new, way),
     );
 }
 
 /// A question that passed the commands of zendo and the checks: it goes to the transcript with
-/// the files that it reads. `fresh`: for a new thread (`/new`).
-fn ask_checked(app: &mut App, cmds: &mut Commands, q: Question, scope: &str, fresh: bool) {
+/// the files that it reads, the way `way`. `fresh`: for a new thread (`/new`).
+fn ask_checked(
+    app: &mut App,
+    cmds: &mut Commands,
+    q: Question,
+    scope: &str,
+    (fresh, way): (bool, Way),
+) {
     // The note that this action saves is a note that the question reads, also for a slash
     // command and a question about all notes (COMMAND-7, S72-12).
     let saved = saved_for_question(app, cmds);
@@ -145,7 +163,7 @@ fn ask_checked(app: &mut App, cmds: &mut Commands, q: Question, scope: &str, fre
     };
     events::agent_msg(app, cmds, agent::Msg::view_to_end());
     events::say_sent(app, cmds, key.clone());
-    events::agent_msg(app, cmds, agent::Msg::thread_ask(key, out));
+    events::agent_msg(app, cmds, agent::Msg::thread_ask_by(key, out, way));
 }
 
 /// The question waits for the writes of the notes that it reads: the files that go with it,

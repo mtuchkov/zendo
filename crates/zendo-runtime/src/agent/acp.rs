@@ -6,8 +6,9 @@ use super::{
     RequestPermissionResponse, SelectedPermissionOutcome, SessionNotification, SessionUpdate,
     Shared, ToolCallContent, ToolKind, Write,
 };
+use agent_client_protocol::UntypedMessage;
 use agent_client_protocol::v1::ConnectionTo;
-use agent_client_protocol::v1::schema::{CreateElicitationRequest, PermissionOptionId};
+use agent_client_protocol::v1::schema::{CreateElicitationRequest, PermissionOptionId, SessionId};
 use agent_client_protocol::{Responder, V1};
 use std::fs::OpenOptions;
 
@@ -43,6 +44,7 @@ pub(super) async fn run(
     let on_note = shared.clone();
     let on_ask = shared.clone();
     let on_form = shared.clone();
+    let on_ext = shared.clone();
     Client
         .v1()
         .name("zendo")
@@ -66,8 +68,29 @@ pub(super) async fn run(
             },
             agent_client_protocol::on_receive_request!(),
         )
+        // An extension notification after the typed ones: a hand-over of the adapter of zendo
+        // (INTER-6, ADR 0055).
+        .on_receive_notification(
+            async move |n: UntypedMessage, _cx| {
+                on_extension(&on_ext, &n);
+                Ok(())
+            },
+            agent_client_protocol::on_receive_notification!(),
+        )
         .connect_with(agent, serve)
         .await
+}
+
+/// An extension notification of the agent: the hand-over of the adapter of zendo goes to the app;
+/// zendo reads no other.
+fn on_extension(s: &Shared, n: &UntypedMessage) {
+    if n.method() != super::steer::HANDED_OVER {
+        return;
+    }
+    if let Some((session, ids)) = super::steer::handed_over_in(n.params()) {
+        let key = s.key_of(&SessionId::new(session));
+        s.emit(Event::HandedOver { key, ids });
+    }
 }
 
 /// A permission request of the agent: blocked at once, or an `Event::Permission` whose answer goes

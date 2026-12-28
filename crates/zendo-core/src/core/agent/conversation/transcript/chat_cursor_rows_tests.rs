@@ -40,6 +40,17 @@ fn a_selection_crosses_the_items() {
     assert_eq!(x.cursor().0, 319, "the cursor moves on into the next items");
 }
 
+// INTER-6, PANES-70: a wrapped steering message copies without its mark or wrap breaks.
+#[test]
+fn a_wrapped_steering_message_copies_as_the_user_wrote_it() {
+    let f = laid(vec![Item::Steered("use the tests now".into())]);
+    let r = shown(&f);
+    let mut x = Transcript::default();
+    x.show_rows(&r);
+    x.place(0, 0);
+    assert_eq!(x.text(&r), "use the tests now");
+}
+
 /// A message of the agent with a table of two columns whose second cell wraps, between two items.
 fn with_table() -> Frozen {
     let table = Item::Agent(

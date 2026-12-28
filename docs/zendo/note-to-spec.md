@@ -1,13 +1,13 @@
 ---
-status: "approved"
+status: "draft"
 approved: "2026-11-19"
-revision: "4"
-date: "2026-12-15"
+revision: "5"
+date: "2026-12-27"
 parent: "zendo.md"
 prev: "notes-list.md"
 next: "note-to-spec-float.md"
 level: "turn a note into specifications: the buttons, the key, the session that gets the task, and the task"
-note: "Draft of the request of the user on 2026-11-17. Approved by the user on 2026-11-17. Revision 2, asked and approved by the user on 2026-11-19: the button in the float (SPEC-6 to SPEC-8), the task goes to the free agent session with the lowest id (SPEC-1, SPEC-9), else into the chat input of the active session with `/new` (SPEC-10). SPEC-6 to SPEC-10 are new identifiers that the user approved. Revision 3, from the decisions of the user of 2026-11-19 after the code review: the task goes at the click with the name that the file has, and a title that comes later goes into the note, does not rename the file, and changes nothing else (SPEC-7). SPEC-11 and SPEC-12 are new identifiers for behavior that no requirement covered. The user approved revision 3 and the new identifiers on 2026-11-19, and answered the open point: the note pane shows the note of the user, also in a session with a checkout of its own (SPEC-11). On 2026-12-01 the text of SPEC-1 and 3 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 4 (2026-12-15, issue #238), to keep each document within two pages: rows SPEC-7 and SPEC-8 moved unchanged to note-to-spec-float.md."
+note: "Draft of the request of the user on 2026-11-17. Approved by the user on 2026-11-17. Revision 2, asked and approved by the user on 2026-11-19: the button in the float (SPEC-6 to SPEC-8), the task goes to the free agent session with the lowest id (SPEC-1, SPEC-9), else into the chat input of the active session with `/new` (SPEC-10). SPEC-6 to SPEC-10 are new identifiers that the user approved. Revision 3, from the decisions of the user of 2026-11-19 after the code review: the task goes at the click with the name that the file has, and a title that comes later goes into the note, does not rename the file, and changes nothing else (SPEC-7). SPEC-11 and SPEC-12 are new identifiers for behavior that no requirement covered. The user approved revision 3 and the new identifiers on 2026-11-19, and answered the open point: the note pane shows the note of the user, also in a session with a checkout of its own (SPEC-11). On 2026-12-01 the text of SPEC-1 and 3 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 4 (2026-12-15, issue #238), to keep each document within two pages: rows SPEC-7 and SPEC-8 moved unchanged to note-to-spec-float.md. Revision 5, a draft for issue #83: SPEC-5 puts the task into the queue of CLAUDE-66, because a question during an answer no longer waits in a queue by default; it waits for the review of the user."
 ---
 
 # Note to spec
@@ -88,7 +88,7 @@ list is in [Notes list and search](notes-list.md).
 | ------ | ---------- | ----------- | ------ |
 | SPEC-3 | Unwanted   | If the open file is not a note of the notes folder, then the system shall show no `[ → spec ]` button and send no task for the action `read.to_spec`. | Design |
 | SPEC-4 | Ubiquitous | The system shall have the agent keep the note unchanged, follow the rules of the repository, and write new documents as drafts. | Design |
-| SPEC-5 | Unwanted   | If the chat answers already when the user asks for a spec, then the system shall queue the task as every question. | Design |
+| SPEC-5 | Unwanted   | If the chat answers already when the user asks for a spec, then the system shall queue the task (CLAUDE-66). | Design |
 | SPEC-9 | Ubiquitous | The system shall count an agent session as free while it has no session ID (CLAUDE-40) and its chat input is empty (CLAUDE-43). | User, 2026-11-19 |
 | SPEC-11 | Event     | When the system sends the task to a free agent session, the system shall name and attach the file of the note where the user wrote it, and show that file in the note pane until another document opens, also when that session has a checkout of its own (an exception to FILES-38 and FILES-40). | Design; User, 2026-11-19 |
 | SPEC-12 | Unwanted  | If no agent session is free and Claude Code runs in the active agent session, then the system shall put no task into the chat input and shall say that the session is open in Claude Code. | Design |

@@ -1,0 +1,83 @@
+pr = 132
+reviewed = "ee2548957358d5ead3cc62dea9431715ab916e30"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main ead30a9a -> HEAD ee254895"
+table = """
+| test | step | reference | gate | origin/main | HEAD | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.916 ms | 0.893 ms | -2.5 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.629 ms | 0.617 ms | -1.9 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.727 ms | 0.714 ms | -1.8 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.662 ms | 0.810 ms | +22.4 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.514 ms | 0.540 ms | +5.1 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.646 ms | 0.791 ms | +22.4 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.762 ms | 0.748 ms | -1.8 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.502 ms | 0.536 ms | +6.8 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.517 ms | 0.520 ms | +0.6 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.543 ms | 0.541 ms | -0.4 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.925 ms | 0.901 ms | -2.6 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.598 ms | 0.655 ms | +9.5 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.668 ms | 0.860 ms | +28.7 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.705 ms | 0.861 ms | +22.1 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.515 ms | 0.515 ms | +0.0 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.581 ms | 0.718 ms | +23.6 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.844 ms | 0.755 ms | -10.5 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.516 ms | 0.507 ms | -1.7 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.522 ms | 0.527 ms | +1.0 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.623 ms | 0.635 ms | +1.9 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.143 ms | 8.215 ms | +0.9 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.035 ms | 3.867 ms | -4.2 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.729 ms | 4.066 ms | +9.0 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.759 ms | 4.603 ms | +22.5 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.935 ms | 3.671 ms | -6.7 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.602 ms | 4.385 ms | -4.7 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.131 ms | 3.248 ms | +3.7 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.276 ms | 6.792 ms | +8.2 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.681 ms | 0.701 ms | +2.9 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.714 ms | 0.669 ms | -6.3 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.089 ms | 9.916 ms | -1.7 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.621 ms | 0.643 ms | +3.5 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.668 ms | 0.679 ms | +1.6 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "high"
+rule = "FORK-13, FORK-1"
+where = "crates/zendo-core/src/core/agent/conversation/transcript/life.rs:89"
+summary = "A copy that took the place of an earlier one kept the old laid rows of the tab: the rows of the old items were drawn at the same places."
+fix = "The laid rows keep the number of their list of items and lay a new list again."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "doc accuracy"
+where = "crates/zendo-core/src/core/agent/conversation/transcript.rs:72"
+summary = "The doc of Msg::Copy said that the copy has the items as they are now; it has the turns that ended."
+fix = "The doc of Msg::Copy names the turns of the thread that ended (FORK-1, FORK-13)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "FORK-13"
+where = "crates/zendo-core/src/core/agent/conversation/transcript/life.rs:102"
+summary = "The copy of a running turn ended at the last message of the user, which a message that the agent tells moves past the question of the turn."
+fix = "Thread::asked holds the stamp of the question of the turn, and the copy ends before that item."
+outcome = "fixed"

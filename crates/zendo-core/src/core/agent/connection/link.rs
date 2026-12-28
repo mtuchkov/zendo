@@ -7,6 +7,7 @@
 mod cmd;
 mod need;
 mod reads;
+mod steering;
 pub use cmd::{Cmd, Find, News, Question};
 #[cfg(test)]
 pub use reads::View;
@@ -16,6 +17,7 @@ use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::Launch;
 use crate::core::shared::agent::api::{Api, Light};
 use crate::core::shared::profile::Kind;
+use crate::core::shared::profile::kind_of;
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::mem;
@@ -46,6 +48,8 @@ pub struct AgentLink {
     /// Nothing names a session, a note or an image: a strict setting that they need has an error
     /// (PROFILE-14).
     naming_off: bool,
+    /// The profile kind of the agent command, from its start (INTER-1).
+    kind: Option<Kind>,
 }
 
 /// The light model: known, or the runtime checks the `claude` login.
@@ -81,6 +85,8 @@ pub enum Msg {
         images: bool,
         fork: bool,
     },
+    /// What the agent announced about the messages during a turn (INTER-1, CLAUDE-78).
+    Steering { zendo: Option<u32>, steers: bool },
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     NameModel(Option<String>),
     /// Find the light models on the machine, at the start: the one that names, with the name model
@@ -165,6 +171,8 @@ pub enum Out {
     Up(bool),
     /// The agent is ready, and copies a session, or not (ASIDE-6).
     Forks(bool),
+    /// What the agent can do with a message during a turn (INTER-1).
+    Steering(agent::Steering),
     /// No light model answers: the link did not ask `question`, whose words were `prompt`
     /// (NAMES-15, NAMES-16). An image comes back only while the agent runs and takes images
     /// (CLAUDE-39).
@@ -172,6 +180,18 @@ pub enum Out {
 }
 
 impl AgentLink {
+    /// What the agent can do with a message during a turn, from its profile and what it
+    /// announced (INTER-1, CLAUDE-78).
+    fn steering(&self, zendo: Option<u32>, steers: bool) -> Out {
+        let kind = self.kind.unwrap_or(Kind::Other);
+        Out::Steering(steering::steering_of(
+            kind,
+            self.name.as_deref(),
+            zendo,
+            steers,
+        ))
+    }
+
     /// A link that names sessions with `name_model`; with `naming_off` nothing names (PROFILE-14).
     pub fn with_name_model(name_model: Option<String>, naming_off: bool) -> Self {
         Self {
@@ -211,6 +231,7 @@ impl AgentLink {
                     return vec![];
                 }
                 (self.running, self.down, self.asked_at) = (true, None, Some(now));
+                self.kind = Some(kind_of(&command));
                 vec![Out::Cmd(Cmd::StartAgent(Launch {
                     command,
                     env,
@@ -227,6 +248,7 @@ impl AgentLink {
                 (self.name, self.images) = (Some(name), images);
                 vec![Out::Forks(fork)]
             }
+            Msg::Steering { zendo, steers } => vec![self.steering(zendo, steers)],
             Msg::NameModel(model) => {
                 self.name_model = model;
                 vec![]

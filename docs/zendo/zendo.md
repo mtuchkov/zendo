@@ -82,6 +82,8 @@ children:
   - "transcript.md"
   - "live-status.md"
   - "interactivity.md"
+  - "chat-during-an-answer.md"
+  - "chat-during-an-answer-agents.md"
   - "background.md"
   - "background-line.md"
   - "background-tree.md"

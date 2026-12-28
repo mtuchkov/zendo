@@ -93,9 +93,9 @@ pub(super) fn close_side_key(app: &mut App, cmds: &mut Commands, key: &str) {
     sides_msg(app, cmds, AgentMsg::side_close(key.to_string()));
 }
 
-/// The first question of a side chat or a fork: the fork of its thread first (ASIDE-1, FORK-1). A
-/// thread without a session has nothing to fork, and the question goes back into the input. A fork
-/// waits for the end of the turn of the thread (FORK-13).
+/// The first question of a side chat or a fork: the fork of its thread first, at once, also while
+/// the thread answers (ASIDE-1, FORK-1, FORK-13). A thread without a session has nothing to fork,
+/// and the question goes back into the input.
 pub(super) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Outgoing) {
     let Some(s) = app.agent.side_session(&key) else {
         return;
@@ -119,26 +119,13 @@ pub(super) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Ou
         );
     }
     events::agent_msg(app, cmds, AgentMsg::thread_hold(key.clone(), out.clone()));
-    let waits = fork_id(&key).is_some()
-        && app
-            .agent
-            .threads()
-            .get(&parent)
-            .is_some_and(|t| t.busy().is_some());
-    if waits {
-        say_in(
-            app,
-            cmds,
-            &key,
-            Item::Info("the fork waits for the end of the turn of the thread".into()),
-        );
-    }
     sides_msg(
         app,
         cmds,
-        AgentMsg::side_forking(key.clone(), Box::new(out), waits),
+        AgentMsg::side_forking(key.clone(), Box::new(out)),
     );
-    if !waits {
+    // A fork went to the agent when its tab opened: its question waits for its session (FORK-13).
+    if !app.agent.side_fork_asked(&key) {
         send_fork(app, cmds, &key);
     }
 }
@@ -166,9 +153,10 @@ pub(super) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     let Some(from) = from else { return };
     let fork = fork_id(key).is_some();
     if fork {
-        // The agent copies the session without its messages: the tab shows the copy (FORK-1).
+        // The agent copies the session without its messages: the tab shows the history of its
+        // thread as the agent forks it now, in the place of the one that it showed (FORK-24).
         let (from, to) = (parent.clone(), key.to_string());
-        events::agent_msg(app, cmds, AgentMsg::thread_copy(from, to));
+        events::agent_msg(app, cmds, AgentMsg::thread_share(from, to));
     }
     let servers_of = if fork { key.to_string() } else { parent };
     let cmd = agent::Cmd::Fork {
@@ -178,12 +166,18 @@ pub(super) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
         read_only: !fork,
     };
     events::to_agent(app, cmds, cmd);
+    sides_msg(app, cmds, AgentMsg::side_fork_asked(key.to_string()));
 }
 
 /// The fork of a side chat or a fork is there: its first question goes with the boundary, and the
 /// parent of a fork hears of it (ASIDE-3, FORK-2, FORK-11).
 pub(super) fn side_forked(app: &mut App, cmds: &mut Commands, key: &str) {
+    let asked = app.agent.side_fork_asked(key);
     let Some(out) = take_pending(app, cmds, key) else {
+        // A fork made with no question starts now; its parent hears of it (FORK-2, FORK-13).
+        if let Some(id) = fork_id(key).filter(|_| asked) {
+            forks::tell_parent(app, cmds, id, "started with no question yet.");
+        }
         return;
     };
     if let Some(id) = fork_id(key) {

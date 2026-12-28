@@ -663,3 +663,19 @@ fn the_default_keys_of_the_searches_of_code() {
         Some("deps")
     );
 }
+
+// CLAUDE-72: in both keymaps that zendo ships, the three ways to send take their keys from the
+// keymap: `enter` sends, `ctrl-s` steers now, and `alt-enter` waits for the end of the turn.
+#[test]
+fn steer_now_is_ctrl_s_in_both_keymaps() {
+    for text in [super::LINUX_KEYMAP, super::MAC_KEYMAP] {
+        let file: KeyConfig = toml::from_str(text).expect("the keymap parses");
+        let (k, problems) = Keymap::new(Some(&file), &KeyConfig::new());
+        assert!(problems.is_empty(), "{problems:?}");
+        let chat = |code, m| k.action(Pane::Chat, &ev(code, m));
+        let (no, ctrl, alt) = (KeyModifiers::NONE, KeyModifiers::CONTROL, KeyModifiers::ALT);
+        assert_eq!(chat(KeyCode::Char('s'), ctrl), Some("steer_now"));
+        assert_eq!(chat(KeyCode::Enter, no), Some("send"));
+        assert_eq!(chat(KeyCode::Enter, alt), Some("send_now"));
+    }
+}

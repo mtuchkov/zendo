@@ -274,7 +274,9 @@ async fn queued_questions_go_to_the_input() {
     typ(&mut a, "second");
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        query::agent(&a).threads()[&session_key(0)].queue().len(),
+        query::agent(&a).threads()[&session_key(0)]
+            .waiting_messages()
+            .len(),
         1,
         "the second question waits in the queue"
     );
@@ -282,7 +284,7 @@ async fn queued_questions_go_to_the_input() {
     until(&mut a, "Claude Code runs", |a| query::agent(a).slot_runs(0)).await;
     assert!(
         query::agent(&a).threads()[&session_key(0)]
-            .queue()
+            .waiting_messages()
             .is_empty()
     );
     assert!(

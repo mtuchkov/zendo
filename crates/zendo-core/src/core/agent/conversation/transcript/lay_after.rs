@@ -5,7 +5,7 @@
 use super::question_of;
 use crate::core::agent::conversation::transcript::Thread;
 use crate::core::shared::session as crate_session;
-use crate::core::shared::{Item, ToolUse};
+use crate::core::shared::{Item, Outgoing, ToolUse};
 use crate::text::ink::{Hue, Ink, Piece, Place, Row, piece};
 use crate::text::markdown;
 use std::iter;
@@ -222,15 +222,20 @@ fn step_label(u: &ToolUse) -> String {
     format!("{verb} {what}")
 }
 
-/// The questions that wait for the end of the turn, at the width `w` (CLAUDE-66).
+/// The messages that wait, in the order sent, at the width `w`: `↪ next step` for a message that
+/// the agent holds (INTER-6), `queued` for one that zendo holds (CLAUDE-66, INTER-8).
 pub(in crate::core::agent) fn queue(th: &Thread, w: usize) -> Vec<Row> {
     let dim = Ink::of(Hue::Dim);
-    th.queue
-        .iter()
-        .flat_map(|q| {
+    let later = th.queue.iter().map(|q| (q, false));
+    let mut waiting: Vec<(&Outgoing, bool)> = th.steering().chain(later).collect();
+    waiting.sort_by_key(|(o, _)| o.n);
+    waiting
+        .into_iter()
+        .flat_map(|(q, agent)| {
+            let mark = if agent { "↪ next step" } else { "queued" };
             markdown::wrap_rows(
                 vec![piece(
-                    format!("queued › {}", with_labels(question_of(&q.question))),
+                    format!("{mark} › {}", with_labels(question_of(&q.question))),
                     dim,
                 )],
                 w,

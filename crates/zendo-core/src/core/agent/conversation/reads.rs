@@ -162,14 +162,16 @@ impl Conversation {
 
     /// Questions of the thread `key` wait in its queue (CLAUDE-66).
     pub(in crate::core::agent) fn queued(&self, key: &str) -> bool {
-        self.threads.get(key).is_some_and(|t| !t.queue.is_empty())
+        self.threads
+            .get(key)
+            .is_some_and(|t| !t.waiting_messages().is_empty())
     }
 
     /// The last question of the user in the thread `key`.
     pub(in crate::core::agent) fn last_question(&self, key: &str) -> Option<String> {
         let items = &self.threads.get(key)?.items;
         items.iter().rev().find_map(|i| match i {
-            Item::User(q) => Some(q.clone()),
+            Item::User(q) | Item::Steered(q) => Some(q.clone()),
             _ => None,
         })
     }

@@ -2,9 +2,11 @@
 //! The transcript component (`crate::core::agent::conversation::transcript`) changes them; the view of the chat
 //! pane is `ChatView`. The threads do not see the app.
 use super::Thread;
+use crate::core::shared::agent::Steering;
 use crate::core::shared::{Item, Items, ToolUse};
 use std::collections::HashMap;
 use std::ops;
+use std::time::Instant;
 
 #[derive(Default)]
 pub struct Threads {
@@ -15,6 +17,8 @@ pub struct Threads {
     lists: u64,
     /// The width of the chat pane, as its last fit told it; 0 before the first one (MODEL-7).
     width: usize,
+    /// What the agent can do with a message during a turn, as the agent group tells it (INTER-1).
+    pub(in crate::core::agent::conversation::transcript) steering: Steering,
 }
 
 impl Threads {
@@ -149,6 +153,8 @@ impl Threads {
         self.map.values()
     }
 
+    /// Each thread, to change, for a test.
+    #[cfg(test)]
     pub(in crate::core::agent::conversation::transcript) fn values_mut(
         &mut self,
     ) -> impl Iterator<Item = &mut Thread> {
@@ -160,9 +166,24 @@ impl Threads {
         self.map.get(key).is_some_and(|t| t.busy.is_some())
     }
 
+    /// What the agent can do with a message during a turn (INTER-1, CLAUDE-78).
+    pub fn steering(&self) -> Steering {
+        self.steering
+    }
+
     /// The agent answers in a thread (WORK-2).
     pub fn any_busy(&self) -> bool {
         self.map.values().any(|t| t.busy.is_some())
+    }
+
+    /// The time at which the oldest steering request with no answer is overdue (FAIL-1).
+    pub fn steer_due_at(&self) -> Option<Instant> {
+        let stops = self.map.values().filter_map(super::steer::stop_due_at);
+        self.map
+            .values()
+            .filter_map(super::steer::due_at)
+            .chain(stops)
+            .min()
     }
 }
 

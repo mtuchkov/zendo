@@ -167,3 +167,15 @@ fn the_cursor_stays_put_when_its_row_stays() {
     x.show_rows(&Shown::lines(&four, None));
     assert_eq!((x.cursor(), x.anchor), ((1, 2), Some((0, 1))));
 }
+
+// INTER-6, CLAUDE-29: the mark `↪` of a message that steered a turn is no text: a copy of the
+// message has the text that the user wrote.
+#[test]
+fn a_steered_message_copies_with_no_mark() {
+    let rows = lines(&[" ↪ use the tests", "", "It runs them."]);
+    let r = Shown::lines(&rows, None);
+    let mut x = Transcript::default();
+    x.go_to_end(&r);
+    (x.row, x.col) = (0, 3);
+    assert_eq!(x.text(&r), "use the tests");
+}

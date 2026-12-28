@@ -37,7 +37,12 @@ async fn a_question_while_the_agent_answers_waits_in_the_queue() {
     typ(&mut a, "second");
     key(&mut a, KeyCode::Enter);
     assert_eq!(users(&a), 1, "the second question waits");
-    assert_eq!(query::agent(&a).threads()[CHAT_KEY].queue().len(), 1);
+    assert_eq!(
+        query::agent(&a).threads()[CHAT_KEY]
+            .waiting_messages()
+            .len(),
+        1
+    );
     assert_eq!(
         common::input::text(&a),
         "",
@@ -53,7 +58,11 @@ async fn a_question_while_the_agent_answers_waits_in_the_queue() {
         query::agent(a).threads()[CHAT_KEY].busy().is_none()
     })
     .await;
-    assert!(query::agent(&a).threads()[CHAT_KEY].queue().is_empty());
+    assert!(
+        query::agent(&a).threads()[CHAT_KEY]
+            .waiting_messages()
+            .is_empty()
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -66,12 +75,16 @@ async fn esc_stops_and_puts_the_queue_back_in_the_input() {
     typ(&mut a, "second");
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Esc);
-    assert_eq!(
-        common::input::text(&a),
-        "second",
-        "the queued question is back in the input"
+    // The end of the stopped turn puts back what the agent did not read (CLAUDE-34).
+    until(&mut a, "the queued question back in the input", |a| {
+        common::input::text(a) == "second"
+    })
+    .await;
+    assert!(
+        query::agent(&a).threads()[CHAT_KEY]
+            .waiting_messages()
+            .is_empty()
     );
-    assert!(query::agent(&a).threads()[CHAT_KEY].queue().is_empty());
     until(&mut a, "the end of the turn", |a| {
         query::agent(a).threads()[CHAT_KEY].busy().is_none()
     })
@@ -90,11 +103,18 @@ async fn a_queued_paste_comes_back_into_the_input_as_its_chip_only() {
     a.on_paste("one\ntwo\n".into());
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        query::agent(&a).threads()[CHAT_KEY].queue().len(),
+        query::agent(&a).threads()[CHAT_KEY]
+            .waiting_messages()
+            .len(),
         1,
         "the paste waits in the queue"
     );
     key(&mut a, KeyCode::Esc);
+    // The end of the stopped turn puts back what the agent did not read (CLAUDE-34).
+    until(&mut a, "the paste back in the input", |a| {
+        !common::input::text(a).is_empty()
+    })
+    .await;
     let text = common::input::text(&a);
     assert_eq!(
         text.trim_end(),
