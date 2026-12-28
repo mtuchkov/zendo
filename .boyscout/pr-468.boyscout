@@ -1,0 +1,113 @@
+pr = 468
+reviewed = "f2db62fd3b43f1f78ba0561ab91fde81afaceccf"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main ef59f4c5b -> f2db62fd3b43f1f78ba0561ab91fde81afaceccf f2db62fd3"
+table = """
+| test | step | reference | gate | origin/main | f2db62fd3b43f1f78ba0561ab91fde81afaceccf | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.900 ms | 0.937 ms | +4.1 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.641 ms | 0.618 ms | -3.6 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.777 ms | 0.917 ms | +18.0 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.810 ms | 0.688 ms | -15.1 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.513 ms | 0.519 ms | +1.2 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.770 ms | 0.626 ms | -18.7 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.704 ms | 0.828 ms | +17.6 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.514 ms | 0.517 ms | +0.6 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.515 ms | 0.527 ms | +2.3 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.547 ms | 0.547 ms | +0.0 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.917 ms | 0.885 ms | -3.5 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.601 ms | 0.594 ms | -1.2 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.770 ms | 0.881 ms | +14.4 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.702 ms | 0.702 ms | +0.0 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.528 ms | 0.515 ms | -2.5 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.545 ms | 0.789 ms | +44.8 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.805 ms | 0.705 ms | -12.4 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.518 ms | 0.520 ms | +0.4 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.533 ms | 0.525 ms | -1.5 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.659 ms | 0.685 ms | +3.9 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.033 ms | 8.107 ms | +0.9 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.037 ms | 3.992 ms | -1.1 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 4.173 ms | 3.582 ms | -14.2 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.408 ms | 3.758 ms | -14.7 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.918 ms | 4.051 ms | +3.4 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.538 ms | 4.681 ms | +3.2 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.246 ms | 3.242 ms | -0.1 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.535 ms | 6.169 ms | -5.6 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.703 ms | 0.666 ms | -5.3 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.708 ms | 0.662 ms | -6.5 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.433 ms | 10.310 ms | -1.2 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.528 ms | 0.553 ms | +4.7 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.630 ms | 0.623 ms | -1.1 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "CLAUDE-69; AGENTS.md: Documentation and requirement authority"
+where = "docs/zendo/claude.md:64"
+summary = "CLAUDE-69 covered every start of the agent, but the code reports only the agent that zendo starts at its own start: a restarted agent keeps its name, so it is not starting."
+fix = "Narrow CLAUDE-69 to the agent that zendo starts at its own start, and name the restart hang as a known limit in the pull request."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Documentation and requirement authority (Source column)"
+where = "docs/zendo/claude.md:64"
+summary = "The source of CLAUDE-69 named a statement of the user that does not exist; the 10 s is derived from research."
+fix = "Source: Issue #98 (User, 2026-12-10); Nielsen 1993, the limit of 10 s."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "CLAUDE-69; AGENTS.md: Tests"
+where = "crates/zendo-core/src/core/app/info_tests.rs:32"
+summary = "No test checked that the warning goes when the late agent answers after the limit."
+fix = "Add a test that sends Ready after the limit and checks that the agent is not late and that no warning shows."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "CLAUDE-69"
+where = "crates/zendo-core/src/core/app/info.rs:67"
+summary = "Only a command that starts with npx got time to download; other runners that download first got 10 s and a false warning."
+fix = "Take the first program word, skipping env and NAME=value words, and give 180 s to a list of download runners that CLAUDE-69 names."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "CLAUDE-69"
+where = "crates/zendo-core/src/core/app/agent_limit.rs:27"
+summary = "The command was split on white space, while the runtime splits it as a shell does, so a quoted command that runs a download runner got 10 s."
+fix = "Split the command with quotes and escapes as shell_words::split does, match env by its base name, and test the quoted cases."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "low"
+rule = "CLAUDE-69"
+where = "crates/zendo-core/src/core/app/agent_limit.rs:47"
+summary = "The splitter differed from shell_words::split for line continuations, comments, the white space that parts words and a trailing backslash, while its comment said it was the same."
+fix = "Drop a backslash before a new line, part words only on space, tab and new line, skip a comment that starts a word, keep a trailing backslash, and test these cases."
+outcome = "fixed"
