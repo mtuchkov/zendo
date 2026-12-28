@@ -5,20 +5,20 @@ date: "2026-12-27"
 parent: "document.md"
 prev: "large-documents.md"
 level: "a change from outside of a large document while its edits are not saved: the copy of its base, the merge, the question, and the failures of the copy"
-note: "Draft for issue #72, from the decision of the user of 2026-12-27 (option B, ADR 0053): while write mode is on in a large document, zendo keeps a copy of the file as it was at the start, in the folder of zendo, with no limit of size. DOC-43 and DOC-44 hold the first part of the fix, the append rule, which needs no copy. The sentences of DOC-37 to DOC-44 are not reviewed by the user. The approved save of DOC-31 does not change."
+note: "Draft for issue #72, from the decision of the user of 2026-12-27 (option B and design (a), ADR 0053): while write mode is on in a large document, zendo keeps a copy of the file as it was at the start, in the folder of zendo, with no limit of size; one contract gives the base of each document, from memory for a small one and from the copy for a large one. DOC-43 and DOC-44 hold the first part of the fix, the append rule, which needs no copy. The sentences of DOC-37 to DOC-44 are not reviewed by the user. The approved save of DOC-31 does not change."
 ---
 
 # The document: changes from outside of a large document
 
 Parent: [The document](document.md). Previous: [Large documents](large-documents.md), which holds
 the save (DOC-31). The decision is in
-[ADR 0053](../../../architecture/decisions/0053-a-copy-of-the-base-of-a-large-document.md); the
+[ADR 0053](../../../architecture/decisions/0053-the-base-of-a-document-from-memory-or-a-copy.md); the
 conflict and the question are in [Write conflicts](../file-writes/write-conflicts.md).
 
 ## The copy of the base
 
-The edits of a large document are pieces over its base, the file as one scan saw it. The memory
-does not hold the base (DOC-27), so zendo keeps it on the disk: when write mode starts, zendo copies
+The edits of a large document are pieces over its base, the file as one scan saw it. A small
+document keeps its base in memory; a large one may not (DOC-27), so zendo keeps it on the disk: when write mode starts, zendo copies
 the file into its own folder, off the loop. No key waits for the copy. Each save that writes the
 file writes the same bytes into the copy. The copy goes when write mode ends with all edits saved,
 or when the document closes. At its start, zendo removes the copies that a crash left.
