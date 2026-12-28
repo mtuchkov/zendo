@@ -37,29 +37,31 @@ fn a_chip_is_told_by_its_mark_not_by_its_look() {
 }
 
 // MODEL-7, CLAUDE-63 (review W51X-6), CLAUDE-70: in a message of the user, chips of one look side
-// by side keep their texts, a text that looks like a chip is none, and a chip wider than a row,
-// which the wrap cuts where each row is full, does not shift the chips after it.
+// by side keep their texts, a text that looks like a chip is none, and a chip whose last space
+// wraps to a row of its own does not shift the chips after it; the space before its label, which
+// the wrap leaves at the end of the row before, is no place of it.
 #[test]
 fn the_chips_of_a_message_are_where_they_were_laid() {
     let (_, places) = lay::user_inked("⟦x⟧⟦y⟧ [ x ] ⟦x⟧", 40);
-    assert_eq!(texts(&places), ["x", "y", "x"]);
+    assert_eq!(texts(&places), ["x", "x", "y", "y", "x", "x"]);
     let (_, places) = lay::user_inked("⟦abcdefghijklmnopq⟧ ⟦x⟧", 12);
     let long = "abcdefghijklmnopq".to_string();
     let want = [
-        (0, 3, 8, &long),
         (1, 3, 8, &long),
-        (2, 3, 2, &long),
-        (2, 6, 3, &"x".to_string()),
+        (2, 3, 8, &long),
+        (3, 3, 1, &long),
+        (3, 5, 1, &"x".to_string()),
+        (3, 6, 2, &"x".to_string()),
     ];
     assert_eq!(
         places,
         want.map(|(r, x, w, t)| (r, x, w, t.clone())),
-        "the long chip fills its rows, and the next chip comes after its last part"
+        "the last space of the long chip is on a row of its own"
     );
 }
 
 // CLAUDE-62, CLAUDE-70: a chip that does not fit the rest of a row of a question moves whole to
-// the next row, with the space before its label: the row before it ends with no cell of the chip.
+// the next row: the row before it ends with no cell in the color of the chip.
 #[test]
 fn a_moved_chip_leaves_no_cell_of_its_color_behind() {
     let (rows, places) = lay::user_inked("ask about it ⟦one two⟧", 20);
@@ -73,7 +75,7 @@ fn a_moved_chip_leaves_no_cell_of_its_color_behind() {
     );
     assert_eq!(
         places.iter().map(|p| (p.0, p.1, p.2)).collect::<Vec<_>>(),
-        [(1, 3, 9)],
-        "the whole chip, with its spaces, starts the second row"
+        [(1, 3, 8)],
+        "the whole chip starts the second row"
     );
 }

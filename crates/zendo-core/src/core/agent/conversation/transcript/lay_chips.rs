@@ -6,8 +6,7 @@ use crate::text::ink::{Hue, Ink, Piece, Row, piece};
 use unicode_width::UnicodeWidthStr;
 
 /// The pieces of a message with its chips, and the text in the marks of each chip. A label keeps
-/// its words together, and its first space to them, so that the wrap moves a chip whole to the
-/// next row and leaves no cell of it behind (CLAUDE-70).
+/// its words together, so that the wrap does not cut a chip between words.
 pub(in crate::core) fn message_pieces(
     text: &str,
     base: Ink,
@@ -27,7 +26,7 @@ pub(in crate::core) fn message_pieces(
             chip[0]
         };
         out.push(piece(
-            format!("\u{a0}{} ", label.replace(' ', "\u{a0}")),
+            format!(" {} ", label.replace(' ', "\u{a0}")),
             ink.chip(contents.len() as u32),
         ));
         contents.push(content);
@@ -37,6 +36,17 @@ pub(in crate::core) fn message_pieces(
         out.push(piece(chars[at..].iter().collect::<String>(), base));
     }
     (out, contents)
+}
+
+/// The rows of a wrapped message with no lone space of a chip at the end of a row: the wrap breaks
+/// after the space before the label of a chip that does not fit the rest of the row, and that
+/// space would stay behind as one cell in the color of the chip (CLAUDE-70). It takes the ink
+/// `base` of the text and is no place of the chip.
+pub(in crate::core) fn drop_lone_pads(rows: &mut [Vec<Piece>], base: Ink) {
+    rows.iter_mut()
+        .filter_map(|row| row.last_mut())
+        .filter(|(text, tone)| tone.ink.chip.is_some() && text.trim().is_empty())
+        .for_each(|(_, tone)| tone.ink = base);
 }
 
 /// The places of the chips in the wrapped rows of a message: each piece that `message_pieces`

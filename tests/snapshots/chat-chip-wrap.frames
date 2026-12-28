@@ -7,7 +7,7 @@ frame 120 30 cursor 108 25
 |                                                                                │                                   F5  |
 |  The first paragraph of the note, with a link and some bold text.              │   › What does the first               |
 |                                                                                │     paragraph say                [+]  |
-|  По-русски: съешь же ещё этих мягких французских булок, да выпей чаю.          │      about the text  here?            |
+|  По-русски: съешь же ещё этих мягких французских булок, да выпей чаю.          │     about the text  here?             |
 |                                                                                │                                       |
 |  • one item                                                                    │                                       |
 |  • another item                                                                │                                       |
@@ -89,8 +89,8 @@ s 7 69 79 #D6D3CB #16171A - Reset
 s 7 80 80 #2A2D33 #16171A - Reset
 s 7 81 82 #D6D3CB #1C1E22 - Reset
 s 7 83 85 #D6D3CB #262A31 - Reset
-s 7 86 101 #16171A #7FB4CA - Reset
-s 7 102 112 #D6D3CB #262A31 - Reset
+s 7 86 100 #16171A #7FB4CA - Reset
+s 7 101 112 #D6D3CB #262A31 - Reset
 s 7 113 119 #D6D3CB #1C1E22 - Reset
 s 8 0 79 #D6D3CB #16171A - Reset
 s 8 80 80 #2A2D33 #16171A - Reset
