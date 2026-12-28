@@ -128,9 +128,10 @@ impl Iterator for Splits<'_> {
 
 /// The state of the parse at the start of a block (DOC-16): whether `---` opens the front matter
 /// here, whether a line of only tags is to hide, whether the title line can still come, whether a
-/// blank line after a hidden line is to skip, the code fence that is open here, and whether the render highlights its code. A whole render
-/// highlights it; the blocks of the model do not: their geometry needs no highlight, which is
-/// decoration in the cache of the view (DOC-3), so a fence of a block holds no state of it.
+/// blank line after a hidden line is to skip, the code fence that is open here, and whether the
+/// render highlights its code. A whole render highlights it; the blocks of the model do not: their
+/// geometry needs no highlight, which is decoration in the cache of the view (DOC-3), so a fence of
+/// a block holds no state of it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Parse {
     pub(crate) front: bool,

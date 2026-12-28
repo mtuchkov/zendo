@@ -110,8 +110,8 @@ fn old_rows(kept: &Kept, t: &Theme, live: Option<(usize, usize)>) -> Vec<Line<'s
         .collect()
 }
 
-/// The windows of the text in the model `kept`, a code file when `code`, with the cursor on the line
-/// `cursor`, have in each theme the cells of the old path.
+/// The windows of the text in the model `kept`, a code file when `code`, with the cursor on the
+/// line `cursor`, have in each theme the cells of the old path.
 fn check(
     kept: &mut Kept,
     code: bool,

@@ -67,8 +67,8 @@ fn every_heading_shows_in_its_place_after_front_matter() {
     assert!(rows.windows(2).all(|p| p[0] < p[1]), "in order: {lines:?}");
 }
 
-// LENGTH-4, NOTE-52 (#74): the title line, the first line with text after the front matter, shows as
-// a heading and counts no words; a second `# ` line and the prose count theirs.
+// LENGTH-4, NOTE-52 (#74): the title line, the first line with text after the front matter, shows
+// as a heading and counts no words; a second `# ` line and the prose count theirs.
 #[test]
 fn the_title_shows_and_counts_no_words() {
     for (src, title, rest) in [

@@ -28,8 +28,9 @@ impl Live {
 
 impl Kept {
     /// The live block of the cursor line `cursor`, with that line as source: the block of the line,
-    /// or the line alone in a block that is not rendered; none after the last line. A line of code shows its source on each row: the line of the cursor renders the same (DOC-8).
-    /// It takes the model to change: a view, which reads the model, renders no live block.
+    /// or the line alone in a block that is not rendered; none after the last line. A line of code
+    /// shows its source on each row: the line of the cursor renders the same (DOC-8). It takes the
+    /// model to change: a view, which reads the model, renders no live block.
     pub fn live(&mut self, cursor: usize) -> Option<Live> {
         let v = self.view(self.block_of_line(cursor)?)?;
         let k = cursor - v.line;

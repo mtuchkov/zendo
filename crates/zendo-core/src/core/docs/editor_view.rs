@@ -47,9 +47,9 @@ impl Docs {
         self.editing.draw_write(f, pass, areas, rows, style, marks)
     }
 
-    /// The rows of write mode of the pass for `(key, at)` under `head` rows of the head, on a screen
-    /// of `height` rows: their spans, the rows in all and the row of each source line of the window
-    /// (DOC-10, NOTE-32).
+    /// The rows of write mode of the pass for `(key, at)` under `head` rows of the head, on a
+    /// screen of `height` rows: their spans, the rows in all and the row of each source line of the
+    /// window (DOC-10, NOTE-32).
     pub fn written_rows_in(
         &self,
         pass: Pass,

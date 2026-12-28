@@ -104,9 +104,9 @@ fn write_at(a: &mut Driver, (row, col): (usize, usize)) {
     a.editor(docs::Msg::editor_cursor(row, col));
 }
 
-// NOTE-31, NOTE-52 (#74): in read mode, the head of a note with front matter names its file as plain
-// text; the front matter, both `# ` lines and the heading of the second level show in the text in
-// the order of the file, each once.
+// NOTE-31, NOTE-52 (#74): in read mode, the head of a note with front matter names its file as
+// plain text; the front matter, both `# ` lines and the heading of the second level show in the
+// text in the order of the file, each once.
 #[test]
 fn read_mode_names_the_file_and_shows_each_heading_in_its_place() {
     let (root, mut a) = opened("head-read-front", FRONT);

@@ -335,7 +335,8 @@ fn check_spans(
             ..s.clone()
         })
         .collect();
-    // The spans of the lines of the window on its current rows. The rows that have a span: the screen with a screen above and below it (BUDGET-1).
+    // The spans of the lines of the window on its current rows. The rows that have a span: the
+    // screen with a screen above and below it (BUDGET-1).
     let near = scroll.saturating_sub(height)..scroll + 2 * height;
     let shown = |s: &&RowSpan| {
         (lo..end).contains(&s.row)
