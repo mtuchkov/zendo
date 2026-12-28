@@ -45,6 +45,9 @@ pub struct Thread {
     /// The first items that are the shared history of the thread of the parent of a fork
     /// (FORK-24).
     shared: usize,
+    /// The texts that went to the agent with the last two questions of this run, the last one
+    /// last: a copy of the session ends with one of them (FORK-25).
+    pub(in crate::core::agent) prompts: Vec<String>,
     /// The rows of the items at the width of the chat pane (MODEL-7): `update` keeps them.
     pub(super) laid: Laid,
 }
@@ -214,6 +217,22 @@ impl Thread {
     /// The chat ended a stopped turn that the agent did not end (HANDOFF-6).
     pub fn dropped(&self) -> bool {
         self.dropped
+    }
+
+    /// The texts that the thread sent last, one of which a copy of its session ends with: the
+    /// texts of its last two questions of this run and of the messages of its turn. With none sent
+    /// in this run, its last user message, as the agent replayed it (FORK-25).
+    pub fn sent_last(&self) -> Vec<String> {
+        let steers = self.steers.iter().map(|s| s.out.text.clone());
+        let sent: Vec<String> = self.prompts.iter().cloned().chain(steers).collect();
+        if !sent.is_empty() {
+            return sent;
+        }
+        let user = self.items.iter().rev().find_map(|i| match i {
+            Item::User(text) => Some(text.clone()),
+            _ => None,
+        });
+        user.into_iter().collect()
     }
 }
 

@@ -105,6 +105,15 @@ pub enum Cmd {
     },
 }
 
+/// What the agent told of the parent of a copy (`_meta.zendo.fork` of the adapter of zendo): the
+/// session that it copied, and the start of the last user message of the copy, if it read one
+/// (FORK-25).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ForkParent {
+    pub parent: String,
+    pub last_user: Option<String>,
+}
+
 #[derive(Clone, Debug)]
 pub struct DiffView {
     pub path: PathBuf,
@@ -134,12 +143,14 @@ pub enum Event {
         resumed: bool,
     },
     /// The answer to `Cmd::Fork` with `ticket`: the thread `key` got the copy `id` of the session
-    /// `from` (ASIDE-1, TICKET-1, FORK-25).
+    /// `from`, and what the agent told of its parent, where it told it (ASIDE-1, TICKET-1,
+    /// FORK-25).
     Forked {
         key: String,
         id: String,
         ticket: u64,
         from: String,
+        told: Option<ForkParent>,
     },
     UserText {
         key: String,

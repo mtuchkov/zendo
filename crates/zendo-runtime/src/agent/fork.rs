@@ -1,10 +1,11 @@
 //! A fork of a session (ADR 0032): `session/fork` of the agent, and the read-only mode of a side
 //! chat (ASIDE-1, ASIDE-2, ASIDE-6, ASIDE-17).
 use super::{Agent, Arc, Cmd, Event, HashMap, SessionId, Shared, close_session};
+use crate::core::shared::agent::ForkParent;
 use crate::mcp;
 use agent_client_protocol::v1::ConnectionTo;
 use agent_client_protocol::v1::schema::{
-    ForkSessionRequest, SessionModeState, SetSessionModeRequest,
+    ForkSessionRequest, Meta, SessionModeState, SetSessionModeRequest,
 };
 use std::path::Path;
 
@@ -85,14 +86,28 @@ pub(super) async fn fork(
         return None;
     }
     shared.state().forks.insert(f.key.clone());
+    let told = told_parent(r.meta.as_ref());
     shared.options(&id, &r.config_options.unwrap_or_default());
     shared.emit(Event::Forked {
         key: f.key,
         id: id.0.to_string(),
         ticket: f.ticket,
         from: f.from,
+        told,
     });
     Some(id)
+}
+
+/// What the adapter of zendo told of the parent of the copy in `_meta.zendo.fork`, as a fact for
+/// the core; none from an agent that tells nothing, such as Codex (FORK-25).
+pub(super) fn told_parent(meta: Option<&Meta>) -> Option<ForkParent> {
+    let fork = meta?.get("zendo")?.get("fork")?;
+    let parent = fork.get("parent")?.as_str()?.to_string();
+    let last_user = fork.get("lastUserMessage").and_then(|m| m.as_str());
+    Some(ForkParent {
+        parent,
+        last_user: last_user.map(String::from),
+    })
 }
 
 /// Fork as `f` asks and keep the fork as the session of its key; a session that the key had before

@@ -158,10 +158,12 @@ pub(super) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
         let (from, to) = (parent.clone(), key.to_string());
         events::agent_msg(app, cmds, AgentMsg::thread_share(from, to));
     }
+    // The side chats keep the ticket of the ask, the session that it copies and the texts that the
+    // thread sent last: only that copy opens (TICKET-1, FORK-25).
+    let thread = app.agent.threads().get(&parent);
+    let last = thread.map(|t| t.sent_last()).unwrap_or_default();
     let servers_of = if fork { key.to_string() } else { parent };
-    // The side chats keep the ticket of the ask and the session that it copies: only that copy
-    // opens (TICKET-1, FORK-25).
-    let ask = AgentMsg::side_ask_fork(key.to_string(), from, servers_of, !fork);
+    let ask = AgentMsg::side_ask_fork(key.to_string(), from, servers_of, !fork, last);
     events::agent_msg(app, cmds, ask);
 }
 

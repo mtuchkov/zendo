@@ -460,11 +460,17 @@ fn the_view_gives_the_tabs_of_a_session_and_the_one_that_shows() {
 
 /// The fork of the session `from` for the tab `key`, as the root asks it: the ticket of the ask.
 fn ask_fork(sides: &mut SideChats, key: &str, from: &str) -> u64 {
+    ask_fork_after(sides, key, from, &[])
+}
+
+/// The fork of `ask_fork`, of a thread that sent the texts `last` last.
+fn ask_fork_after(sides: &mut SideChats, key: &str, from: &str, last: &[&str]) -> u64 {
     let asked = sides.update(Msg::AskFork {
         key: key.into(),
         from: from.into(),
         servers_of: key.into(),
         read_only: false,
+        last: last.iter().map(|t| t.to_string()).collect(),
     });
     match &asked[..] {
         [
@@ -482,10 +488,25 @@ fn ask_fork(sides: &mut SideChats, key: &str, from: &str) -> u64 {
 /// What the side chats say of the copy of the session `from` that came for the tab `key` as the
 /// answer `ticket`.
 fn forked(sides: &mut SideChats, key: &str, ticket: u64, from: &str) -> Vec<Out> {
+    forked_told(sides, key, (ticket, from), None)
+}
+
+/// What the side chats say of the copy of `forked`, whose agent told `told` of its parent.
+fn forked_told(
+    sides: &mut SideChats,
+    key: &str,
+    (ticket, from): (u64, &str),
+    told: Option<(&str, Option<&str>)>,
+) -> Vec<Out> {
+    let told = told.map(|(parent, last)| agent::ForkParent {
+        parent: parent.into(),
+        last_user: last.map(String::from),
+    });
     sides.update(Msg::Forked {
         key: key.into(),
         ticket,
         from: from.into(),
+        told,
     })
 }
 
@@ -537,4 +558,45 @@ fn the_copies_of_two_tabs_open_each_in_its_own_tab() {
     assert!(matches!(&crossed[..], [Out::ForkOfOther(_)]), "{crossed:?}");
     assert!(matches!(&forked(&mut s, &zero, t0, "s0")[..], [Out::ForkCame(k)] if *k == zero));
     assert!(matches!(&forked(&mut s, &one, t1, "s1")[..], [Out::ForkCame(k)] if *k == one));
+}
+
+// FORK-25: where the agent tells the parent of a copy and the start of its last user message, the
+// copy opens only when they are the session that the tab asked to copy and one of the texts that
+// its thread sent last; a last message that the agent could not read checks only the parent.
+#[test]
+fn a_tab_opens_no_copy_whose_told_parent_or_last_message_differs() {
+    let mut s = SideChats::default();
+    let key = open_fork(&mut s, 0, 0, true).unwrap();
+    let long = format!("Notes folder: x\n{}\nQuestion: go", "word ".repeat(60));
+    let sent = ["Question: first", long.as_str()];
+    let t = ask_fork_after(&mut s, &key, "p", &sent);
+    let came = |o: &[Out]| matches!(o, [Out::ForkCame(k)] if *k == key);
+    let other = |o: &[Out]| matches!(o, [Out::ForkOfOther(k)] if *k == key);
+    let start: String = long.chars().take(200).collect();
+    let told =
+        |s: &mut SideChats, parent, last| forked_told(s, &key, (t, "p"), Some((parent, last)));
+    assert!(
+        other(&told(&mut s, "q", Some("Question: first"))),
+        "another parent"
+    );
+    assert!(
+        other(&told(&mut s, "p", Some("a question of another thread"))),
+        "another message"
+    );
+    assert!(
+        came(&told(&mut s, "p", Some(&start))),
+        "the start of the last text, cut at 200"
+    );
+    assert!(
+        came(&told(&mut s, "p", Some("Question: first"))),
+        "the text before it"
+    );
+    assert!(
+        came(&told(&mut s, "p", None)),
+        "a message that the agent could not read"
+    );
+    assert!(
+        came(&forked_told(&mut s, &key, (t, "p"), None)),
+        "an agent that tells nothing"
+    );
 }

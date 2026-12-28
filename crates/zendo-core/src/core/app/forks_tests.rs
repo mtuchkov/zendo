@@ -583,14 +583,15 @@ fn copy_came(app: &mut App, key: &str, ticket: u64, from: &str) -> Vec<Cmd> {
         id: "f".into(),
         ticket,
         from: from.into(),
+        told: None,
     };
     step::update(app, Msg::agent(agent::Msg::Event(forked)), times::now())
 }
 
 // FORK-25, ASIDE-18, TICKET-1: a copy of another session than the thread of the fork does not
 // open: the agent forgets it, the tab says why, and the question goes back into the input of the
-// tab. The answer of that ask opens nothing later; the next question asks a new fork, and its copy
-// opens and gets the question.
+// tab. The next question asks a new fork; while it waits, an answer to the earlier ask opens
+// nothing, and the copy of the new ask opens and gets the question.
 #[test]
 fn a_fork_opens_no_copy_of_another_session() {
     let mut app = tests::app();
@@ -613,16 +614,17 @@ fn a_fork_opens_no_copy_of_another_session() {
     );
     let input = app.agent.side_tabs(0)[0].input;
     assert_eq!(app.agent.input_text(input), "go");
-    let cmds = copy_came(&mut app, &key, ticket, "p");
-    assert!(
-        sent_to(&cmds, &key).is_empty(),
-        "the failed ask waits no more: {cmds:?}"
-    );
     let (_, cmds) = step::run(&mut app, |app, cmds| {
         chat::ask(app, cmds, "go".into(), ALL_KEY.into())
     });
     let (again, from) = fork_asked(&cmds, &key).expect("the question asks a new fork");
     assert_eq!(from, "p");
+    let cmds = copy_came(&mut app, &key, ticket, "p");
+    assert!(
+        sent_to(&cmds, &key).is_empty(),
+        "the answer to the earlier ask opens nothing while the new one waits: {cmds:?}"
+    );
+    assert!(app.agent.side_fork_asked(&key), "the new ask still waits");
     let cmds = copy_came(&mut app, &key, again, "p");
     assert_eq!(sent_to(&cmds, &key), ["P"], "{cmds:?}");
 }

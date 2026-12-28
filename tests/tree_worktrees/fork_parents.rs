@@ -433,3 +433,80 @@ async fn each_fork_shows_its_own_thread_after_a_restart() {
         "no answer of fork 0-1 in fork 0-0: {zero_said:?}"
     );
 }
+
+/// Session 0 answered `first`, and `/fork go` went, with a mock agent that answers the fork with
+/// `_meta.zendo.fork` as `how` asks (`match`, `parent` or `message`).
+async fn fork_named(name: &str, how: &str) -> (PathBuf, PathBuf, App) {
+    let vars = [THREADS[0], ("ZENDO_MOCK_FORK_META", how)];
+    let (root, dir, mut a) = fork_app_with(name, &vars);
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    assert_eq!(shown(&a), "(fork 0-0)");
+    (root, dir, a)
+}
+
+// FORK-25: where the agent names the parent of the copy and its last user message, and they are
+// the session and the last question of the thread, the fork opens and answers.
+#[tokio::test]
+async fn a_fork_whose_agent_names_its_parent_opens() {
+    let (root, dir, mut a) = fork_named("fork-parents-named", "match").await;
+    until(&mut a, "the answer of the fork", |a| {
+        answered_to(a, "(fork 0-0)", "go")
+    })
+    .await;
+    let fork = Fork {
+        key: "(fork 0-0)",
+        parent: CHAT_KEY,
+        holds: &["first", "go"],
+    };
+    continues(&a, &root, &fork);
+    remove(&[&root, &dir]);
+}
+
+/// The fork of `fork_named` does not open: the tab says why, the question is back in its input,
+/// and the agent closed the copy.
+async fn a_fork_named_wrong(name: &str, how: &str) {
+    let (root, dir, mut a) = fork_named(name, how).await;
+    let said = |a: &App| {
+        query::agent(a)
+            .threads()
+            .get("(fork 0-0)")
+            .is_some_and(|t| {
+                t.items().iter().any(
+                |i| matches!(i, Item::Error(e) if e.contains("is not of the thread of this tab")),
+            )
+            })
+    };
+    until(&mut a, "the error in the tab of the fork", said).await;
+    let closed = |_: &App| {
+        record(&root, "mock-forks.json")
+            .first()
+            .is_some_and(|f| f["closed"] == true)
+    };
+    until(&mut a, "the agent closed the copy", closed).await;
+    assert_eq!(common::input::text(&a), "go", "the question is back");
+    let t = query::agent(&a)
+        .threads()
+        .get("(fork 0-0)")
+        .map(|t| t.session().is_none());
+    assert_eq!(t, Some(true), "the fork has no session");
+    let asked = questions(&a, "(fork 0-0)");
+    assert!(
+        !asked.iter().any(|q| q == "go"),
+        "the question left the tab: {asked:?}"
+    );
+    remove(&[&root, &dir]);
+}
+
+// FORK-25, ASIDE-18: a copy whose agent names another parent does not open.
+#[tokio::test]
+async fn a_fork_whose_agent_names_another_parent_does_not_open() {
+    a_fork_named_wrong("fork-parents-named-other", "parent").await;
+}
+
+// FORK-25, ASIDE-18: a copy whose last user message is not one that the thread sent does not open.
+#[tokio::test]
+async fn a_fork_whose_copy_ends_with_another_message_does_not_open() {
+    a_fork_named_wrong("fork-parents-named-message", "message").await;
+}

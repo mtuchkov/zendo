@@ -89,12 +89,14 @@ impl Agent {
             id,
             ticket,
             from,
+            told,
         } = e
         else {
             return;
         };
-        let told = self.sessions_update(sessions::Msg::side_forked(key.clone(), ticket, from), at);
-        match told.first() {
+        let msg = sessions::Msg::side_forked(key.clone(), ticket, from, told);
+        let verdict = self.sessions_update(msg, at);
+        match verdict.first() {
             Some(sessions::Out::Sides(SideOut::ForkCame(_))) => {
                 self.route(Msg::thread_session(key.clone(), id, false), at, out);
                 out.push(Out::Heard(Heard::Session { key }));

@@ -272,6 +272,7 @@ async fn main() -> Result<()> {
         .on_receive_request(
             async move |req: PromptRequest, responder, cx: Cx| {
                 forks::record_prompt(&req.session_id.0, &prompt_text(&req));
+                forks::last_prompt(&req.session_id.0, &prompt_text(&req));
                 threads::record(&req.session_id.0, &prompt_text(&req));
                 let cx2 = cx.clone();
                 cx.spawn(async move {

@@ -2,7 +2,9 @@
 //! agent forks a session unless `ZENDO_MOCK_NO_FORK` is set, offers the modes `default` and
 //! `read-only` unless `ZENDO_MOCK_NO_MODES` is set, and keeps records in `.zendo` of the folder of
 //! the session: `mock-forks.json` for each fork, and, with `ZENDO_MOCK_RECORD_PROMPTS`,
-//! `mock-prompts.json` for each prompt with the mode of its session.
+//! `mock-prompts.json` for each prompt with the mode of its session. With `ZENDO_MOCK_FORK_META` a
+//! fork answers with `_meta.zendo.fork` as the adapter of zendo does: `match` names the parent
+//! and the start of its last prompt, `parent` names another parent, `message` another message.
 use super::{NEXT, Ordering, PathBuf, Result, settings};
 use agent_client_protocol::v1::schema::{
     ForkSessionRequest, ForkSessionResponse, SessionMode, SessionModeState, SetSessionModeRequest,
@@ -18,6 +20,33 @@ use std::{env, fs, process};
 static DIRS: Mutex<BTreeMap<String, PathBuf>> = Mutex::new(BTreeMap::new());
 /// The mode that zendo set for each session.
 static MODES: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+/// The last prompt of each session; a fork starts with the one of its parent.
+static LAST: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+
+/// The prompt `text` is the last one of session `id`.
+pub(crate) fn last_prompt(id: &str, text: &str) {
+    LAST.lock()
+        .unwrap()
+        .insert(id.to_string(), text.to_string());
+}
+
+/// `_meta.zendo.fork` of the fork of `parent`, as `ZENDO_MOCK_FORK_META` asks: the parent and the
+/// first 200 code points of the last prompt of the copy, or another of either.
+fn fork_meta(parent: &str) -> Option<serde_json::Map<String, Value>> {
+    let how = env::var("ZENDO_MOCK_FORK_META").ok()?;
+    let last = LAST.lock().unwrap().get(parent).cloned();
+    let last: Option<String> = last.map(|t| t.chars().take(200).collect());
+    let (parent, last) = match how.as_str() {
+        "parent" => ("mock-another-session".to_string(), last),
+        "message" => (
+            parent.to_string(),
+            Some("a question of another thread".into()),
+        ),
+        _ => (parent.to_string(), last),
+    };
+    let meta = json!({ "zendo": { "fork": { "parent": parent, "lastUserMessage": last } } });
+    meta.as_object().cloned()
+}
 
 /// The mock agent forks sessions.
 pub(crate) fn can_fork() -> bool {
@@ -82,6 +111,11 @@ pub(crate) fn fork(req: ForkSessionRequest) -> Result<ForkSessionResponse> {
     super::threads::copy(&req.session_id.0, &id);
     let servers = serde_json::to_value(&req.mcp_servers).unwrap_or_default();
     let parent = req.session_id.0.as_ref();
+    let meta = fork_meta(parent);
+    let last = LAST.lock().unwrap().get(parent).cloned();
+    if let Some(last) = last {
+        last_prompt(&id, &last);
+    }
     // The prompts that the parent had at the fork: the history that the fork holds (FORK-13).
     let before = prompts_of(&req.cwd, parent);
     change(&id, "mock-forks.json", |l| {
@@ -91,7 +125,8 @@ pub(crate) fn fork(req: ForkSessionRequest) -> Result<ForkSessionResponse> {
     });
     Ok(ForkSessionResponse::new(id.clone())
         .modes(modes())
-        .config_options(settings(&id)))
+        .config_options(settings(&id))
+        .meta(meta))
 }
 
 /// The number of the prompts of session `id` that `mock-prompts.json` in the folder `dir` records.

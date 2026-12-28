@@ -69,10 +69,17 @@ impl Msg {
     }
 
     /// Fork the session `from` for the tab `key`, with the MCP servers of the thread `servers_of`;
-    /// the side chats keep the ticket of the ask (FORK-13, FORK-25).
-    pub fn side_ask_fork(key: String, from: String, servers_of: String, read_only: bool) -> Msg {
+    /// the side chats keep the ticket of the ask, the session and `last`, the texts that the thread
+    /// sent last (FORK-13, FORK-25).
+    pub fn side_ask_fork(
+        key: String,
+        from: String,
+        servers_of: String,
+        read_only: bool,
+        last: Vec<String>,
+    ) -> Msg {
         Msg::Sessions(sessions::Msg::side_ask_fork(
-            key, from, servers_of, read_only,
+            key, from, servers_of, read_only, last,
         ))
     }
 

@@ -328,6 +328,11 @@ fn send(
     let out = numbered(threads, out);
     let t = threads.entry(&key);
     t.push(Item::User(out.question), now);
+    // A copy of the session ends with one of the last texts sent (FORK-25).
+    t.prompts.push(out.text.clone());
+    if t.prompts.len() > 2 {
+        t.prompts.remove(0);
+    }
     (t.busy, t.turn, t.news, t.dropped) = (Some(now), Some(out.n), Some(now), false);
     (t.outside, t.stopping) = (None, false);
     t.asked = Some(t.items.last_change());

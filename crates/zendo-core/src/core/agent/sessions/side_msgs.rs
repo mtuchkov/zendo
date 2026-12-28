@@ -6,6 +6,7 @@
 use super::Msg;
 use super::side_chats::Msg as Side;
 use crate::core::shared::Outgoing;
+use crate::core::shared::agent::ForkParent;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -77,18 +78,31 @@ impl Msg {
         from: String,
         servers_of: String,
         read_only: bool,
+        last: Vec<String>,
     ) -> Msg {
         Msg::Sides(Side::AskFork {
             key,
             from,
             servers_of,
             read_only,
+            last,
         })
     }
 
-    /// The agent copied the session `from` for the tab `key` as the answer `ticket` (FORK-25).
-    pub(in crate::core::agent) fn side_forked(key: String, ticket: u64, from: String) -> Msg {
-        Msg::Sides(Side::Forked { key, ticket, from })
+    /// The agent copied the session `from` for the tab `key` as the answer `ticket`, and told
+    /// `told` of its parent (FORK-25).
+    pub(in crate::core::agent) fn side_forked(
+        key: String,
+        ticket: u64,
+        from: String,
+        told: Option<ForkParent>,
+    ) -> Msg {
+        Msg::Sides(Side::Forked {
+            key,
+            ticket,
+            from,
+            told,
+        })
     }
 
     /// A question goes to the fork of the tab `key`: the first one takes the boundary.
