@@ -24,7 +24,8 @@ pub(in crate::core) fn leaving_msg(app: &mut App, cmds: &mut Commands, msg: leav
                 let ends = cli::settle_quit(app, cmds);
                 leaving_msg(app, cmds, leaving_group::Msg::settled(ends));
             }
-            // The window of the quit: its failed writes go again, or the quit ends (WRITE-45).
+            // The window of the quit: its failed writes go again (WRITE-45), or the quit ends
+            // (WRITE-49).
             Out::Again(again) => quit_wait::again(app, cmds, again),
             Out::Back => app.quit = false,
         }

@@ -45,7 +45,7 @@ pub enum Answer {
     Again,
     /// Force the close: zendo ends without the writes of the window.
     Force,
-    /// Back to zendo: the quit ends, the text stays.
+    /// Back to zendo: the quit ends, the text stays (WRITE-49).
     Back,
 }
 

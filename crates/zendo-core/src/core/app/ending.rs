@@ -3,7 +3,7 @@
 //! passes the steps of the quit up to the root, which runs them, and the ending keeps what they
 //! decided, which the loop reads through a query of the root (CORE-3). It keeps the wait of the
 //! quit for its writes too (`ending_wait.rs`): since when it waits, the files, the writes that
-//! failed, and the window of the quit with its answers (WRITE-41 to WRITE-45).
+//! failed, and the window of the quit with its answers (WRITE-41 to WRITE-45, WRITE-49).
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -65,7 +65,7 @@ pub enum Msg {
     /// A write failed while the quit waits: the window of the quit shows it (WRITE-43).
     Failed(Failed),
     /// An answer of the window of the quit: try again, force the close, or back (WRITE-44,
-    /// WRITE-45).
+    /// WRITE-45, WRITE-49).
     Chosen(Chosen),
     /// The runtime tells, after the notice of the quit, how many programs and works still stop
     /// (WRITE-46, WRITE-48).
@@ -91,7 +91,7 @@ pub enum Out {
     Settle,
     /// Send the failed writes of the window again, each as `Again` says (WRITE-45).
     Again(Vec<Again>),
-    /// The window of the quit goes, and so does the quit: zendo takes input again (WRITE-45).
+    /// The window of the quit goes, and so does the quit: zendo takes input again (WRITE-49).
     Back,
 }
 
@@ -143,7 +143,7 @@ impl Ending {
             .follow(files, now);
     }
 
-    /// An answer of the window, while it shows at `now` (WRITE-44, WRITE-45).
+    /// An answer of the window, while it shows at `now` (WRITE-44, WRITE-45, WRITE-49).
     fn chosen(&mut self, answer: Answer, now: Instant) -> Vec<Out> {
         let offered = |wait: &&mut Wait| {
             wait.window(now)

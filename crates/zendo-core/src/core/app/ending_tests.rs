@@ -128,9 +128,9 @@ fn a_forced_close_ends_the_wait() {
     assert_eq!(ending.failed_words(), ["/r/a.md is not saved: read-only"]);
 }
 
-// WRITE-45, COMP-4: try again sends each failed write that the core can build again, and the wait
-// for an answer starts again; a write that it cannot build stays in the window. Back ends the
-// quit.
+// WRITE-45, WRITE-49, COMP-4: try again sends each failed write that the core can build again, and
+// the wait for an answer starts again; a write that it cannot build stays in the window. Back ends
+// the quit.
 #[test]
 fn try_again_sends_what_can_go_again_and_back_ends_the_quit() {
     let t0 = times::now().instant;

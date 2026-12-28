@@ -74,7 +74,7 @@ impl Msg {
         Msg::Ending(ending::Msg::Failed(ending::Failed { file, error, again }))
     }
 
-    /// The answer `answer` of the window of the quit at `now` (WRITE-44, WRITE-45).
+    /// The answer `answer` of the window of the quit at `now` (WRITE-44, WRITE-45, WRITE-49).
     pub(in crate::core) fn chosen(answer: Answer, now: Instant) -> Self {
         Msg::Ending(ending::Msg::Chosen(ending::Chosen(answer, now)))
     }
@@ -97,7 +97,7 @@ pub enum Out {
     Settle,
     /// Send the failed writes of the window of the quit again (WRITE-45).
     Again(Vec<Again>),
-    /// The quit ends: zendo takes input again (WRITE-45).
+    /// The quit ends: zendo takes input again (WRITE-49).
     Back,
 }
 

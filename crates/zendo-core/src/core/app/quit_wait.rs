@@ -98,7 +98,7 @@ fn choose(app: &mut App, cmds: &mut Commands, answer: Answer) {
     leaving::leaving_msg(app, cmds, chosen);
 }
 
-/// The answer of a key of the window: `esc` goes back; try again and force the close are actions
+/// The answer of a key of the window: `esc` goes back (WRITE-49); try again and force the close are actions
 /// of the keymap (KEYMAP-5).
 fn answer_of(app: &App, key: &KeyEvent) -> Option<Answer> {
     if key.code == KeyCode::Esc {
