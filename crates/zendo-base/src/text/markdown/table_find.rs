@@ -170,6 +170,12 @@ fn could_start<S: Source + ?Sized>(src: &S, i: usize) -> bool {
         || src.line(i + 1).is_some_and(dashes)
 }
 
+/// Whether a caption or a table starts at the line `i`.
+fn starts_table<S: Source + ?Sized>(src: &S, i: usize) -> bool {
+    could_start(src, i)
+        && (src.line(i).and_then(caption).is_some() || Finder::default().body(src, i).is_some())
+}
+
 /// The text of a caption line: `Table: text` or `: text` (NOTE-49).
 pub(super) fn caption(line: &str) -> Option<&str> {
     let t = line.trim();
@@ -181,7 +187,9 @@ pub(super) fn caption(line: &str) -> Option<&str> {
 }
 
 /// The table `m` at `i` with the caption right after it, or after one blank line: the lines of
-/// its paragraph.
+/// its paragraph, up to a line that starts a block, a caption or a table. A line that only looks
+/// like the start of a table, by the line after it, stays in the paragraph: the paragraph ends
+/// where its block ends, also when the blocks of the text render one by one (DOC-16).
 fn after<S: Source + ?Sized>(src: &S, i: usize, mut m: Model) -> Model {
     let end = i + m.parts.len();
     let blank = src.line(end).is_some_and(|l| l.trim().is_empty());
@@ -192,7 +200,7 @@ fn after<S: Source + ?Sized>(src: &S, i: usize, mut m: Model) -> Model {
     let more = (first + 1..)
         .take_while(|&k| {
             src.line(k)
-                .is_some_and(|l| !starts_block(l.trim_start()) && !could_start(src, k))
+                .is_some_and(|l| !starts_block(l.trim_start()) && !starts_table(src, k))
         })
         .count();
     let rest = (first + 1..first + 1 + more)
