@@ -341,7 +341,16 @@ fn a_new_note_gets_its_title_in_the_template() {
         Ok(None)
     );
     assert!(dir.join("a/b").is_dir());
-    assert_eq!(done(&dir, FileOp::Delete { path: path.clone() }), Ok(None));
+    assert_eq!(
+        done(
+            &dir,
+            FileOp::Delete {
+                path: path.clone(),
+                trash: None
+            }
+        ),
+        Ok(None)
+    );
     assert!(!path.exists());
     fs::remove_dir_all(dir).unwrap();
 }

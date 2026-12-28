@@ -2,10 +2,9 @@
 //! parent does with it goes up as an `Out` (COMP-3).
 use super::msg::{Asked, Cmd};
 use super::peek::Msg as Peek;
-use super::{Library, Msg, Out, prompt};
-use crate::core::shared::{At, FileOp, Refusal};
+use super::{Library, Msg, Out};
+use crate::core::shared::{At, FileOp, Refusal, TreeChange};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 impl Library {
     /// The move that the operation of the open question waits for, until its next key or a change
@@ -47,6 +46,8 @@ impl Library {
                 self.apply(msg, now)
             }
             Msg::Done { op, result } => self.done(op, result, now.local),
+            Msg::Undo { newest } => self.ask_undo(newest),
+            Msg::UndoChecked { entry, fits } => self.undo_checked(entry, fits),
             Msg::Loaded {
                 ticket,
                 notes,
@@ -122,8 +123,16 @@ impl Library {
                 at,
             } => self.tree_act(super::TreeAct::File(rel, what), works, at),
             Msg::Confirm { yes, at } => self.key_confirm(yes, at),
-            Msg::Prompt { key, act, root } => self.prompt_key(key, act, &root, now.instant),
-            Msg::FolderCounted { path, count } => self.folder_counted(path, count, now.instant),
+            Msg::Prompt { key, act, root } => self.prompt_key(key, act, &root, now),
+            Msg::FolderCounted { path, count, keep } => {
+                self.folder_counted(path, (count, keep), now)
+            }
+            Msg::CleanTrash => Some(self.clean_trash()),
+            Msg::TrashCleaned(Err(why)) => {
+                super::out::flash(format!("the trash could not be cleaned: {why}"))
+            }
+            Msg::TrashCleaned(Ok(slots)) => Some(Out::Tree(TreeChange::Dropped(slots))),
+            Msg::Identified { undo, id } => Some(Self::identified(undo, id)),
             Msg::FieldKey { act, key } => self.field_key(act, &key),
             Msg::FieldPaste(text) => self.field_paste(&text),
             Msg::Structure(now) => self.structure_loaded(*now),
@@ -184,13 +193,20 @@ impl Library {
     ) -> Vec<Out> {
         // A file that opens in a renamed folder opens under its new name (B4B-262).
         let mut reopen = None;
+        let undo: Vec<Out> = match &result {
+            Ok(body) => self.remember(&op, body.as_deref()),
+            Err(refusal) => self.refused_undo(&op, refusal).into_iter().collect(),
+        };
         let effect = match (op, result) {
             (
-                FileOp::Delete { path }
-                | FileOp::DeleteFolder { path }
-                | FileOp::DeleteAll { path, .. },
+                FileOp::Delete { path, .. }
+                | FileOp::DeleteFolder { path, .. }
+                | FileOp::DeleteAll { path, .. }
+                | FileOp::Unmake { path, .. }
+                | FileOp::UnmakeFolder { path },
                 Ok(_),
             ) => Out::Deleted(self.deleted(&path)),
+            (FileOp::Restore { path, .. }, Ok(_)) => Out::Restored(path),
             (FileOp::Move { old, target, done }, Ok(_)) => {
                 let moved;
                 (moved, reopen) = self.move_done(old, target, done);
@@ -207,71 +223,23 @@ impl Library {
             }
             (op, Err(refusal)) => Out::Refused { op, refusal },
         };
-        [Some(effect), reopen].into_iter().flatten().collect()
-    }
-
-    /// The note `d` places after the open one shows, within the notes; with no notes none.
-    fn step_note(&mut self, d: isize) -> Option<Out> {
-        let last = self.notes().len().checked_sub(1)?;
-        let i = self.note_index().unwrap_or(0) as isize + d;
-        self.show_note(i.clamp(0, last as isize) as usize);
-        Some(Out::Stepped)
-    }
-
-    /// The worktree `wt` of the worktree view at `at`: the runtime reads its changes at most every
-    /// `RECAP_EVERY` (FILES-29).
-    fn recap(
-        &mut self,
-        wt: PathBuf,
-        base: Option<String>,
-        name: String,
-        at: Instant,
-    ) -> Option<Out> {
-        let since = |t: Instant| at.saturating_duration_since(t);
-        let check = self.worktree.recap_check;
-        if check.is_some_and(|t| since(t) < super::RECAP_EVERY) {
-            return None;
-        }
-        self.worktree.recap_check = Some(at);
-        let root = self.store.root.clone();
-        Some(Out::Do(Cmd::WorktreeDiff {
-            root,
-            wt,
-            base,
-            name,
-        }))
-    }
-
-    /// A move by hand drops the place of the open of the document that shows; the place of an open
-    /// of another document stays for that document (A6W-140).
-    fn by_hand(&mut self) {
-        let other = self
-            .opening()
-            .is_some_and(|p| Some(p) != self.current.as_ref());
-        if !other {
-            self.place = None;
-        }
+        [Some(effect), reopen]
+            .into_iter()
+            .flatten()
+            .chain(undo)
+            .collect()
     }
 
     /// The changes that tell the parent nothing.
     fn change(&mut self, msg: Msg, now: At) -> Option<Out> {
         match msg {
-            Msg::AskAgain(path) => {
-                self.prompt = self.prompt.take().or_else(|| self.prompt_asked.take());
-                self.prompt_why = self.prompt.clone().map(|prompt| (prompt, path));
-            }
-            Msg::PromptMoved { old, new } => {
-                let prompt = self.prompt.iter_mut();
-                prompt.for_each(|prompt| prompt::moved(prompt, &old, &new));
-            }
+            Msg::AskAgain(path) => self.ask_again(path),
+            Msg::PromptMoved { old, new } => self.prompt_moved(&old, &new),
             Msg::FollowAtLook => self.follow_at_look(),
             Msg::Session(n) => self.session = n,
             Msg::NotesView => self.notes_changed(),
             Msg::ReloadSoon => self.disk.again(),
-            Msg::Refused { path, why } => {
-                let shows = self.current.as_ref() == Some(&path);
-                self.refused = shows.then_some((path, why));
-            }
+            Msg::Refused { path, why } => self.refused_open(path, why),
             Msg::WriteWhenOpen => self.write_when_open(),
             Msg::DropOpen => self.drop_open(),
             Msg::Saved { path, body } => self.saved(path, &body, now.local),
@@ -283,6 +251,7 @@ impl Library {
             Msg::Folders { parent, names } => self.folders_listed(parent, names),
             Msg::HasText { path, body } => self.has_text(path, &body, now.local),
             Msg::Hashed { body, hash } => self.hashed(&body, &hash),
+            Msg::KeepChecked { path, keep } => self.keep_checked(&path, keep),
             Msg::Today => self.today = now.today(),
             Msg::WhenOpen(place) => self.place = Some(place),
             Msg::RecapAgain => self.worktree.recap_check = None,
@@ -307,6 +276,11 @@ impl Library {
             | Msg::Confirm { .. }
             | Msg::Prompt { .. }
             | Msg::FolderCounted { .. }
+            | Msg::Undo { .. }
+            | Msg::UndoChecked { .. }
+            | Msg::Identified { .. }
+            | Msg::TrashCleaned(_)
+            | Msg::CleanTrash
             | Msg::FieldKey { .. }
             | Msg::FieldPaste(_)
             | Msg::Structure(_)

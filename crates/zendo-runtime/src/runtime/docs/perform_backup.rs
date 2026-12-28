@@ -163,12 +163,19 @@ fn choose(locked: &Locked, keep: Side, shown: (Option<BaseHash>, Option<BaseHash
 pub(in crate::runtime) fn file_op_waits(real: &app::FileOp) -> Option<app::Refusal> {
     use crate::core::app::{FileOp, Refusal};
     let paths = match real {
-        FileOp::Delete { path } | FileOp::Make { path, .. } => vec![path.clone()],
+        FileOp::Delete { path, .. } | FileOp::Make { path, .. } | FileOp::Unmake { path, .. } => {
+            vec![path.clone()]
+        }
+        // The place that an undo takes back can have a backup with no file (S73-9).
+        FileOp::Restore { path, .. } => vec![path.clone()],
         // The name that a move takes can have a backup with no file too (S73-9).
         FileOp::Move { old, target, .. } => vec![old.clone(), target.clone()],
         // A folder has no backup; the delete of all that a folder holds looks at the backups of
         // its files itself (FILES-129).
-        FileOp::MakeFolder { .. } | FileOp::DeleteFolder { .. } | FileOp::DeleteAll { .. } => {
+        FileOp::MakeFolder { .. }
+        | FileOp::DeleteFolder { .. }
+        | FileOp::DeleteAll { .. }
+        | FileOp::UnmakeFolder { .. } => {
             return None;
         }
     };

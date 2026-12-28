@@ -94,7 +94,7 @@ fn the_saved_histories_come_at_the_start() {
     let mut logs = with("docs/a.md");
     let saved = with("docs/b.md").view();
     assert!(
-        logs.update(Msg::Loaded(Box::new(saved)), testing::clock().1)
+        logs.update(Msg::Loaded(Box::new(saved), 0), testing::clock().1)
             .is_empty()
     );
     assert!(logs.get("docs/a.md").is_none() && logs.get("docs/b.md").is_some());
@@ -175,4 +175,69 @@ fn a_change_of_the_history_tells_its_file() {
     assert!(file.get("docs/a.md").is_some() && file.get("docs/b.md").is_some());
     let resumed = logs.update(Msg::Resume("docs/a.md".into()), testing::clock().1);
     assert!(matches!(&resumed[..], [Out::Resume(_)]), "{resumed:?}");
+}
+
+/// An action of the file tree for the list.
+fn made(path: &str) -> crate::core::shared::TreeEntry {
+    crate::core::shared::TreeEntry {
+        undo: crate::core::shared::Undo::MadeFolder { path: path.into() },
+        id: None,
+        dropped: false,
+    }
+}
+
+// UNDO-4, FILES-136, COMP-4: each workspace has its own loglets and its own list of the file tree;
+// a switch keeps both; each change writes the file again with a new number of the write
+// (FILES-146), and the file holds the lists of each workspace.
+#[test]
+fn each_workspace_keeps_its_own_lists() {
+    use crate::core::shared::TreeChange;
+    let at = testing::clock().1;
+    let mut logs = with("docs/a.md");
+    assert!(changed(
+        logs.update(Msg::Tree(TreeChange::Did(made("/r/one"))), at)
+    ));
+    assert!(logs.update(Msg::Workspace(2), at).is_empty());
+    assert!(
+        logs.get("docs/a.md").is_none(),
+        "workspace 2 has no loglet of a.md"
+    );
+    assert_eq!(logs.newest_tree(), None);
+    assert!(changed(
+        logs.update(Msg::Tree(TreeChange::Did(made("/r/two"))), at)
+    ));
+    let file = logs.view();
+    assert_eq!(file.generation, 3);
+    let (_, ws) = file.into_workspaces(0);
+    assert_eq!(ws.keys().copied().collect::<Vec<_>>(), [0, 2]);
+    logs.update(Msg::Workspace(0), at);
+    assert!(logs.get("docs/a.md").is_some());
+    assert_eq!(logs.newest_tree(), Some(&made("/r/one")));
+}
+
+// FILES-138, FILES-144, UNDO-20: an action leaves the list; the deletes whose folder the trash
+// dropped are marked; a workspace closed for good takes its lists along.
+#[test]
+fn the_list_follows_the_undo_the_trash_and_the_close() {
+    use crate::core::shared::{TreeChange, TreeEntry, Undo};
+    let at = testing::clock().1;
+    let mut logs = Logs::default();
+    let delete = TreeEntry {
+        undo: Undo::Deleted {
+            path: "/r/a.md".into(),
+            trashed: "/r/.zendo/trash/1-1-1/a.md".into(),
+        },
+        id: None,
+        dropped: false,
+    };
+    logs.update(Msg::Tree(TreeChange::Did(delete.clone())), at);
+    logs.update(Msg::Tree(TreeChange::Did(made("/r/new"))), at);
+    assert!(changed(
+        logs.update(Msg::Tree(TreeChange::Remove(made("/r/new"))), at)
+    ));
+    let dropped = TreeChange::Dropped(vec!["/r/.zendo/trash/1-1-1".into()]);
+    assert!(changed(logs.update(Msg::Tree(dropped), at)));
+    assert!(logs.newest_tree().is_some_and(|e| e.dropped));
+    assert!(changed(logs.update(Msg::Close(0), at)));
+    assert_eq!(logs.newest_tree(), None);
 }

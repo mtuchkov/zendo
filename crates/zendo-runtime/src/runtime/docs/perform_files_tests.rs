@@ -330,7 +330,7 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
 // ADR 0043, COMP-6: a read and a highlight are commands of the root; they answer with the data of
 // its message, which the arm of `perform` builds: the text of the read, and the number of runs
 // that filled the cache with something new.
-const _: fn(&super::Context, Source) -> Option<String> = super::read_text;
+const _: fn(&super::Context, Source) -> Option<String> = super::super::perform_reads::read_text;
 const _: fn(&super::Context, Highlight) -> usize = super::super::perform_view::highlight;
 
 // FAIL-9 (ADR 0044): while zendo ends by a panic, the delete, the move, the new file and the new
@@ -344,7 +344,10 @@ fn no_file_operation_starts_once_zendo_ends_by_a_panic() {
     let (old, locks) = (dir.join("a.md"), dir.join("locks"));
     fs::write(&old, "kept").unwrap();
     let ops = [
-        FileOp::Delete { path: old.clone() },
+        FileOp::Delete {
+            path: old.clone(),
+            trash: None,
+        },
         FileOp::Move {
             old: old.clone(),
             target: dir.join("b.md"),

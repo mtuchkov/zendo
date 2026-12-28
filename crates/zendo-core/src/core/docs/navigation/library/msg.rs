@@ -4,7 +4,8 @@
 use crate::core::shared::disk::{Look, Seen, StructureNow};
 use crate::core::shared::note::Note;
 use crate::core::shared::{
-    FileOp, FileRequest, FolderCount, Other, Place, Refusal, Ticket, Visible, Wrap,
+    FileId, FileOp, FileRequest, FolderCount, Keep, Other, Place, Refusal, Ticket, TreeEntry, Undo,
+    Visible, Wrap,
 };
 use crate::keys::KeyEvent;
 use crate::keys::QuestionAct;
@@ -216,11 +217,37 @@ pub enum Msg {
         parent: String,
         names: Vec<PathBuf>,
     },
-    /// What the folder `path` holds, for the question of its delete (FILES-127).
+    /// What the folder `path` holds, for the question of its delete (FILES-127), and whether the
+    /// trash keeps it (FILES-139).
     FolderCounted {
         path: PathBuf,
         count: Result<FolderCount, String>,
+        keep: Keep,
     },
+    /// Whether the trash keeps `path`, for the question of its delete (FILES-139).
+    KeepChecked {
+        path: PathBuf,
+        keep: Keep,
+    },
+    /// `tree.undo`, with the newest action of the undo list of the active workspace, which the
+    /// docs group reads from the history of the documents (FILES-135, FILES-136).
+    Undo {
+        newest: Option<TreeEntry>,
+    },
+    /// The runtime looked whether the disk fits the action `entry` for its undo (FILES-138).
+    UndoChecked {
+        entry: TreeEntry,
+        fits: Result<(), (String, bool)>,
+    },
+    /// The identity of the item of the action `undo` came (FILES-138).
+    Identified {
+        undo: Undo,
+        id: Option<FileId>,
+    },
+    /// zendo starts: the runtime cleans the trash (FILES-144).
+    CleanTrash,
+    /// The trash was cleaned, or why not (FILES-144).
+    TrashCleaned(Result<Vec<PathBuf>, String>),
     /// The worktree `wt` of the worktree view, with its base and the name of the base: the runtime
     /// reads its changes for the recap at most every `RECAP_EVERY` (FILES-29).
     Recap {

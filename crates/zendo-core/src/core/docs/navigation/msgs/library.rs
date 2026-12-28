@@ -9,6 +9,7 @@ use crate::core::shared::Other;
 use crate::core::shared::Place;
 use crate::core::shared::Refusal;
 use crate::core::shared::Ticket;
+use crate::core::shared::TreeEntry;
 use crate::core::shared::Visible;
 use crate::core::shared::Wrap;
 use crate::core::shared::disk::Look;
@@ -83,6 +84,16 @@ impl Msg {
         result: Result<Option<String>, Refusal>,
     ) -> Msg {
         Msg::Library(library::Msg::Done { op, result })
+    }
+
+    /// `tree.undo`: the question about the newest action of the tree (FILES-135).
+    pub(in crate::core::docs) fn library_undo(newest: Option<TreeEntry>) -> Msg {
+        Msg::Library(library::Msg::Undo { newest })
+    }
+
+    /// zendo starts: the runtime cleans the trash (FILES-144).
+    pub(in crate::core::docs) fn library_clean_trash() -> Msg {
+        Msg::Library(library::Msg::CleanTrash)
     }
 
     /// Read the documents again.

@@ -169,9 +169,14 @@ pub fn run_env(
         .iter()
         .filter_map(|f| found(cfg, f, home, who.user))
         .collect();
+    // The location counts as trusted for the run also when the answer was for this run only
+    // (TRUST-5).
+    let mut trusted_dirs = trusted_dirs(cfg, home, who.user);
+    trusted_dirs.extend(folders.iter().filter(|_| refused.is_none()).cloned());
     Ok(AgentEnv {
         untrusted: refused,
         trusted,
+        trusted_dirs,
         repo: sources.repo,
         ..env
     })
@@ -345,12 +350,24 @@ pub fn untrusted(
     home: &Path,
     user: Option<&str>,
 ) -> Vec<PathBuf> {
-    let trusted = records(cfg, home, user);
+    let trusted = trusted_dirs(cfg, home, user);
     folders
         .iter()
-        .filter(|f| !trusted.iter().any(|(t, _)| f.starts_with(t)))
+        .filter(|f| !covers(&trusted, f))
         .cloned()
         .collect()
+}
+
+/// The folders that the records of `user` trust, as they are on the disk (TRUST-3, TRUST-9).
+pub fn trusted_dirs(cfg: &UserConfig, home: &Path, user: Option<&str>) -> Vec<PathBuf> {
+    let records = records(cfg, home, user).into_iter();
+    records.map(|(dir, _)| dir).collect()
+}
+
+/// The trust of one of the folders `trusted` covers `folder`: it is that folder or in it
+/// (TRUST-3). The delete of the file tree keeps in the trash only what the trust covers (FILES-140).
+pub fn covers(trusted: &[PathBuf], folder: &Path) -> bool {
+    trusted.iter().any(|t| folder.starts_with(t))
 }
 
 #[cfg(test)]

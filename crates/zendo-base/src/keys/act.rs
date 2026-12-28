@@ -138,7 +138,7 @@ acts!(
         Down = "down", Up = "up", Top = "top", Bottom = "bottom", Unfold = "unfold", Fold = "fold",
         ExpandAll = "expand_all", CollapseAll = "collapse_all", CloseFolder = "close_folder",
         Search = "search", Rename = "rename", Move = "move", NewFile = "new_file",
-        NewFolder = "new_folder", NewNote = "new_note", Delete = "delete",
+        NewFolder = "new_folder", NewNote = "new_note", Delete = "delete", Undo = "undo",
         AddToChat = "add_to_chat", Open = "open", Preview = "preview", View = "view",
         Notes = "notes", Delta = "delta", Chat = "chat", Close = "close",
     }

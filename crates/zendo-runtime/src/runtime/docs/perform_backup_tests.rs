@@ -206,7 +206,10 @@ fn a_move_or_a_delete_waits_for_the_backup() {
     fs::write(backup(&path), "before\n").unwrap();
     let target = path.with_file_name("b.md");
     for op in [
-        FileOp::Delete { path: path.clone() },
+        FileOp::Delete {
+            path: path.clone(),
+            trash: None,
+        },
         FileOp::Move {
             old: path.clone(),
             target: target.clone(),

@@ -46,3 +46,35 @@ fn a_broken_file_gives_no_loglets() {
     assert_eq!(load(&root).len(), 0);
     let _ = fs::remove_dir_all(&root);
 }
+
+// UNDO-19: a file of an older zendo, with no workspaces, reads with no loss: its loglets go to the
+// workspace that was active at the last run.
+#[test]
+fn old_loglets_go_to_the_last_workspace() {
+    let root = dir("old");
+    let old = r#"{"docs":{"docs/a.md":{"text":"ab","log":{"ops":[],"head":0},"at":"2026-12-01T10:00:00+01:00"}}}"#;
+    fs::create_dir_all(root.join(".zendo")).unwrap();
+    fs::write(root.join(".zendo").join(FILE), old).unwrap();
+    let (n, ws) = load(&root).into_workspaces(3);
+    assert_eq!(n, 0);
+    assert_eq!(ws.keys().copied().collect::<Vec<_>>(), [3]);
+    assert_eq!(ws[&3].docs["docs/a.md"].text.as_str(), "ab");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// FILES-146: a write goes over an older write, or a file with no number, and not over a later
+// write of another run of zendo.
+#[test]
+fn a_later_write_of_another_run_stays() {
+    let root = dir("gen");
+    fs::create_dir_all(root.join(".zendo")).unwrap();
+    let text = |n: u64| Loglets::of_workspaces(BTreeMap::new(), n).text();
+    assert!(super::writable(&root, &text(1)).is_ok(), "no file");
+    fs::write(root.join(".zendo").join(FILE), text(5)).unwrap();
+    assert!(super::writable(&root, &text(6)).is_ok());
+    let refused = super::writable(&root, &text(5)).unwrap_err();
+    assert_eq!(refused.to_string(), super::ANOTHER);
+    fs::write(root.join(".zendo").join(FILE), r#"{"docs":{}}"#).unwrap();
+    assert!(super::writable(&root, &text(1)).is_ok(), "an older form");
+    let _ = fs::remove_dir_all(&root);
+}

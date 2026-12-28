@@ -11,12 +11,12 @@ use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, fit, info, wake};
 use zendo::core::docs;
-use zendo::core::shared::FolderCount;
 use zendo::core::shared::agent::Event;
 use zendo::core::shared::file_prompt::FilePrompt;
 use zendo::core::shared::read_place;
 use zendo::core::shared::state::Recap;
 use zendo::core::shared::tree::{Kind, View as TreeView};
+use zendo::core::shared::{FolderCount, Keep};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::Driver;
 use zendo_test_support::test_folder;
@@ -177,7 +177,10 @@ fn delete_and_yes_delete_an_empty_folder() {
     key(&mut a, KeyCode::Delete);
     assert_eq!(
         query::docs(&a).library_view().prompt.cloned(),
-        Some(FilePrompt::DeleteFolder("docs/zendo/at-spec.md".into()))
+        Some(FilePrompt::DeleteFolder {
+            rel: "docs/zendo/at-spec.md".into(),
+            keep: Some(Keep::Trash)
+        })
     );
     key(&mut a, KeyCode::Char('y'));
     assert!(

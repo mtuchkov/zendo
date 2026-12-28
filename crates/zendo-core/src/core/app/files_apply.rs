@@ -226,6 +226,13 @@ pub(in crate::core) fn notes_came(app: &mut App, cmds: &mut Commands) {
     new::start_has_notes(app, cmds);
 }
 
+/// The file of an undo is back from the trash: the tree and the lists show it again (FILES-135).
+pub(in crate::core) fn file_restored(app: &mut App, cmds: &mut Commands, path: &std::path::Path) {
+    info::scan_tree(app, cmds);
+    library::reload(app, cmds);
+    info::flash(app, format!("restored {}", info::rel(app, path)));
+}
+
 /// A new file opens to write.
 pub(in crate::core) fn file_made(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     info::scan_tree(app, cmds);
@@ -250,8 +257,10 @@ pub(in crate::core) fn file_refused(
     refusal: Refusal,
 ) {
     // A backup of the file that waits refused it: its question comes back (S73-8).
-    if let FileOp::Delete { path } | FileOp::Move { old: path, .. } | FileOp::Make { path, .. } =
-        &op
+    if let FileOp::Delete { path, .. }
+    | FileOp::Move { old: path, .. }
+    | FileOp::Make { path, .. }
+    | FileOp::Unmake { path, .. } = &op
     {
         super::conflict::show(app, cmds, path.clone());
     }
@@ -260,6 +269,8 @@ pub(in crate::core) fn file_refused(
         super::conflict::show(app, cmds, target.clone());
     }
     let why = match refusal {
+        // FILES-138: the place of a restore is taken.
+        Refusal::Exists if matches!(op, FileOp::Restore { .. }) => "the place is taken".to_string(),
         Refusal::Exists => {
             return undo_move(app, cmds, &op, "a file with that name exists".to_string());
         }
@@ -283,6 +294,10 @@ pub(in crate::core) fn file_refused(
         FileOp::Move { done, .. } => format!("{} failed: {why}", done.unwrap_or("rename")),
         FileOp::Make { .. } => format!("could not make the file: {why}"),
         FileOp::MakeFolder { .. } => format!("could not make the folder: {why}"),
+        // FILES-138: the undo changed no file, and says why.
+        FileOp::Restore { .. } | FileOp::Unmake { .. } | FileOp::UnmakeFolder { .. } => {
+            format!("undo failed: {why}")
+        }
     };
     undo_move(app, cmds, &op, text);
 }
@@ -303,16 +318,18 @@ pub(in crate::core) fn prompt_waits(app: &App) -> Option<String> {
 /// A file operation that the library asks for goes to the runtime, unless a waiting move or a
 /// conflict holds it.
 pub(in crate::core) fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
-    // FILES-129: a folder with unsaved text in it stays, with all its files.
-    let unsaved = match &op {
-        FileOp::DeleteAll { path, .. } => unsaved_in(app, path),
-        _ => Vec::new(),
+    // FILES-129: a folder with unsaved text in it stays, with all its files; so does a new file
+    // with unsaved text, whose undo would remove it (FILES-138).
+    let (unsaved, what) = match &op {
+        FileOp::DeleteAll { path, .. } => (unsaved_in(app, path), "delete"),
+        FileOp::Unmake { path, .. } => (unsaved_in(app, path), "undo"),
+        _ => (Vec::new(), ""),
     };
     if !unsaved.is_empty() {
         let files = unsaved.join(", ");
         info::flash(
             app,
-            format!("delete failed: unsaved text in {files}: save it first"),
+            format!("{what} failed: unsaved text in {files}: save it first"),
         );
     } else if let Some(path) = waits_for_a_move(app, &op) {
         info::flash(

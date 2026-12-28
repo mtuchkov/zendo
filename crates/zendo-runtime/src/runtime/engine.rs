@@ -39,6 +39,11 @@ impl Engine {
         }
     }
 
+    /// The folders that the trust of the user covers in this run (TRUST-3, FILES-140).
+    pub(in crate::runtime) fn trusted_dirs(&self) -> Vec<PathBuf> {
+        query::cfg(&self.app).agent_env.trusted_dirs.clone()
+    }
+
     /// The text of a mouse selection in the cells `frame` of the last frame, as the message of the
     /// pointer (MOUSE-2, ADR 0043).
     pub(in crate::runtime) fn screen_text(

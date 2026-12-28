@@ -1,12 +1,12 @@
 ---
-status: "implemented"
+status: "draft"
 approved: "2026-11-18"
 revision: "4"
 date: "2026-11-18"
 parent: "text-input.md"
 prev: "undo.md"
 level: "undo in documents: the saves in the loglet, .zendo/db.log.json, and the changes of the file from outside zendo"
-note: "Written from the requests of the user on 2026-11-18; revision 2: the change is appended to the loglet, and the unsaved text stays out of it; revision 3 took the documents part of undo.md. Approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/editor/undo.rs pass. On 2026-12-01 the text of UNDO-12 and 17 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 4 (2026-12-27, the manual pass of #177): UNDO-18 added, as the undo key pressed again and again closed the question of UNDO-12 at every second press; auto-approved for the final review of the user (2026-12-27)."
+note: "Written from the requests of the user on 2026-11-18; revision 2: the change is appended to the loglet, and the unsaved text stays out of it; revision 3 took the documents part of undo.md. Approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/editor/undo.rs pass. On 2026-12-01 the text of UNDO-12 and 17 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 4 (2026-12-27, the manual pass of #177): UNDO-18 added, as the undo key pressed again and again closed the question of UNDO-12 at every second press; auto-approved for the final review of the user (2026-12-27). Issue #80 (2026-12-27): the user accepted the new text of UNDO-4, one loglet of a document for each workspace (the agent session that F5 to F10 switch to), beside the undo list of the file tree (FILES-136); UNDO-19 and UNDO-20 are new and wait for the review of the user."
 ---
 
 # Undo in documents
@@ -36,7 +36,7 @@ change of the user before it; `esc` does nothing.
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| UNDO-4 | Ubiquitous | The system shall keep the loglet of each document in `.zendo/db.log.json`, so that undo works after the document opens again and after a restart. | User, 2026-11-18 |
+| UNDO-4 | Ubiquitous | The system shall keep in `.zendo/db.log.json`, for each workspace, the loglet of each document that the workspace changed, so that undo in that workspace works after the document opens again and after a restart. | User, 2026-11-18; per workspace: User, 2026-12-27 |
 | UNDO-16 | Ubiquitous | The system shall record in the loglet of a document only the text that it saved, one operation for each save, and keep the text that is not saved out of the loglet. | User, 2026-11-18 |
 | UNDO-6 | Event      | When the file of a document changes outside zendo, the system shall record the change as one external operation of the loglet when it sees the change. | User, 2026-11-18 |
 | UNDO-12 | Event     | When the user runs the action `write.undo` and the next undo takes back an external operation, the system shall ask the user whether to undo the external change before it changes the text. | User, 2026-11-18 |
@@ -76,10 +76,12 @@ change of the user before it; `esc` does nothing.
 | UNDO-14 | Event      | When the user answers `n` to the question of UNDO-12, the system shall keep the external change, move the earlier operations over it, and undo the change of the user before it; on `esc`, the system shall not change the text. | Design |
 | UNDO-15 | Event      | When a document opens in write mode, when the terminal gets the focus in write mode, and before each save, the system shall look at its file for a change from outside. | User, 2026-11-18 |
 | UNDO-18 | Event      | When the user runs the action `write.undo` while the question of UNDO-12 is open, the system shall keep the question open and the text unchanged. | Design |
+| UNDO-19 | Event      | When the system reads a `.zendo/db.log.json` whose loglets have no workspace, the system shall keep each of them as a loglet of the workspace that was active at the last run. | Design; issue #80 |
+| UNDO-20 | Event      | When a workspace is closed for good, the system shall remove its loglets and its tree list, and shall leave the items of the trash to the limit of FILES-144. | Design; issue #80 |
 
 Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/loglet_tests.rs`,
 `crates/zendo-base/src/text/editor/history_tests.rs`, `crates/zendo-base/src/text/loglets_tests.rs`, `crates/zendo-core/src/core/docs/logs_tests.rs` and
-`crates/zendo-runtime/src/setup/logs_tests.rs` (UNDO-4, UNDO-6, UNDO-11, UNDO-13, UNDO-14, UNDO-16), and in
+`crates/zendo-runtime/src/setup/logs_tests.rs` (UNDO-4, UNDO-6, UNDO-11, UNDO-13, UNDO-14, UNDO-16, UNDO-19, UNDO-20), and in
 `tests/editor/undo.rs`: `undo_and_redo_in_write_mode` (UNDO-17),
 `an_external_change_merges_with_unsaved_text` (UNDO-13), `the_undo_key_again_keeps_the_question` (UNDO-18), `a_change_while_the_note_was_closed` and
 `the_focus_brings_the_external_change` (UNDO-15).

@@ -995,7 +995,10 @@ fn a_refusal_for_a_backup_that_waits_asks_for_its_look() {
     let path = PathBuf::from("/r/docs/notes/a.md");
     let why = "a.md~~ waits: open a.md to choose".to_string();
     let refused = Msg::FileDone {
-        op: FileOp::Delete { path: path.clone() },
+        op: FileOp::Delete {
+            path: path.clone(),
+            trash: None,
+        },
         result: Err(Refusal::Waits {
             path: path.clone(),
             why,

@@ -92,7 +92,10 @@ pub mod find_rules;
 pub mod gutter;
 pub mod lsp;
 pub mod nav;
-pub use file_op::{FileOp, FileRequest, FolderCount, Refusal};
+pub mod trash;
+pub use file_op::{
+    FileId, FileOp, FileRequest, FolderCount, Keep, Refusal, Trashed, TreeChange, TreeEntry, Undo,
+};
 pub mod other;
 pub mod shown;
 pub use other::Other;

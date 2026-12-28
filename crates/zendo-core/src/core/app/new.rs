@@ -4,7 +4,9 @@ use super::{App, At, Cmd, Commands, Config, KeyHelp, PathBuf, State, THEMES, rek
 use crate::core::agent::Agent;
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::shown;
-use crate::core::app::{chat, events, files, find, lsp, modes, step, syntax_question, terminal};
+use crate::core::app::{
+    chat, events, files, find, library, lsp, modes, step, syntax_question, terminal,
+};
 use crate::core::machine::codex_trust::CodexTrust;
 use crate::core::machine::version::Update;
 use crate::core::media::Sound;
@@ -286,6 +288,7 @@ fn first_asks(
     });
     events::agent_msg(app, cmds, find_api);
     files::reload(app, cmds);
+    library::clean_trash(app, cmds);
     if connect {
         with_agent(app, cmds, user);
     }

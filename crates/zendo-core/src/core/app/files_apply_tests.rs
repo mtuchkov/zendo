@@ -235,7 +235,12 @@ fn the_parent_routes_an_out_message() {
         agent::Msg::thread_item(key.clone(), app::Item::Info("a line".into())),
         now,
     ));
-    super::file_done(&mut app, &mut cmds, FileOp::Delete { path }, Ok(None));
+    super::file_done(
+        &mut app,
+        &mut cmds,
+        FileOp::Delete { path, trash: None },
+        Ok(None),
+    );
     assert!(
         app.agent.threads().get(&key).is_none(),
         "the thread of the deleted file goes"
@@ -362,7 +367,10 @@ fn a_file_whose_backup_waits_takes_no_move_and_no_delete() {
     library_said::library_said(
         &mut app,
         &mut cmds,
-        LibraryOut::File(FileOp::Delete { path: path.clone() }),
+        LibraryOut::File(FileOp::Delete {
+            path: path.clone(),
+            trash: None,
+        }),
     );
     let commands = step::finish(&mut app, mem::take(&mut cmds));
     assert!(
@@ -1049,7 +1057,10 @@ fn a_delete_of_a_note_whose_move_waits_waits_for_it() {
         library_said::library_said(
             app,
             &mut cmds,
-            LibraryOut::File(FileOp::Delete { path: c.clone() }),
+            LibraryOut::File(FileOp::Delete {
+                path: c.clone(),
+                trash: None,
+            }),
         );
         step::finish(app, cmds)
             .iter()
@@ -1217,7 +1228,13 @@ fn a_folder_operation_on_the_names_of_a_waiting_move_waits_for_it() {
         "a rename of the folder"
     );
     assert!(
-        !goes(&mut app, FileOp::Delete { path: notes }),
+        !goes(
+            &mut app,
+            FileOp::Delete {
+                path: notes,
+                trash: None
+            }
+        ),
         "a delete of the folder"
     );
     assert!(

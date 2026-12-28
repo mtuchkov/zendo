@@ -1,23 +1,46 @@
 //! An operation on a file of the repository and why the runtime refused it: the root, the docs
 //! group, the library of documents and the runtime name them (FILES-13, FILES-37).
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 /// An operation on a file of the repository, from the file tree or the notes list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FileOp {
+    /// Delete the file `path`. In each delete, `trash` is the place in the trash that takes the
+    /// item by a rename; none: the delete is for good (FILES-137, FILES-139).
     Delete {
         path: PathBuf,
+        trash: Option<Trashed>,
     },
     /// Delete the folder `path` only while it is empty: the runtime deletes no file and no folder
     /// in it (FILES-126).
     DeleteFolder {
         path: PathBuf,
+        trash: Option<Trashed>,
     },
     /// Delete the folder `path` with all that it holds, while it holds what the question counted
     /// (`count`): else nothing goes (FILES-127, FILES-130). A link goes as a link (FILES-132).
     DeleteAll {
         path: PathBuf,
         count: FolderCount,
+        trash: Option<Trashed>,
+    },
+    /// Put the item `trashed` of the trash back at `path`, while `path` is free (FILES-135,
+    /// FILES-138).
+    Restore {
+        trashed: PathBuf,
+        path: PathBuf,
+    },
+    /// Remove the new file `path` while its text is `body`, the text that zendo made: the undo of
+    /// a new file (FILES-135, FILES-138).
+    Unmake {
+        path: PathBuf,
+        body: String,
+    },
+    /// Remove the new folder `path` while it is empty: the undo of a new folder (FILES-135,
+    /// FILES-138).
+    UnmakeFolder {
+        path: PathBuf,
     },
     /// Rename or move: the runtime makes the folder of `target`, and refuses a target that is
     /// there. `done` is the word for the message, "renamed" or "moved"; none for a move that the
@@ -53,6 +76,92 @@ pub enum Refusal {
     },
     /// The folder of a delete holds other files or folders than the question counted (FILES-130).
     Changed,
+}
+
+/// The place of an item in the trash: a new folder `slot` of the trash, and the item in it at the
+/// path that it had, so that the trash itself records where the item goes back (FILES-136,
+/// FILES-137).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Trashed {
+    pub slot: PathBuf,
+    pub item: PathBuf,
+}
+
+/// Whether the trash can keep the item of a delete, and why not, as the runtime found it before the
+/// question (FILES-139 to FILES-142).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keep {
+    /// The trash keeps it: the delete moves it there (FILES-137).
+    Trash,
+    /// It is outside the folder that the user trusted (FILES-140).
+    Outside,
+    /// It is on another file system than the trash (FILES-141).
+    OtherDisk,
+    /// It holds more than `trash::ITEM` (FILES-142).
+    TooLarge,
+}
+
+/// An action of the file tree that `tree.undo` takes back, with what its undo needs (FILES-135,
+/// FILES-136). The paths are whole.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Undo {
+    /// A delete into the trash: the item of `path` is `trashed` now.
+    Deleted { path: PathBuf, trashed: PathBuf },
+    /// A rename (`renamed`) or a move of `old` to `target`.
+    Moved {
+        old: PathBuf,
+        target: PathBuf,
+        renamed: bool,
+    },
+    /// A new file, with the text `body` that zendo made.
+    Made { path: PathBuf, body: String },
+    /// A new folder.
+    MadeFolder { path: PathBuf },
+}
+
+/// The identity of an item on the disk when an action of the tree was done: an undo goes only
+/// while the item has it (FILES-138). A folder compares only its disk and its inode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileId {
+    pub dev: u64,
+    pub ino: u64,
+    pub size: u64,
+    pub mtime_ns: i64,
+    pub dir: bool,
+}
+
+impl FileId {
+    /// The item that has `self` is still the item of `entry`.
+    pub fn same(&self, entry: &FileId) -> bool {
+        let item = (self.dev, self.ino, self.dir) == (entry.dev, entry.ino, entry.dir);
+        item && (self.dir || (self.size, self.mtime_ns) == (entry.size, entry.mtime_ns))
+    }
+}
+
+/// One action of the undo list of the file tree of a workspace, as `.zendo/db.log.json` holds it
+/// (FILES-136, UNDO-4): the action, the identity of its item after it, and whether the trash
+/// dropped the item of a delete to stay under its limit (FILES-144).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TreeEntry {
+    pub undo: Undo,
+    #[serde(default)]
+    pub id: Option<FileId>,
+    #[serde(default)]
+    pub dropped: bool,
+}
+
+/// A change of the undo list of the file tree, which the library asks of the history of the
+/// documents through the docs group (FILES-136).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TreeChange {
+    /// A new action of the active workspace.
+    Did(TreeEntry),
+    /// The action leaves the list: undone, or it cannot be undone any more (FILES-138).
+    Remove(TreeEntry),
+    /// The trash dropped its folders `slots`: the deletes of their items cannot be undone
+    /// (FILES-144).
+    Dropped(Vec<PathBuf>),
 }
 
 /// What a folder holds, as the runtime counted it for the question of its delete (FILES-127).

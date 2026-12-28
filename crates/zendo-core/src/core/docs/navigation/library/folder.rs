@@ -3,10 +3,10 @@
 //! The runtime counts and deletes; the library decides.
 use super::{FilePrompt, Library, Out};
 use crate::core::shared::library_io::Cmd;
-use crate::core::shared::{FileOp, FolderCount};
+use crate::core::shared::{At, FileOp, FolderCount, Keep};
 use crate::keys::{KeyEvent, KeyEventKind, QuestionAct};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// After the second question shows, and after each early `y`, `y` waits this long, so that the
 /// user reads the second question before a `y` counts, and the first repeat of a held key comes
@@ -16,12 +16,13 @@ pub const READY_AFTER: Duration = Duration::from_secs(2);
 
 impl Library {
     /// `y` on the first question: the runtime counts what the folder `rel` holds, and the question
-    /// waits for the count (FILES-127).
-    pub(super) fn count_folder(&mut self, root: &Path, rel: &Path) -> Option<Out> {
+    /// waits for the count (FILES-127), with whether the trash keeps it (FILES-139).
+    pub(super) fn count_folder(&mut self, root: &Path, rel: &Path, keep: Keep) -> Option<Out> {
         self.prompt = Some(FilePrompt::DeleteAll {
             rel: rel.to_path_buf(),
             count: None,
             ready: None,
+            keep,
         });
         Some(Out::Do(Cmd::CountFolder {
             root: root.to_path_buf(),
@@ -29,26 +30,27 @@ impl Library {
         }))
     }
 
-    /// The folder changed after the count: the question counts it again (FILES-130).
+    /// The folder changed after the count: the question counts it again (FILES-130), and the count
+    /// says again whether the trash keeps it.
     pub(super) fn count_again(&mut self, path: &Path) -> Vec<Out> {
         let root = self.store.root.clone();
         let rel = path.strip_prefix(&root).unwrap_or(path).to_path_buf();
         let changed = "the folder changed since the question: it is counted again";
         let flash = super::out::flash(changed);
-        self.count_folder(&root, &rel)
+        self.count_folder(&root, &rel, Keep::Trash)
             .into_iter()
             .chain(flash)
             .collect()
     }
 
-    /// The runtime counted the folder `path`: an empty folder goes; else the second question asks,
-    /// and `y` counts from `READY_AFTER` on. A count that no question waits for is dropped
-    /// (TICKET-1).
+    /// The runtime counted the folder `path`, and found whether the trash keeps it (`keep`): an
+    /// empty folder goes; else the second question asks, and `y` counts from `READY_AFTER` on. A
+    /// count that no question waits for is dropped (TICKET-1).
     pub(super) fn folder_counted(
         &mut self,
         path: PathBuf,
-        count: Result<FolderCount, String>,
-        now: Instant,
+        (count, keep): (Result<FolderCount, String>, Keep),
+        at: At,
     ) -> Option<Out> {
         let Some(FilePrompt::DeleteAll {
             rel, count: None, ..
@@ -63,12 +65,16 @@ impl Library {
         self.prompt = None;
         match count {
             Err(why) => super::out::flash(format!("delete failed: {why}")),
-            Ok(count) if count.is_empty() => Some(Out::File(FileOp::DeleteFolder { path })),
+            Ok(count) if count.is_empty() => {
+                let trash = self.trash_slot(keep, at, &path);
+                Some(Out::File(FileOp::DeleteFolder { path, trash }))
+            }
             Ok(count) => {
                 self.prompt = Some(FilePrompt::DeleteAll {
                     rel,
                     count: Some(count),
-                    ready: Some(now + READY_AFTER),
+                    ready: Some(at.instant + READY_AFTER),
+                    keep,
                 });
                 None
             }
@@ -82,13 +88,13 @@ impl Library {
         k: KeyEvent,
         act: Option<QuestionAct>,
         root: &Path,
-        now: Instant,
+        at: At,
     ) -> Option<Out> {
         match self.prompt.take() {
-            Some(prompt @ FilePrompt::DeleteAll { .. }) => self.key_delete_all(prompt, k, act, now),
+            Some(prompt @ FilePrompt::DeleteAll { .. }) => self.key_delete_all(prompt, k, act, at),
             prompt => {
                 self.prompt = prompt;
-                self.key_prompt(k, act, root)
+                self.key_prompt(k, act, root, at)
             }
         }
     }
@@ -104,11 +110,18 @@ impl Library {
         prompt: FilePrompt,
         k: KeyEvent,
         act: Option<QuestionAct>,
-        now: Instant,
+        at: At,
     ) -> Option<Out> {
-        let FilePrompt::DeleteAll { rel, count, ready } = prompt else {
+        let FilePrompt::DeleteAll {
+            rel,
+            count,
+            ready,
+            keep,
+        } = prompt
+        else {
             return None;
         };
+        let now = at.instant;
         let yes = act == Some(QuestionAct::Yes);
         let (down, up) = (
             k.kind == KeyEventKind::Press,
@@ -118,13 +131,19 @@ impl Library {
         let ready = match (count, yes && !up) {
             (Some(count), true) if down && due => {
                 let path = self.store.root.join(&rel);
-                return Some(Out::File(FileOp::DeleteAll { path, count }));
+                let trash = self.trash_slot(keep, at, &path);
+                return Some(Out::File(FileOp::DeleteAll { path, count, trash }));
             }
             (Some(_), true) => Some(now + READY_AFTER),
             _ => ready,
         };
         if yes || !down {
-            self.prompt = Some(FilePrompt::DeleteAll { rel, count, ready });
+            self.prompt = Some(FilePrompt::DeleteAll {
+                rel,
+                count,
+                ready,
+                keep,
+            });
         }
         None
     }

@@ -17,7 +17,7 @@ use crate::runtime::agent::{perform_agent, perform_forks};
 use crate::runtime::codenav::lsp_servers;
 use crate::runtime::docs::perform_docs::docs_group;
 use crate::runtime::docs::perform_view as view;
-use crate::runtime::docs::{perform_backup, perform_files as files};
+use crate::runtime::docs::{perform_backup, perform_files as files, perform_reads, perform_trash};
 use crate::runtime::machine::perform_settings::{rekey, set_config, syntax, tips};
 use crate::runtime::screen::perform_fonts;
 use crate::setup::{config, logs, state};
@@ -53,12 +53,16 @@ pub struct Context {
     pub large: u64,
     /// The global gitignore of the user counts for the tab colors (TABS-22); a test driver: off.
     pub global_ignore: bool,
+    /// The folders that the trust of the user covers in this run, the root too: the trash keeps
+    /// only what they hold (TRUST-3, FILES-140).
+    pub trusted: Vec<PathBuf>,
 }
 
 impl Context {
     pub fn new(root: PathBuf) -> Self {
         Self {
             locks: root.join(".zendo").join("locks"),
+            trusted: vec![root.clone()],
             root,
             opener: clipboard::open_outside,
             copy_tools: SYSTEM_TOOLS,
@@ -127,7 +131,7 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         })],
         Cmd::Read { why, source } => vec![Msg::WasRead {
             why,
-            text: files::read_text(context, source),
+            text: perform_reads::read_text(context, source),
         }],
         Cmd::Highlight(highlight) => (0..view::highlight(context, *highlight))
             .map(|_| Msg::Highlighted)
@@ -202,6 +206,7 @@ fn safe(command: SafeCmd, context: &Context) {
 fn file(context: &Context, op: &FileOp) -> Result<Option<String>, Refusal> {
     let real = context.placed.lock().unwrap().op(op.clone());
     let result = perform_backup::file_op_waits(&real)
+        .or_else(|| perform_trash::refused(&context.trusted, &context.root, &real))
         .map_or_else(|| files::file_op(&context.locks, &real), Err);
     // The commands that wait in the queue still name the file as it was: they go to the
     // file under its new name until the core follows it (FILES-13), from the name that
@@ -240,7 +245,7 @@ fn read_clipboard(into: PasteInto) -> Pasted {
 fn write_own(root: &Path, file: Own, text: &str) -> io::Result<()> {
     let name = match file {
         Own::State => "db.json",
-        Own::Logs => logs::FILE,
+        Own::Logs => logs::writable(root, text)?,
     };
     let dir = zendo_dir::dir(root);
     fs::create_dir_all(&dir)?;

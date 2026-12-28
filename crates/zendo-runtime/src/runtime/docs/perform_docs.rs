@@ -2,6 +2,7 @@
 //! the commands of the docs group, and the jobs and the chat inputs of the agent group. Each
 //! function answers with the message of its owner only (COMP-6, ADR 0043); `perform` wraps it.
 use super::perform_files as files;
+use super::perform_undo as undo;
 use super::tree_git;
 use crate::core::docs;
 use crate::core::shared::editor_io;
@@ -64,7 +65,7 @@ fn library(ask: library_io::Cmd, context: &Context) -> library_io::News {
             dir,
             extra,
             open,
-        } => match files::load_notes(
+        } => match super::perform_reads::load_notes(
             &context.locks,
             &dir,
             (&extra, open.as_deref()),
@@ -84,7 +85,7 @@ fn library(ask: library_io::Cmd, context: &Context) -> library_io::News {
             text,
             wrap,
             visible,
-        } => files::open_document(context, ticket, path, text, (wrap, visible)),
+        } => super::perform_reads::open_document(context, ticket, path, text, (wrap, visible)),
         Ask::WorktreeDiff {
             root,
             wt,
@@ -103,10 +104,11 @@ fn library(ask: library_io::Cmd, context: &Context) -> library_io::News {
             names: disk::folders_in(&root, &parent),
             parent,
         },
-        Ask::CountFolder { root, path } => News::FolderCounted {
-            count: super::perform_folder::count(&root, &path),
-            path,
-        },
+        Ask::CountFolder { root, path } => undo::counted(&context.trusted, root, path),
+        Ask::CheckKeep { root, path } => undo::kept(&context.trusted, root, path),
+        Ask::CleanTrash { trash } => undo::cleaned(&trash),
+        Ask::Identify { undo } => undo::identified(undo),
+        Ask::CheckUndo { entry } => undo::checked(entry),
         Ask::LookAtDisk(look) => News::Seen(Box::new(disk_look::look(&look))),
         Ask::HashFiles {
             ticket,
@@ -153,7 +155,7 @@ fn find(ask: find_io::Cmd, context: &Context) -> Option<find_io::News> {
             line,
             width,
             height,
-        } => Some(files::find_preview(
+        } => Some(super::perform_reads::find_preview(
             context,
             ticket,
             &path,

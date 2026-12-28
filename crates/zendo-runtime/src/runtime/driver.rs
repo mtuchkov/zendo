@@ -81,10 +81,13 @@ impl Driver {
     /// gets them from the system. The settings are read under the locks of the context (A3R-82).
     pub fn on_machine(config: Config, machine: app::Machine) -> anyhow::Result<Self> {
         // No rule of the global gitignore of the machine changes a test (TABS-22).
-        let context = Context {
+        let mut context = Context {
             global_ignore: false,
             ..Context::new(config.root.clone())
         };
+        context
+            .trusted
+            .extend(config.agent_env.trusted_dirs.iter().cloned());
         let user = layers::load_in(
             &context.locks,
             &config.user_config,

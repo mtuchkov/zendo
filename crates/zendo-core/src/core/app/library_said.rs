@@ -24,6 +24,8 @@ pub(in crate::core) fn library_said(app: &mut App, cmds: &mut Commands, out: Out
         // follows (FILES-87, PROFILE-10, HIST-8).
         Out::MovedOutside { old, target } => apply::moved_outside(app, cmds, &old, &target),
         Out::MadeFile(path) => apply::file_made(app, cmds, path),
+        // FILES-135: the file of an undo is back: the tree and the lists show it again.
+        Out::Restored(path) => apply::file_restored(app, cmds, &path),
         Out::Request(Request::OpenFile(path)) => files::open_file(app, cmds, path),
         Out::Request(Request::OpenInTab { path, line }) => {
             note_tabs::open_in_tab(app, cmds, path, line)
@@ -82,6 +84,7 @@ pub(in crate::core) fn library_said(app: &mut App, cmds: &mut Commands, out: Out
         | Out::Do(_)
         | Out::Typed(_)
         | Out::Backups(_)
+        | Out::Tree(_)
         | Out::Large { .. } => {}
         // FILES-17: the text view shows a new folder.
         Out::MadeFolder(path) => {

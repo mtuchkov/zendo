@@ -51,15 +51,29 @@ impl Placed {
     /// of a move (B4B-190).
     pub(in crate::runtime) fn op(&self, op: FileOp) -> FileOp {
         match op {
-            FileOp::Delete { path } => FileOp::Delete {
+            FileOp::Delete { path, trash } => FileOp::Delete {
                 path: self.real(path),
+                trash,
             },
-            FileOp::DeleteFolder { path } => FileOp::DeleteFolder {
+            FileOp::DeleteFolder { path, trash } => FileOp::DeleteFolder {
                 path: self.real(path),
+                trash,
             },
-            FileOp::DeleteAll { path, count } => FileOp::DeleteAll {
+            FileOp::DeleteAll { path, count, trash } => FileOp::DeleteAll {
                 path: self.real(path),
                 count,
+                trash,
+            },
+            FileOp::Restore { trashed, path } => FileOp::Restore {
+                trashed,
+                path: self.inside(path),
+            },
+            FileOp::Unmake { path, body } => FileOp::Unmake {
+                path: self.real(path),
+                body,
+            },
+            FileOp::UnmakeFolder { path } => FileOp::UnmakeFolder {
+                path: self.real(path),
             },
             FileOp::Move { old, target, done } => FileOp::Move {
                 old: self.real(old),

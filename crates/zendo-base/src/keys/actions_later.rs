@@ -102,6 +102,12 @@ pub(super) const LATER: &[Action] = &[
     a(Tree, Editing, "new_folder", "new folder"),
     a(Tree, Editing, "new_note", "a new note, in the notes view"),
     a(Tree, Editing, "delete", "delete the file or folder"),
+    a(
+        Tree,
+        Editing,
+        "undo",
+        "undo the last delete, rename, move or new file",
+    ),
     a(Tree, Features, "add_to_chat", "add the file to the chat"),
     a(Tree, View, "open", "open in the note"),
     a(Tree, View, "preview", "open, stay in the tree"),

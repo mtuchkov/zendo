@@ -6,7 +6,8 @@
 use crate::core::shared::disk::{Look, Seen, Source, Stamp};
 use crate::core::shared::note::Note;
 use crate::core::shared::{
-    Changed, FileOp, FileRequest, FolderCount, Other, Place, Refusal, Ticket, Visible, Wrap,
+    Changed, FileId, FileOp, FileRequest, FolderCount, Keep, Other, Place, Refusal, Ticket,
+    TreeChange, TreeEntry, Undo, Visible, Wrap,
 };
 use crate::text::field::Typed;
 use crate::text::markdown;
@@ -41,6 +42,16 @@ pub enum Cmd {
     /// Count what the folder `path` of the repository `root` holds, for the question of its delete
     /// (FILES-127).
     CountFolder { root: PathBuf, path: PathBuf },
+    /// Whether the trash of the repository `root` can keep the file or the folder `path`, for the
+    /// question of its delete (FILES-139).
+    CheckKeep { root: PathBuf, path: PathBuf },
+    /// Remove the oldest items of the trash `trash` until it holds at most `trash::TOTAL`
+    /// (FILES-144).
+    CleanTrash { trash: PathBuf },
+    /// The identity of the item of the action `undo` after it, for the undo list (FILES-138).
+    Identify { undo: Undo },
+    /// Whether the disk still fits the action `entry`, before its undo (FILES-138).
+    CheckUndo { entry: TreeEntry },
     /// Look at the disk: the facts beside the documents.
     LookAtDisk(Look),
     /// Which files of `known` (path from `root`, hash of the text) changed, for the marks of the
@@ -73,6 +84,10 @@ impl Cmd {
             Cmd::OpenDocument { .. }
             | Cmd::ListFolders { .. }
             | Cmd::CountFolder { .. }
+            | Cmd::CheckKeep { .. }
+            | Cmd::CleanTrash { .. }
+            | Cmd::Identify { .. }
+            | Cmd::CheckUndo { .. }
             | Cmd::LookAtDisk(_)
             | Cmd::HashNote { .. }
             | Cmd::WorktreeDiff { .. } => None,
@@ -132,6 +147,19 @@ pub enum News {
     FolderCounted {
         path: PathBuf,
         count: Result<FolderCount, String>,
+        keep: Keep,
+    },
+    /// Whether the trash can keep `path` (FILES-139).
+    KeepChecked { path: PathBuf, keep: Keep },
+    /// The trash was cleaned, with the folders that it dropped; or why not (FILES-144).
+    TrashCleaned(Result<Vec<PathBuf>, String>),
+    /// The identity of the item of the action `undo`; none when it cannot be read.
+    Identified { undo: Undo, id: Option<FileId> },
+    /// The disk fits the action `entry` for its undo, or why not and whether the action stays in
+    /// the list (FILES-138).
+    UndoChecked {
+        entry: TreeEntry,
+        fits: Result<(), (String, bool)>,
     },
     /// What a look at the disk found.
     Seen(Box<Seen>),
@@ -211,6 +239,11 @@ pub enum Out {
     Unwritable(String),
     /// A new folder: the tree shows it.
     MadeFolder(PathBuf),
+    /// An undo put `path` back from the trash: the tree and the lists show it again (FILES-135).
+    Restored(PathBuf),
+    /// A change of the undo list of the file tree, which the history of the documents keeps
+    /// (FILES-136).
+    Tree(TreeChange),
     /// Ask the runtime for an operation on a file; its answer comes as a message.
     File(FileOp),
     /// The file `old` of the document that write mode holds is `target` now, by a rename from

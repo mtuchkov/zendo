@@ -72,6 +72,16 @@ impl Msg {
         Msg::Navigation(navigation::Msg::library_done(op, result))
     }
 
+    /// `tree.undo`: the question about the newest action of the tree (FILES-135).
+    pub fn library_undo() -> Msg {
+        Msg::TreeUndo
+    }
+
+    /// zendo starts: the runtime cleans the trash (FILES-144).
+    pub fn library_clean_trash() -> Msg {
+        Msg::Navigation(navigation::Msg::library_clean_trash())
+    }
+
     /// Read the documents again.
     pub fn library_reload() -> Msg {
         Msg::Navigation(navigation::Msg::library_reload())

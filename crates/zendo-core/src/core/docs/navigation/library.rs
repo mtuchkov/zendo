@@ -46,6 +46,8 @@ pub struct Library {
     prompt: Option<FilePrompt>,
     prompt_asked: Option<FilePrompt>,
     prompt_why: Option<(FilePrompt, PathBuf)>,
+    /// The actions of the tree that `tree.undo` takes back (FILES-136).
+    history: undo::History,
     /// The folders that the path of the question can go on with, as the runtime listed them.
     folders: ops::Folders,
     /// The worktree views: the popup before a file action, the recap timer.
@@ -343,6 +345,7 @@ pub(in crate::core::docs) mod peek;
 pub(in crate::core::docs) mod prompt;
 mod structure;
 mod text;
+mod undo;
 mod update;
 pub(in crate::core::docs) mod view;
 pub use view::View;

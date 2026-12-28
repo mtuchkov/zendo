@@ -70,6 +70,7 @@ fn services(app: &Engine, results: mpsc::UnboundedSender<Msg>) -> Executor {
     // file wait for each other (WRITE-17).
     let mut context = Context::new(app.root().to_path_buf());
     context.locks = atomic::user_locks();
+    context.trusted.extend(app.trusted_dirs());
     Executor::start(context, results)
 }
 

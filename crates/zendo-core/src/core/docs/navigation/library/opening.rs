@@ -64,6 +64,7 @@ impl Library {
     /// The answer of the open `ticket`: `path` is the current document, with the note `read` of
     /// its file in the library when it had none. An answer that is not of the open of now changes
     /// nothing.
+
     #[cfg(test)]
     pub(super) fn opened(&mut self, ticket: u64, path: PathBuf, read: Option<Note>) -> Option<Out> {
         self.opened_then(ticket, path, read, true)
@@ -278,5 +279,35 @@ impl Opening {
             Some((_, wrap)) => self.changed.is_none() && self.wrap.is_none_or(|now| now == *wrap),
             None => ticket == self.ticket,
         }
+    }
+}
+
+impl Library {
+    /// The note `d` places after the open one shows, within the notes; with no notes none.
+    pub(super) fn step_note(&mut self, d: isize) -> Option<Out> {
+        let last = self.notes().len().checked_sub(1)?;
+        let i = self.note_index().unwrap_or(0) as isize + d;
+        self.show_note(i.clamp(0, last as isize) as usize);
+        Some(Out::Stepped)
+    }
+
+    /// A move by hand drops the place of the open of the document that shows; the place of an open
+    /// of another document stays for that document (A6W-140).
+    pub(super) fn by_hand(&mut self) {
+        let other = self
+            .opening()
+            .is_some_and(|p| Some(p) != self.current.as_ref());
+        if !other {
+            self.place = None;
+        }
+    }
+}
+
+impl Library {
+    /// The document `path` could not be read, for the reason `why`: the reason stays while it
+    /// shows (S71-21).
+    pub(super) fn refused_open(&mut self, path: PathBuf, why: String) {
+        let shows = self.current.as_ref() == Some(&path);
+        self.refused = shows.then_some((path, why));
     }
 }

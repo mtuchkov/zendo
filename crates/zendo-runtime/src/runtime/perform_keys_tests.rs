@@ -64,7 +64,10 @@ fn writes() -> Vec<(Cmd, &'static str)> {
             "the choice of a version of a document",
         ),
         (
-            Cmd::File(FileOp::Delete { path: path() }),
+            Cmd::File(FileOp::Delete {
+                path: path(),
+                trash: None,
+            }),
             "a file operation",
         ),
     ]

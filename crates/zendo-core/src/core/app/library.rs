@@ -29,6 +29,16 @@ pub(in crate::core) fn ask(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -
     told
 }
 
+/// `tree.undo`: the question about the newest action of the tree (FILES-135).
+pub(in crate::core) fn undo(app: &mut App, cmds: &mut Commands) {
+    send(app, cmds, docs::Msg::library_undo());
+}
+
+/// zendo starts: the runtime cleans the trash (FILES-144).
+pub(in crate::core) fn clean_trash(app: &mut App, cmds: &mut Commands) {
+    send(app, cmds, docs::Msg::library_clean_trash());
+}
+
 /// Read the documents again.
 pub(in crate::core) fn reload(app: &mut App, cmds: &mut Commands) {
     send(app, cmds, docs::Msg::library_reload());
@@ -186,6 +196,8 @@ pub(in crate::core) fn follow_at_look(app: &mut App, cmds: &mut Commands) {
 /// (FILES-38, FILES-42).
 pub(in crate::core) fn session(app: &mut App, cmds: &mut Commands, n: usize) {
     send(app, cmds, docs::Msg::library_session(n));
+    // The undo lists of the workspace `n` are at hand now (UNDO-4, FILES-136).
+    send(app, cmds, docs::Msg::Logs(docs::LogsMsg::Workspace(n)));
 }
 
 /// The folders of the typed path of the open question go to the runtime when they are not known.

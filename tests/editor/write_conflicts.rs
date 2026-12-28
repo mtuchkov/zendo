@@ -522,6 +522,7 @@ async fn a_refused_operation_and_an_open_bring_the_question_back() {
     let path = root.join(A);
     a.perform_now(vec![core_app::Cmd::File(FileOp::Delete {
         path: path.clone(),
+        trash: None,
     })]);
     assert!(path.exists(), "the delete does not happen");
     assert!(
@@ -615,6 +616,7 @@ async fn words_not_saved_yet_stay_at_a_choice() {
     typ(&mut a, " word");
     a.perform_now(vec![core_app::Cmd::File(FileOp::Delete {
         path: path.clone(),
+        trash: None,
     })]);
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst word\n"));
@@ -864,6 +866,7 @@ async fn words_typed_on_a_recovered_file_stay_at_a_choice() {
     typ(&mut a, " typed");
     a.perform_now(vec![core_app::Cmd::File(FileOp::Delete {
         path: root.join(A),
+        trash: None,
     })]);
     key(&mut a, KeyCode::Char('y'));
     let path = root.join(A);
@@ -1188,6 +1191,7 @@ async fn a_deleted_document_is_not_written_at_the_quit() {
     let path = root.join(A);
     a.perform_now(vec![core_app::Cmd::File(FileOp::Delete {
         path: path.clone(),
+        trash: None,
     })]);
     assert!(!path.exists(), "the delete");
     a.quit();

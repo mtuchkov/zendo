@@ -148,6 +148,7 @@ impl Navigation {
             LibraryOut::Saw { there, gone } => vec![Out::Saw { there, gone }],
             LibraryOut::LoadWaits(waiting) => vec![Out::LoadWaits(waiting)],
             LibraryOut::Do(cmd) => vec![Out::Do(Cmd::Library(cmd))],
+            LibraryOut::Tree(change) => vec![Out::UndoList(change)],
             // The group gives them to the backups, and a large document that shows to its view,
             // before it asks this (`library_told`).
             // The notes go to the tree (`give_tree`).
@@ -167,6 +168,7 @@ impl Navigation {
             | LibraryOut::WriteNow
             | LibraryOut::Unwritable(_)
             | LibraryOut::MadeFolder(_)
+            | LibraryOut::Restored(_)
             | LibraryOut::File(_)
             | LibraryOut::Followed { .. }
             | LibraryOut::MovedOutside { .. }

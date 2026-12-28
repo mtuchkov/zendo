@@ -3,7 +3,7 @@
 use crate::core::docs::fake_disk;
 use crate::core::docs::navigation::library::{FilePrompt, Library, Msg, Out};
 use crate::core::shared::library_io::Cmd;
-use crate::core::shared::{At, FileOp, FolderCount, Refusal};
+use crate::core::shared::{At, FileOp, FolderCount, Keep, Refusal};
 use crate::keys::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, Keymap, QuestionAct};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -56,7 +56,12 @@ fn down(c: char) -> (KeyCode, KeyEventKind) {
     (KeyCode::Char(c), KeyEventKind::Press)
 }
 
-/// The first question on the folder `docs` and its `y` at `t0`: the runtime counts the folder.
+/// What the runtime finds of the trash in these tests: it cannot keep the folder, so that each
+/// delete is for good, as before the trash (FILES-139).
+const NOT_KEPT: Keep = Keep::OtherDisk;
+
+/// The first question on the folder `docs` and its `y` at `t0`: the runtime looks whether the
+/// trash keeps the folder, then counts it.
 fn asked_and_counting(f: &mut Library, root: &Path, t0: Instant) -> Vec<Out> {
     let act = Msg::FileAct {
         rel: Some("docs".into()),
@@ -64,8 +69,27 @@ fn asked_and_counting(f: &mut Library, root: &Path, t0: Instant) -> Vec<Out> {
         works: false,
         at: String::new(),
     };
-    assert!(f.update(act, at(t0)).is_empty(), "the first question opens");
-    assert_eq!(f.prompt(), Some(&FilePrompt::DeleteFolder("docs".into())));
+    let check = Cmd::CheckKeep {
+        root: root.to_path_buf(),
+        path: root.join("docs"),
+    };
+    assert_eq!(
+        f.update(act, at(t0)),
+        [Out::Do(check)],
+        "the first question opens"
+    );
+    let asks = |keep| FilePrompt::DeleteFolder {
+        rel: "docs".into(),
+        keep,
+    };
+    assert_eq!(f.prompt(), Some(&asks(None)));
+    let path = root.join("docs");
+    let found = Msg::KeepChecked {
+        path,
+        keep: NOT_KEPT,
+    };
+    assert!(f.update(found, at(t0)).is_empty());
+    assert_eq!(f.prompt(), Some(&asks(Some(NOT_KEPT))));
     key_at(f, root, down('y'), t0)
 }
 
@@ -76,7 +100,8 @@ fn counted(
     when: Instant,
 ) -> Vec<Out> {
     let path = root.join("docs");
-    f.update(Msg::FolderCounted { path, count }, at(when))
+    let keep = NOT_KEPT;
+    f.update(Msg::FolderCounted { path, count, keep }, at(when))
 }
 
 // COMP-4, FILES-127: `y` on the first question asks the runtime to count the folder, and the
@@ -94,6 +119,7 @@ fn the_first_yes_asks_the_runtime_to_count_the_folder() {
         rel: "docs".into(),
         count: None,
         ready: None,
+        keep: NOT_KEPT,
     };
     assert_eq!(f.prompt(), Some(&waits));
     fake_disk::remove_dir_all(&root);
@@ -107,7 +133,8 @@ fn an_empty_folder_goes_after_its_count() {
     asked_and_counting(&mut f, &root, t0);
     let out = counted(&mut f, &root, Ok(FolderCount::default()), t0);
     let path = root.join("docs");
-    assert_eq!(out, [Out::File(FileOp::DeleteFolder { path })]);
+    let trash = None;
+    assert_eq!(out, [Out::File(FileOp::DeleteFolder { path, trash })]);
     assert_eq!(f.prompt(), None);
     fake_disk::remove_dir_all(&root);
 }
@@ -125,6 +152,7 @@ fn the_second_question_takes_y_only_after_its_time() {
         rel: "docs".into(),
         count: Some(FULL),
         ready: Some(ready),
+        keep: NOT_KEPT,
     };
     assert_eq!(f.prompt(), Some(&asks(t0 + WAIT)));
     let early = t0 + WAIT - Duration::from_millis(1);
@@ -147,7 +175,14 @@ fn the_second_question_takes_y_only_after_its_time() {
     );
     let out = key_at(&mut f, &root, down('y'), late + WAIT);
     let path = root.join("docs");
-    assert_eq!(out, [Out::File(FileOp::DeleteAll { path, count: FULL })]);
+    assert_eq!(
+        out,
+        [Out::File(FileOp::DeleteAll {
+            path,
+            count: FULL,
+            trash: None,
+        })]
+    );
     assert_eq!(f.prompt(), None);
     fake_disk::remove_dir_all(&root);
 }
@@ -176,7 +211,14 @@ fn a_held_yes_never_answers() {
     );
     let out = key_at(&mut f, &root, down('y'), last + WAIT);
     let path = root.join("docs");
-    assert_eq!(out, [Out::File(FileOp::DeleteAll { path, count: FULL })]);
+    assert_eq!(
+        out,
+        [Out::File(FileOp::DeleteAll {
+            path,
+            count: FULL,
+            trash: None,
+        })]
+    );
     fake_disk::remove_dir_all(&root);
 }
 
@@ -246,6 +288,7 @@ fn a_changed_folder_is_counted_again() {
     let op = FileOp::DeleteAll {
         path: path.clone(),
         count: FULL,
+        trash: None,
     };
     let done = Msg::Done {
         op,

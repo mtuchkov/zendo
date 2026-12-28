@@ -20,6 +20,9 @@ pub struct AgentEnv {
     /// The records of the trust that zendo found for the folders of the run: which folder, by
     /// which user, since when (TRUST-10).
     pub trusted: Vec<String>,
+    /// The folders that the trust of the user covers in this run: those of the records, and the
+    /// location of a run that the user trusted (TRUST-3, TRUST-5).
+    pub trusted_dirs: Vec<PathBuf>,
     /// The strict settings of the run with an error, and what zendo says about each: no feature
     /// that needs them runs (PROFILE-14, PROFILE-19).
     pub off: BTreeMap<String, String>,

@@ -6,7 +6,7 @@ use crate::core::docs::{cmd, fake_disk};
 use crate::core::shared;
 use crate::core::shared::disk::{Look, Seen, StructureNow};
 use crate::core::shared::library_io::Asked as LibraryAsked;
-use crate::core::shared::{Changed, FileOp};
+use crate::core::shared::{Changed, FileOp, Keep};
 use crate::core::times;
 use crate::keys;
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
@@ -95,7 +95,8 @@ fn typ(f: &mut Library, root: &Path, text: &str) -> Option<Out> {
             f.key_prompt(
                 key(KeyCode::Char(c)),
                 action_of::<QuestionAct>(key(KeyCode::Char(c))),
-                root
+                root,
+                times::now()
             ),
             None
         )
@@ -104,6 +105,7 @@ fn typ(f: &mut Library, root: &Path, text: &str) -> Option<Out> {
         key(KeyCode::Enter),
         action_of::<QuestionAct>(key(KeyCode::Enter)),
         root,
+        times::now(),
     )
 }
 
@@ -312,6 +314,7 @@ fn a_rename_asks_for_the_move_and_the_lists_follow() {
             key(KeyCode::Backspace),
             action_of::<QuestionAct>(key(KeyCode::Backspace)),
             &root,
+            times::now(),
         ))
     });
     let (old, target) = (root.join("docs/a.md"), root.join("docs/c.md"));
@@ -338,7 +341,8 @@ fn a_rename_asks_for_the_move_and_the_lists_follow() {
         f.key_prompt(
             key(KeyCode::Enter),
             action_of::<QuestionAct>(key(KeyCode::Enter)),
-            &root
+            &root,
+            times::now()
         ),
         super::out::flash("give a folder inside the repository")
     );
@@ -352,24 +356,35 @@ fn a_delete_asks_the_runtime_and_gives_the_key() {
     let (root, mut f) = repo("delete");
     let path = root.join("docs/a.md");
     open_now(&mut f, path.clone());
-    f.ask(FilePrompt::Delete("docs/a.md".into()));
+    f.ask(FilePrompt::Delete {
+        rel: "docs/a.md".into(),
+        keep: Some(Keep::OtherDisk),
+    });
     assert_eq!(
         f.key_prompt(
             key(KeyCode::Char('n')),
             action_of::<QuestionAct>(key(KeyCode::Char('n'))),
-            &root
+            &root,
+            times::now()
         ),
         None
     );
     assert!(f.prompt().is_none());
-    f.ask(FilePrompt::Delete("docs/a.md".into()));
+    f.ask(FilePrompt::Delete {
+        rel: "docs/a.md".into(),
+        keep: Some(Keep::OtherDisk),
+    });
     assert_eq!(
         f.key_prompt(
             key(KeyCode::Char('y')),
             action_of::<QuestionAct>(key(KeyCode::Char('y'))),
-            &root
+            &root,
+            times::now()
         ),
-        Some(Out::File(FileOp::Delete { path: path.clone() }))
+        Some(Out::File(FileOp::Delete {
+            path: path.clone(),
+            trash: None
+        }))
     );
     assert!(fake_disk::exists(&path), "the files change nothing on disk");
     assert_eq!(f.deleted(&path), "docs/a.md");
@@ -416,7 +431,8 @@ fn a_new_file_and_a_new_folder_ask_the_runtime() {
         f.key_prompt(
             key(KeyCode::Enter),
             action_of::<QuestionAct>(key(KeyCode::Enter)),
-            &root
+            &root,
+            times::now()
         ),
         super::out::flash("give a path inside the repository")
     );
@@ -425,7 +441,8 @@ fn a_new_file_and_a_new_folder_ask_the_runtime() {
         f.key_prompt(
             key(KeyCode::Enter),
             action_of::<QuestionAct>(key(KeyCode::Enter)),
-            &root
+            &root,
+            times::now()
         ),
         Some(Out::File(FileOp::MakeFolder {
             path: root.join("docs/de")
@@ -455,7 +472,8 @@ fn tab_completes_a_folder_from_the_answer_of_the_runtime() {
         f.key_prompt(
             key(KeyCode::Tab),
             action_of::<QuestionAct>(key(KeyCode::Tab)),
-            &root
+            &root,
+            times::now()
         ),
         None
     );
@@ -469,7 +487,10 @@ fn tab_completes_a_folder_from_the_answer_of_the_runtime() {
         Some("docs/de"),
         "the next part of the path"
     );
-    assert_eq!(f.key_prompt(key(KeyCode::Esc), None, &root), None);
+    assert_eq!(
+        f.key_prompt(key(KeyCode::Esc), None, &root, times::now()),
+        None
+    );
     assert_eq!(f.folders_wanted(), None);
     f.ask(FilePrompt::NewFile("docs/d".into()));
     assert_eq!(
@@ -494,6 +515,7 @@ fn a_file_action_waits_for_the_popup_while_the_agent_works() {
         key(KeyCode::Esc),
         action_of::<QuestionAct>(key(KeyCode::Esc)),
         &root,
+        times::now(),
     );
     assert_eq!(f.tree_act(act(), true, String::new()), None);
     assert!(
@@ -514,10 +536,17 @@ fn a_file_action_waits_for_the_popup_while_the_agent_works() {
         key(KeyCode::Esc),
         action_of::<QuestionAct>(key(KeyCode::Esc)),
         &root,
+        times::now(),
     );
     f.tree_act(act(), true, String::new());
     f.key_confirm(true, String::new());
-    assert_eq!(f.prompt(), Some(&FilePrompt::Delete("docs/a.md".into())));
+    assert_eq!(
+        f.prompt(),
+        Some(&FilePrompt::Delete {
+            rel: "docs/a.md".into(),
+            keep: None
+        })
+    );
     fake_disk::remove_dir_all(&root);
 }
 
@@ -726,7 +755,18 @@ fn a_component_runs_alone() {
         at: String::new(),
     };
     assert!(f.update(act, times::now()).is_empty(), "the question opens");
-    assert_eq!(f.prompt(), Some(&FilePrompt::Delete("docs/a.md".into())));
+    assert_eq!(
+        f.prompt(),
+        Some(&FilePrompt::Delete {
+            rel: "docs/a.md".into(),
+            keep: None
+        })
+    );
+    let found = library::Msg::KeepChecked {
+        path: path.clone(),
+        keep: Keep::OtherDisk,
+    };
+    assert!(f.update(found, times::now()).is_empty());
     let yes = key(KeyCode::Char('y'));
     let out = f.update(
         library::Msg::Prompt {
@@ -736,7 +776,13 @@ fn a_component_runs_alone() {
         },
         times::now(),
     );
-    assert_eq!(out, [Out::File(FileOp::Delete { path: path.clone() })]);
+    assert_eq!(
+        out,
+        [Out::File(FileOp::Delete {
+            path: path.clone(),
+            trash: None
+        })]
+    );
     assert!(
         f.prompt().is_none() && f.notes().iter().any(|n| n.path == path),
         "the delete runs: the runtime does it"

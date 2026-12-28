@@ -1,0 +1,311 @@
+//! The undo of the file actions of the tree in the library alone (COMP-4): the question that waits
+//! for the trash, the history of the workspace, the question of an undo and its operation.
+use crate::core::docs::fake_disk;
+use crate::core::docs::navigation::library::{FilePrompt, Library, Msg, Out};
+use crate::core::shared::library_io::Cmd;
+use crate::core::shared::{At, FileOp, Keep, Refusal, Trashed, TreeChange, TreeEntry, Undo};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers, Keymap, QuestionAct};
+use std::path::{Path, PathBuf};
+use zendo_test_support::testing;
+
+/// A library of the repository `/zendo-undo-<name>` with no documents.
+fn library(name: &str) -> (PathBuf, Library) {
+    let root = PathBuf::from(format!("/zendo-undo-{name}"));
+    fake_disk::remove_dir_all(&root);
+    fake_disk::create_dir_all(root.join("docs")).unwrap();
+    let f = Library::blank(root.clone(), root.join("docs"), now());
+    (root, f)
+}
+
+fn now() -> At {
+    At {
+        instant: testing::now(),
+        local: testing::clock().1,
+    }
+}
+
+/// The key `c` on the open question.
+fn key(f: &mut Library, root: &Path, c: char) -> Vec<Out> {
+    let key = KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE);
+    let act = Keymap::defaults().get::<QuestionAct>(&key);
+    let msg = Msg::Prompt {
+        key,
+        act,
+        root: root.to_path_buf(),
+    };
+    f.update(msg, now())
+}
+
+/// The runtime did `op`, with the text `body` of a new file.
+fn done(f: &mut Library, op: FileOp, body: Option<&str>) -> Vec<Out> {
+    let result = Ok(body.map(str::to_string));
+    f.update(Msg::Done { op, result }, now())
+}
+
+/// The delete of `docs/a.md` that the user asks for, with what the runtime finds of the trash.
+fn asked_delete(f: &mut Library, root: &Path, keep: Keep) -> Vec<Out> {
+    let act = Msg::FileAct {
+        rel: Some("docs/a.md".into()),
+        what: 'd',
+        works: false,
+        at: String::new(),
+    };
+    let check = Cmd::CheckKeep {
+        root: root.to_path_buf(),
+        path: root.join("docs/a.md"),
+    };
+    assert_eq!(f.update(act, now()), [Out::Do(check)]);
+    // FILES-139: `y` waits while the runtime looks whether the trash keeps the file.
+    assert!(key(f, root, 'y').is_empty());
+    let asks = |keep| FilePrompt::Delete {
+        rel: "docs/a.md".into(),
+        keep,
+    };
+    assert_eq!(f.prompt(), Some(&asks(None)), "the question stays");
+    let path = root.join("docs/a.md");
+    assert!(f.update(Msg::KeepChecked { path, keep }, now()).is_empty());
+    assert_eq!(f.prompt(), Some(&asks(Some(keep))));
+    key(f, root, 'y')
+}
+
+// COMP-4, FILES-137, FILES-139: the delete of a file that the trash keeps goes into a new folder
+// of `.zendo/trash`, whose name ends with the depth of the path, with the file at its path; a file
+// that the trash cannot keep is deleted for good.
+#[test]
+fn a_delete_goes_into_the_trash_after_the_keep_check() {
+    let (root, mut f) = library("keep");
+    let out = asked_delete(&mut f, &root, Keep::Trash);
+    let [
+        Out::File(FileOp::Delete {
+            path,
+            trash: Some(to),
+        }),
+    ] = out.as_slice()
+    else {
+        panic!("a delete into the trash: {out:?}");
+    };
+    assert_eq!(path, &root.join("docs/a.md"));
+    assert_eq!(to.slot.parent(), Some(root.join(".zendo/trash").as_path()));
+    let name = to.slot.file_name().unwrap().to_string_lossy();
+    assert!(name.ends_with("-1-2"), "{name}");
+    assert_eq!(to.item, to.slot.join("docs/a.md"));
+    let out = asked_delete(&mut f, &root, Keep::Outside);
+    let path = root.join("docs/a.md");
+    assert_eq!(out, [Out::File(FileOp::Delete { path, trash: None })]);
+    fake_disk::remove_dir_all(&root);
+}
+
+/// The entry of the list for `undo`, as the history of the documents gives it.
+fn entry(undo: Undo) -> TreeEntry {
+    TreeEntry {
+        undo,
+        id: None,
+        dropped: false,
+    }
+}
+
+/// `tree.undo` with `newest`, then `y` on its question: the check of the disk that the library
+/// asks for.
+fn undo_yes(f: &mut Library, root: &Path, newest: TreeEntry) -> Vec<Out> {
+    let undo = newest.undo.clone();
+    assert!(
+        f.update(
+            Msg::Undo {
+                newest: Some(newest.clone())
+            },
+            now()
+        )
+        .is_empty()
+    );
+    assert_eq!(f.prompt(), Some(&FilePrompt::Undo(undo)));
+    let out = key(f, root, 'y');
+    assert_eq!(out, [Out::Do(Cmd::CheckUndo { entry: newest })]);
+    out
+}
+
+// COMP-4, FILES-136: a delete into the trash, a rename, a move and a new file or folder go into the
+// undo list with the identity of their item, which the runtime reads first; a delete into the
+// trash also asks for the cleaning of the trash; a delete for good goes into no list.
+#[test]
+fn each_action_goes_into_the_list_with_its_identity() {
+    let (root, mut f) = library("list");
+    let to = Trashed {
+        slot: root.join(".zendo/trash/9-1-2"),
+        item: root.join(".zendo/trash/9-1-2/docs/a.md"),
+    };
+    let path = root.join("docs/a.md");
+    let delete = FileOp::Delete {
+        path: path.clone(),
+        trash: Some(to.clone()),
+    };
+    let deleted = Undo::Deleted {
+        path: path.clone(),
+        trashed: to.item.clone(),
+    };
+    let out = done(&mut f, delete, None);
+    let identify = Out::Do(Cmd::Identify {
+        undo: deleted.clone(),
+    });
+    let clean = Out::Do(Cmd::CleanTrash {
+        trash: root.join(".zendo/trash"),
+    });
+    assert_eq!(out[1..], [identify, clean]);
+    let came = Msg::Identified {
+        undo: deleted.clone(),
+        id: None,
+    };
+    let did = Out::Tree(TreeChange::Did(entry(deleted)));
+    assert_eq!(f.update(came, now()), [did]);
+    let forgood = FileOp::Delete { path, trash: None };
+    assert_eq!(done(&mut f, forgood, None).len(), 1, "only the delete");
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, FILES-135, FILES-136: `tree.undo` asks about the newest action of the list; the runtime
+// checks the disk after `y`; a fitting disk gives the restore, whose answer takes the action out
+// of the list; an empty list says so.
+#[test]
+fn an_undo_restores_the_newest_delete() {
+    let (root, mut f) = library("restore");
+    let none = f.update(Msg::Undo { newest: None }, now());
+    assert_eq!(none, [Out::Flash("nothing to undo".into())]);
+    let path = root.join("docs/a.md");
+    let trashed = root.join(".zendo/trash/9-1-2/docs/a.md");
+    let newest = entry(Undo::Deleted {
+        path: path.clone(),
+        trashed: trashed.clone(),
+    });
+    undo_yes(&mut f, &root, newest.clone());
+    let restore = FileOp::Restore {
+        trashed,
+        path: path.clone(),
+    };
+    let fits = Msg::UndoChecked {
+        entry: newest.clone(),
+        fits: Ok(()),
+    };
+    assert_eq!(f.update(fits, now()), [Out::File(restore.clone())]);
+    let gone = Out::Tree(TreeChange::Remove(newest));
+    assert_eq!(done(&mut f, restore, None), [Out::Restored(path), gone]);
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, FILES-138: the disk does not fit the action: the undo says why; a taken place keeps the
+// action in the list, each other cause takes it out. A refused operation of an undo keeps the
+// action only for a taken place.
+#[test]
+fn a_lasting_cause_takes_the_action_out() {
+    let (root, mut f) = library("lasting");
+    let made = entry(Undo::MadeFolder {
+        path: root.join("new"),
+    });
+    undo_yes(&mut f, &root, made.clone());
+    let taken = Msg::UndoChecked {
+        entry: made.clone(),
+        fits: Err(("new/ is there".into(), true)),
+    };
+    assert_eq!(
+        f.update(taken, now()),
+        [Out::Flash("undo failed: new/ is there".into())]
+    );
+    undo_yes(&mut f, &root, made.clone());
+    let full = Msg::UndoChecked {
+        entry: made.clone(),
+        fits: Err(("the folder new/ holds files now".into(), false)),
+    };
+    let out = f.update(full, now());
+    assert_eq!(out[1..], [Out::Tree(TreeChange::Remove(made.clone()))]);
+    undo_yes(&mut f, &root, made.clone());
+    let fits = Msg::UndoChecked {
+        entry: made.clone(),
+        fits: Ok(()),
+    };
+    let op = FileOp::UnmakeFolder {
+        path: root.join("new"),
+    };
+    assert_eq!(f.update(fits, now()), [Out::File(op.clone())]);
+    let refused = Msg::Done {
+        op,
+        result: Err(Refusal::Failed("the folder new/ holds files now".into())),
+    };
+    let out = f.update(refused, now());
+    assert!(
+        out.contains(&Out::Tree(TreeChange::Remove(made))),
+        "{out:?}"
+    );
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, FILES-144, FILES-138: a delete whose item the trash dropped says so at `tree.undo`, with
+// no question, and leaves the list; the cleaning tells the list the folders that it dropped.
+#[test]
+fn a_dropped_delete_says_so_and_goes() {
+    let (root, mut f) = library("dropped");
+    let slot = root.join(".zendo/trash/9-1-2");
+    let cleaned = f.update(Msg::TrashCleaned(Ok(vec![slot.clone()])), now());
+    assert_eq!(cleaned, [Out::Tree(TreeChange::Dropped(vec![slot]))]);
+    let mut dropped = entry(Undo::Deleted {
+        path: root.join("docs/a.md"),
+        trashed: root.join(".zendo/trash/9-1-2/docs/a.md"),
+    });
+    dropped.dropped = true;
+    let out = f.update(
+        Msg::Undo {
+            newest: Some(dropped.clone()),
+        },
+        now(),
+    );
+    let said = "the trash dropped a.md to stay under 1 GB: this delete cannot be undone";
+    assert_eq!(
+        out,
+        [
+            Out::Flash(said.into()),
+            Out::Tree(TreeChange::Remove(dropped))
+        ]
+    );
+    assert_eq!(f.prompt(), None);
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, FILES-135: the operations of the undo of a rename, a move and a new file.
+#[test]
+fn a_rename_a_move_and_a_new_file_go_back() {
+    let (root, mut f) = library("back");
+    let (old, new) = (root.join("docs/a.md"), root.join("docs/b.md"));
+    let mut op_of = |undo: Undo| {
+        let e = entry(undo);
+        undo_yes(&mut f, &root, e.clone());
+        let out = f.update(
+            Msg::UndoChecked {
+                entry: e,
+                fits: Ok(()),
+            },
+            now(),
+        );
+        let [Out::File(op)] = out.as_slice() else {
+            panic!("{out:?}");
+        };
+        op.clone()
+    };
+    let renamed = Undo::Moved {
+        old: old.clone(),
+        target: new.clone(),
+        renamed: true,
+    };
+    let back = FileOp::Move {
+        old: new.clone(),
+        target: old.clone(),
+        done: Some("renamed back"),
+    };
+    assert_eq!(op_of(renamed), back);
+    let made = Undo::Made {
+        path: new.clone(),
+        body: "# B\n".into(),
+    };
+    let unmake = FileOp::Unmake {
+        path: new,
+        body: "# B\n".into(),
+    };
+    assert_eq!(op_of(made), unmake);
+    fake_disk::remove_dir_all(&root);
+}

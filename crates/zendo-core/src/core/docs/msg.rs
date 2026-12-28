@@ -65,6 +65,9 @@ pub enum Msg {
         path: PathBuf,
         rel: String,
     },
+    /// `tree.undo`: the library asks about the newest action of the undo list of the active
+    /// workspace, which the history of the documents keeps (FILES-135, FILES-136).
+    TreeUndo,
     /// The document `rel` is on disk: the history of the editor goes to the store (UNDO-4).
     KeepLog {
         rel: String,

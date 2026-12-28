@@ -1,7 +1,7 @@
 //! Delete, rename and move a file, from the file tree or the notes list. The files do the work on
 //! disk; the thread and the session of the file follow through an `Out`.
 use super::{FilePrompt, Library, Out};
-use crate::core::shared::{FileOp, rank};
+use crate::core::shared::{At, FileOp, Keep, rank};
 use crate::keys::QuestionAct;
 use crate::keys::{KeyCode, KeyEvent};
 use crate::text::note_names;
@@ -10,7 +10,8 @@ use std::iter;
 use std::path::{Path, PathBuf};
 
 impl Library {
-    /// Ask about a file: `d` delete, `r` rename, `m` move; or `D` delete a folder (FILES-126).
+    /// Ask about a file: `d` delete, `r` rename, `m` move; or `D` delete a folder (FILES-126). The
+    /// runtime looks whether the trash keeps the item of a delete (FILES-139).
     pub(super) fn ask_file(&mut self, rel: Option<PathBuf>, what: char) -> Option<Out> {
         let Some(rel) = rel else {
             return super::out::flash("select a file first");
@@ -23,32 +24,52 @@ impl Library {
             .parent()
             .map(|p| p.display().to_string())
             .unwrap_or_default();
+        let check = matches!(what, 'd' | 'D').then(|| self.check_keep(&rel));
         self.prompt = Some(match what {
-            'd' => FilePrompt::Delete(rel),
-            'D' => FilePrompt::DeleteFolder(rel),
+            'd' => FilePrompt::Delete { rel, keep: None },
+            'D' => FilePrompt::DeleteFolder { rel, keep: None },
             'r' => FilePrompt::Rename(rel, name.into()),
             _ => FilePrompt::Move(rel, dir.into()),
         });
-        None
+        check
     }
 
     /// The keys while a question is open: `y` or not for a delete; `tab`, `enter` and `esc` for a
     /// name or a folder. `root` is the repository. The app gives the other keys to the field.
-    /// `act` is the action of the key in `[question]`; `esc` is fixed (PANES-48).
+    /// `act` is the action of the key in `[question]`; `esc` is fixed (PANES-48). `y` on a delete
+    /// waits while the runtime looks whether the trash keeps the item (FILES-139).
     pub(super) fn key_prompt(
         &mut self,
         k: KeyEvent,
         act: Option<QuestionAct>,
         root: &Path,
+        at: At,
     ) -> Option<Out> {
         let mut prompt = self.prompt.take()?;
         self.prompt_asked = Some(prompt.clone());
         self.prompt_why = None;
         let Some(text) = prompt.field_mut() else {
-            return match (&prompt, act) {
-                (FilePrompt::Delete(rel), Some(QuestionAct::Yes)) => self.delete(root, rel),
-                (FilePrompt::DeleteFolder(rel), Some(QuestionAct::Yes)) => {
-                    self.count_folder(root, rel)
+            return match (prompt, act) {
+                (
+                    FilePrompt::Delete {
+                        rel,
+                        keep: Some(keep),
+                    },
+                    Some(QuestionAct::Yes),
+                ) => self.delete(root, &rel, keep, at),
+                (
+                    FilePrompt::DeleteFolder {
+                        rel,
+                        keep: Some(keep),
+                    },
+                    Some(QuestionAct::Yes),
+                ) => self.count_folder(root, &rel, keep),
+                (FilePrompt::Undo(_), Some(QuestionAct::Yes)) => self.check_undo(),
+                (prompt @ (FilePrompt::Delete { .. } | FilePrompt::DeleteFolder { .. }), act)
+                    if act == Some(QuestionAct::Yes) =>
+                {
+                    self.prompt = Some(prompt);
+                    None
                 }
                 _ => None,
             };
@@ -69,9 +90,11 @@ impl Library {
 
     fn finish(&mut self, prompt: FilePrompt, root: &Path) -> Option<Out> {
         match prompt {
-            FilePrompt::Delete(rel) => self.delete(root, &rel),
-            FilePrompt::DeleteFolder(rel) => self.count_folder(root, &rel),
-            FilePrompt::DeleteAll { .. } => None,
+            // A question with no field takes its answer in `key_prompt`.
+            FilePrompt::Delete { .. }
+            | FilePrompt::DeleteFolder { .. }
+            | FilePrompt::DeleteAll { .. }
+            | FilePrompt::Undo(_) => None,
             FilePrompt::Rename(rel, name) => self.rename(root, &rel, name.text()),
             FilePrompt::Move(rel, folder) => self.move_to(root, &rel, folder.text()),
             FilePrompt::NewFile(path) => self.make_file(root, path.text()),
@@ -79,10 +102,12 @@ impl Library {
         }
     }
 
-    fn delete(&mut self, root: &Path, rel: &Path) -> Option<Out> {
-        Some(Out::File(FileOp::Delete {
-            path: root.join(rel),
-        }))
+    /// The delete of the file `rel`: into a new folder of the trash when the trash keeps it, else
+    /// for good (FILES-137, FILES-139).
+    fn delete(&mut self, root: &Path, rel: &Path, keep: Keep, at: At) -> Option<Out> {
+        let path = root.join(rel);
+        let trash = self.trash_slot(keep, at, &path);
+        Some(Out::File(FileOp::Delete { path, trash }))
     }
 
     /// The runtime deleted `path`: the lists have it no more. Gives the key of its thread.

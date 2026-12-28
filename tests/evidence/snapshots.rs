@@ -92,7 +92,7 @@ fn snap(scenario: &str, root: PathBuf, app: &mut App, w: u16, h: u16) {
 }
 
 /// The scenarios of EVID-30, by the name of their snapshot.
-const SCENARIOS: [&str; 21] = [
+const SCENARIOS: [&str; 23] = [
     "note",
     "tree",
     "chat",
@@ -114,6 +114,8 @@ const SCENARIOS: [&str; 21] = [
     "fork-blink",
     "fork-question-blink",
     "delete-folder-question",
+    "undo-question",
+    "delete-not-kept-question",
 ];
 
 // EVID-27, EVID-28, EVID-30: the note.
@@ -169,6 +171,51 @@ fn delete_folder_question() {
     let counts = frame_at(&mut a, ready);
     let _ = fs::remove_dir_all(&root);
     evidence::check("delete-folder-question", &[shown, counts]);
+}
+
+/// The scene `name` with the tree in focus in its text view, and the row of `rel` selected.
+fn tree_scene(name: &str, files: &[(&str, &str)], rel: &str) -> (PathBuf, App) {
+    let (root, mut a) = scene(name, files, 120, 30);
+    a.toggle_tree();
+    a.settle();
+    a.tree(docs::Msg::tree_show_view(TreeView::Text));
+    a.tree(docs::Msg::tree_scan_again());
+    a.settle();
+    a.focus_on(Focus::Tree);
+    a.tree(docs::Msg::tree_reveal(rel.into()));
+    (root, a)
+}
+
+// EVID-27, EVID-28, EVID-30, FILES-135: after the delete of a file into the trash, `tree.undo`
+// asks whether to restore it.
+#[test]
+fn undo_question() {
+    let files = [(NOTE, TEXT), ("docs/old.md", "# Old\n")];
+    let (root, mut a) = tree_scene("undo-question", &files, "docs/old.md");
+    key(&mut a, KeyCode::Delete);
+    key(&mut a, KeyCode::Char('y'));
+    a.on_key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL));
+    let at = a.now();
+    let undo = frame_at(&mut a, at);
+    let _ = fs::remove_dir_all(&root);
+    evidence::check("undo-question", &[undo]);
+}
+
+// EVID-27, EVID-28, EVID-30, FILES-139, FILES-142: the question of the delete of a file that the
+// trash cannot keep says why, before the answer.
+#[test]
+fn delete_not_kept_question() {
+    let files = [(NOTE, TEXT), ("docs/big.md", "# Big\n")];
+    let (root, mut a) = tree_scene("delete-not-kept-question", &files, "docs/big.md");
+    let big = fs::OpenOptions::new()
+        .write(true)
+        .open(root.join("docs/big.md"));
+    big.unwrap().set_len(300 << 20).unwrap();
+    key(&mut a, KeyCode::Delete);
+    let at = a.now();
+    let asked = frame_at(&mut a, at);
+    let _ = fs::remove_dir_all(&root);
+    evidence::check("delete-not-kept-question", &[asked]);
 }
 
 // EVID-27, EVID-28, EVID-30: the chat.

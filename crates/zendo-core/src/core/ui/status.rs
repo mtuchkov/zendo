@@ -245,13 +245,11 @@ fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, (area, now): (Rect, Ins
             .unwrap_or_default()
     };
     let (badge, ask) = match p {
-        FilePrompt::Delete(rel) => ("DELETE", format!("delete {}? ", name(rel))),
-        FilePrompt::DeleteFolder(rel) => ("DELETE", format!("delete the folder {}/? ", name(rel))),
-        FilePrompt::DeleteAll { rel, count, .. } => status_delete::ask(&name(rel), count.as_ref()),
         FilePrompt::Rename(rel, _) => ("RENAME", format!("{} → ", name(rel))),
         FilePrompt::Move(rel, _) => ("MOVE", format!("{} to folder ", name(rel))),
         FilePrompt::NewFile(_) => ("NEW FILE", String::new()),
         FilePrompt::NewFolder(_) => ("NEW FOLDER", String::new()),
+        p => status_delete::words(p, query::root(app)).unwrap_or_default(),
     };
     let mut spans = vec![
         Span::raw("  "),
@@ -267,11 +265,7 @@ fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, (area, now): (Rect, Ins
     ];
     let used = 2 + badge.width() + 2 + 2 + ask.width();
     let Some(text) = p.field() else {
-        let yes = question_key(app, "yes");
-        let keys = match p {
-            FilePrompt::DeleteAll { ready, .. } => status_delete::keys(&yes, *ready, now),
-            _ => format!("{yes} / n"),
-        };
+        let keys = status_delete::prompt_keys(p, &question_key(app, "yes"), now);
         spans.push(Span::styled(keys, Style::new().fg(t.dim)));
         return f.render_widget(Paragraph::new(Line::from(spans)), area);
     };

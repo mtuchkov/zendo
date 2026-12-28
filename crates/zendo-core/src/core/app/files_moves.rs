@@ -228,14 +228,17 @@ fn take_back(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
 /// (B4B-221, B4B-222).
 pub(super) fn waits_for_a_move(app: &App, op: &FileOp) -> Option<PathBuf> {
     let names = match op {
-        FileOp::Delete { path }
-        | FileOp::DeleteFolder { path }
+        FileOp::Delete { path, .. }
+        | FileOp::DeleteFolder { path, .. }
         | FileOp::DeleteAll { path, .. }
+        | FileOp::Unmake { path, .. }
+        | FileOp::UnmakeFolder { path }
         | FileOp::Make { path, .. }
         | FileOp::MakeFolder { path } => {
             vec![path]
         }
         FileOp::Move { old, target, .. } => vec![old, target],
+        FileOp::Restore { path, .. } => vec![path],
     };
     let core = names
         .iter()

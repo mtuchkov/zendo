@@ -24,7 +24,7 @@ pub(in crate::core) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: S
     note_tabs::load_tabs(app, cmds);
     // What the store of the history tells of its load goes nowhere; the copy keeps what the
     // group tells of write mode and the float (D-R1-2).
-    let logs = docs::Msg::Logs(docs::LogsMsg::Loaded(logs));
+    let logs = docs::Msg::Logs(docs::LogsMsg::Loaded(logs, app.state.session));
     shown::docs(app, logs);
     let drafts = app.state.drafts.clone();
     events::agent_msg(app, cmds, agent::Msg::chat_load(drafts));

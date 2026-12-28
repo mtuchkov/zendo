@@ -2,8 +2,8 @@
 //! (FILES-127, FILES-129 to FILES-132). The core decides; here the disk is read and changed.
 use crate::atomic;
 use crate::core::app::Refusal;
-use crate::core::shared::FolderCount;
 use crate::core::shared::tree::{Scan, Want};
+use crate::core::shared::{FolderCount, Trashed};
 use crate::docs::tree::notes_of;
 use crate::runtime::platform::tree_walk::Walk;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -77,15 +77,20 @@ pub(in crate::runtime) fn delete_all(
     path: &Path,
     asked: &FolderCount,
     alive: &dyn Fn() -> io::Result<()>,
+    trash: Option<IntoTrash<'_>>,
 ) -> Result<(), Refusal> {
-    delete_on(path, asked, alive, DEVICE)
+    delete_on(path, asked, (alive, trash), DEVICE)
 }
 
-/// `delete_all`, with the disk of each path from `device`.
+/// The place in the trash that takes the folder of a delete, and the move into it (FILES-137).
+pub(in crate::runtime) type IntoTrash<'a> = (&'a Trashed, &'a dyn Fn(&Trashed) -> io::Result<()>);
+
+/// `delete_all`, with the disk of each path from `device`. With `trash`, the folder goes into the
+/// trash as a whole after the same checks, and nothing is deleted (FILES-137).
 fn delete_on(
     path: &Path,
     asked: &FolderCount,
-    alive: &dyn Fn() -> io::Result<()>,
+    (alive, trash): (&dyn Fn() -> io::Result<()>, Option<IntoTrash<'_>>),
     device: Device,
 ) -> Result<(), Refusal> {
     let failed = |error: io::Error| Refusal::Failed(error.to_string());
@@ -96,6 +101,9 @@ fn delete_on(
     let (dirs, files): (Vec<&Entry>, Vec<&Entry>) = entries.iter().partition(|entry| entry.dir);
     if let Some(waits) = files.iter().find_map(|file| backup_waits(&file.path)) {
         return Err(waits);
+    }
+    if let Some((to, into)) = trash {
+        return alive().and_then(|()| into(to)).map_err(failed);
     }
     let total = files.len();
     let stopped = |done: usize, error: io::Error| {

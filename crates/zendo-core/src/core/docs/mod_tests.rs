@@ -2385,7 +2385,10 @@ fn facts_of_the_library_and_the_others_have_no_plain_form(path: PathBuf, text: S
         },
         FilesMsg::Sync(None),
         FilesMsg::Done {
-            op: core_shared::FileOp::Delete { path: path.clone() },
+            op: core_shared::FileOp::Delete {
+                path: path.clone(),
+                trash: None,
+            },
             result: Ok(None),
         },
         FilesMsg::Hashed {

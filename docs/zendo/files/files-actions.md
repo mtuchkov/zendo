@@ -5,7 +5,7 @@ revision: "2"
 date: "2026-11-17"
 parent: "files.md"
 prev: "files-view-column.md"
-next: "files-code.md"
+next: "files-undo.md"
 level: "the actions on a file in the file tree: filter, rename, move, delete, new, add to the chat"
 note: "Split from files.md revision 2 (user, 2026-11-14). Revision 2 (approved by the user on 2026-11-17): the filter moves from `/` to `` ` ``, `/` opens the find panel (FIND-22), and the filter gets the regex button (FILES-67). On 2026-11-18 the user made the status bar one line (PANES-49): FILES-16 moved the question into the line of the status bar; this change is not reviewed. On 2026-12-01 the user approved the new text of FILES-12 to 15, 18 and 67: a requirement names the action of the keymap, not its key. Issue #80 adds FILES-126, FILES-127 and FILES-129 to FILES-134, the delete of a folder: their text waits for the review of the user; the rest of the document was approved on 2026-11-17 and 2026-12-01."
 ---
@@ -31,6 +31,9 @@ status bar while the question is open (PANES-49).
 its count. No unsaved text is lost: such a folder stays. Git cannot bring back a file that it does
 not track; the question counts apart the files that the tree does not show: ignored, hidden, or
 not text.
+
+`ctrl-z` takes a delete, a rename, a move or a new file or folder back, and a delete keeps the
+item in the trash of zendo for it ([Undo](files-undo.md)).
 
 ## Detailed requirements
 

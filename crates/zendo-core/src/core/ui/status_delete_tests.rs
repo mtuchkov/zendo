@@ -1,6 +1,9 @@
-//! The words of the questions of the delete of a folder (FILES-127, FILES-133).
-use super::{ask, keys};
-use crate::core::shared::FolderCount;
+//! The words of the questions of a delete and of an undo (FILES-127, FILES-133, FILES-135,
+//! FILES-139 to FILES-142).
+use super::{ask, keys, prompt_keys, words};
+use crate::core::shared::file_prompt::FilePrompt;
+use crate::core::shared::{FolderCount, Keep, Undo};
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use zendo_test_support::testing;
 
@@ -43,4 +46,79 @@ fn the_key_of_yes_shows_at_its_time() {
     assert_eq!(keys("y", Some(ready), now), "n");
     assert_eq!(keys("y", None, now), "n");
     assert_eq!(keys("y", Some(ready), ready), "y / n");
+}
+
+/// The words of the question `prompt` in the repository `/r`.
+fn said(prompt: FilePrompt) -> String {
+    let (_, words) = words(&prompt, Path::new("/r")).expect("a question with no field");
+    format!("{words}{}", prompt_keys(&prompt, "y", testing::now()))
+}
+
+// FILES-139 to FILES-142: the question of a delete says why the trash cannot keep the item, before
+// the user answers; the key of yes waits while the runtime looks.
+#[test]
+fn the_question_of_a_delete_says_why_it_cannot_be_undone() {
+    let delete = |keep| FilePrompt::Delete {
+        rel: "docs/a.md".into(),
+        keep,
+    };
+    assert_eq!(said(delete(None)), "delete a.md? n");
+    assert_eq!(said(delete(Some(Keep::Trash))), "delete a.md? y / n");
+    assert_eq!(
+        said(delete(Some(Keep::Outside))),
+        "delete a.md? it is outside the folder you trusted: this delete cannot be undone. y / n"
+    );
+    assert_eq!(
+        said(delete(Some(Keep::OtherDisk))),
+        "delete a.md? it cannot be kept for undo on this disk: this delete cannot be undone. y / n"
+    );
+    assert_eq!(
+        said(delete(Some(Keep::TooLarge))),
+        "delete a.md? it is too large to keep (over 256 MB): this delete cannot be undone. y / n"
+    );
+    let folder = FilePrompt::DeleteFolder {
+        rel: "docs".into(),
+        keep: Some(Keep::Outside),
+    };
+    assert!(said(folder).starts_with("delete the folder docs/? it is outside"));
+    let all = FilePrompt::DeleteAll {
+        rel: "docs".into(),
+        count: Some(FolderCount {
+            files: 1,
+            ..FolderCount::default()
+        }),
+        ready: None,
+        keep: Keep::TooLarge,
+    };
+    assert_eq!(
+        said(all),
+        "docs/ holds 1 file: delete all? it is too large to keep (over 256 MB): this delete \
+         cannot be undone. n"
+    );
+}
+
+// FILES-135: the question of an undo names what goes back.
+#[test]
+fn the_question_of_an_undo_names_what_goes_back() {
+    let undo = |undo| said(FilePrompt::Undo(undo));
+    let p = PathBuf::from;
+    let deleted = Undo::Deleted {
+        path: p("/r/docs/a.md"),
+        trashed: p("/r/.zendo/trash/1-1-2/docs/a.md"),
+    };
+    assert_eq!(undo(deleted), "restore a.md? y / n");
+    let moved = |renamed| Undo::Moved {
+        old: p("/r/docs/a.md"),
+        target: p("/r/b.md"),
+        renamed,
+    };
+    assert_eq!(undo(moved(true)), "rename b.md back to a.md? y / n");
+    assert_eq!(undo(moved(false)), "move b.md back to docs/? y / n");
+    let made = Undo::Made {
+        path: p("/r/n.md"),
+        body: String::new(),
+    };
+    assert_eq!(undo(made), "remove the new n.md? y / n");
+    let folder = Undo::MadeFolder { path: p("/r/new") };
+    assert_eq!(undo(folder), "remove the new new/? y / n");
 }

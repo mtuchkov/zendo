@@ -27,6 +27,7 @@ mod start;
 mod tab_waits;
 mod tips;
 mod ui_flows;
+mod ui_undo;
 mod upgrade_button;
 mod view;
 mod wakes;

@@ -1655,7 +1655,7 @@ fn a_decision_is_a_command() {
         .filter(|c| matches!(c, core_app::Cmd::File(core_app::FileOp::Delete { .. })))
         .collect();
     assert!(
-        matches!(&deletes[..], [core_app::Cmd::File(core_app::FileOp::Delete { path })] if *path == root.join("docs/notes/2026-11-20-a.md")),
+        matches!(&deletes[..], [core_app::Cmd::File(core_app::FileOp::Delete { path, .. })] if *path == root.join("docs/notes/2026-11-20-a.md")),
         "{commands:?}"
     );
     assert!(
@@ -1676,7 +1676,7 @@ fn a_key_gives_a_new_model_and_an_order() {
     let (root, mut a) = tree_on("core-order", "docs/notes/2026-11-20-a.md");
     delete_asked(&mut a);
     let commands = a.commands_of(yes(), clock::now());
-    assert!(commands.iter().any(|c| matches!(c, core_app::Cmd::File(core_app::FileOp::Delete { path }) if *path == root.join("docs/notes/2026-11-20-a.md"))), "{commands:?}");
+    assert!(commands.iter().any(|c| matches!(c, core_app::Cmd::File(core_app::FileOp::Delete { path, .. }) if *path == root.join("docs/notes/2026-11-20-a.md"))), "{commands:?}");
     assert!(
         query::docs(&a).library_view().prompt.is_none(),
         "the model changed: the question has its answer"

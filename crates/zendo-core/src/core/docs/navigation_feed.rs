@@ -46,6 +46,9 @@ impl Docs {
             Said::Blocks => Vec::new(),
             Said::Followed { old, target } => self.followed(old, target, at),
             Said::Rebased { old, target } => self.rebased(old, target, at),
+            Said::UndoList(change) => {
+                self.storage_update(storage::Msg::Logs(storage::logs::Msg::Tree(change)), at)
+            }
             Said::Renamed { old, new } => self.renamed(old, new, at),
             Said::SaveOn {
                 path,
@@ -144,6 +147,7 @@ fn to_root(out: navigation::Out) -> Vec<Out> {
         | Said::Blocks
         | Said::Followed { .. }
         | Said::Rebased { .. }
+        | Said::UndoList(_)
         | Said::Renamed { .. }
         | Said::BaseMoved
         | Said::SaveOn { .. }

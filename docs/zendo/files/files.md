@@ -10,6 +10,7 @@ children:
   - "files-views.md"
   - "files-view-column.md"
   - "files-actions.md"
+  - "files-undo.md"
   - "files-code.md"
   - "files-code-comments.md"
   - "files-worktree.md"
@@ -43,6 +44,7 @@ The children of this document hold the details:
 | ------------------------------------- | ------------------------------------------------------------------------ |
 | [Views](files-views.md)               | The views, folding, the marks, the bottom of the tree                    |
 | [Actions](files-actions.md)           | The filter, rename, move, delete, new file and folder, add to the chat   |
+| [Undo](files-undo.md)                 | The undo of a file action of the tree, and the trash of zendo            |
 | [Code files](files-code.md)           | How a file that is not markdown shows in the note pane                   |
 | [Worktree views](files-worktree.md)   | The worktree of the agent session and its changed files                  |
 | [Kinds of change](files-worktree-changes.md) | New, changed, deleted and moved files in the worktree changed view, and the way between the places of a move |

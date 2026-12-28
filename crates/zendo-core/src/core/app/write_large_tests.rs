@@ -1130,6 +1130,7 @@ fn a_folder_with_a_large_document_in_write_mode_stays() {
     let op = FileOp::DeleteAll {
         path: PathBuf::from("/r"),
         count: FolderCount::default(),
+        trash: None,
     };
     let cmds = run(&mut app, |app, cmds| files_apply::file_op(app, cmds, op));
     assert!(

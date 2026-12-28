@@ -4,8 +4,8 @@
 use super::{App, Commands, Focus, Instant, KeyEvent, Path, PathBuf};
 use crate::core::app::shown;
 use crate::core::app::{
-    base_pick, chat, cmd, count, field_keys, files, files_apply, float, info, jumps, modes, work,
-    worktree,
+    base_pick, chat, cmd, count, field_keys, files, files_apply, float, info, jumps, library,
+    modes, work, worktree,
 };
 use crate::core::shared::field_msg::{FieldAt, FieldMsg};
 use crate::core::shared::tree as docs_tree;
@@ -202,6 +202,7 @@ fn unused_key(app: &mut App, cmds: &mut Commands, act: TreeKey) {
         TreeKey::Notes => modes::open_notes(app, cmds),
         TreeKey::NewFile => worktree::new_file(app, cmds, false),
         TreeKey::NewFolder => worktree::new_file(app, cmds, true),
+        TreeKey::Undo => library::undo(app, cmds),
         TreeKey::Delta => work::toggle_delta(app, cmds),
         TreeKey::Chat => chat::toggle_chat(app, cmds),
         _ => {}
