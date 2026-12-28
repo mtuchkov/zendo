@@ -397,17 +397,18 @@ async fn a_replayed_question_shows_its_chips() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// CLAUDE-70, CLAUDE-46: a chip that does not fit the rest of a row of the chat input, here after
-// a long word, goes whole to the next row and keeps the color of a chip; its words do not split.
+// CLAUDE-70, CLAUDE-46: a chip that does not fit the rest of a row of the chat input goes whole to
+// the next row and keeps the color of a chip; its words do not split.
 #[tokio::test]
 async fn a_chip_at_the_end_of_a_long_line_wraps_whole_in_its_color() {
     let root = repo("chip-wrap", &files());
     let mut a = chat(&root);
     draw_buf(&mut a, 160, 30);
     let input = a.screen().input_rect().expect("the chat input");
-    // The box has a border and `› ` before the text.
+    // The box has a border and `› ` before the text. A space comes before the chip; the first
+    // word of its label fits the rest of the row, the whole label does not.
     let (text_x, text_w) = (input.x + 3, input.width as usize - 4);
-    typ(&mut a, &"x".repeat(text_w - 5));
+    typ(&mut a, &"x".repeat(text_w - 10));
     a.composer(|n| {
         AgentMsg::input_chip(
             n,
