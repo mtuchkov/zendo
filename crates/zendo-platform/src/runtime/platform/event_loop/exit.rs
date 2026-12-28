@@ -180,13 +180,27 @@ pub fn way_out<T, E, P: Program>(
     results: &mut UnboundedReceiver<MsgOf<P>>,
     given_up: &mut Option<String>,
 ) -> Result<T, E> {
-    way_out_within(super::EXIT_LIMIT, result, app, executor, results, given_up)
+    way_out_limited(super::EXIT_LIMIT, result, app, executor, results, given_up)
 }
 
 /// As `way_out`, with the time limit `limit` of the exit in place of `EXIT_LIMIT`: a test whose
 /// subject is not the limit gives one far above the time of its writes, so that a slow disk of a
-/// loaded machine does not run out of it (AGENTS.md, Tests).
+/// loaded machine does not run out of it (AGENTS.md, Tests). A hook of the tests, behind the
+/// feature `testing`.
+#[cfg(any(test, feature = "testing"))]
 pub fn way_out_within<T, E, P: Program>(
+    limit: Duration,
+    result: Result<T, E>,
+    app: &mut P,
+    executor: &mut Executor<P::Route>,
+    results: &mut UnboundedReceiver<MsgOf<P>>,
+    given_up: &mut Option<String>,
+) -> Result<T, E> {
+    way_out_limited(limit, result, app, executor, results, given_up)
+}
+
+/// `way_out` with the time limit `limit` of the exit.
+fn way_out_limited<T, E, P: Program>(
     limit: Duration,
     result: Result<T, E>,
     app: &mut P,
