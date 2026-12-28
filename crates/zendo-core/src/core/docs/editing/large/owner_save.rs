@@ -111,14 +111,12 @@ impl Large {
     }
 
     /// The last save failed, and one more try may write the edits (WRITE-7, A6W-202); or the save
-    /// of a conflict met a backup that waits, and one more try may merge them (WRITE-26).
+    /// of a conflict may go again: after a failure, after a backup that waits (WRITE-26), or for
+    /// keys typed during a save that merged or kept the edits (WRITE-18).
     pub fn retries(&self) -> bool {
         self.writing.as_ref().is_some_and(|writing| {
-            let tries = match writing.refused() {
-                Some(true) => !writing.conflict() || writing.recovers(),
-                Some(false) => writing.conflict() && writing.recovers(),
-                None => false,
-            };
+            let failed = writing.refused() == Some(true) && !writing.conflict();
+            let tries = failed || (writing.conflict() && writing.recovers());
             tries && !writing.saving() && writing.draft().edits().edited()
         })
     }

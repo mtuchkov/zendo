@@ -1433,3 +1433,37 @@ fn the_save_of_a_conflict_asks_no_copy_again() {
     assert!(saves(&cmds), "the scan starts the save of the conflict");
     assert!(copy_asks(&cmds).is_empty(), "no copy: {cmds:?}");
 }
+
+/// The answer `msg` of a save that wrote, told as a merge of the same bytes.
+fn merged_of(msg: large_read::News) -> Msg {
+    let large_read::News::Saved {
+        answer: Ok(Saved::Written(written)),
+        ..
+    } = &msg
+    else {
+        panic!("a save that wrote")
+    };
+    let written = written.clone();
+    told(msg, Saved::Merged(written))
+}
+
+// WRITE-7, WRITE-18 (issue #72): the quit gives the keys typed during a save that merged one more
+// try at once, as esc does, in place of the words that a second quit drops them.
+#[test]
+fn a_quit_after_a_merge_with_keys_typed_during_it_saves_them() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (_, written) = save_of(
+        &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
+        &text,
+    );
+    typed(&mut app, "b");
+    step(&mut app, merged_of(written));
+    let cmds = run(&mut app, conflict::quit);
+    assert!(
+        saves(&cmds),
+        "the quit saves the keys: {cmds:?} {}",
+        flash(&app)
+    );
+}
