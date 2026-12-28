@@ -1,7 +1,6 @@
-use super::{Event, Shared, Start};
+use super::Start;
 use agent_client_protocol::v1::schema::{ContentBlock, SystemPromptMode};
 use std::path::Path;
-use tokio::sync::mpsc::unbounded_channel;
 
 fn start(text: Option<&str>, takes: bool) -> Start<'_> {
     Start {
@@ -28,25 +27,5 @@ fn no_text_or_an_agent_that_takes_none_gets_no_system_prompt() {
     assert!(
         start(Some("rules"), false).system_prompt().is_none(),
         "no capability"
-    );
-}
-
-// CLAUDE-84: a session that started without the text that zendo gave tells its thread; one with
-// the text, or with no text to give, tells nothing.
-#[test]
-fn a_session_without_the_text_that_zendo_gave_tells_its_thread() {
-    let (tx, mut rx) = unbounded_channel();
-    let shared = Shared::new(tx);
-    start(Some("rules"), false).started(&shared, "(chat)");
-    start(Some("rules"), true).started(&shared, "(chat 2)");
-    start(None, false).started(&shared, "(chat 3)");
-    let told = rx.try_recv();
-    assert!(
-        matches!(&told, Ok(Event::NoInstructions { key }) if key == "(chat)"),
-        "{told:?}"
-    );
-    assert!(
-        rx.try_recv().is_err(),
-        "only the session without the text tells"
     );
 }

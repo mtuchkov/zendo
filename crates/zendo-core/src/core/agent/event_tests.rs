@@ -83,6 +83,7 @@ fn the_group_gives_an_event_of_a_thread_to_its_child() {
         can_load: false,
         can_image: true,
         can_fork: false,
+        can_instructions: true,
     };
     assert!(g.update(Msg::from(ready), times::at(now)).is_empty());
     assert!(g.agent_ready() && g.takes_images());
@@ -211,12 +212,23 @@ fn the_root_hears_the_events_that_need_it() {
     );
 }
 
-// CLAUDE-84, COMP-4: a session that started without the start instructions shows one line in its
-// thread that names the file; the root hears nothing of it. A new session goes up with whether it
-// resumed, for the line of the old name (CLAUDE-85).
+// CLAUDE-84, CLAUDE-85, COMP-4: the group keeps whether the agent takes start instructions, which
+// the agent tells when it is ready, for the root; a session goes up with whether it resumed.
 #[test]
-fn a_session_without_the_start_instructions_says_so_in_its_thread() {
+fn the_group_keeps_whether_the_agent_takes_start_instructions() {
     let (mut g, now, key) = (running(), testing::now(), session_key(0));
+    assert!(!g.takes_instructions(), "not before the agent is ready");
+    for can in [true, false] {
+        let ready = Event::Ready {
+            agent: "claude".into(),
+            can_load: true,
+            can_image: true,
+            can_fork: true,
+            can_instructions: can,
+        };
+        assert!(g.update(Msg::from(ready), times::at(now)).is_empty());
+        assert_eq!(g.takes_instructions(), can);
+    }
     let session = Event::Session {
         key: key.clone(),
         id: "s-1".into(),
@@ -226,19 +238,6 @@ fn a_session_without_the_start_instructions_says_so_in_its_thread() {
     assert!(
         matches!(&out[..], [Out::Heard(Heard::Session { key: k, resumed: false })] if *k == key),
         "{out:?}"
-    );
-    let none = Event::NoInstructions { key: key.clone() };
-    assert!(g.update(Msg::from(none), times::at(now)).is_empty());
-    let items = g
-        .threads()
-        .get(&key)
-        .map(|t| t.items.to_vec())
-        .unwrap_or_default();
-    let line = "this agent takes no start instructions, so it did not get \
-                .zendo/instructions_on_session_start.md";
-    assert!(
-        matches!(&items[..], [Item::Info(t)] if t == line),
-        "{items:?}"
     );
 }
 

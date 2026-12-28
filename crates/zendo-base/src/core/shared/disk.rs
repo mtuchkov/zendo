@@ -58,8 +58,9 @@ pub struct Seen {
     pub worktrees: BTreeSet<usize>,
     /// The paths of `exist` that are not there.
     pub absent: BTreeSet<PathBuf>,
-    /// The text of the start instructions of the repository; none: no file (CLAUDE-9).
-    pub instructions: Option<String>,
+    /// The start instructions of the repository: their text, or why the file that is there does
+    /// not read; none: no file (CLAUDE-9, FAIL-1).
+    pub instructions: Option<Result<String, String>>,
     /// The file of the old name of the start instructions is there (CLAUDE-85).
     pub old_prompt: bool,
     /// When the head of git moved last, in the checkout of the open document, else of the root.

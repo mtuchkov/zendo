@@ -76,6 +76,7 @@ fn an_image_goes_as_a_link_only_to_an_agent_that_takes_none() {
             can_load: true,
             can_image: images,
             can_fork: true,
+            can_instructions: true,
         };
         g.update(Msg::from(ready), times::now());
         (g.sends_image_as_link(0), g.sends_image_as_link(1))

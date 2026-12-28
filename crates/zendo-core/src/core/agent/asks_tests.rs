@@ -180,6 +180,7 @@ fn ready(images: bool) -> Agent {
         can_load: true,
         can_image: images,
         can_fork: true,
+        can_instructions: true,
     };
     g.update(Msg::from(ready), times::now());
     g
@@ -238,6 +239,7 @@ fn with_the_naming_off_a_pasted_image_asks_nothing() {
         can_load: true,
         can_image: true,
         can_fork: true,
+        can_instructions: true,
     };
     g.update(Msg::from(ready), times::now());
     let outs = g.update(Msg::image_pasted("/tmp/a.png".into()), times::now());

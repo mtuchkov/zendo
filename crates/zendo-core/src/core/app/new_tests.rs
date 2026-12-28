@@ -231,6 +231,7 @@ fn idle_agent(app: &mut App) {
         can_load: true,
         can_image: true,
         can_fork: true,
+        can_instructions: true,
     });
     step::run(app, |a, c| {
         events::agent_msg(a, c, start);

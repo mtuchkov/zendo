@@ -118,6 +118,8 @@ pub enum Event {
         can_load: bool,
         can_image: bool,
         can_fork: bool,
+        /// The agent takes start instructions (`sessionCapabilities.systemPrompt`, CLAUDE-84).
+        can_instructions: bool,
     },
     Session {
         key: String,
@@ -182,11 +184,6 @@ pub enum Event {
     Refused {
         key: String,
         text: String,
-    },
-    /// The session of `key` started without the start instructions that zendo gave: the agent takes
-    /// none (CLAUDE-84).
-    NoInstructions {
-        key: String,
     },
     Exited {
         text: String,

@@ -62,6 +62,7 @@ impl Shared {
             can_load: caps.load,
             can_image: caps.image,
             can_fork: caps.fork,
+            can_instructions: caps.instructions,
         });
     }
 }

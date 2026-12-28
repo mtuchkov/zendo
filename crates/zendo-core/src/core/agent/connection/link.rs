@@ -34,6 +34,8 @@ pub struct AgentLink {
     down: Option<String>,
     /// The agent takes images in a prompt (from its ACP capabilities).
     images: bool,
+    /// The agent takes start instructions (from its ACP capabilities, CLAUDE-84).
+    instructions: bool,
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     name_model: Option<String>,
     /// The light model that names sessions and images, or the check of the `claude` login (NAMES-15,
@@ -75,11 +77,13 @@ pub enum Msg {
     },
     /// The agent process is gone, for the reason `why`.
     Down(String),
-    /// The agent is ready: its name, and whether it takes images in a prompt.
+    /// The agent is ready: its name, whether it takes images in a prompt, whether it forks a
+    /// session and whether it takes start instructions (CLAUDE-84).
     Ready {
         name: String,
         images: bool,
         fork: bool,
+        instructions: bool,
     },
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     NameModel(Option<String>),
@@ -223,8 +227,14 @@ impl AgentLink {
                 vec![]
             }
             // Whether the agent copies a session goes up: the group keeps it (ASIDE-6).
-            Msg::Ready { name, images, fork } => {
+            Msg::Ready {
+                name,
+                images,
+                fork,
+                instructions,
+            } => {
                 (self.name, self.images) = (Some(name), images);
+                self.instructions = instructions;
                 vec![Out::Forks(fork)]
             }
             Msg::NameModel(model) => {

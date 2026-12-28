@@ -144,8 +144,9 @@ fn folder(name: &str) -> PathBuf {
     d
 }
 
-/// The mock agent in `dir` with the environment `env`, which logs into `.zendo/agent.log`.
-async fn start(dir: &Path, env: &[(&str, &str)]) -> (AgentHandle, UnboundedReceiver<Event>) {
+/// The mock agent in `dir` with the environment `env`, which logs into `.zendo/agent.log`, and
+/// whether it takes start instructions.
+async fn start(dir: &Path, env: &[(&str, &str)]) -> (AgentHandle, UnboundedReceiver<Event>, bool) {
     let env: BTreeMap<String, String> = env
         .iter()
         .map(|(k, v)| (k.to_string(), v.to_string()))
@@ -153,11 +154,13 @@ async fn start(dir: &Path, env: &[(&str, &str)]) -> (AgentHandle, UnboundedRecei
     let log = Some(dir.join(".zendo/agent.log"));
     let command = env!("CARGO_BIN_EXE_zendo-mock-agent").to_string();
     let (h, mut rx) = agent::spawn(command, env, dir.to_path_buf(), log);
-    assert!(
-        matches!(next(&mut rx).await, Event::Ready { .. }),
-        "the agent is ready"
-    );
-    (h, rx)
+    let Event::Ready {
+        can_instructions, ..
+    } = next(&mut rx).await
+    else {
+        panic!("the agent is not ready")
+    };
+    (h, rx, can_instructions)
 }
 
 /// The session that the thread `key` got.
@@ -179,7 +182,8 @@ async fn session_of(rx: &mut UnboundedReceiver<Event>, key: &str) -> String {
 #[tokio::test]
 async fn each_session_start_of_a_thread_gets_the_start_instructions() {
     let dir = folder("each");
-    let (h, mut rx) = start(&dir, &[]).await;
+    let (h, mut rx, takes) = start(&dir, &[]).await;
+    assert!(takes, "the mock agent takes start instructions");
     let rules = || Some("end with KIWI".to_string());
     let open = |key: &str, known: Option<String>| Cmd::Open {
         key: key.into(),
@@ -240,20 +244,20 @@ async fn each_session_start_of_a_thread_gets_the_start_instructions() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-// CLAUDE-84: an agent that does not advertise start instructions gets no system prompt, and the
-// thread hears that its session started without them.
+// CLAUDE-84: an agent that does not advertise start instructions says so when it is ready, and
+// its sessions get no system prompt.
 #[tokio::test]
-async fn an_agent_without_start_instructions_gets_none_and_the_thread_hears_it() {
+async fn an_agent_without_start_instructions_gets_none_and_says_so_when_ready() {
     let dir = folder("none");
-    let (h, mut rx) = start(&dir, &[("ZENDO_MOCK_NO_SYSTEM_PROMPT", "1")]).await;
+    let env = [("ZENDO_MOCK_NO_SYSTEM_PROMPT", "1")];
+    let (h, mut rx, takes) = start(&dir, &env).await;
+    assert!(!takes, "the agent takes no start instructions");
     h.send(Cmd::Open {
         key: "(chat)".into(),
         known: None,
         instructions: Some("end with KIWI".into()),
     });
     let id = session_of(&mut rx, "(chat)").await;
-    let told = |e: &Event| matches!(e, Event::NoInstructions { key } if key == "(chat)");
-    events_until(&mut rx, told).await;
     let starts = starts(&dir.join(".zendo/agent.log"));
     assert_eq!(start_of(&starts, &id).text, None, "{starts:?}");
     let _ = fs::remove_dir_all(&dir);

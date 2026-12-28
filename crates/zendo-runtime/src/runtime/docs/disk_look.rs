@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fs;
 use std::fs::DirEntry;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -51,7 +52,7 @@ pub fn look(look: &Look) -> Seen {
             .filter(|path| !path.exists())
             .cloned()
             .collect(),
-        instructions: fs::read_to_string(zendo_dir::instructions_file(&look.root)).ok(),
+        instructions: instructions(&zendo_dir::instructions_file(&look.root)),
         old_prompt: zendo_dir::old_prompt_file(&look.root).exists(),
         git: git_moved(look.open.as_deref().unwrap_or(&look.root)),
         stamps: look
@@ -60,6 +61,15 @@ pub fn look(look: &Look) -> Seen {
             .map(|path| (path.clone(), file_stamp(path)))
             .collect(),
         number: look.number,
+    }
+}
+
+/// The start instructions in the file `path`: their text, or why the file that is there does not
+/// read (not UTF-8, no permission); none: no file (CLAUDE-9, FAIL-1).
+fn instructions(path: &Path) -> Option<Result<String, String>> {
+    match fs::read_to_string(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        read => Some(read.map_err(|e| e.to_string())),
     }
 }
 

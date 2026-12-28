@@ -62,8 +62,9 @@ CLAUDE-83)
 | CLAUDE-84 | Unwanted | If the agent does not advertise start instructions (`sessionCapabilities.systemPrompt`), then the system shall not send the file and shall show one line in the thread at its start that names the file and says that this agent takes no start instructions (CLAUDE-14). | User, 2026-12-27; Issue #78 |
 | CLAUDE-85 | Unwanted | If `.zendo/prompt.md` exists and `.zendo/instructions_on_session_start.md` does not, then the system shall not send `.zendo/prompt.md`, and shall show at the start of each new thread the line "rename .zendo/prompt.md to .zendo/instructions_on_session_start.md: zendo reads only the new name". | User, 2026-12-27; Issue #78 |
 
-Tests: `an_agent_without_start_instructions_gets_none_and_the_thread_hears_it` and
+Tests: `an_agent_without_start_instructions_gets_none_and_says_so_when_ready` and
 `an_agent_without_start_instructions_says_so_in_the_thread` (CLAUDE-84),
-`only_the_old_name_is_not_read_and_each_new_thread_asks_for_the_rename` (CLAUDE-85), in
-`tests/chat/start_instructions.rs`; `the_start_instructions_come_from_their_file_and_not_from_the_old_name`
+`only_the_old_name_is_not_read_and_each_new_thread_asks_for_the_rename` and
+`a_file_that_zendo_cannot_read_is_there_and_shows_as_a_warning` (CLAUDE-85),
+`a_side_chat_starts_its_fork_with_the_file` (CLAUDE-9), in `tests/chat/start_instructions.rs`; `the_start_instructions_come_from_their_file_and_not_from_the_old_name`
 (CLAUDE-9, CLAUDE-85) in the library.

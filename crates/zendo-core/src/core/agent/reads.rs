@@ -53,6 +53,11 @@ impl Agent {
         self.connection.takes_images()
     }
 
+    /// The agent takes start instructions; false until it is ready (CLAUDE-84).
+    pub fn takes_instructions(&self) -> bool {
+        self.connection.takes_instructions()
+    }
+
     /// The agent told that it copies no session, so it has no side chats and no forks (ASIDE-6).
     /// The group keeps what the connection told (`connection::Out::Forks`).
     pub fn cannot_fork(&self) -> bool {

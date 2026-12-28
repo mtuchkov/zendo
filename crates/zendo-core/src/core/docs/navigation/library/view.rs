@@ -47,6 +47,8 @@ pub struct View<'a> {
     pub instructions: Option<&'a str>,
     /// Only the file of the old name of the start instructions is there (CLAUDE-85).
     pub only_old_prompt: bool,
+    /// Why the file of the start instructions that is there does not read (FAIL-1).
+    pub instructions_error: Option<&'a str>,
     /// The paths that the screen names and that the last look did not find.
     pub absent: &'a BTreeSet<PathBuf>,
     /// The files that changed since the last visit that counted: the marks of the tree.
@@ -78,6 +80,7 @@ impl Library {
             sync_label: self.sync.as_deref(),
             instructions: self.instructions(),
             only_old_prompt: self.only_old_prompt(),
+            instructions_error: self.instructions_error(),
             absent: &self.absent,
             marked: self.marked(),
         }

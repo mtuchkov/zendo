@@ -91,8 +91,12 @@ impl Agent {
                 agent,
                 can_image,
                 can_fork,
+                can_instructions,
                 ..
-            } => return self.ready(agent, can_image, can_fork, at, out),
+            } => {
+                let can = (can_image, can_fork, can_instructions);
+                return self.ready(agent, can, at, out);
+            }
             Event::Session { key, id, resumed } => return self.session(key, id, resumed, at, out),
             Event::Replay { key, user, text } => To::Thread(Talk::thread_replay(key, user, text)),
             Event::UserText { key, text } => To::Thread(Talk::thread_user(key, text)),
@@ -132,7 +136,6 @@ impl Agent {
             }
             Event::TurnEnd { key, stop } => To::Root(Heard::TurnEnd { key, stop }),
             Event::Refused { key, text } => return self.side_refused(key, text, at, out),
-            Event::NoInstructions { key } => To::Thread(no_instructions(key)),
             Event::Error { key, text } => To::Root(Heard::Error { key, text }),
             Event::Exited { text } => To::Root(Heard::Exited { text }),
             Event::Commands { list } => {
@@ -175,9 +178,10 @@ impl Agent {
         self.route(Msg::Sessions(msg), at, out);
     }
 
-    /// The agent told its name, and whether it takes images in a prompt and forks sessions.
-    fn ready(&mut self, name: String, images: bool, fork: bool, at: At, out: &mut Vec<Out>) {
-        let ready = connection::Msg::ready(name, images, fork);
+    /// The agent told its name, and whether it takes images in a prompt, forks sessions and takes
+    /// start instructions (CLAUDE-84).
+    fn ready(&mut self, name: String, can: (bool, bool, bool), at: At, out: &mut Vec<Out>) {
+        let ready = connection::Msg::ready(name, can);
         self.route(Msg::Connection(ready), at, out);
     }
 
@@ -300,14 +304,6 @@ fn blocked(key: String, title: String) -> Talk {
     Talk::thread_item(key, Item::Blocked(title))
 }
 
-/// The line of a thread whose session started without the start instructions: the agent takes
-/// none (CLAUDE-84).
-fn no_instructions(key: String) -> Talk {
-    let line = "this agent takes no start instructions, so it did not get \
-                .zendo/instructions_on_session_start.md";
-    Talk::thread_item(key, Item::Info(line.into()))
-}
-
 /// The thread an event belongs to.
 fn event_key(e: &Event) -> Option<String> {
     match e {
@@ -321,8 +317,7 @@ fn event_key(e: &Event) -> Option<String> {
         | Event::Question { key, .. }
         | Event::Blocked { key, .. }
         | Event::TurnEnd { key, .. }
-        | Event::Refused { key, .. }
-        | Event::NoInstructions { key } => Some(key.clone()),
+        | Event::Refused { key, .. } => Some(key.clone()),
         Event::Error { key, .. } => key.clone(),
         _ => None,
     }

@@ -86,6 +86,7 @@ fn the_agent_is_ready_with_its_name_and_leaves_a_reason_when_it_goes() {
         name: "claude".into(),
         images: true,
         fork: true,
+        instructions: true,
     };
     let told = l.update(ready, now);
     assert!(
@@ -121,6 +122,7 @@ fn the_link_tells_when_the_agent_comes_up_and_goes_down() {
         name: "claude".into(),
         images: false,
         fork: false,
+        instructions: true,
     };
     assert!(ups(l.update(ready(), now)).is_empty(), "not running");
     assert_eq!(ups(l.update(start(), now)), [true]);
@@ -420,6 +422,7 @@ fn an_image_comes_back_unasked_only_where_the_agent_takes_images() {
         name: "claude".into(),
         images,
         fork: true,
+        instructions: true,
     };
     let mut l = AgentLink::default();
     assert!(!unasked(l.update(image(), now)), "no agent runs");
@@ -456,6 +459,7 @@ fn the_link_tells_whether_the_agent_copies_a_session() {
             name: "claude".into(),
             images: false,
             fork,
+            instructions: true,
         };
         let outs = l.update(ready, now).into_iter();
         outs.filter_map(|o| if let Out::Forks(f) = o { Some(f) } else { None })

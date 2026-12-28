@@ -80,15 +80,26 @@ fn heard(app: &mut App, cmds: &mut Commands, heard: Heard) {
     }
 }
 
-/// The thread `key` got its session: a side chat sends its first question (ASIDE-3). A new
-/// thread asks for the rename of the start instructions while only their old name is there, and
-/// zendo does not read it (CLAUDE-85).
+/// The thread `key` got its session: a side chat sends its first question (ASIDE-3). A session
+/// of an agent that takes no start instructions says that it did not get the file (CLAUDE-84); a
+/// new thread asks for the rename of the start instructions while only their old name is there,
+/// and zendo does not read it (CLAUDE-85).
 fn session_started(app: &mut App, cmds: &mut Commands, key: &str, resumed: bool) {
     side_chat::side_forked(app, cmds, key);
-    let thread = session_of(key) < SESSIONS || is_tab(key);
-    if !resumed && thread && app.docs.library_view().only_old_prompt {
-        let line = "rename .zendo/prompt.md to .zendo/instructions_on_session_start.md: \
-                    zendo reads only the new name";
+    if session_of(key) == SESSIONS && !is_tab(key) {
+        return;
+    }
+    let library = app.docs.library_view();
+    let unsent = library.instructions.is_some() && !app.agent.takes_instructions();
+    let none_taken = "this agent takes no start instructions, so it did not get \
+                      .zendo/instructions_on_session_start.md";
+    let rename = "rename .zendo/prompt.md to .zendo/instructions_on_session_start.md: \
+                  zendo reads only the new name";
+    let lines = [
+        unsent.then_some(none_taken),
+        (!resumed && library.only_old_prompt).then_some(rename),
+    ];
+    for line in lines.into_iter().flatten() {
         let item = Item::Info(line.into());
         agent_msg(
             app,

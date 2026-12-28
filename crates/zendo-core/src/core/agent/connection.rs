@@ -151,6 +151,11 @@ impl Connection {
         self.link.takes_images()
     }
 
+    /// The agent takes start instructions (CLAUDE-84).
+    pub(in crate::core::agent) fn takes_instructions(&self) -> bool {
+        self.link.takes_instructions()
+    }
+
     /// A question to the light model has no answer yet.
     pub(in crate::core::agent) fn asks(&self) -> bool {
         self.link.asks()

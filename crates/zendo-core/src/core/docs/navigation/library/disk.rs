@@ -211,13 +211,21 @@ impl Library {
     }
 
     /// The start instructions of each agent session of a thread: the file of the repository as the
-    /// last look found it; none with no file or only blanks in it, as zendo has no words of its
-    /// own for it (CLAUDE-9).
+    /// last look found it; none with no file, a file that does not read, or only blanks in it, as
+    /// zendo has no words of its own for them (CLAUDE-9).
     pub fn instructions(&self) -> Option<&str> {
-        self.instructions
+        let text = self
+            .instructions
             .0
-            .as_deref()
-            .filter(|t| !t.trim().is_empty())
+            .as_ref()
+            .and_then(|read| read.as_deref().ok());
+        text.filter(|t| !t.trim().is_empty())
+    }
+
+    /// Why the file of the start instructions that is there does not read (FAIL-1).
+    pub fn instructions_error(&self) -> Option<&str> {
+        let read = self.instructions.0.as_ref()?;
+        read.as_ref().err().map(String::as_str)
     }
 
     /// Only the file of the old name of the start instructions is there: zendo does not read it

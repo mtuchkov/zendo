@@ -98,7 +98,6 @@ pub(super) async fn fork(
         id: id.0.to_string(),
         resumed: false,
     });
-    start.started(shared, &f.key);
     Some(id)
 }
 
