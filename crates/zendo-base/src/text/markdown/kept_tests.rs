@@ -729,6 +729,8 @@ fn line() -> impl Strategy<Value = String> {
         "~~~~rust",
         "````",
         "``` no close",
+        "```a`b",
+        "~~~ a`b",
     ])
     .prop_map(str::to_string)
 }
