@@ -61,7 +61,7 @@ The tests of the questions of the agent (ASK-1 to ASK-7) are in
 | ID        | Pattern    | Requirement                                                                                                                  | Source           |
 | --------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | CLAUDE-4  | Unwanted   | If the agent stops while zendo runs, then the system shall show the reason in the chat and start the agent with the next question. | Design      |
-| CLAUDE-69 | Unwanted   | If the agent that zendo starts at its own start has not completed the ACP handshake 10 s after zendo started it, or 180 s after for a command that runs a program that downloads the agent first (`npx`, `pnpx`, `bunx`, `uvx`, `pnpm dlx`, `yarn dlx`, `npm exec`, `npm x`, `bun x`, `pipx run`, also by its path and after `env` and `NAME=value` words, in the words of a shell), then the system shall show in the status bar that the agent does not answer, while it runs and has not answered. | Issue #98 (User, 2026-12-10); Nielsen 1993, the limit of 10 s |
+| CLAUDE-69 | Unwanted   | If the agent that zendo starts at its own start has not completed the ACP handshake 10 s after zendo started it, or 180 s after for a command that runs a program that downloads the agent first (`npx`, `pnpx`, `bunx`, `uvx`, `pnpm dlx`, `yarn dlx`, `npm exec`, `npm x`, `bun x`, `pipx run`, also by its path and after `env` with its options and `NAME=value` words, in the words of a shell), then the system shall show in the status bar that the agent does not answer, while it runs and has not answered. | Issue #98 (User, 2026-12-10); Nielsen 1993, the limit of 10 s |
 | CLAUDE-9  | Event      | When the first question of a thread goes to Claude, the system shall send `.zendo/prompt.md`, if it exists. | Design |
 | CLAUDE-26 | Event      | When a question goes to Claude with the open file (the user selected `open document`, TOOLS-3, or the question is about that file, TOOLS-14) and the file did not go with one of the last 20 questions, the system shall attach the file and send the project rules for it. | User, 2026-11-12; User, 2026-11-17 |
 | CLAUDE-13 | Ubiquitous | The system shall work with Claude and with Codex through their pinned ACP adapters, and with any ACP agent command.         | User, 2026-11-11 |
@@ -77,8 +77,8 @@ Tests: `one_thread_for_every_file_and_the_file_goes_once` (CLAUDE-26) in `tests/
 `the_agent_is_late_only_past_its_limit`, `an_agent_of_npx_has_time_to_download` and
 `the_warning_goes_when_the_late_agent_answers` (CLAUDE-69) in
 `crates/zendo-core/src/core/app/info_tests.rs`, `a_command_that_downloads_first_has_180_s`,
-`a_command_that_starts_at_once_has_10_s` and `the_words_are_those_of_the_split_of_the_runtime`
-(CLAUDE-69) in
+`a_command_that_starts_at_once_has_10_s`, `the_words_are_those_of_the_split_of_the_runtime` and
+`a_downloader_after_the_options_of_env_has_180_s` (CLAUDE-69) in
 `crates/zendo-core/src/core/app/agent_limit_tests.rs`, `the_first_frame_does_not_wait` (CLAUDE-69) in
 `tests/sessions_term/core_messages.rs`, and `an_agent_that_does_not_answer_is_late_at_a_wake`
 (CLAUDE-69) in `tests/ui_panes/wakes.rs`.

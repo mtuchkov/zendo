@@ -73,3 +73,29 @@ fn a_command_that_starts_at_once_has_10_s() {
         assert_eq!(limit(command), Duration::from_secs(10), "{command}");
     }
 }
+
+// CLAUDE-69: `env` runs the program after its options and their operands, so a downloader after
+// `env -i`, `env -u NAME`, `env -C DIR` or `env --` has 180 s, and the operand of an option is no
+// program.
+#[test]
+fn a_downloader_after_the_options_of_env_has_180_s() {
+    let wrong: Vec<_> = [
+        ("env -- npx some-acp", 180),
+        ("env -i npx some-acp", 180),
+        ("env - npx some-acp", 180),
+        ("env -u HTTP_PROXY npx some-acp", 180),
+        ("env -uHTTP_PROXY npx some-acp", 180),
+        ("env -iu HTTP_PROXY npx some-acp", 180),
+        ("env --unset HTTP_PROXY npx some-acp", 180),
+        ("env --unset=HTTP_PROXY npx some-acp", 180),
+        ("env -C /srv npx some-acp", 180),
+        ("env -i FOO=1 npx some-acp", 180),
+        ("env -u X env -i pnpm dlx some-acp", 180),
+        ("env -u npx some-acp", 10),
+        ("env -i codex-acp", 10),
+    ]
+    .into_iter()
+    .filter(|(command, secs)| limit(command) != Duration::from_secs(*secs))
+    .collect();
+    assert!(wrong.is_empty(), "commands with the wrong limit: {wrong:?}");
+}

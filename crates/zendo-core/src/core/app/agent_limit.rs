@@ -2,6 +2,7 @@
 //! does not answer: 10 s, the limit of the attention of the user (Nielsen 1993), and 180 s for a
 //! command that downloads the agent before it starts it (ZENDO-2, CLAUDE-69).
 use std::iter::Peekable;
+use std::mem;
 use std::str::Chars;
 use std::time::Duration;
 
@@ -25,20 +26,65 @@ pub(super) fn limit(command: &str) -> Duration {
     }
 }
 
-/// The command runs a program of `DOWNLOADERS`, by its name or its path, after `env` and the
-/// `NAME=value` words before it.
+/// The command runs a program of `DOWNLOADERS`, by its name or its path, after `env` with its
+/// options and the `NAME=value` words before it.
 fn downloads_first(command: &str) -> bool {
     let words = shell_words(command);
+    let mut before = Before::default();
     let mut words = words
         .iter()
         .map(String::as_str)
-        .skip_while(|w| base_name(w) == "env" || w.contains('='));
+        .skip_while(|w| before.skips(w));
     let program = words.next().map(base_name).unwrap_or_default();
     let sub = words.next().unwrap_or_default();
     DOWNLOADERS.iter().any(|d| match d.split_once(' ') {
         Some((name, wants)) => name == program && wants == sub,
         None => *d == program,
     })
+}
+
+/// The words before the program: `env`, its options with their operands, and `NAME=value` words.
+#[derive(Default)]
+struct Before {
+    /// The words come after `env`, before the end of its options.
+    options: bool,
+    /// The next word is the operand of an option of `env`.
+    operand: bool,
+}
+
+impl Before {
+    /// The word `word` comes before the program. The options of `env` end at `--` or at the first
+    /// word that is no option, as `env` reads them.
+    fn skips(&mut self, word: &str) -> bool {
+        if mem::take(&mut self.operand) {
+            return true;
+        }
+        if base_name(word) == "env" {
+            self.options = true;
+            return true;
+        }
+        if self.options && word.starts_with('-') {
+            self.options = word != "--";
+            self.operand = takes_operand(word);
+            return true;
+        }
+        self.options = false;
+        word.contains('=')
+    }
+}
+
+/// The option `option` of `env` takes the next word as its operand: `-u`, `-C`, `-P` and `-S` at
+/// the end of their word, also in a group of short options, and their long forms without `=`.
+fn takes_operand(option: &str) -> bool {
+    match option.strip_prefix("--") {
+        Some(long) => matches!(long, "unset" | "chdir" | "split-string"),
+        None => {
+            let flags = &option[1..];
+            flags
+                .find(['u', 'C', 'P', 'S'])
+                .is_some_and(|at| at + 1 == flags.len())
+        }
+    }
 }
 
 /// The name of the program of the word `word`, with no folder.
