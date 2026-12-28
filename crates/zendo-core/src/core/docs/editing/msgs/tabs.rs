@@ -21,6 +21,11 @@ impl Msg {
         of(session, SessionMsg::Place(doc))
     }
 
+    /// The user leaves the active tab of agent session `session` in write mode (TABS-11, TABS-25).
+    pub(in crate::core::docs) fn tab_left_writing(session: usize) -> Msg {
+        of(session, SessionMsg::LeftWriting)
+    }
+
     /// A link opens the document `key` in agent session `session`: its tab is active, else a new
     /// tab right of the active one (TABS-1, TABS-2, TABS-17).
     pub(in crate::core::docs) fn tab_open(session: usize, key: String) -> Msg {

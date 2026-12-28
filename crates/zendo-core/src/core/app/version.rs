@@ -1,7 +1,7 @@
 //! The document of the session (docs/zendo/files/files-worktree-note.md): the note pane shows, and a
 //! question names, the version of the open document in the checkout of the active agent session;
 //! `m` and `u` held in read mode show the version of `main` and of the main checkout on disk.
-use super::{App, Cmd, Commands, Instant, KeyEvent, Path, PathBuf, Place, Ticket, Why};
+use super::{App, Cmd, Commands, Instant, KeyEvent, Path, PathBuf, Ticket, Why};
 use crate::core::shared::state::LastDoc;
 use crate::text::worktree;
 
@@ -111,16 +111,7 @@ fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
         files::open_file(app, cmds, p);
     }
     if !app.docs.writing() {
-        files::when_open(
-            app,
-            cmds,
-            Place::At {
-                scroll: last.scroll,
-                row: last.row,
-                col: last.col,
-                text: last.text,
-            },
-        );
+        note_tabs::show_state(app, cmds, &last);
     }
     true
 }

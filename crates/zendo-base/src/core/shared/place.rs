@@ -19,12 +19,13 @@ pub enum Place {
     /// The line and the char, from 0, of a name that code navigation found (NAV-2).
     Name { line: usize, column: usize },
     /// A place of the screen, and the place of the cursor in the text (DOC-4): the first rows of
-    /// a known width put the cursor on it.
+    /// a known width put the cursor on it; with the other end of a selection (TABS-25).
     At {
         scroll: usize,
         row: usize,
         col: usize,
         text: Option<(usize, usize)>,
+        anchor: Option<(usize, usize)>,
     },
 }
 

@@ -187,11 +187,21 @@ pub(in crate::core) fn place_when_open(app: &mut App, cmds: &mut Commands) {
             row,
             col,
             text,
+            anchor,
         }) => {
-            files_apply::docs_msg(app, cmds, docs::Msg::read_set_place(scroll, row, col));
+            // The other end of a selection first: the selection goes from it to the cursor
+            // (TABS-25).
+            let (top, left) = anchor.unwrap_or((row, col));
+            files_apply::docs_msg(app, cmds, docs::Msg::read_set_place(scroll, top, left));
+            if anchor.is_some() {
+                files_apply::docs_msg(app, cmds, docs::Msg::read_select());
+            }
+            files_apply::docs_msg(app, cmds, docs::Msg::read_place(row, col));
             // The key of the rows is a hash, almost never 0: the first rows of a known width put the
             // cursor on its place in the text.
+            // A selection keeps its rows: a place in the text of the cursor alone would end it.
             let place = text
+                .filter(|_| anchor.is_none())
                 .zip(info::note_facts(app))
                 .map(|(cursor, note)| TextPlace::at(note.path.to_path_buf(), 0, cursor));
             place

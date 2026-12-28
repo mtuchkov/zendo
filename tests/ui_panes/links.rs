@@ -138,8 +138,8 @@ async fn a_plain_click_places_the_cursor() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// LINK-8: `enter` opens the link under the cursor in read mode, and starts write mode elsewhere;
-// `ctrl-enter` opens it in write mode.
+// LINK-8, NAV-23, TABS-25: `enter` opens the link under the cursor in read mode, and starts write
+// mode elsewhere; `ctrl-enter` opens it in write mode, and the tab left keeps write mode.
 #[tokio::test]
 async fn enter_opens_the_link_under_the_cursor() {
     let root = scratch("enter", "# N\n\nplain words\n\nsee src/a.rs:30 now\n");
@@ -167,7 +167,15 @@ async fn enter_opens_the_link_under_the_cursor() {
         docs_mode(query::docs(&a))
     );
     assert_eq!((docs_mode(query::docs(&a)), line(&a)), (Mode::Read, 30));
+    // The tab of the note kept write mode (NAV-23, TABS-25): `esc` leaves it.
     a.open_file(root.join("docs/notes/n.md"));
+    a.tick();
+    assert_eq!(
+        docs_mode(query::docs(&a)),
+        Mode::Write,
+        "the tab keeps write mode"
+    );
+    key(&mut a, KeyCode::Esc);
     draw(&mut a, 160, 40);
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);

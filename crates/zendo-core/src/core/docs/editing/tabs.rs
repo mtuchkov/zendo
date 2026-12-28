@@ -67,6 +67,9 @@ pub enum SessionMsg {
     /// The place of the document on the screen: the active tab takes it when the document is its
     /// own; with no tab, the document is the first tab (TABS-1, TABS-24, TABS-25).
     Place(LastDoc),
+    /// The user leaves the active tab in write mode: it comes back in write mode (TABS-11,
+    /// TABS-25).
+    LeftWriting,
     /// A link opens the document: its tab is active, else a new tab right of the active one
     /// (TABS-1, TABS-2, TABS-17).
     Open(String),
@@ -103,6 +106,14 @@ impl Tabs {
     pub fn update(&mut self, msg: SessionMsg) -> Out {
         let changed = match msg {
             SessionMsg::Place(doc) => self.place(doc),
+            SessionMsg::LeftWriting => {
+                let i = self.index();
+                self.docs
+                    .get_mut(i)
+                    .into_iter()
+                    .for_each(|d| d.write = true);
+                false
+            }
             SessionMsg::Open(path) => self.open(&path),
             SessionMsg::Show(i) => self.show(i),
             SessionMsg::Step(by) => self.docs.len() > 1 && self.step(by),

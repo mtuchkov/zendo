@@ -455,10 +455,10 @@ fn at_cursor(a: &mut App) -> (String, usize) {
     )
 }
 
-// TABS-8, TABS-16: each tab keeps its document, its first row on the screen and its cursor, also
-// when the user leaves it in write mode.
+// TABS-8, TABS-25: each tab keeps the state of the view of its document: its first row on the
+// screen, its cursor, its selection, and write mode with the cursor of the editor.
 #[tokio::test]
-async fn each_tab_keeps_its_place() {
+async fn each_tab_keeps_the_state_of_its_view() {
     let d = scratch("places");
     let root = d.join("repo");
     fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
@@ -495,19 +495,26 @@ async fn each_tab_keeps_its_place() {
     assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::Down);
+    let edit = query::docs(&a).edit_cursor();
     alt(&mut a, ',');
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Read, "a is in read mode");
+    a.reader(docs::Msg::read_select());
+    key(&mut a, KeyCode::Char('j'));
+    key(&mut a, KeyCode::Char('j'));
+    let selection = query::docs(&a).read_selection();
+    assert!(selection.is_some(), "a selection in a");
     alt(&mut a, '.');
-    let n: usize = b_place
-        .0
-        .split_whitespace()
-        .nth(2)
-        .unwrap()
-        .parse()
-        .unwrap();
-    let (text, _) = at_cursor(&mut a);
-    assert!(
-        text.starts_with(&format!("bee line {} ", n + 1)),
-        "the place of write mode: {text}"
+    a.tick();
+    assert_eq!(
+        (docs_mode(query::docs(&a)), query::docs(&a).edit_cursor()),
+        (Mode::Write, edit),
+        "b comes back in write mode at the cursor of the editor"
+    );
+    alt(&mut a, ',');
+    assert_eq!(
+        (docs_mode(query::docs(&a)), query::docs(&a).read_selection()),
+        (Mode::Read, selection),
+        "a comes back in read mode with its selection"
     );
     let _ = fs::remove_dir_all(&d);
 }

@@ -9,6 +9,7 @@ fn at(path: &str, line: usize) -> LastDoc {
         row: line,
         col: 0,
         text: Some((line, 0)),
+        ..LastDoc::default()
     }
 }
 

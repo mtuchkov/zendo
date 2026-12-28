@@ -4,7 +4,7 @@
 //! the active tab the place of its document (TABS-1, TABS-3, TABS-13, TABS-24).
 use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Target, Why};
 use crate::core::app::shown;
-use crate::core::app::{cmd, docs_calls, files, files_apply, find, info, jumps, version};
+use crate::core::app::{cmd, docs_calls, files, files_apply, find, info, jumps, library, version};
 use crate::core::docs;
 use crate::core::shared::disk::Source;
 use crate::core::shared::state;
@@ -103,16 +103,7 @@ pub(in crate::core) fn show_tab_of_open(app: &mut App, cmds: &mut Commands) {
     keep_tabs(app);
     for out in outs {
         match out {
-            docs::Out::TabAt(d) => files::when_open(
-                app,
-                cmds,
-                Place::At {
-                    scroll: d.scroll,
-                    row: d.row,
-                    col: d.col,
-                    text: d.text,
-                },
-            ),
+            docs::Out::TabAt(d) => show_state(app, cmds, &d),
             out => files_apply::docs_said(app, cmds, out),
         }
     }
@@ -217,16 +208,21 @@ fn change_tab(app: &mut App, cmds: &mut Commands, change: TabChange) {
 /// of the editor cursor, as read mode shows it, and the keys after the change go to the
 /// document of the new tab (TABS-11, TABS-16).
 pub(super) fn leave_and_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
+    let writing = app.docs.writing() && !matches!(change, TabChange::Jump(_));
     files::finish_writing(app, cmds);
-    do_change(app, cmds, change);
+    do_change(app, cmds, change, writing);
 }
 
-fn do_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
+fn do_change(app: &mut App, cmds: &mut Commands, change: TabChange, writing: bool) {
     if let TabChange::Jump(line) = change {
         return jumps::jump_in_doc(app, cmds, line);
     }
-    // The open document and its place go into the active tab before it changes (TABS-4, TABS-16).
+    // The place of the open document goes into the active tab before it changes, with write mode
+    // when the user leaves it so (TABS-11, TABS-25).
     find::track_recent(app, cmds);
+    if writing {
+        tabs_msg(app, cmds, docs::Msg::tab_left_writing(app.state.session));
+    }
     let Some(msg) = msg_of(app, &change) else {
         return;
     };
@@ -262,18 +258,18 @@ fn show_active_tab(app: &mut App, cmds: &mut Commands) {
         source: Source::IsFile(p),
     });
     if !app.docs.writing() {
-        files::when_open(
-            app,
-            cmds,
-            Place::At {
-                scroll: doc.scroll,
-                row: doc.row,
-                col: doc.col,
-                text: doc.text,
-            },
-        );
+        show_state(app, cmds, &doc);
     }
     cmd::save_state(app, cmds);
+}
+
+/// The document of a tab shows in the state of the tab: at its place, with its selection, and in
+/// write mode when the user left it so (TABS-25).
+pub(super) fn show_state(app: &mut App, cmds: &mut Commands, doc: &LastDoc) {
+    files::when_open(app, cmds, doc.place());
+    if doc.write {
+        library::write_when_open(app, cmds);
+    }
 }
 
 /// The runtime looked for the file of the tab that the user chose. A file that is not there

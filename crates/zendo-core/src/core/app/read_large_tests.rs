@@ -494,6 +494,7 @@ fn a_large_document_opens_at_the_place_of_the_open() {
         row: 3,
         col: 0,
         text: Some((10_000, 0)),
+        anchor: None,
     };
     shows_at(
         read_by(&text, at(session)),

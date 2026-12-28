@@ -75,6 +75,12 @@ impl Msg {
         Msg::Editing(editing::Msg::tab_shown(session, path))
     }
 
+    /// The user leaves the active tab of agent session `session` in write mode: it comes back in
+    /// write mode (TABS-11, TABS-25).
+    pub fn tab_left_writing(session: usize) -> Msg {
+        Msg::Editing(editing::Msg::tab_left_writing(session))
+    }
+
     /// The user opens the document `path` in agent session `session`: its tab, else a new tab
     /// (TABS-1, TABS-2).
     pub fn tab_of_open(session: usize, path: String) -> Msg {

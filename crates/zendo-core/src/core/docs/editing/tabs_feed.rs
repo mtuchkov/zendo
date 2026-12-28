@@ -31,8 +31,8 @@ impl Editing {
     }
 
     /// The note pane shows the document `path`: the active tab takes its place in read mode, with
-    /// its place in the text, when it is the document of that tab; in write mode the place stays
-    /// (TABS-24, TABS-25, DOC-4).
+    /// its place in the text and the other end of its selection, when it is the document of that
+    /// tab; in write mode the place stays, and the tab is in write mode (TABS-24, TABS-25, DOC-4).
     fn tab_shown(&mut self, session: usize, path: String, open: Option<&Path>) -> Vec<Out> {
         let kept = self.tabs.get(&session).and_then(Tabs::active);
         let kept = kept.filter(|d| d.path == path).cloned();
@@ -40,8 +40,12 @@ impl Editing {
             path,
             ..LastDoc::default()
         });
-        if !self.writing() {
-            doc = self.read_place(doc.path, open);
+        doc.write = self.writing();
+        if !doc.write {
+            doc = LastDoc {
+                anchor: self.read_anchor(),
+                ..self.read_place(doc.path, open)
+            };
         }
         let msg = SessionMsg::Place(doc);
         self.tabs_update(tabs::Msg::Of { session, msg }, open)
