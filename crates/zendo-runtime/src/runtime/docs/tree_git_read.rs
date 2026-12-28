@@ -1,5 +1,6 @@
 //! The texts of the bases of the delta: at a branch, at the merge base of the worktree, or at git
 //! HEAD, with what the base was or why it was not read (WORK-6, WORK-14 to WORK-17).
+use super::tree_git::Unbased;
 use super::tree_git_base::{LIMIT, asks, check};
 use super::tree_git_submodule::GITLINK;
 use super::{tree_git, tree_git_submodule};
@@ -27,6 +28,7 @@ pub fn read_at(dir: &Path, rel: &str, rev: &Rev) -> AtBase {
         base: Some(git_ref::short(name).to_string()),
         missing,
         unread: None,
+        main_from_origin: None,
     };
     // A commit that is there: its file, none for a new file, or why git could not read it.
     let at = |commit: &str, name: &str| match file_at(dir, commit, rel) {
@@ -55,23 +57,41 @@ pub fn read_at(dir: &Path, rel: &str, rev: &Rev) -> AtBase {
             Found::Error(e) => unread(name, reason(&e)),
             Found::Missing | Found::Invalid => unread(name, format!("no branch {name}")),
         },
-        Rev::MergeBase(to) => {
-            let name = to
-                .clone()
-                .unwrap_or_else(|| tree_git::default_base(dir).to_string());
-            match tree_git::base(dir, Some(&name)) {
-                Ok(commit) => at(&commit, &name),
-                // WORK-17: git HEAD in place of the base.
-                Err(e) => {
-                    let head = read_head(dir, rel);
-                    AtBase {
-                        text: head.text,
-                        said: BaseSaid {
-                            unread: head.said.unread,
-                            ..said(&name, Some(reason(&e)))
-                        },
-                    }
-                }
+        Rev::MergeBase(to) => merge_base_text(dir, rel, to.as_deref(), at),
+    }
+}
+
+/// The text of the file `rel` of the checkout `dir` at the merge base of `HEAD` and the base `to`
+/// (none: the default), read by `at`. With no merge base to find, the text of git HEAD, and why
+/// (WORK-17): the words of zendo whole, the error of git in short; and the checkout whose `main`
+/// can come from `origin/main` (FILES-128, FILES-147).
+fn merge_base_text(
+    dir: &Path,
+    rel: &str,
+    to: Option<&str>,
+    at: impl Fn(&str, &str) -> AtBase,
+) -> AtBase {
+    let named = tree_git::base_name(dir, to);
+    let name = tree_git::shown(&named);
+    let from_origin = named == Err(Unbased::MainFromOrigin);
+    let commit = match named {
+        Ok(to) => tree_git::base(dir, Some(&to)).map_err(|e| reason(&e)),
+        Err(Unbased::Git(e)) => Err(reason(&e)),
+        Err(unbased) => Err(unbased.text()),
+    };
+    match commit {
+        Ok(commit) => at(&commit, &name),
+        // WORK-17: git HEAD in place of the base.
+        Err(why) => {
+            let head = read_head(dir, rel);
+            AtBase {
+                text: head.text,
+                said: BaseSaid {
+                    base: Some(git_ref::short(&name).to_string()),
+                    missing: Some(why),
+                    unread: head.said.unread,
+                    main_from_origin: from_origin.then(|| dir.to_path_buf()),
+                },
             }
         }
     }

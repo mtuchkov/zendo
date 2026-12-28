@@ -2,6 +2,7 @@
 use super::{Reader, drag_text};
 use crate::text::boxtable;
 use crate::text::rejoin::Cont;
+use std::cmp::Ordering;
 use zendo_test_support::testing;
 
 fn text() -> Vec<String> {
@@ -116,6 +117,113 @@ fn the_view_follows_the_cursor() {
     assert_eq!((r.row(), r.scroll()), (60, 57));
 }
 
+// PANES-73 (issue #91): a press of the mouse on the first or the last rows of the view puts the
+// cursor there and keeps the view, also at the next draws; a move of the cursor away from the edge
+// does not move the view the other way.
+#[test]
+fn a_press_keeps_the_view() {
+    let t: Vec<String> = (0..100).map(|i| format!("row {i}")).collect();
+    let mut r = Reader::default();
+    r.set_place(40, 45, 0);
+    r.fit(&t, 20);
+    for row in [59, 40] {
+        r.press(row, 2);
+        r.fit(&t, 20);
+        r.fit(&t, 20);
+        assert_eq!(
+            (r.cursor(), r.scroll()),
+            ((row, 2), 40),
+            "a press on row {row}"
+        );
+    }
+    r.move_rows(&t, 1);
+    r.fit(&t, 20);
+    assert_eq!(
+        (r.row(), r.scroll()),
+        (41, 40),
+        "a move down does not move the view up"
+    );
+}
+
+/// 100 rows in a view of 20 rows at row 40, after a press on row `row`.
+fn pressed(row: usize) -> (Vec<String>, Reader) {
+    let t: Vec<String> = (0..100).map(|i| format!("row {i}")).collect();
+    let mut r = Reader::default();
+    r.set_place(40, 45, 0);
+    r.fit(&t, 20);
+    r.press(row, 2);
+    r.fit(&t, 20);
+    (t, r)
+}
+
+// PANES-14, PANES-20, PANES-73 (issue #91): after a press on the first or the last row of the
+// view, each turn of the wheel moves the view by its rows, in its direction.
+#[test]
+fn the_wheel_after_a_press_moves_the_view_by_its_rows() {
+    for row in [59, 40] {
+        let (t, mut r) = pressed(row);
+        r.wheel(true, 1);
+        r.fit(&t, 20);
+        assert_eq!((r.row(), r.scroll()), (row - 1, 39), "up 1 from row {row}");
+        r.wheel(false, 3);
+        r.fit(&t, 20);
+        assert_eq!(
+            (r.row(), r.scroll()),
+            (row + 2, 42),
+            "down 3 from row {row}"
+        );
+    }
+}
+
+// PANES-73 (issue #91): after a press on an edge row, a key moves the view only in the direction
+// of the cursor, and the margin comes back when the cursor leaves the rows of the margin.
+#[test]
+fn a_key_after_a_press_never_moves_the_view_the_other_way() {
+    let (t, mut r) = pressed(59);
+    let moves = |r: &mut Reader, by: isize| {
+        r.move_rows(&t, by);
+        r.fit(&t, 20);
+        (r.row(), r.scroll())
+    };
+    assert_eq!(
+        moves(&mut r, 1),
+        (60, 41),
+        "down from the last row: one row"
+    );
+    assert_eq!(moves(&mut r, -1), (59, 41), "up: the view stays");
+    assert_eq!(moves(&mut r, -3), (56, 41), "out of the rows of the margin");
+    assert_eq!(moves(&mut r, 1), (57, 41), "inside the view: it stays");
+    assert_eq!(moves(&mut r, 1), (58, 42), "down: the margin again");
+    let (t, mut r) = pressed(40);
+    r.move_rows(&t, -1);
+    r.fit(&t, 20);
+    assert_eq!(
+        (r.row(), r.scroll()),
+        (39, 39),
+        "up from the first row: one row"
+    );
+}
+
+// TABS-8 (issue #91): a place that comes back with the cursor on the last rows of the view keeps
+// the view, also at the next draws, as a press does (PANES-73).
+#[test]
+fn a_place_that_comes_back_keeps_the_view() {
+    let t: Vec<String> = (0..100).map(|i| format!("row {i}")).collect();
+    let mut r = Reader::default();
+    r.press(30, 1);
+    r.set_place(18, 37, 4);
+    r.fit(&t, 20);
+    r.fit(&t, 20);
+    assert_eq!((r.cursor(), r.scroll()), ((37, 4), 18));
+    r.move_rows(&t, -1);
+    r.fit(&t, 20);
+    assert_eq!(
+        (r.row(), r.scroll()),
+        (36, 18),
+        "a move up does not move the view down"
+    );
+}
+
 // ADR 0008: after a mode change the cursor keeps its row on the screen, once.
 #[test]
 fn a_mode_change_keeps_the_screen_row_of_the_cursor() {
@@ -180,7 +288,7 @@ fn a_far_cursor_selects_the_table_as_the_whole_rows_do() {
         r.place(203, 2);
         r.select();
         r.place(cursor.0, cursor.1);
-        let whole = boxtable::in_table(&t, (203, 2), cursor);
+        let whole = boxtable::in_table(&t, (203, 2), cursor, None);
         assert_eq!(r.table(&t), whole, "the cursor at {cursor:?}");
     }
 }
@@ -236,7 +344,7 @@ fn wrapped() -> (Vec<String>, Vec<Option<Cont>>) {
 /// The text of a drag from `anchor` to `head` in the rows of `wrapped`.
 fn dragged(anchor: (usize, usize), head: (usize, usize)) -> String {
     let (rows, conts) = wrapped();
-    drag_text((&rows, &[] as &[bool], &conts), anchor, head, false)
+    drag_text((&rows, &[] as &[bool], &conts), (anchor, head), false, None)
 }
 
 // PANES-70: a drag joins the rows that the wrap broke, also upward; a drag of one row, a drag that
@@ -269,7 +377,72 @@ fn a_drag_copies_no_annotation() {
     let rows = ["first row", "by Ann, 2 days ago", "second row"].map(String::from);
     let (notes, conts) = ([false, true, false], [None; 3]);
     assert_eq!(
-        drag_text((&rows, &notes, &conts), (0, 0), (2, 9), false),
+        drag_text((&rows, &notes, &conts), ((0, 0), (2, 9)), false, None),
         "first row\nsecond row"
     );
+}
+
+// PANES-41 (issue #91): past the last or the first row of the view, a drag from a cell of a table
+// takes its column to that row of the view, and not the rows of the table that the view does not
+// show.
+#[test]
+fn a_drag_past_the_view_takes_the_column_to_its_edge() {
+    let rows = [
+        "intro",
+        "┌────┬────┐",
+        "│ a  │ b  │",
+        "├────┼────┤",
+        "│ a1 │ b1 │",
+        "│ a2 │ b2 │",
+        "│ a3 │ b3 │",
+        "└────┴────┘",
+    ]
+    .map(String::from);
+    let conts = [None; 8];
+    let drag = |ends, past| drag_text((&rows, &[] as &[bool], &conts), ends, false, past);
+    let (below, above) = (Some((Ordering::Greater, 5)), Some((Ordering::Less, 4)));
+    assert_eq!(drag(((4, 7), (5, 7)), below), "b1\nb2", "below");
+    assert_eq!(drag(((4, 7), (5, 7)), None), "b1\nb", "in the view");
+    assert_eq!(
+        drag(((4, 7), (4, 10)), below),
+        "b1\nb2",
+        "below, left of the view: the head on the row above"
+    );
+    assert_eq!(drag(((5, 8), (4, 8)), above), "b1\nb2", "above");
+}
+
+// PANES-13 (issue #91): a drag straight past the edge of the view from plain text copies nothing.
+#[test]
+fn a_drag_straight_past_the_view_from_plain_text_copies_nothing() {
+    let rows = ["one", "two", "three"].map(String::from);
+    let below = Some((Ordering::Greater, 2));
+    let drag = drag_text(
+        (&rows, &[] as &[bool], &[None; 3]),
+        ((2, 1), (2, 1)),
+        false,
+        below,
+    );
+    assert_eq!(drag, "");
+}
+
+// PANES-14, PANES-73 (issue #91): at the top and at the end of the document, the hold of a press
+// on the first or the last row ends only when the cursor leaves the rows of the margin, so a turn
+// of the wheel moves the view by its rows.
+#[test]
+fn the_hold_lasts_at_the_ends_of_the_document() {
+    let t: Vec<String> = (0..100).map(|i| format!("row {i}")).collect();
+    let mut r = Reader::default();
+    r.press(0, 0);
+    r.fit(&t, 20);
+    r.wheel(false, 3);
+    r.fit(&t, 20);
+    assert_eq!((r.row(), r.scroll()), (3, 3), "down 3 from the first row");
+    let mut r = Reader::default();
+    r.set_place(80, 95, 0);
+    r.fit(&t, 20);
+    r.press(99, 0);
+    r.fit(&t, 20);
+    r.wheel(true, 3);
+    r.fit(&t, 20);
+    assert_eq!((r.row(), r.scroll()), (96, 77), "up 3 from the last row");
 }

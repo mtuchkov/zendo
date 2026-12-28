@@ -115,7 +115,7 @@ fn a_step_goes_on_after_the_last_write() {
     );
     go(&mut writes, "x", Some("y"));
     writes.then(path(), AfterWrite::Redo);
-    writes.failed(path());
+    writes.failed(path(), 0);
     writes.ended(path(), 3);
     assert!(writes.none_runs(), "a failed write drops its steps");
     assert!(
@@ -257,7 +257,7 @@ fn a_failure_while_a_request_is_out_marks_nothing() {
     let mut writes = Writes::default();
     go(&mut writes, "F1", None);
     go(&mut writes, "F2", None);
-    writes.failed(path());
+    writes.failed(path(), 0);
     assert!(writes.unsaved().next().is_none(), "write 2 still runs");
     assert_eq!(
         go(&mut writes, "F3", None),
@@ -280,7 +280,7 @@ fn an_answer_that_the_model_knows_writes_the_text_that_waits() {
     let mut writes = Writes::default();
     go(&mut writes, "F1", Some("O"));
     go(&mut writes, "F2", Some("O"));
-    writes.failed(path());
+    writes.failed(path(), 0);
     assert_eq!(writes.ended(path(), 1), vec![], "write 2 is out");
     assert_eq!(writes.outside(path(), "O"), None);
     assert_eq!(
@@ -303,7 +303,7 @@ fn a_write_that_starts_on_a_failed_path_runs() {
     for start in [true, false] {
         let mut writes = Writes::default();
         go(&mut writes, "F1", Some("old"));
-        writes.failed(path());
+        writes.failed(path(), 0);
         writes.ended(path(), 1);
         assert!(writes.none_runs(), "the path is failed");
         writes.hold(path().to_path_buf(), None, Some("old".into()));
@@ -351,7 +351,7 @@ fn a_held_write_is_no_request_of_the_runtime() {
         "the text that waited goes"
     );
     writes.sent(path());
-    writes.failed(path());
+    writes.failed(path(), 0);
     writes.ended(path(), 2);
     assert_eq!(
         writes
@@ -369,7 +369,7 @@ fn a_failure_before_a_backup_waits_is_no_failed_path() {
     let mut writes = Writes::default();
     go(&mut writes, "F1\n", Some("O\n"));
     go(&mut writes, "F2\n", Some("O\n"));
-    writes.failed(path());
+    writes.failed(path(), 0);
     writes.hold(path().to_path_buf(), None, None);
     writes.ended(path(), 2);
     assert!(writes.unsaved().next().is_none());
@@ -403,7 +403,7 @@ fn a_renamed_text_settles_under_its_old_name() {
     go(&mut writes, "F1\n", Some("O\n"));
     let new = Path::new("/r/docs/b.md");
     writes.renamed(path(), new);
-    writes.failed(new);
+    writes.failed(new, 0);
     assert!(
         writes.unsaved().next().is_none(),
         "the request is still out"
@@ -425,7 +425,7 @@ fn a_file_written_again_follows_its_rename_and_its_delete() {
     let mut writes = Writes::default();
     let new = Path::new("/r/docs/b.md");
     go(&mut writes, "mine\n", Some("old\n"));
-    writes.failed(path());
+    writes.failed(path(), 0);
     writes.ended(path(), 1);
     writes.seen(path(), false);
     go(&mut writes, "mine\n", None);
@@ -475,14 +475,14 @@ fn the_view_names_the_writes_of_the_words_of_the_exit() {
     let (b, c) = (Path::new("/r/docs/b.md"), Path::new("/r/docs/c.md"));
     let mut writes = Writes::default();
     go(&mut writes, "mine\n", Some("old\n"));
-    writes.failed(path());
+    writes.failed(path(), 0);
     writes.ended(path(), 1);
     writes.seen(path(), false);
     go(&mut writes, "mine\n", None);
     writes.written(path(), &"mine\n".into());
     writes.ask(b, "b\n".into(), None);
     writes.sent(b);
-    writes.failed(b);
+    writes.failed(b, 0);
     writes.ended(b, 1);
     writes.ask(c, "c\n".into(), None);
     writes.sent(c);
@@ -518,7 +518,7 @@ fn the_writes_change_by_their_messages() {
         [Out::Waits]
     ));
     assert!(
-        matches!(&w.update(Msg::News(News::Written { path: path.clone(), result: Ok("mine".into()) }))[..], [Out::Go(steps), Out::Settled(_)] if steps == &[AfterWrite::Undo])
+        matches!(&w.update(Msg::News(News::Written { path: path.clone(), result: Ok("mine".into()), request: 0 }))[..], [Out::Go(steps), Out::Settled(_)] if steps == &[AfterWrite::Undo])
     );
     assert!(!w.waits(&path));
     // The texts of files end with a new line (S74-29).
@@ -545,6 +545,7 @@ fn a_failed_write_tells_its_failure() {
     let failed = News::Written {
         path: path().into(),
         result: Err("a.md: no room".into()),
+        request: 0,
     };
     assert_eq!(
         writes.update(Msg::News(failed)),
@@ -585,6 +586,7 @@ fn a_failure_tells_whether_the_exit_stopped_for_its_text() {
         Msg::News(News::Written {
             path: path().into(),
             result: Err("no room".into()),
+            request: 0,
         })
     };
     go(&mut writes, "mine\n", Some("old\n"));
@@ -632,7 +634,7 @@ fn a_load_marks_the_files_of_failed_writes_that_it_saw() {
     // file that it could not look at keeps its mark; a path with no failed write gets nothing.
     let mut writes = Writes::default();
     go(&mut writes, "F1\n", Some("O\n"));
-    writes.failed(path());
+    writes.failed(path(), 0);
     writes.ended(path(), 1);
     let gone = |w: &Writes| w.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>();
     let other = PathBuf::from("/r/docs/b.md");
@@ -656,13 +658,13 @@ fn the_write_of_a_new_note_whose_write_failed_is_new_again() {
     let mut writes = Writes::default();
     let first = writes.ask(path(), "N1\n".into(), None);
     writes.sent(path());
-    writes.failed(path());
+    writes.failed(path(), 0);
     writes.ended(path(), 1);
     assert!(!first.new, "the first write");
     assert!(writes.ask(path(), "N2\n".into(), None).new, "no file yet");
     let mut writes = Writes::default();
     go(&mut writes, "F1\n", Some("O\n"));
-    writes.failed(path());
+    writes.failed(path(), 0);
     writes.ended(path(), 1);
     assert!(
         !writes.ask(path(), "F2\n".into(), None).new,
@@ -714,12 +716,14 @@ fn the_writes_tell_each_change_of_the_paths_that_wait() {
     let failed = News::Written {
         path: b.clone(),
         result: Err("no room".into()),
+        request: 0,
     };
     writes.update(Msg::News(failed));
     assert_eq!(writes.update(Msg::Settle), [], "a failed write still waits");
     let written = News::Written {
         path: path().to_path_buf(),
         result: Ok("one".into()),
+        request: 0,
     };
     writes.update(Msg::News(written));
     assert_eq!(writes.update(Msg::Settle), [Out::Waiting(vec![b])]);
@@ -791,6 +795,7 @@ fn the_writes_tell_when_the_writes_of_a_path_stop_running() {
         Msg::News(News::Written {
             path: path().to_path_buf(),
             result: Ok(text.into()),
+            request: 0,
         })
     };
     let mut writes = Writes::default();
@@ -811,6 +816,7 @@ fn the_writes_tell_when_the_writes_of_a_path_stop_running() {
     let failed = Msg::News(News::Written {
         path: path().to_path_buf(),
         result: Err("no room".into()),
+        request: 0,
     });
     let outs = writes.update(failed);
     assert!(!outs.contains(&settled), "a request is out: {outs:?}");

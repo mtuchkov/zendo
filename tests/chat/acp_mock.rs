@@ -8,7 +8,7 @@ use std::{env, fs};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;
 use zendo::agent;
-use zendo::core::shared::agent::{Attachment, Cmd, Event};
+use zendo::core::shared::agent::{Attachment, Block, Cmd, Event};
 use zendo_test_support::test_folder;
 
 fn tmpdir(name: &str) -> PathBuf {
@@ -131,8 +131,9 @@ async fn shell_is_blocked_and_resume_replays() {
                 assert!(resumed);
                 assert_eq!(id, "mock-old");
             }
-            Event::Blocked { title, .. } => {
+            Event::Blocked { title, why, .. } => {
                 assert!(title.contains("git log"));
+                assert_eq!(why, Block::Shell, "a shell command is blocked as one");
                 blocked = true;
             }
             Event::TurnEnd { .. } => break,

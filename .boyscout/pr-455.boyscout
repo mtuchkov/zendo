@@ -1,0 +1,171 @@
+# What ran: part I (an architect) and part II (a reviewer) on the change of issue #89; eight
+# critic rounds (round 1 rejected with B-1 to B-5, round 2 rejected with B-6, round 3 agreed on
+# ee0f8d15b; after the decision of the user the change was reworked, round 4 rejected with B-7 to
+# B-9, round 5 agreed on 5385edbd9; round 6 agreed on 62134dcb8 with no finding (the full ref of
+# the default base and the record of the acceptance of the user); round 7 agreed on 7a12492fc, the
+# fixes of four review comments, with B-10 and B-11; round 8 agreed on b2504592f with no finding);
+# each fix was red-run where it added a test, and the full check passed on each tree; part III is
+# the run of .githooks/perf-compare.sh on b2504592f.
+pr = 455
+reviewed = "b2504592f01cca32200068d398980a9d75aeca42"
+date = "2026-12-28"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "FAIL-1, FAIL-6"
+where = "crates/zendo-runtime/src/runtime/docs/tree_git.rs:78"
+summary = "default_base read every failure of git rev-parse as a missing ref, so a folder of no repository, a gone worktree or a git timeout showed the FILES-128 text in place of the error of git."
+fix = "Ask git once with for-each-ref over the two refs; default_base returns Result<Option<_>, String> and base_name passes the error of git on; test a_failure_of_git_is_no_missing_default_base."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "medium"
+rule = "FILES-27"
+where = "docs/zendo/files/files-worktree.md:57"
+summary = "The approved ASR FILES-27 still named only main, while the detailed FILES-97 counted from origin/main without a local main (round 1; the decision of the user in round 4 superseded the fallback, and FILES-27 now names the local main)."
+fix = "FILES-27 and the narratives name the fallback to origin/main; the spec is a draft again and the pull request lists FILES-27 under Requirement changes."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "traceability of the spec"
+where = "docs/zendo/files/files-worktree-base.md:89"
+summary = "The test list named wrong paths for the tests of the detailed requirements."
+fix = "Name tests/tree_worktrees/tree_git_base.rs, crates/zendo-base/src/core/shared/tree/base_tests.rs and crates/zendo-core/src/core/docs/navigation/base_pick_tests.rs."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "tea"
+severity = "low"
+rule = "architecture note"
+where = "pull request body, Known limits and Verdict"
+summary = "The note cited ADR 0050 for the CORE-3 limit and said the change only kept an existing runtime decision, while it extended it (round 1; in round 4 the make of main is decided in the core, and the note says so)."
+fix = "Cite crates/zendo-runtime/CLAUDE.md, Known limits, and say that the change extends the runtime decision of the default base; moving it into the core is a follow-up."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "WORK-17"
+where = "tests/tree_worktrees/tree_git_base.rs:347"
+summary = "No WORK-17 test reached a failure of git for the base any more: both reached the FILES-128 text first."
+fix = "a_missing_base_gives_the_text_of_head reads at a chosen base that is gone and checks the reason without fatal."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "tea"
+severity = "low"
+rule = "architecture note"
+where = "pull request body, Architecture, row New pub items"
+summary = "The row said default_base returns Option<&'static str>; it returned Result<Option<&'static str>, String> (round 2; since round 4 it returns Result<DefaultBase, String>, and the row names that)."
+fix = "Correct the row in the pull request body."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "medium"
+rule = "FILES-147, FILES-148"
+where = "crates/zendo-runtime/src/runtime/docs/tree_git_base.rs:127"
+summary = "When a checkout was on the unborn branch main, git branch --track main gave that checkout a HEAD at origin/main with an empty index, so git status showed each file as a staged deletion."
+fix = "make_main reads git worktree list --porcelain first and, while a checkout is on refs/heads/main that has no commit, makes no main and refuses with one line; test a_checkout_on_an_unborn_main_gets_no_main."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "low"
+rule = "FILES-128 scope"
+where = "tests/tree_worktrees/tree_git_main.rs:203"
+summary = "The main checkout with neither main nor origin/main also shows the FILES-128 text, which names only a worktree; no requirement stated it."
+fix = "The pull request lists it as an open point for the user, with the base of the main checkout; FILES-128 is not changed now."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "low"
+rule = "FILES-28, FILES-147"
+where = "crates/zendo-runtime/src/runtime/docs/tree_git.rs:297"
+summary = "The worktree recap needs main too, but never asks for the make."
+fix = "files-worktree-main.md says that the recap waits for the first need of the view or the delta, and the pull request asks the user whether the recap should make main too."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "requirements"
+severity = "low"
+rule = "Conventional Commits (.skills/git-commit)"
+where = "commit 7a12492fc"
+summary = "The type refactor named a change of behavior: a main that is there after a failed git worktree list is now taken (FILES-148), so it is a fix."
+fix = "Reword the local commit to fix(tree): take a main that is there after any failed make (d8c288abd, the same tree)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "tea"
+severity = "low"
+rule = "ADR 0048 rule 2 (a decision lives with its data)"
+where = "crates/zendo-core/src/core/docs/navigation/tree/main_make.rs:28"
+summary = "FileTree worked out whether a scan answer is current from Tree::watched and Tree::want, a second copy of the rule in Tree::scanned."
+fix = "Tree::takes holds the rule once; Tree::scanned and the make of main use it; test the_tree_takes_only_the_answer_of_the_scan_that_it_shows."
+outcome = "fixed"
+
+[performance]
+compared = "origin/main 6f74175d8 -> b2504592f01cca32200068d398980a9d75aeca42 b2504592f"
+table = """
+| test | step | reference | gate | origin/main | b2504592f01cca32200068d398980a9d75aeca42 | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.887 ms | 0.877 ms | -1.1 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.584 ms | 0.584 ms | +0.0 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.882 ms | 0.806 ms | -8.6 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.613 ms | 0.693 ms | +13.1 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.472 ms | 0.510 ms | +8.1 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.557 ms | 0.622 ms | +11.7 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.629 ms | 0.700 ms | +11.3 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.478 ms | 0.505 ms | +5.6 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.489 ms | 0.509 ms | +4.1 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.513 ms | 0.530 ms | +3.3 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.907 ms | 0.868 ms | -4.3 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.567 ms | 0.607 ms | +7.1 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.692 ms | 0.764 ms | +10.4 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.915 ms | 0.734 ms | -19.8 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.472 ms | 0.515 ms | +9.1 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.612 ms | 0.606 ms | -1.0 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.771 ms | 0.898 ms | +16.5 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.457 ms | 0.511 ms | +11.8 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.491 ms | 0.514 ms | +4.7 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.739 ms | 0.545 ms | -26.3 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.216 ms | 8.143 ms | -0.9 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.392 ms | 3.749 ms | -14.6 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 4.066 ms | 3.804 ms | -6.4 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.401 ms | 3.703 ms | -15.9 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.748 ms | 3.618 ms | -3.5 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.409 ms | 4.246 ms | -3.7 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.206 ms | 3.850 ms | +20.1 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 8.222 ms | 6.308 ms | -23.3 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.700 ms | 0.598 ms | -14.6 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.670 ms | 0.640 ms | -4.5 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.104 ms | 10.172 ms | +0.7 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.564 ms | 0.628 ms | +11.3 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.808 ms | 0.628 ms | -22.3 % | within |
+"""

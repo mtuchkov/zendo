@@ -75,6 +75,17 @@ impl Pointer {
         outs
     }
 
+    /// The button is down on a selection that grows: its drag and its release belong to it, also
+    /// off the panel where it started (PANES-3, PANES-13).
+    pub fn dragging(&self) -> bool {
+        self.gesture.dragging()
+    }
+
+    /// The mouse selection, live or final.
+    pub fn selection(&self) -> Option<Selection> {
+        self.gesture.sel
+    }
+
     /// What the pointer shows, with what the parent knows of the selection (VIEW-1).
     pub fn view(&self, ctx: Context) -> Shown {
         let g = &self.gesture;
@@ -145,7 +156,7 @@ impl Gesture {
     fn selects(&self, ctx: Context) -> bool {
         match self.sel {
             Some(_) if self.rows => ctx.transcript,
-            Some(s) => !s.is_empty(),
+            Some(s) => !s.is_empty() || ctx.cell,
             None => false,
         }
     }

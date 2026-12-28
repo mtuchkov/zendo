@@ -23,6 +23,7 @@ fn answer(d: &mut Docs, path: &Path, result: Result<&str, &str>) {
     let written = writes::News::Written {
         path: path.to_path_buf(),
         result,
+        request: 0,
     };
     d.update(
         Msg::Storage(storage::Msg::Writes(writes::Msg::News(written))),

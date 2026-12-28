@@ -279,13 +279,15 @@ impl Writes {
             News::Written {
                 path,
                 result: Ok(disk),
+                ..
             } => vec![Out::Go(self.written(&path, &disk))],
             News::Written {
                 path,
                 result: Err(error),
+                request,
             } => {
                 let stopped = self.stopped_for(&path);
-                self.failed(&path);
+                self.failed(&path, request);
                 vec![Out::Failed {
                     path,
                     error,

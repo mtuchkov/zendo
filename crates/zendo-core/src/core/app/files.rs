@@ -91,6 +91,7 @@ pub(in crate::core) fn start_write(app: &mut App, cmds: &mut Commands, new: bool
     }
     files_apply::docs_msg(app, cmds, docs::Msg::editor_not_saved());
     files_apply::docs_msg(app, cmds, docs::Msg::editor_mode(Mode::Write));
+    files_apply::docs_msg(app, cmds, docs::Msg::Wish(docs::Wish::WriteStarted));
     app.focus = Focus::Note;
 }
 
@@ -100,7 +101,8 @@ pub(in crate::core) fn save(app: &mut App, cmds: &mut Commands) {
     write_note(app, cmds);
 }
 
-/// Write the text of the editor to its file. A new note gets its file name from the title.
+/// Write the text of the editor to its file. A new note gets its file name from the title. A
+/// document with no edit since its last save gives no text, and nothing is written (NOTE-53).
 pub(in crate::core) fn write_note(app: &mut App, cmds: &mut Commands) {
     // PROFILE-16: the float with the notes off writes no note.
     if float::notes_off(app) {
@@ -115,6 +117,11 @@ pub(in crate::core) fn write_note(app: &mut App, cmds: &mut Commands) {
             None
         }
     }) else {
+        // Nothing to write; a change from outside may still have grown the history of the
+        // document, which is kept as at a save (UNDO-4, UNDO-6).
+        if let Some(path) = app.docs.edit_path().cloned() {
+            undo::keep_log(app, cmds, &path);
+        }
         return;
     };
     let text = body.start(body.len() - 1);

@@ -4,6 +4,7 @@
 //! tables drawn with `|`, `-` and `+` are plain text (PANES-36). Positions are display columns: a
 //! wide char covers two.
 
+use std::cmp::Ordering;
 use unicode_width::UnicodeWidthChar;
 
 /// How far up and down from the start of a selection the borders of a table can be (PANES-35).
@@ -217,10 +218,16 @@ impl Range {
 
 /// The selection from `anchor` to `head`, in display columns (row, col). When the anchor is in a
 /// cell of a table, the head stays in the rows and columns of the table; a head above or below the
-/// table takes the column of the anchor to its end (PANES-41).
-pub fn resolve<S: AsRef<str>>(rows: &[S], anchor: (usize, usize), head: (usize, usize)) -> Range {
+/// table takes the column of the anchor to its end (PANES-41). `past`: the pointer is above
+/// (`Less`) or below (`Greater`) the rows, and so past the table that they show.
+pub fn resolve<S: AsRef<str>>(
+    rows: &[S],
+    anchor: (usize, usize),
+    head: (usize, usize),
+    past: Option<Ordering>,
+) -> Range {
     match table_at(rows, anchor.0, anchor.1) {
-        Some(t) => within(rows, &t, anchor, head),
+        Some(t) => within(rows, &t, anchor, (head, past)),
         None => {
             let (start, end) = if (anchor.0, anchor.1) <= (head.0, head.1) {
                 (anchor, head)
@@ -237,22 +244,24 @@ pub fn resolve<S: AsRef<str>>(rows: &[S], anchor: (usize, usize), head: (usize, 
     }
 }
 
-/// The selection from `anchor` to `head` in chars (row, char index), when the anchor is in a table.
+/// The selection from `anchor` to `head` in chars (row, char index), when the anchor is in a table;
+/// `past` as in `resolve`.
 pub fn in_table<S: AsRef<str>>(
     rows: &[S],
     anchor: (usize, usize),
     head: (usize, usize),
+    past: Option<Ordering>,
 ) -> Option<Range> {
     let col = |(r, i): (usize, usize)| (r, rows.get(r).map_or(i, |row| col_of(row.as_ref(), i)));
     let (anchor, head) = (col(anchor), col(head));
-    table_at(rows, anchor.0, anchor.1).map(|t| within(rows, &t, anchor, head))
+    table_at(rows, anchor.0, anchor.1).map(|t| within(rows, &t, anchor, (head, past)))
 }
 
 fn within<S: AsRef<str>>(
     rows: &[S],
     t: &Table,
     anchor: (usize, usize),
-    head: (usize, usize),
+    (head, past): ((usize, usize), Option<Ordering>),
 ) -> Range {
     let (first, last) = (t.lines[0], t.lines[t.lines.len() - 1]);
     let cell = |c: usize| {
@@ -269,11 +278,14 @@ fn within<S: AsRef<str>>(
         )
     };
     let (al, ar) = cell(anchor.1);
-    // Above or below the table, the selection goes to the end of the column of the anchor.
-    let head = match head.0 {
-        r if r < t.top => (t.top, al + 1),
-        r if r > t.bottom => (t.bottom, ar - 1),
-        r => (r, head.1.clamp(first + 1, last - 1)),
+    // Above or below the table, also past the edge of the view that cuts it, the selection goes to
+    // the end of the column of the anchor.
+    let head = match (past, head.0) {
+        (Some(Ordering::Less), _) => (t.top, al + 1),
+        (Some(Ordering::Greater), _) => (t.bottom, ar - 1),
+        (_, r) if r < t.top => (t.top, al + 1),
+        (_, r) if r > t.bottom => (t.bottom, ar - 1),
+        (_, r) => (r, head.1.clamp(first + 1, last - 1)),
     };
     let (hl, hr) = cell(head.1);
     let (from, to) = (al.min(hl) + 1, ar.max(hr));

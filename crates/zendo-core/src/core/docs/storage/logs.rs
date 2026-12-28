@@ -19,6 +19,8 @@ pub const MAX_DOCS: usize = 64;
 #[derive(Default)]
 pub struct Logs {
     docs: BTreeMap<String, SharedLog>,
+    /// The last write of the history file failed: the history is not on the disk (FAIL-1).
+    unwritten: bool,
 }
 
 impl Debug for Logs {
@@ -45,6 +47,10 @@ pub enum Msg {
     },
     /// The histories of the saved state came, at the start.
     Loaded(Box<Loglets>),
+    /// The runtime wrote the history file, or `failed` to (UNDO-4, FAIL-1).
+    Wrote {
+        failed: bool,
+    },
 }
 
 /// What the history tells its parent.
@@ -74,15 +80,16 @@ impl Logs {
     pub fn update(&mut self, msg: Msg, at: chrono::DateTime<chrono::Local>) -> Vec<Out> {
         let changed = match msg {
             Msg::Resume(rel) => return self.resume(&rel).into_iter().collect(),
-            Msg::Put { rel, kept } => {
-                self.put(rel, kept.log, kept.text, at);
-                true
-            }
+            Msg::Put { rel, kept } => self.put(rel, kept.log, kept.text, at),
             Msg::Loaded(saved) => {
                 self.loaded(*saved);
                 false
             }
             Msg::Remove(rel) => self.docs.remove(&rel).is_some(),
+            Msg::Wrote { failed } => {
+                self.unwritten = failed;
+                false
+            }
             Msg::Rename { old, new } => self.rename(&old, new),
         };
         let file = || Out::Changed(OwnText::Logs(Box::new(self.view())));
@@ -107,11 +114,25 @@ impl Logs {
     }
 
     /// The loglet of the document `rel` and the text at its head. An empty loglet takes the
-    /// document out; over MAX_DOCS, the document saved first goes.
-    fn put(&mut self, rel: String, log: Loglet, text: Shared, at: chrono::DateTime<chrono::Local>) {
+    /// document out; over MAX_DOCS, the document saved first goes. The loglet and the text that
+    /// the history keeps already change nothing (UNDO-4), but while the last write of the history
+    /// file failed: then the file is written again (FAIL-1). True when the history changed.
+    fn put(
+        &mut self,
+        rel: String,
+        log: Loglet,
+        text: Shared,
+        at: chrono::DateTime<chrono::Local>,
+    ) -> bool {
         if log.is_empty() {
-            self.docs.remove(&rel);
-            return;
+            return self.docs.remove(&rel).is_some();
+        }
+        if self
+            .docs
+            .get(&rel)
+            .is_some_and(|doc| doc.log == log && doc.text == text && !self.unwritten)
+        {
+            return false;
         }
         self.docs
             .insert(rel, SharedLog::new(DocLog { text, log, at }));
@@ -120,6 +141,7 @@ impl Logs {
             let oldest = oldest.map(|(rel, _)| rel.clone());
             oldest.map(|rel| self.docs.remove(&rel));
         }
+        true
     }
 
     /// The histories of the saved state take the place of the history.

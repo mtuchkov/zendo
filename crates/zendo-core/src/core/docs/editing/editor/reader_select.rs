@@ -9,6 +9,7 @@ use crate::text::rejoin::{self, Cont, Part};
 use crate::text::select;
 use crate::text::softstop::Dir;
 use std::borrow::Cow;
+use std::cmp::Ordering;
 use std::time::Instant;
 
 /// The rows that a table at the row `a` can hold, within its reach above and below it, with one
@@ -17,6 +18,24 @@ use std::time::Instant;
 fn near<T: Texts + ?Sized>(text: &T, a: usize) -> (usize, Cow<'_, [String]>) {
     let lo = a.saturating_sub(boxtable::REACH + 1);
     (lo, text.texts(lo..a + boxtable::REACH + 1))
+}
+
+/// The rows of `near` the row `a` that the view shows, and the first of them: past the edge of the
+/// view (`past`), they end or start with the row of the view on that edge.
+fn shown_near<T: Texts + ?Sized>(
+    text: &T,
+    a: usize,
+    past: Option<(Ordering, usize)>,
+) -> (usize, Cow<'_, [String]>) {
+    let (lo, rows) = near(text, a);
+    let Some((side, edge)) = past else {
+        return (lo, rows);
+    };
+    let at = edge.saturating_sub(lo).min(rows.len().saturating_sub(1));
+    match side {
+        Ordering::Greater => (lo, Cow::Owned(rows[..=at].to_vec())),
+        _ => (lo + at, Cow::Owned(rows[at..].to_vec())),
+    }
 }
 
 /// The position `(r, c)` in the rows of `near` from the row `lo`: a row above them is their first
@@ -45,7 +64,7 @@ impl Reader {
     ) -> Option<(usize, Cow<'a, [String]>, Range)> {
         let (anchor, cursor) = (self.anchor?, self.cursor());
         let (lo, rows) = near(text, anchor.0);
-        let t = boxtable::in_table(&rows, rel(lo, anchor), rel(lo, cursor))?;
+        let t = boxtable::in_table(&rows, rel(lo, anchor), rel(lo, cursor), None)?;
         Some((lo, rows, t))
     }
 
@@ -118,16 +137,20 @@ impl Reader {
 /// made: in a table with box borders, of the cells of its columns, unless the drag selects whole
 /// lines (`lines`, PANES-34, PANES-43); else as `rows_text`, with no common left margin of the
 /// lines after the first and no spaces at the end, as a drag elsewhere copies them. A start right
-/// of the text of its row starts on the next row.
+/// of the text of its row starts on the next row. `past`: the pointer is above or below the view,
+/// and the row of the view on that edge: a table takes its column to that row (PANES-41).
 pub fn drag_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
     (text, note, cont): (&T, &F, &C),
-    anchor: Pos,
-    head: Pos,
+    (anchor, head): (Pos, Pos),
     lines: bool,
+    past: Option<(Ordering, usize)>,
 ) -> String {
-    let (lo, rows) = near(text, anchor.0);
-    match boxtable::in_table(&rows, rel(lo, anchor), rel(lo, head)).filter(|_| !lines) {
+    let (lo, rows) = shown_near(text, anchor.0, past);
+    let side = past.map(|(side, _)| side);
+    match boxtable::in_table(&rows, rel(lo, anchor), rel(lo, head), side).filter(|_| !lines) {
         Some(t) => t.text(&rows).trim().to_string(),
+        // Straight past the edge, the head stays on the cell of the press: no text (PANES-13).
+        None if anchor == head && past.is_some() => String::new(),
         None => {
             let (start, end) = (anchor.min(head), anchor.max(head));
             let past = text

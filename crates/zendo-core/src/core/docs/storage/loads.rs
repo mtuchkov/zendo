@@ -76,6 +76,7 @@ impl Loads {
             WritesMsg::News(News::Written {
                 path,
                 result: Ok(disk),
+                ..
             }) => self.written(path, disk),
             _ => {}
         }

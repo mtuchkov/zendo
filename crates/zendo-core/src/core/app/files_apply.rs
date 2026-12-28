@@ -9,6 +9,7 @@ use crate::core::app::{
     Task, cmd, field_keys, files, files_open, info, library, library_said, new, work,
 };
 use crate::core::docs;
+use crate::core::shared::AfterWrite;
 use crate::core::shared::editor_io;
 use crate::core::shared::field_msg::FieldAt;
 use crate::keys::QuestionAct;
@@ -59,11 +60,12 @@ pub(in crate::core::app) fn docs_said(app: &mut App, cmds: &mut Commands, out: d
             file: Own::Logs,
             text,
         }),
+        // The steps of undo and redo that waited for a look at their file go on (UNDO-15).
+        docs::Out::WritesGo(steps) => steps_go(app, cmds, steps),
         // The answers of the runtime to the writes go to `files::writes_news`, which reads what
-        // the writes tell; a step that waits for a write reads it in `undo::when_written`; the
-        // callers of the fields read what a key did (`field_key`).
-        docs::Out::WritesGo(_)
-        | docs::Out::WriteFailed { .. }
+        // the writes tell and lets the steps that waited go on; a step that waits reads it in
+        // `undo::when_written`; the callers of the fields read what a key did (`field_key`).
+        docs::Out::WriteFailed { .. }
         | docs::Out::NotePlaced { .. }
         | docs::Out::WritesWait
         | docs::Out::Typed(_) => {}
@@ -118,6 +120,13 @@ pub(in crate::core::app) fn docs_said(app: &mut App, cmds: &mut Commands, out: d
         docs::Out::Do(cmd) if cmd.with_root() => cmds.push(Cmd::Docs(cmd)),
         docs::Out::Do(cmd) => cmds.files.push(Cmd::Docs(cmd)),
     }
+}
+
+/// The steps of undo and redo that waited for a look at their file go on (UNDO-15).
+fn steps_go(app: &mut App, cmds: &mut Commands, steps: Vec<AfterWrite>) {
+    steps
+        .into_iter()
+        .for_each(|step| super::undo::after_write(app, cmds, step));
 }
 
 /// A visit that counted ended: the root keeps it with the text that the docs group gave

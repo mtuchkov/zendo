@@ -6,6 +6,7 @@ use super::Writer;
 use crate::core::docs::editing::editor::reader::{drag_text, rows_text};
 use crate::core::docs::editing::editor::{Geometry, Pos};
 use crate::text::rejoin::Cont;
+use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -63,11 +64,12 @@ impl Writer {
     pub fn read_drag_text(
         &self,
         key: Option<u64>,
-        (anchor, head): (Pos, Pos),
+        ends: (Pos, Pos),
         lines: bool,
+        past: Option<(Ordering, usize)>,
     ) -> String {
         let rows = self.read_rows(key);
-        drag_text((&rows.text, &rows.note, &rows.cont), anchor, head, lines)
+        drag_text((&rows.text, &rows.note, &rows.cont), ends, lines, past)
     }
 
     /// The selection is in a table (PANES-34).

@@ -4,7 +4,7 @@ approved: "2026-12-11"
 revision: "1"
 date: "2026-12-11"
 parent: "files.md"
-prev: "files-worktree-base.md"
+prev: "files-worktree-main.md"
 next: "files-worktree-recap.md"
 level: "the files of a submodule in the worktree changed view, in the delta of a file and in the worktree recap, and the commit of the submodule that they count from"
 note: "From the request of the user on 2026-12-11 (issue #169). The user approved FILES-111 to FILES-116 on 2026-12-11, and that the recap sends no text of the files that git does not track in a submodule. On 2026-12-11 the user approved the new text of FILES-115 (any failure of git in a submodule) and FILES-116 (no text of a file that git does not track), from the boyscout review, and that FILES-115 states that no failure shows. Implemented in zendo 0.154.0."
@@ -12,7 +12,7 @@ note: "From the request of the user on 2026-12-11 (issue #169). The user approve
 
 # File tree: submodules in the worktree changed view
 
-Parent: [File tree](files.md). Previous: [Base of the changed view](files-worktree-base.md). Next:
+Parent: [File tree](files.md). Previous: [The base `main` of a worktree](files-worktree-main.md). Next:
 [Worktree recap](files-worktree-recap.md).
 
 The worktree changed view (`worktree Δ`) lists the files that differ from the merge base of `HEAD`

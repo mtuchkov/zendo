@@ -25,7 +25,15 @@ pub struct Reader {
     keep_y: Option<usize>,
     /// The place of the cursor in the text: new rows of the same document put it back (DOC-4).
     pub(super) at: Option<TextPlace>,
+    /// A press of the mouse or a place that comes back holds the view: it follows the cursor with
+    /// no margin until the cursor leaves the rows of the margin. So the text under the pointer
+    /// does not move (PANES-73), a tab shows the rows that it showed (TABS-8), and no move of the
+    /// cursor or the wheel moves the view the other way.
+    held: bool,
 }
+
+/// The rows that the view keeps between the cursor and its top or its bottom.
+const MARGIN: usize = 3;
 
 fn len_of<T: Texts + ?Sized>(text: &T, row: usize) -> usize {
     text.text(row).map_or(0, |l| l.trim_end().chars().count())
@@ -58,23 +66,32 @@ impl Reader {
 
     /// The cursor on a char; up and down keep its column.
     pub fn place(&mut self, row: usize, col: usize) {
-        (self.row, self.col, self.want) = (row, col, col);
+        (self.row, self.col, self.want, self.held) = (row, col, col, false);
+    }
+
+    /// A press of the mouse puts the cursor on row `row`, char `col`, and holds the view
+    /// (PANES-73).
+    pub fn press(&mut self, row: usize, col: usize) {
+        self.place(row, col);
+        self.held = true;
     }
 
     /// The cursor on a row, `JUMP_LEAD` rows under the top of the view.
     pub fn jump(&mut self, row: usize) {
-        self.row = row;
+        (self.row, self.held) = (row, false);
         self.scroll = row.saturating_sub(JUMP_LEAD);
     }
 
-    /// Back in a document: the view and the cursor where the user left them, without a selection.
+    /// Back in a document: the view and the cursor where the user left them, without a selection;
+    /// the view holds its rows (TABS-8).
     pub fn set_place(&mut self, scroll: usize, row: usize, col: usize) {
         (self.scroll, self.row, self.col, self.want, self.anchor) = (scroll, row, col, col, None);
+        self.held = true;
     }
 
     /// Another document: the first row, without a selection. The column stays.
     pub fn go_top(&mut self) {
-        (self.scroll, self.row, self.anchor) = (0, 0, None);
+        (self.scroll, self.row, self.anchor, self.held) = (0, 0, None, false);
     }
 
     /// Another document: the first char, without a selection.
@@ -225,26 +242,51 @@ impl Reader {
     /// The draw of read mode: the cursor stays in the text, and the view of `h` rows follows it.
     pub fn fit<T: Texts + ?Sized>(&mut self, text: &T, h: usize) {
         self.row = self.row.min(text.count().saturating_sub(1));
-        self.follow(self.row, h, text.count());
+        let total = text.count();
+        // A held view follows with no margin (PANES-73, TABS-8); the hold ends when the cursor
+        // leaves the rows of the margin, also at the ends of the document.
+        let margin = if self.held { 0 } else { MARGIN };
+        self.follow_by(self.row, h, total, margin);
+        self.held &= in_margin(self.row, self.scroll, h);
         self.col = self.col.min(len_of(text, self.row).saturating_sub(1));
     }
 
     /// The view of `h` rows follows the cursor row `vrow` of `total` rows, with a margin.
     pub fn follow(&mut self, vrow: usize, h: usize, total: usize) {
+        self.follow_by(vrow, h, total, MARGIN);
+    }
+
+    /// The view of `h` rows follows the cursor row `vrow` of `total` rows, with a margin of at
+    /// most `margin` rows.
+    fn follow_by(&mut self, vrow: usize, h: usize, total: usize, margin: usize) {
         if let Some(y) = self.keep_y.take() {
             self.scroll = vrow.saturating_sub(y);
         }
-        let margin = 3.min(h / 4);
-        // A broken state can give any scroll: past the rows it is the end of them (FAIL-1).
-        self.scroll = self.scroll.min(total);
-        if vrow < self.scroll + margin {
-            self.scroll = vrow.saturating_sub(margin);
-        } else if vrow + margin >= self.scroll + h {
-            self.scroll = vrow + margin + 1 - h;
-        }
-        self.scroll = self.scroll.min(total.saturating_sub(h));
+        self.scroll = scrolled(self.scroll, vrow, (h, total), margin);
         self.cursor_y = vrow.saturating_sub(self.scroll);
     }
+}
+
+/// The row `vrow` is in the rows of the margin of a view of `h` rows from the row `scroll`.
+fn in_margin(vrow: usize, scroll: usize, h: usize) -> bool {
+    let margin = MARGIN.min(h / 4);
+    vrow < scroll + margin || vrow + margin >= scroll + h
+}
+
+/// The first row of a view of `h` of `total` rows, from the first row `scroll`, that shows row
+/// `vrow` with a margin of at most `margin` rows.
+fn scrolled(scroll: usize, vrow: usize, (h, total): (usize, usize), margin: usize) -> usize {
+    let margin = margin.min(h / 4);
+    // A broken state can give any scroll: past the rows it is the end of them (FAIL-1).
+    let scroll = scroll.min(total);
+    let scroll = if vrow < scroll + margin {
+        vrow.saturating_sub(margin)
+    } else if vrow + margin >= scroll + h {
+        vrow + margin + 1 - h
+    } else {
+        scroll
+    };
+    scroll.min(total.saturating_sub(h))
 }
 
 #[path = "reader_select.rs"]

@@ -253,6 +253,12 @@ impl Conflicts {
     pub fn holds(&self, path: &Path) -> bool {
         self.waiting.contains_key(path)
     }
+
+    /// The keep of the text of zendo of `path` in its backup failed: the text is only in the
+    /// editor, and the next save tries the keep again (S74-1).
+    pub fn keep_failed(&self, path: &Path) -> bool {
+        self.waiting.get(path).is_some_and(|waiting| waiting.failed)
+    }
 }
 
 mod text;

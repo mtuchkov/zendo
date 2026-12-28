@@ -172,6 +172,25 @@ fn the_boundary_goes_once() {
     );
 }
 
+// ASIDE-25 (issue #99): the boundary of a side chat tells the agent to answer a request for a
+// change at once with its reason, with no questions about the change and no plan to approve.
+#[test]
+fn the_boundary_answers_a_change_at_once() {
+    let mut s = SideChats::default();
+    let side = open(&mut s, 0).unwrap();
+    let Some(Out::Boundary(b)) = s.update(Msg::Bound(side)).pop() else {
+        panic!("no boundary");
+    };
+    for part in [
+        "when a question asks for a change, answer at once that a side chat only reads",
+        "the main thread or in a fork (`/fork`)",
+        "Do not ask questions about the change, do not plan it",
+        "do not ask to leave this mode",
+    ] {
+        assert!(b.contains(part), "the boundary says {part:?}: {b}");
+    }
+}
+
 // FORK-19, HISTORY-12: a second press of the same action within a few seconds confirms it, once.
 #[test]
 fn a_second_press_confirms_once() {

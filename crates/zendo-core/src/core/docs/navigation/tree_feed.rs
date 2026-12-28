@@ -44,6 +44,14 @@ impl Navigation {
         match out {
             TreeOut::Do(ask) => vec![Out::Do(Cmd::Tree(ask))],
             TreeOut::Structure(read) => self.library_update(library::Msg::Structure(read), at),
+            TreeOut::Flash(text) => vec![Out::Flash(text)],
+            // FILES-147: `main` came: the delta reads its base again, and the recap of the worktree
+            // is made again at the next check (WORK-16, FILES-100).
+            TreeOut::MainMade => {
+                let mut outs = vec![Out::BaseMoved];
+                outs.extend(self.library_update(library::Msg::RecapAgain, at));
+                outs
+            }
             out @ (TreeOut::Changed
             | TreeOut::BaseSet { .. }
             | TreeOut::View(_)

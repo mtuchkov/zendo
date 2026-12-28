@@ -25,10 +25,13 @@ pub enum Cmd {
 #[derive(Debug)]
 pub enum News {
     /// The write of the document `path` ended: the text that the file holds now, or the failure
-    /// (WRITE-3).
+    /// (WRITE-3). `request`: the number of the last request of the path that the write stood for,
+    /// counted as `Ended` counts them; 0 when the writer of the runtime did not tell it (WRITE-2,
+    /// S76-21).
     Written {
         path: PathBuf,
         result: Result<Shared, String>,
+        request: u64,
     },
     /// The writer of the runtime ended the writes of `path` up to its request `done`, counted from
     /// the start, with the requests that a later one took the place of (WRITE-2, S76-21).
@@ -42,4 +45,16 @@ pub enum News {
     /// The write of `path` met a backup that waits for the choice of the user: nothing is written
     /// (WRITE-26).
     Waits { path: PathBuf },
+}
+
+impl News {
+    /// The answer of a write of the document `path` with no number of its request: the writer of
+    /// the runtime tells the number when it gives the answer on (WRITE-2, S76-21).
+    pub fn written(path: PathBuf, result: Result<Shared, String>) -> News {
+        News::Written {
+            path,
+            result,
+            request: 0,
+        }
+    }
 }

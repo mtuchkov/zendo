@@ -17,6 +17,12 @@ pub enum Msg {
         row: usize,
         col: usize,
     },
+    /// A press of the mouse puts the cursor on row `row`, char `col`, and the view keeps its rows
+    /// (PANES-73).
+    Press {
+        row: usize,
+        col: usize,
+    },
     Jump(usize),
     SetPlace {
         scroll: usize,
@@ -120,7 +126,12 @@ pub fn update(writer: &mut Writer, msg: Msg, now: Instant) -> Vec<Out> {
     let selection = matches!(msg, Msg::Select | Msg::Unselect | Msg::ToggleSelect);
     let places = matches!(
         msg,
-        Msg::Place { .. } | Msg::Jump(_) | Msg::SetPlace { .. } | Msg::ToTop | Msg::ToStart
+        Msg::Place { .. }
+            | Msg::Press { .. }
+            | Msg::Jump(_)
+            | Msg::SetPlace { .. }
+            | Msg::ToTop
+            | Msg::ToStart
     );
     let up = matches!(msg, Msg::MoveRows { by } if by < 0)
         || matches!(
@@ -181,6 +192,7 @@ fn apply<T: super::Texts + ?Sized>(
 ) -> Vec<Out> {
     match msg {
         Msg::Place { row, col } => v.place(row, col),
+        Msg::Press { row, col } => v.press(row, col),
         Msg::Jump(row) => v.jump(row),
         Msg::SetPlace { scroll, row, col } => v.set_place(scroll, row, col),
         Msg::ToTop => v.go_top(),

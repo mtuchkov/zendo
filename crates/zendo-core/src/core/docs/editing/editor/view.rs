@@ -107,6 +107,7 @@ impl Writer {
             &text,
             (anchor.0 - first, anchor.1),
             (cursor.0 - first, cursor.1),
+            None,
         )?;
         Some((range, first, text))
     }

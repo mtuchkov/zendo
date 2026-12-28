@@ -151,6 +151,16 @@ impl Watching {
         }
     }
 
+    /// The folders `folders` came in the place of others: they and the folders under them get a
+    /// watch at the next `follow`, also a folder that has no watch now, as after a watch that
+    /// failed because the folder went before the new one came (FILES-101).
+    pub fn renew(&mut self, folders: Vec<PathBuf>) {
+        if !folders.is_empty() {
+            self.followed = None;
+        }
+        self.forget(&folders);
+    }
+
     /// The limit stopped the watch: no watch until the limit grows; the walk goes on.
     fn stop(&mut self, folders: usize) -> Option<Told> {
         (self.on, self.watched) = (None, BTreeSet::new());

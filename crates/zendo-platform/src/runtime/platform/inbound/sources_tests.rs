@@ -570,7 +570,7 @@ type DiskSinks = (
 );
 const _: fn(&Told, &dyn Outlet<library_io::News>, (&Look, Looks)) -> bool = super::tell_disk;
 const _: fn(Watched<Look>, DiskSinks, (&Told, Looks), Duration) = super::watch_disk;
-const _: fn(&ToldTree, &dyn Outlet<tree_io::News>, (Scan, Scans), bool) = super::tell_tree;
+const _: fn(&ToldTree, &dyn Outlet<tree_io::News>, (Scan, Scans)) = super::tell_tree;
 
 /// The hold of a test on the looks of the core of one `Sources`: each waits until the hold opens,
 /// at most twice `WITHIN`, so that a test that never opens it ends, and fails; then the hold

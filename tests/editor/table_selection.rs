@@ -2,6 +2,10 @@
 //! read mode and the mouse.
 use crate::common;
 use common::{app, draw, key, repo};
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
+use ratatui::style::Color;
 use std::fs;
 use std::time::Duration;
 use zendo::core::app::Focus;
@@ -11,6 +15,7 @@ use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::Driver;
+use zendo::text::select::Region;
 
 const NOTE: &str = "docs/notes/2026-11-13-table.md";
 
@@ -265,5 +270,283 @@ async fn the_chip_window_of_a_table_shows_its_rows_and_cells() {
         "{rows:#?}"
     );
     assert!(rows.iter().any(|r| r.contains("Branch  main")), "{rows:#?}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// The cell `text` on the screen: its column and its row.
+fn cell_at(screen: &[String], text: &str) -> (usize, usize) {
+    let y = screen
+        .iter()
+        .position(|r| r.contains(text))
+        .unwrap_or_else(|| panic!("{text} on the screen: {screen:#?}"));
+    (
+        screen[y][..screen[y].find(text).unwrap()].chars().count(),
+        y,
+    )
+}
+
+/// One frame of 120 by 30: its rows, and its cells with their colors.
+fn frame(a: &mut Driver) -> (Vec<String>, Buffer) {
+    let mut term = Terminal::new(TestBackend::new(120, 30)).unwrap();
+    term.draw(|f| a.draw(f)).unwrap();
+    let buf = term.backend().buffer().clone();
+    let rows = (0..30)
+        .map(|y| (0..120).map(|x| buf[(x, y)].symbol().to_string()).collect())
+        .collect();
+    (rows, buf)
+}
+
+/// The way of a drag from the column and the row of its press to the column and the row of its
+/// end.
+type To = fn(usize, usize) -> (usize, usize);
+
+/// The ways of a drag from a cell down past the table.
+const WAYS: [(&str, To); 4] = [
+    ("below", |x, y| (x, y + 3)),
+    ("status bar", |x, _| (x, 29)),
+    ("left of the panel", |_, y| (0, y + 4)),
+    ("right of the table", |_, y| (119, y + 4)),
+];
+
+/// A drag from `b1` of `note` the way `to`, with three steps down first or with one move: during
+/// the drag `b2` is lit as `b1` is and `a2` is not, and the release copies the column.
+fn drag_from_b1(note: &str, way: &str, to: To, steps: bool) {
+    let root = repo("table-past", &[(NOTE, note)]);
+    let mut a = app(&root);
+    let screen = draw(&mut a, 120, 30);
+    let (x, y) = cell_at(&screen, "b1");
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    let (pressed, _) = frame(&mut a);
+    assert_eq!(
+        cell_at(&pressed, "b1"),
+        (x, y),
+        "{way}: the press moves no text"
+    );
+    for step in (1..=3).filter(|_| steps) {
+        mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x, y + step);
+    }
+    let (tx, ty) = to(x, y);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), tx, ty);
+    let (shown, buf) = frame(&mut a);
+    let bg = |(x, y): (usize, usize)| buf[(x as u16, y as u16)].bg;
+    let (b2, a2) = (cell_at(&shown, "b2"), cell_at(&shown, "a2"));
+    assert_eq!(bg(b2), bg((x, y)), "{way}: b2 is lit as b1 is");
+    assert_ne!(bg(a2), bg((x, y)), "{way}: a2 is not lit");
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), tx, ty);
+    draw(&mut a, 120, 30);
+    assert_eq!(a.clip(), Some("b1\nb2"), "{way}, steps: {steps}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// PANES-34, PANES-41 (issue #91): a drag from a cell down past the table, to a row below it, onto
+// the status bar, left of the panel or right of the table, selects and copies the column of the
+// start to the end of the table, without the borders.
+#[test]
+fn a_drag_from_a_cell_down_past_the_table_takes_its_column() {
+    let note = "# Small\n\n| a | b |\n|---|---|\n| a1 | b1 |\n| a2 | b2 |\n";
+    for ((way, to), steps) in WAYS.into_iter().flat_map(|w| [(w, true), (w, false)]) {
+        drag_from_b1(note, way, to, steps);
+    }
+}
+
+// PANES-73, PANES-34, PANES-41 (issue #91): `b1` is on the row above the last row of the view, `b2`
+// on the last row, and the note goes on below: the press does not scroll the view, and the drag
+// takes the column. A drag in the note has no edge scroll, so `b2` has to be on the screen.
+#[test]
+fn a_drag_from_a_cell_on_the_last_rows_of_the_view_takes_its_column() {
+    let lines = (1..=9).map(|i| format!("Line {i} of text.\n\n"));
+    let after = (1..=20).map(|i| format!("After {i}.\n\n"));
+    let note = format!(
+        "# Bottom\n\n{}| a | b |\n|---|---|\n| a1 | b1 |\n| a2 | b2 |\n\n{}",
+        lines.collect::<String>(),
+        after.collect::<String>()
+    );
+    for ((way, to), steps) in WAYS.into_iter().flat_map(|w| [(w, true), (w, false)]) {
+        drag_from_b1(&note, way, to, steps);
+    }
+}
+
+// PANES-73 (issue #91): a drag along a row of text on the last row of the view copies the text
+// under the pointer: the press does not scroll the view.
+#[test]
+fn a_drag_on_the_last_row_of_the_view_copies_the_text_under_it() {
+    let lines: String = (1..=60).map(|i| format!("Line {i} of text.\n\n")).collect();
+    let root = repo("table-last-row", &[(NOTE, &format!("# Plain\n\n{lines}"))]);
+    let mut a = app(&root);
+    let screen = draw(&mut a, 120, 30);
+    let y = screen
+        .iter()
+        .rposition(|r| r.contains("Line "))
+        .expect("a row of text");
+    let x = screen[y][..screen[y].find("Line ").unwrap()]
+        .chars()
+        .count();
+    let under: String = screen[y].chars().skip(x).take(7).collect();
+    // A frame after each event, as the terminal draws them: the copy reads the last one.
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    draw(&mut a, 120, 30);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 6, y);
+    draw(&mut a, 120, 30);
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 6, y);
+    draw(&mut a, 120, 30);
+    assert_eq!(a.clip(), Some(under.as_str()), "{screen:#?}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// The note of a table whose `b2` is on the last row of the view of 120 by 30, with more rows
+/// below it.
+fn table_on_the_last_rows() -> String {
+    let lines = (1..=9).map(|i| format!("Line {i} of text.\n\n"));
+    let after = (1..=20).map(|i| format!("After {i}.\n\n"));
+    format!(
+        "# Bottom\n\n{}| a | b |\n|---|---|\n| a1 | b1 |\n| a2 | b2 |\n\n{}",
+        lines.collect::<String>(),
+        after.collect::<String>()
+    )
+}
+
+/// A drag from `from` to `to`, a frame after each event: the rows of the frame during the drag.
+fn drag_with_frames(a: &mut Driver, from: (usize, usize), to: (usize, usize)) -> Vec<String> {
+    mouse(a, MouseEventKind::Down(MouseButton::Left), from.0, from.1);
+    draw(a, 120, 30);
+    mouse(a, MouseEventKind::Drag(MouseButton::Left), to.0, to.1);
+    let (during, _) = frame(a);
+    mouse(a, MouseEventKind::Up(MouseButton::Left), to.0, to.1);
+    draw(a, 120, 30);
+    during
+}
+
+// PANES-13, PANES-41, PANES-45 (issue #91): a drag straight down past the view from a cell on its
+// last row is a selection: the status bar names it, and the release copies the cell.
+#[test]
+fn a_drag_straight_past_the_bottom_from_a_cell_is_a_selection() {
+    let root = repo("table-straight-cell", &[(NOTE, &table_on_the_last_rows())]);
+    let mut a = app(&root);
+    let screen = draw(&mut a, 120, 30);
+    let (x, y) = cell_at(&screen, "b2");
+    let during = drag_with_frames(&mut a, (x, y), (x, y + 2));
+    assert!(
+        during.iter().any(|r| r.contains("MOUSE SELECTION")),
+        "the label: {during:#?}"
+    );
+    assert_eq!(a.clip(), Some("b2"));
+    let _ = fs::remove_dir_all(&root);
+}
+
+// PANES-13, PANES-45 (issue #91): the same drag from plain text is no selection: no label, no copy
+// and no selection after the release; a drag along the row after it still copies.
+#[test]
+fn a_drag_straight_past_the_bottom_from_plain_text_is_no_selection() {
+    let lines: String = (1..=60).map(|i| format!("Line {i} of text.\n\n")).collect();
+    let root = repo(
+        "table-straight-plain",
+        &[(NOTE, &format!("# Plain\n\n{lines}"))],
+    );
+    let mut a = app(&root);
+    let screen = draw(&mut a, 120, 30);
+    let y = screen
+        .iter()
+        .rposition(|r| r.contains("Line "))
+        .expect("a row of text");
+    let x = screen[y][..screen[y].find("Line ").unwrap()]
+        .chars()
+        .count();
+    let during = drag_with_frames(&mut a, (x + 2, y), (x + 2, y + 2));
+    assert!(
+        !during.iter().any(|r| r.contains("MOUSE SELECTION")),
+        "no label: {during:#?}"
+    );
+    assert_eq!(a.clip(), None, "no copy");
+    assert!(query::pointer(&a).selection().is_none(), "no selection");
+    drag_with_frames(&mut a, (x, y), (x + 6, y));
+    assert!(
+        a.clip().is_some_and(|c| c.starts_with("Line")),
+        "{:?}",
+        a.clip()
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// The text of the cells of `rows` whose background is `lit`, a row of the screen for each line.
+fn lit_text(rows: &[String], buf: &Buffer, lit: Color) -> String {
+    let lit_row = |(y, row): (usize, &String)| {
+        let cells = row.chars().enumerate();
+        let text: String = cells
+            .filter(|&(x, _)| buf[(x as u16, y as u16)].bg == lit)
+            .map(|(_, c)| c)
+            .collect();
+        Some(text.trim().to_string()).filter(|t| !t.is_empty())
+    };
+    let lines: Vec<String> = rows.iter().enumerate().filter_map(lit_row).collect();
+    lines.join("\n")
+}
+
+// PANES-41 (issue #91): `b2` is on the first row of the view; a drag from `b3` up past the top of
+// the view and left of the panel takes the column up to `b2`, and the copy is the text that the
+// view lights.
+#[test]
+fn a_drag_up_past_the_top_left_of_the_panel_copies_what_is_lit() {
+    let before: String = (1..=40).map(|i| format!("Line {i} of text.\n\n")).collect();
+    let after: String = (1..=40).map(|i| format!("After {i}.\n\n")).collect();
+    let table = "| a | b |\n|---|---|\n| a1 | b1 |\n| a2 | b2 |\n| a3 | b3 |\n| a4 | b4 |";
+    let note = format!("# Top\n\n{before}{table}\n\n{after}");
+    let root = repo("table-up-left", &[(NOTE, &note)]);
+    let mut a = app(&root);
+    draw(&mut a, 120, 30);
+    let b2 = common::shown(&a, read_place::Pass::Front)
+        .text
+        .iter()
+        .position(|r| r.contains("b2"))
+        .expect("the row of b2");
+    a.reader(docs::Msg::read_set_place(b2, b2, 0));
+    let screen = draw(&mut a, 120, 30);
+    let ((x, y), top) = (cell_at(&screen, "b3"), cell_at(&screen, "b2").1);
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    draw(&mut a, 120, 30);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), 0, top - 1);
+    let (shown, buf) = frame(&mut a);
+    // The rows above the status bar, whose badge has the color of a selection.
+    let lit = lit_text(&shown[..28], &buf, buf[(x as u16, y as u16)].bg);
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), 0, top - 1);
+    draw(&mut a, 120, 30);
+    assert_eq!(
+        (a.clip(), lit.as_str()),
+        (Some("b2\nb"), "b2\nb"),
+        "{screen:#?}"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// PANES-41 (issue #91): in write mode the copy comes from the cells of the screen, which tell the
+// core no cell of a table: a drag straight down past the view from a cell on its last row lights
+// nothing and copies nothing, so the highlight agrees with the copy.
+#[test]
+fn a_drag_straight_past_the_bottom_in_write_mode_lights_and_copies_nothing() {
+    let root = repo("table-straight-write", &[(NOTE, &table_on_the_last_rows())]);
+    let mut a = app(&root);
+    draw(&mut a, 120, 30);
+    key(&mut a, KeyCode::Char('i'));
+    let (screen, before) = frame(&mut a);
+    let (x, y) = cell_at(&screen, "b2");
+    let (_, note) = a
+        .screen()
+        .regions()
+        .into_iter()
+        .find(|(r, _)| *r == Region::Note)
+        .expect("the note");
+    assert_eq!(
+        usize::from(note.bottom()) - 1,
+        y,
+        "b2 on the last row: {screen:#?}"
+    );
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    draw(&mut a, 120, 30);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x, y + 2);
+    let (shown, buf) = frame(&mut a);
+    let bg = |b: &Buffer| b[((x + 1) as u16, y as u16)].bg;
+    assert_eq!(bg(&buf), bg(&before), "b2 is not lit: {shown:#?}");
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x, y + 2);
+    draw(&mut a, 120, 30);
+    assert_eq!(a.clip(), None, "no copy");
     let _ = fs::remove_dir_all(&root);
 }
