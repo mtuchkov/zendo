@@ -179,7 +179,9 @@ pub(super) fn turn_end(
     let stopped = stop_asked || stop == "error";
     let back = stopped.then(|| steer::not_read(t, report.clone(), stop_asked));
     if back.is_none() {
-        steer::ended(t, report);
+        steer::ended(t, report.clone());
+        // The report holds for a request that has no answer yet (C-4 of #132).
+        t.report = steer::sending(t).then_some(report).flatten();
     }
     let mut outs = vec![Out::Answered {
         key: key.clone(),
@@ -187,6 +189,7 @@ pub(super) fn turn_end(
     }];
     outs.extend(back.map(|b| put_back(&key, b)).unwrap_or_default());
     if held {
+        steer::resolve_sending(t);
         outs.push(Out::Held(key));
         return outs;
     }

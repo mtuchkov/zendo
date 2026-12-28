@@ -149,6 +149,7 @@ pub(super) fn steered(
     (kind, now): (Steering, Instant),
 ) -> bool {
     let (mut read, mut found) = (Vec::new(), false);
+    let (ended, dropped) = (t.busy.is_none(), t.report.clone().unwrap_or_default());
     for s in &mut t.steers {
         let Held::Sending {
             ticket: n,
@@ -163,6 +164,10 @@ pub(super) fn steered(
             continue;
         }
         found = true;
+        if ended {
+            s.at = after_end(outcome, agent, dropped.contains(&wire_id(s.out.n)));
+            continue;
+        }
         s.at = match outcome {
             SteerOutcome::Held | SteerOutcome::Injected if kind == Steering::Hold && urgent => {
                 Held::Read
@@ -176,7 +181,43 @@ pub(super) fn steered(
         }
     }
     read.into_iter().for_each(|q| show_read(t, q, now));
+    settle_after_end(t);
     found
+}
+
+/// Where a message is whose request got the answer `outcome` after the end of its turn: the end
+/// handed over each message that the agent held or took (`Read`, which leaves the thread), unless
+/// the drop report names it; a message that no turn took waits in zendo (C-4 of #132).
+fn after_end(outcome: SteerOutcome, agent: bool, dropped: bool) -> Held {
+    match outcome {
+        _ if dropped => Held::Zendo,
+        SteerOutcome::Held | SteerOutcome::Injected => Held::Read,
+        SteerOutcome::Failed if agent => Held::Read,
+        SteerOutcome::Failed | SteerOutcome::PromptRequired => Held::Zendo,
+    }
+}
+
+/// After the end of the turn, the messages that the agent got leave the thread, and the drop
+/// report goes once no request waits for its answer.
+fn settle_after_end(t: &mut Thread) {
+    if t.busy.is_some() {
+        return;
+    }
+    t.steers.retain(|s| s.at != Held::Read);
+    if !sending(t) {
+        t.report = None;
+    }
+}
+
+/// The turn of `t` ended in the waiting view: zendo holds each message whose request has no
+/// answer, so it goes into the input, and a late answer finds none (HANDOFF-11, C-1 of #132).
+pub(super) fn resolve_sending(t: &mut Thread) {
+    for s in &mut t.steers {
+        if matches!(s.at, Held::Sending { .. }) {
+            s.at = Held::Zendo;
+        }
+    }
+    t.report = None;
 }
 
 /// The adapter of zendo handed the messages `ids` to the agent (INTER-6).
@@ -216,13 +257,23 @@ fn show_read(t: &mut Thread, question: String, now: Instant) {
 /// A request that got no answer within `ANSWER_WITHIN` at `now`: zendo holds its messages again,
 /// and a late answer finds none (FAIL-1, TICKET-1).
 pub(super) fn overdue(t: &mut Thread, now: Instant) {
+    let (ended, dropped) = (t.busy.is_none(), t.report.clone().unwrap_or_default());
     for s in &mut t.steers {
         if let Held::Sending { since, agent, .. } = s.at
             && now.saturating_duration_since(since) >= ANSWER_WITHIN
         {
-            s.at = if agent { Held::Agent } else { Held::Zendo };
+            s.at = match ended {
+                true => after_end(
+                    SteerOutcome::Failed,
+                    agent,
+                    dropped.contains(&wire_id(s.out.n)),
+                ),
+                false if agent => Held::Agent,
+                false => Held::Zendo,
+            };
         }
     }
+    settle_after_end(t);
 }
 
 /// The time at which the oldest request of `t` that has no answer is overdue.

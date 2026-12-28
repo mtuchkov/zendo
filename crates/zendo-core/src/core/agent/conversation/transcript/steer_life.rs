@@ -104,6 +104,14 @@ pub(in crate::core::agent::conversation::transcript) fn ask(
         key: key.clone(),
         n: out.n,
     };
+    // A question waits behind a request whose turn ended with no answer yet (C-8 of #132).
+    if let Some(t) = threads
+        .get_mut(&key)
+        .filter(|t| t.busy.is_none() && steer::sending(t))
+    {
+        t.queue.push(out);
+        return vec![came];
+    }
     match threads.get_mut(&key).filter(|t| t.busy.is_some()) {
         Some(t) => [came]
             .into_iter()

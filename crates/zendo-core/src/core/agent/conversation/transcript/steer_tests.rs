@@ -508,3 +508,68 @@ fn a_stop_that_the_agent_ends_as_a_normal_end_still_puts_back() {
     assert_eq!(put_back(&outs), ["a", "b"]);
     assert_eq!(next(&outs), None);
 }
+
+// HANDOFF-11, TICKET-1 (C-1 of #132): a turn that ends in the waiting view resolves a request
+// with no answer at once: zendo holds its message, it goes into the input with the others, and a
+// late answer or the tick sends nothing while Claude Code runs.
+#[test]
+fn a_held_end_resolves_a_request_with_no_answer_and_sends_nothing() {
+    let mut th = running(Steering::Hold);
+    ask(&mut th, "a", Way::Send);
+    let a = id_of(&th, "a");
+    assert!(next(&end(&mut th, "end_turn", true)).is_none());
+    let taken = update(&mut th, Msg::TakeQueue(K.into()), times::now());
+    assert_eq!(put_back(&taken), ["a"]);
+    assert!(answer(&mut th, &a, SteerOutcome::Held).is_empty());
+    assert!(th.steer_due_at().is_none(), "nothing waits for an answer");
+}
+
+// CLAUDE-74 (C-4 of #132): the adapter of zendo held a message whose answer came after the end of
+// the turn: the end handed it over, so it leaves the thread, and the queue goes on.
+#[test]
+fn a_late_hold_after_the_end_leaves_with_the_agent() {
+    let mut th = running(Steering::Hold);
+    ask(&mut th, "a", Way::Send);
+    let a = id_of(&th, "a");
+    ask(&mut th, "x", Way::Later);
+    assert!(next(&end(&mut th, "end_turn", false)).is_none());
+    assert_eq!(
+        next(&answer(&mut th, &a, SteerOutcome::Held)).as_deref(),
+        Some("x")
+    );
+    assert!(waiting(&th).is_empty());
+}
+
+// CLAUDE-82, CLAUDE-75 (C-4 of #132): the drop report of the end holds for a request that had no
+// answer then: the dropped message goes as the next question, before the queue.
+#[test]
+fn a_dropped_request_after_the_end_goes_as_the_next_question() {
+    let mut th = running(Steering::Hold);
+    ask(&mut th, "a", Way::Send);
+    let a = id_of(&th, "a");
+    ask(&mut th, "x", Way::Later);
+    let dropped = Msg::Dropped {
+        key: K.into(),
+        ids: vec![a.clone()],
+    };
+    update(&mut th, dropped, times::now());
+    end(&mut th, "end_turn", false);
+    assert_eq!(
+        next(&answer(&mut th, &a, SteerOutcome::Held)).as_deref(),
+        Some("a")
+    );
+}
+
+// INTER-13 (C-8 of #132): a question that comes while the turn ended and a request has no answer
+// waits behind the message of that request.
+#[test]
+fn a_question_while_a_request_waits_after_the_end_waits_behind_it() {
+    let mut th = running(Steering::Hold);
+    ask(&mut th, "a", Way::Send);
+    let a = id_of(&th, "a");
+    end(&mut th, "end_turn", false);
+    assert!(next(&ask(&mut th, "q", Way::Send)).is_none(), "it waits");
+    let outs = answer(&mut th, &a, SteerOutcome::PromptRequired);
+    assert_eq!(next(&outs).as_deref(), Some("a"));
+    assert_eq!(waiting(&th), [("q".into(), false)]);
+}
