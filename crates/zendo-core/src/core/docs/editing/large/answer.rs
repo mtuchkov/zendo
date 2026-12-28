@@ -36,7 +36,8 @@ impl super::Large {
                 ..
             } => self.read((part, ticket), &read, answer, grown),
             // The registry gives the answer of a save with the view (`saved`).
-            News::Saved { .. } => Vec::new(),
+            News::Saved { .. } | News::Forgot { .. } => Vec::new(),
+            News::Kept { ticket, answer, .. } => self.base_kept(ticket, &answer),
         }
     }
 

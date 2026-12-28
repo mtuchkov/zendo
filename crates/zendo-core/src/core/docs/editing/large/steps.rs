@@ -26,7 +26,7 @@ impl LargeDocs {
             Step::Stop | Step::Warn => {
                 owner.writing.iter_mut().for_each(|writing| {
                     if step == Step::Stop {
-                        writing.turn_off()
+                        writing.leave()
                     } else {
                         writing.warn()
                     }
@@ -54,6 +54,8 @@ impl LargeDocs {
                 Err(why) => vec![Out::Flash(why.into())],
             },
         };
+        // The first edit over a base asks for its copy; a copy that is not needed goes (DOC-37).
+        let cmds: Vec<Out> = cmds.into_iter().chain(owner.copies()).collect();
         let (doc, shown) = (view.doc(), view.lines());
         cmds.into_iter().chain(self.show(doc, shown)).collect()
     }
@@ -87,9 +89,14 @@ impl LargeDocs {
     /// Esc: the edits go to the save and write mode ends. Edits that cannot be saved over the file
     /// stay, and the words say so; a second esc drops them (A6W-102).
     fn done(&mut self, height: usize) -> Vec<Out> {
-        let stuck = self
-            .writing()
-            .is_some_and(|writing| writing.conflict() && writing.draft().edits().edited());
+        // A conflict whose save may go again, or runs, goes to the save: its answer decides
+        // (DOC-40, DOC-44, WRITE-26).
+        let stuck = self.writing().is_some_and(|writing| {
+            writing.conflict()
+                && !writing.recovers()
+                && !writing.saving()
+                && writing.draft().edits().edited()
+        });
         if stuck && !self.writing().is_some_and(Writing::warned) {
             let mut outs = self.write(Step::Warn, height);
             outs.push(Out::Flash(format!("{}: {}", self.shown_name(), CONFLICT)));
@@ -142,10 +149,12 @@ pub(super) fn in_no_file_words(name: &str, why: &str) -> String {
 
 /// Whether `owner` waits for nothing before it closes: no save of it runs, or its draft waits for
 /// the scan after a save while no scan runs, as that scan failed, also after its tries, and a
-/// document that does not show is not scanned again (A6W-150, A6W-170).
+/// document that does not show is not scanned again (A6W-150, A6W-170). Keys typed during a save
+/// that merged or kept the edits keep it while the scan before their save runs (A6W-131, WRITE-18).
 pub(super) fn settled(owner: &Large) -> bool {
     let stuck = owner.writing().is_some_and(Writing::waits_for_scan) && !owner.scanning();
-    !owner.writing().is_some_and(Writing::saving) || stuck
+    let retry = owner.writing().is_some_and(Writing::recovers) && owner.scanning();
+    (!owner.writing().is_some_and(Writing::saving) || stuck) && !retry
 }
 
 /// The words of edits of `owner` that are dropped: they could not be saved over the file.
@@ -162,7 +171,8 @@ pub(super) fn dropped(drops: &mut u64, owner: &Large) -> Out {
     ))
 }
 
-/// The words of a save that did not write; a backup that waits shows its question.
+/// The words of a save that did not write; a backup that waits, or that the save made, shows its
+/// question.
 pub(super) fn saved_words(news: &News) -> Option<String> {
     let News::Saved { path, answer, .. } = news else {
         return None;
@@ -173,10 +183,13 @@ pub(super) fn saved_words(news: &News) -> Option<String> {
         .to_string_lossy()
         .into_owned();
     Some(match answer {
-        Ok(Saved::Written(_)) => return None,
+        Ok(Saved::Written(_) | Saved::Merged(_)) => return None,
         Ok(Saved::Waits(_)) => {
             format!("{name}: not saved: {name}~~ waits for the choice of the version that stays")
         }
+        Ok(Saved::Kept(_)) => format!(
+            "{name}: the file changed on the disk: the edits are in {name}~~; choose the version that stays"
+        ),
         Ok(Saved::Changed) => format!("{name}: {CONFLICT}"),
         Err(error) => format!("{name}: not saved: {error}"),
     })

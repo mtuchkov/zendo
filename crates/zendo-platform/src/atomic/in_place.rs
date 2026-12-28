@@ -102,6 +102,12 @@ pub fn in_place(locks: &Path, path: &Path, contents: impl AsRef<[u8]>) -> io::Re
 }
 
 impl Locked {
+    /// Whether the lock file of `path` in `locks` is still the file that this lock holds: a
+    /// zendo that removed it meanwhile left this lock on a file that no other zendo opens (DOC-41).
+    pub fn is_current(&self, locks: &Path, path: &Path) -> bool {
+        super::lock::current(&self._lock, locks, path)
+    }
+
     pub(super) fn new(path: PathBuf, backup: PathBuf, far: bool, lock: File) -> Self {
         Self {
             path,

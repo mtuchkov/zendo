@@ -91,7 +91,7 @@ fn a_save_writes_the_edited_text_in_place() {
     assert!(scan.sums.len() > 3, "the file has several blocks");
     let inode = fs::metadata(&path).unwrap().ino();
     let (draft, list) = some_edits(&scan);
-    let Saved::Written(wrote) = save(&locks, &path, &draft).unwrap() else {
+    let Saved::Written(wrote) = save(&locks, &path, &draft, None).unwrap() else {
         panic!("not written")
     };
     assert!(
@@ -108,8 +108,9 @@ fn a_save_writes_the_edited_text_in_place() {
 }
 
 // DOC-31, WRITE-13 (A6b, user 2026-12-09): a file without the length and the block sums of its
-// scan is not written over: a byte changed in a block that no window holds, a file that grew, a
-// file that is gone. The save answers a conflict, and the file stays as it is.
+// scan, and not only grown from them, is not written over: a byte changed in a block that no
+// window holds, a file that grew after such a change, a file cut short, a file that is gone. The
+// save answers a conflict, the file stays as it is, and no backup comes.
 #[test]
 fn a_file_changed_on_disk_is_a_conflict() {
     let text = long_text(50_000);
@@ -117,11 +118,12 @@ fn a_file_changed_on_disk_is_a_conflict() {
     let (draft, _) = some_edits(&scanned(&path));
     let other = text.replacen("line 30000\n", "line 30001\n", 1);
     assert_eq!(other.len(), text.len());
-    let grown = text.clone() + "more\n";
-    for changed in [other, grown] {
+    let grown = other.clone() + "more\n";
+    let cut = text[..text.len() - 20].to_string();
+    for changed in [other, grown, cut] {
         fs::write(&path, &changed).unwrap();
         assert!(matches!(
-            save(&locks, &path, &draft).unwrap(),
+            save(&locks, &path, &draft, None).unwrap(),
             Saved::Changed
         ));
         assert_eq!(
@@ -133,10 +135,60 @@ fn a_file_changed_on_disk_is_a_conflict() {
     }
     fs::remove_file(&path).unwrap();
     assert!(matches!(
-        save(&locks, &path, &draft).unwrap(),
+        save(&locks, &path, &draft, None).unwrap(),
         Saved::Changed
     ));
     assert!(names(&folder).is_empty(), "no file comes");
+}
+
+// DOC-43, WRITE-18, WRITE-19 (issue #72): with no copy of the base, a file that only grew since the scan, an append from
+// another program, is not written over: it keeps the version from outside, and the edited text of
+// zendo goes into the backup `name~~`. The answer names the two files with their bytes and hashes
+// for the question of the choice, and holds the text of neither; a second save meets the backup
+// that waits and writes nothing (WRITE-26).
+#[test]
+fn a_grown_file_keeps_the_edited_text_beside_it() {
+    let text = long_text(50_000);
+    let (folder, locks, path) = big_file("grown", &text);
+    let (draft, list) = some_edits(&scanned(&path));
+    let grown = text.clone() + "OUTSIDE-APPEND\n";
+    fs::write(&path, &grown).unwrap();
+    let Saved::Kept(waiting) = save(&locks, &path, &draft, None).unwrap() else {
+        panic!("the edited text is kept beside the file")
+    };
+    let edited = list.join("\n") + "\n";
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        grown,
+        "the file keeps the version from outside"
+    );
+    assert_eq!(
+        fs::read_to_string(backup_of(&path)).unwrap(),
+        edited,
+        "name~~ holds the text of zendo"
+    );
+    assert_eq!(names(&folder), ["big.md", "big.md~~"]);
+    assert_eq!(
+        (waiting.path.clone(), waiting.backup.clone()),
+        (path.clone(), backup_of(&path))
+    );
+    let (file, kept) = (waiting.file.clone().unwrap(), waiting.kept.clone().unwrap());
+    assert_eq!(
+        (file.len, file.hash),
+        (grown.len() as u64, BaseHash::of(&grown))
+    );
+    assert_eq!(
+        (kept.len, kept.hash),
+        (edited.len() as u64, BaseHash::of(&edited))
+    );
+    let shown = format!("{waiting:?}");
+    assert!(!shown.contains("line 1"), "no text: {shown}");
+    assert!(
+        matches!(save(&locks, &path, &draft, None).unwrap(), Saved::Waits(_)),
+        "the backup waits for the choice"
+    );
+    assert_eq!(fs::read_to_string(backup_of(&path)).unwrap(), edited);
+    assert_eq!(fs::read_to_string(&path).unwrap(), grown);
 }
 
 // A6W-102, WRITE-10: the edits keep the scan whose lines they count. After a change outside with
@@ -158,14 +210,14 @@ fn edits_over_an_older_scan_are_a_conflict() {
     );
     assert!(!draft.is_over(&now), "the edits are over the scan before");
     assert!(matches!(
-        save(&locks, &path, &draft).unwrap(),
+        save(&locks, &path, &draft, None).unwrap(),
         Saved::Changed
     ));
     assert_eq!(fs::read_to_string(&path).unwrap(), outside);
     let (fresh, _) = some_edits(&now);
     assert!(fresh.is_over(&now));
     assert!(matches!(
-        save(&locks, &path, &fresh).unwrap(),
+        save(&locks, &path, &fresh, None).unwrap(),
         Saved::Written(_)
     ));
 }
@@ -190,7 +242,7 @@ fn a_base_that_does_not_cover_the_file_is_refused() {
         cut([scan.sums.clone(), vec![0]].concat()),
     ] {
         assert!(
-            matches!(save(&locks, &path, &draft).unwrap(), Saved::Changed),
+            matches!(save(&locks, &path, &draft, None).unwrap(), Saved::Changed),
             "{:?} sums",
             draft.base().sums().len()
         );
@@ -207,7 +259,7 @@ fn a_file_that_is_not_utf8_is_not_written_over() {
     fs::write(&path, &bytes).unwrap();
     let mut draft = Draft::new(&scanned(&path));
     draft.edits_mut().replace(0..1, vec!["new".to_string()]);
-    let error = save(&locks, &path, &draft).unwrap_err().to_string();
+    let error = save(&locks, &path, &draft, None).unwrap_err().to_string();
     assert!(error.contains("not UTF-8"), "{error}");
     assert_eq!(fs::read(&path).unwrap(), bytes);
 }
@@ -221,7 +273,7 @@ fn a_backup_that_waits_stops_the_save_without_its_text() {
     let (folder, locks, path) = big_file("waits", &text);
     let (draft, _) = some_edits(&scanned(&path));
     fs::write(backup_of(&path), "theirs\n").unwrap();
-    let Saved::Waits(waiting) = save(&locks, &path, &draft).unwrap() else {
+    let Saved::Waits(waiting) = save(&locks, &path, &draft, None).unwrap() else {
         panic!("a backup waits")
     };
     assert_eq!(
@@ -284,14 +336,14 @@ fn a_save_stopped_halfway_leaves_the_file_or_its_backup_whole() {
     let text = long_text(50_000);
     let (folder, locks, path) = big_file("halfway", &text);
     let (draft, _) = some_edits(&scanned(&path));
-    assert!(save_with(&locks, &path, &draft, &stops_halfway(1)).is_err());
+    assert!(save_with(&locks, &path, (&draft, None), &stops_halfway(1)).is_err());
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
         text,
         "the old text is in place"
     );
     assert_eq!(names(&folder), ["big.md"], "no backup stays");
-    let error = save_with(&locks, &path, &draft, &stops_halfway(2))
+    let error = save_with(&locks, &path, (&draft, None), &stops_halfway(2))
         .unwrap_err()
         .to_string();
     assert!(error.contains("half written"), "{error}");
@@ -410,6 +462,58 @@ fn a_large_document_saves_its_edits_from_the_file() {
         text.as_bytes(),
         "undo after the save takes the edit back"
     );
+}
+
+/// The app with the large document `path` open in the note pane, with `context`.
+fn opened(path: &Path, context: &Context) -> App {
+    let mut app = test_app::app();
+    let resize = Msg::Resize {
+        width: 100,
+        height: 30,
+    };
+    step::update(&mut app, resize, clock::now());
+    let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(
+        path.to_path_buf(),
+    )));
+    let cmds = step::update(&mut app, Msg::docs(open), clock::now());
+    drive(&mut app, context, cmds);
+    let focus = Msg::Mouse(PointerMsg::Focus(Focus::Note));
+    let cmds = step::update(&mut app, focus, clock::now());
+    drive(&mut app, context, cmds);
+    app
+}
+
+// DOC-37 (issue #72): the first edit of write mode copies the file into the folder of the copies,
+// off the loop; the save writes the file, and the end of write mode with all edits saved removes
+// the copy.
+#[test]
+fn write_mode_copies_the_base_off_the_loop() {
+    use crate::keys::{KeyCode, KeyModifiers};
+    let text = long_text(50_000);
+    let (folder, locks, path) = big_file("copies", &text);
+    let bases = super::super::large_base::folder(&locks);
+    let mut context = Context::new(folder.clone());
+    (context.locks, context.large) = (locks, 64 << 10);
+    let mut app = opened(&path, &context);
+    press(&mut app, &context, KeyCode::Char('i'), KeyModifiers::NONE);
+    assert!(names_in(&bases).is_empty(), "no copy before an edit");
+    press(&mut app, &context, KeyCode::Char('x'), KeyModifiers::NONE);
+    let copies = names_in(&bases);
+    assert_eq!(copies.len(), 1, "one copy: {copies:?}");
+    assert_eq!(fs::read(bases.join(&copies[0])).unwrap(), text.as_bytes());
+    press(&mut app, &context, KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(fs::read_to_string(&path).unwrap(), format!("x{text}"));
+    assert!(names_in(&bases).is_empty(), "the copy goes with write mode");
+    assert_eq!(names(&folder), ["big.md"]);
+}
+
+/// The names of the files in `folder`; none when it is not there.
+fn names_in(folder: &Path) -> Vec<String> {
+    if folder.exists() {
+        names(folder)
+    } else {
+        Vec::new()
+    }
 }
 
 /// Takes one of the times left, unless none is left.

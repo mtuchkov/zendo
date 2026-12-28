@@ -74,7 +74,13 @@ impl Cmd {
     /// The order of a command of the large documents among the commands of its kind counts: the
     /// save of the edits goes in order with the writes of the documents (WRITE-1).
     pub fn large_in_order(&self) -> bool {
-        matches!(self, Cmd::Large(large::Cmd::Save { .. }))
+        // A copy of the base and its removal go in the order of the saves (DOC-37).
+        matches!(
+            self,
+            Cmd::Large(
+                large::Cmd::Save { .. } | large::Cmd::Keep { .. } | large::Cmd::Forget { .. }
+            )
+        )
     }
 
     /// The order of a search of a link among the commands of its kind counts: the target of a link
@@ -116,7 +122,8 @@ impl Cmd {
             Cmd::Link(
                 link_open::Cmd::Find { ticket, .. } | link_open::Cmd::Comments { ticket, .. },
             ) => Some((Task::Link, *ticket)),
-            Cmd::Find(_)
+            Cmd::Large(large::Cmd::Keep { .. } | large::Cmd::Forget { .. })
+            | Cmd::Find(_)
             | Cmd::Base(_)
             | Cmd::Link(link_open::Cmd::Open(_))
             | Cmd::Work(_)

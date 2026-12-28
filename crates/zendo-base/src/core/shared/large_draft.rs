@@ -19,6 +19,22 @@ pub enum Saved {
     Changed,
     /// A backup `name~~` waits for the choice of the user: nothing is written (WRITE-26).
     Waits(Waiting),
+    /// The file is not the base: it keeps the bytes from outside, and the edited text is in a new
+    /// backup `name~~`, which waits for the choice of the user (DOC-38, DOC-43, WRITE-19).
+    Kept(Waiting),
+    /// The file is not the base: the edits merged with it by lines, and the file holds these bytes
+    /// (DOC-38, WRITE-12).
+    Merged(Written),
+}
+
+/// The copy of the base of a draft in the folder of the copies (DOC-37, ADR 0053): the save merges
+/// over the copy `held`, and puts the bytes that it writes into the copy `next`. A save with no copy
+/// keeps the edits beside a file only when it grew (DOC-43). The core names the copies; the runtime
+/// names their files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Copy {
+    pub held: u64,
+    pub next: u64,
 }
 
 /// The bytes that a save wrote, as a scan sees them: their length and the sum of each block of
@@ -29,6 +45,11 @@ pub struct Written {
     pub len: u64,
     pub block: u64,
     pub sums: Vec<u64>,
+    /// The copy `next` of the save holds these bytes (DOC-37).
+    pub copied: bool,
+    /// The words of the failure of the renewal of the copy, when the save had a copy and wrote the
+    /// file but could not renew it (DOC-40).
+    pub copy_failed: Option<String>,
 }
 
 impl Written {
@@ -69,6 +90,10 @@ impl Base {
 pub struct Draft {
     base: Base,
     edits: Edits,
+    /// The edits over the same base that a save already merged into the file: the next merge is
+    /// over the text that they make, so that only the edits made since meet the changes from
+    /// outside (DOC-38).
+    merged: Option<Edits>,
 }
 
 impl Draft {
@@ -82,6 +107,25 @@ impl Draft {
         Self {
             base,
             edits: Edits::new(scan.index.lines()),
+            merged: None,
+        }
+    }
+
+    /// No edit yet over the bytes `written` that a save wrote, of `lines` lines: the base of the
+    /// keys typed during that save when the scan after it saw other bytes (DOC-44).
+    pub fn over_written(written: &Written, lines: usize) -> Self {
+        let base = Base {
+            stamp: Stamp {
+                len: written.len,
+                ..Stamp::default()
+            },
+            block: written.block,
+            sums: written.sums.clone(),
+        };
+        Self {
+            base,
+            edits: Edits::new(lines),
+            merged: None,
         }
     }
 
@@ -98,6 +142,16 @@ impl Draft {
         &mut self.edits
     }
 
+    /// The edits that a save already merged into the file (DOC-38).
+    pub fn merged(&self) -> Option<&Edits> {
+        self.merged.as_ref()
+    }
+
+    /// The edits `merged` are in the file now, or none is.
+    pub fn set_merged(&mut self, merged: Option<Edits>) {
+        self.merged = merged;
+    }
+
     /// Whether `scan` saw the bytes of the base: the same length, the same blocks and the same
     /// sums. The times of the stamp are not compared: a file whose bytes did not change is no
     /// change (WRITE-10). A scan that saw other bytes, also with as many lines, makes the edits a
@@ -110,7 +164,9 @@ impl Draft {
 
     /// The memory that the draft holds: the edits and the sums of the base.
     pub fn memory(&self) -> usize {
-        self.edits.memory() + self.base.sums.capacity() * mem::size_of::<u64>()
+        self.edits.memory()
+            + self.merged.as_ref().map_or(0, Edits::memory)
+            + self.base.sums.capacity() * mem::size_of::<u64>()
     }
 }
 

@@ -9,7 +9,7 @@ use std::time::SystemTime;
 
 use crate::core::shared::Ticket;
 use crate::core::shared::large_doc::{Part, Waiting};
-use crate::core::shared::large_draft::{Draft, Saved};
+use crate::core::shared::large_draft::{Base, Copy, Draft, Saved};
 use crate::text::windows::{LineIndex, Read};
 
 /// The failure of a file that changes while zendo reads it.
@@ -101,7 +101,19 @@ pub enum Cmd {
         ticket: Ticket,
         path: PathBuf,
         draft: Box<Draft>,
+        copy: Option<Copy>,
     },
+    /// Copy the file `path` into the copy `key` of the document, if it has the bytes of `base`
+    /// (DOC-37, ADR 0053). It goes in order with the saves.
+    Keep {
+        doc: u64,
+        ticket: Ticket,
+        path: PathBuf,
+        base: Box<Base>,
+        key: u64,
+    },
+    /// Remove the copy `key` of the document, if it is there (DOC-37). In order with the saves.
+    Forget { doc: u64, key: u64 },
 }
 
 /// The answer of a `Cmd`, with its document and ticket.
@@ -132,6 +144,16 @@ pub enum News {
         path: PathBuf,
         answer: Result<Saved, String>,
     },
+    /// Whether the copy `key` holds the base: false when the file is not the base any more; or
+    /// the words of its failure (DOC-37, DOC-40).
+    Kept {
+        doc: u64,
+        ticket: Ticket,
+        key: u64,
+        answer: Result<bool, String>,
+    },
+    /// A copy was removed, or a removal failed: the core waits for neither.
+    Forgot { doc: u64 },
 }
 
 impl Cmd {
@@ -167,6 +189,16 @@ impl Cmd {
                 path,
                 answer: Err(error),
             },
+            Cmd::Keep {
+                doc, ticket, key, ..
+            } => News::Kept {
+                doc,
+                ticket,
+                key,
+                answer: Err(error),
+            },
+            // A copy that a removal leaves goes at the next start (DOC-41).
+            Cmd::Forget { doc, .. } => News::Forgot { doc },
         }
     }
 }
@@ -175,7 +207,11 @@ impl News {
     /// The document that the answer is for.
     pub fn doc(&self) -> u64 {
         match self {
-            News::Indexed { doc, .. } | News::Read { doc, .. } | News::Saved { doc, .. } => *doc,
+            News::Indexed { doc, .. }
+            | News::Read { doc, .. }
+            | News::Saved { doc, .. }
+            | News::Kept { doc, .. }
+            | News::Forgot { doc } => *doc,
         }
     }
 }
@@ -197,6 +233,9 @@ pub enum Out {
     /// A save met a backup that waits for the choice of the user: the docs group, the parent of
     /// the large documents and of the backups, gives it to the backups (COMP-3, WRITE-26).
     Backup(Waiting),
+    /// A save kept the text of zendo in a new backup `name~~`, which waits for the choice of the
+    /// user: the backups ask about it as about the backup of a conflict of a note (WRITE-19).
+    Kept(Waiting),
     /// The view went to the line `line` of a place of an open that a later scan counted: the words
     /// that the file has no such line go (A6W-120).
     Reached(usize),

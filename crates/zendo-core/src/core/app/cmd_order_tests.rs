@@ -106,6 +106,7 @@ fn large_asks(ticket: Ticket) -> [LargeCmd; 3] {
             ticket,
             path,
             draft: Box::new(Draft::new(&Scan::default())),
+            copy: None,
         },
     ]
 }

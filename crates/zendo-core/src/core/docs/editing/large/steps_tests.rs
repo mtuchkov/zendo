@@ -1,4 +1,5 @@
 use super::super::Step;
+use super::super::owner_save::Told;
 use super::super::registry::{LargeDocs, Msg};
 use super::super::write::Op;
 use super::super::{Cmd, Move, News, Out, Row, Scan, Stamp, View};
@@ -88,7 +89,10 @@ fn conflict() -> LargeDocs {
         added: vec!["zero".into()]
     }));
     writing.scanned(&scan_of(&text().replace("line 9", "LINE 9")));
-    assert!(writing.conflict());
+    // The save that the scan starts finds no copy and no append: the edits stay, a conflict.
+    let (ticket, _) = writing.start_save().expect("the save of the conflict");
+    assert!(!writing.saved(ticket, Told::Changed, (0, Vec::new())));
+    assert!(writing.conflict() && !writing.recovers());
     docs
 }
 
@@ -326,6 +330,8 @@ fn the_words_of_a_save_that_did_not_write() {
         len: 0,
         block: 64,
         sums: Vec::new(),
+        copied: false,
+        copy_failed: None,
     });
     assert_eq!(super::saved_words(&saved(Ok(written))), None);
     assert_eq!(

@@ -29,35 +29,49 @@ pub fn perform(command: large_read::Cmd, locks: &Path) -> News {
             ticket,
             path,
             draft,
+            copy,
         } => News::Saved {
             doc,
             ticket,
-            answer: super::large_save::save(locks, &path, &draft)
-                .map_err(|error| error.to_string()),
+            answer: words(super::large_save::save(locks, &path, &draft, copy)),
             path,
         },
+        large_read::Cmd::Keep {
+            doc,
+            ticket,
+            path,
+            base,
+            key,
+        } => News::Kept {
+            doc,
+            ticket,
+            key,
+            answer: words(super::large_base::keep(locks, &path, &base, key)),
+        },
+        large_read::Cmd::Forget { doc, key } => {
+            // A copy that stays goes at the next start (DOC-41).
+            drop(super::large_base::forget(locks, key));
+            News::Forgot { doc }
+        }
         large_read::Cmd::Index {
             doc,
             ticket,
             path,
             known,
             held,
-        } => match scan(&path, known.map(|known| *known), &held) {
-            Ok(found) => News::Indexed {
+        } => {
+            let (answer, grown, more) = match scan(&path, known.map(|known| *known), &held) {
+                Ok(found) => (Ok(Box::new(found.scan)), found.grown, found.more),
+                Err(failure) => (Err(failure), false, false),
+            };
+            News::Indexed {
                 doc,
                 ticket,
-                answer: Ok(Box::new(found.scan)),
-                grown: found.grown,
-                more: found.more,
-            },
-            Err(failure) => News::Indexed {
-                doc,
-                ticket,
-                answer: Err(failure),
-                grown: false,
-                more: false,
-            },
-        },
+                answer,
+                grown,
+                more,
+            }
+        }
         large_read::Cmd::Read {
             doc,
             part,
@@ -65,25 +79,26 @@ pub fn perform(command: large_read::Cmd, locks: &Path) -> News {
             path,
             read,
             check,
-        } => match read_range(&path, read.bytes.clone(), &check) {
-            Ok((text, grown)) => News::Read {
+        } => {
+            let (answer, grown) = match read_range(&path, read.bytes.clone(), &check) {
+                Ok((text, grown)) => (Ok(text), grown),
+                Err(failure) => (Err(failure), false),
+            };
+            News::Read {
                 doc,
                 part,
                 ticket,
                 read,
-                answer: Ok(text),
+                answer,
                 grown,
-            },
-            Err(failure) => News::Read {
-                doc,
-                part,
-                ticket,
-                read,
-                answer: Err(failure),
-                grown: false,
-            },
-        },
+            }
+        }
     }
+}
+
+/// The answer `result` with the words of its error.
+fn words<T>(result: io::Result<T>) -> Result<T, String> {
+    result.map_err(|error| error.to_string())
 }
 
 /// The message of the root that gives `news` to the large documents, through the docs group

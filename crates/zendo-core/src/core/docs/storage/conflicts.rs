@@ -76,8 +76,12 @@ pub enum Msg {
     /// The backups that a look found (WRITE-23, WRITE-28).
     Seen(BTreeMap<PathBuf, Stamp>),
     /// What a save of a large document found at the file `path` and its backup that waits
-    /// (WRITE-26, A6W-110).
-    Waits { path: PathBuf, versions: Versions },
+    /// (WRITE-26, A6W-110); `ours`: the save kept the text of zendo in that backup (WRITE-19).
+    Waits {
+        path: PathBuf,
+        versions: Versions,
+        ours: bool,
+    },
     /// A write of `path` met a backup that waits: its writes wait, and the backups look at the two
     /// files (WRITE-26).
     Look(PathBuf),
@@ -176,7 +180,14 @@ impl Conflicts {
                 let ask = Out::Ask(Cmd::Look { path: path.clone() });
                 vec![ask, Out::Hold { path, zendo: None }]
             }
-            Msg::Waits { path, versions } => self.found(path, Found::Both(versions)),
+            Msg::Waits {
+                path,
+                versions,
+                ours,
+            } => {
+                self.waiting.entry(path.clone()).or_default().ours |= ours;
+                self.found(path, Found::Both(versions))
+            }
             Msg::News(News::Found { path, found }) => self.found(path, found),
             Msg::Answer(side) => self.answer(side),
             Msg::Again { path, text } => self.again(path, text),

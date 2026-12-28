@@ -375,6 +375,7 @@ impl World {
                 ticket,
                 path,
                 draft,
+                ..
             } => {
                 let answer = self.save(&path, &draft, how);
                 large_read::News::Saved {
@@ -383,6 +384,9 @@ impl World {
                     path,
                     answer,
                 }
+            }
+            ask @ (large_read::Cmd::Keep { .. } | large_read::Cmd::Forget { .. }) => {
+                copied(ask, how)
             }
         }
     }
@@ -424,6 +428,8 @@ impl World {
             len: written.stamp.len,
             block: written.index.block(),
             sums: written.sums,
+            copied: false,
+            copy_failed: None,
         }))
     }
 
@@ -538,4 +544,22 @@ fn no_key_is_lost_without_a_word_and_the_exit_never_hangs() {
         keys * 2 >= cases && warnings * 4 >= cases,
         "cases {cases}: with keys {keys}, with a warning {warnings}"
     );
+}
+
+/// The news of the copy `ask` of the base: it holds the base, meets other bytes, or fails, in the
+/// way `how` picks (DOC-37, DOC-40); a removal is told.
+fn copied(ask: large_read::Cmd, how: u8) -> large_read::News {
+    match ask {
+        large_read::Cmd::Keep {
+            doc, ticket, key, ..
+        } => large_read::News::Kept {
+            doc,
+            ticket,
+            key,
+            answer: [Ok(true), Ok(false), Err("disk full".to_string())][usize::from(how % 3)]
+                .clone(),
+        },
+        large_read::Cmd::Forget { doc, .. } => large_read::News::Forgot { doc },
+        ask => panic!("no copy: {ask:?}"),
+    }
 }

@@ -5,10 +5,12 @@ use crate::core::app;
 use crate::core::app::Msg;
 use crate::core::machine::version;
 use crate::core::media::music as core_music;
+use crate::core::screen::status;
 use crate::core::screen::tips as core_tips;
 use crate::core::shared::library_io;
 use crate::runtime::Engine;
 use crate::runtime::Executor;
+use crate::runtime::docs::large_base;
 use crate::runtime::perform::Context;
 use crate::runtime::platform::event_loop::executor_run;
 use crate::runtime::platform::program::Program;
@@ -70,6 +72,15 @@ fn services(app: &Engine, results: mpsc::UnboundedSender<Msg>) -> Executor {
     // file wait for each other (WRITE-17).
     let mut context = Context::new(app.root().to_path_buf());
     context.locks = atomic::user_locks();
+    // The lock of this zendo stays held while it runs, so that no other start takes its copies
+    // of the bases for left ones; the copies that a crash left go, and a copy that cannot go now
+    // goes at the next start: no file of the user depends on it (DOC-41).
+    let (held, words) = large_base::start(&context.locks);
+    held.into_iter().for_each(mem::forget);
+    // A failure of the start of the copies shows once (FAIL-1).
+    words
+        .into_iter()
+        .for_each(|words| drop(results.send(Msg::Status(status::Msg::Say(words)))));
     Executor::start(context, results)
 }
 

@@ -12,6 +12,10 @@ pub(super) enum Told {
     Written(super::Written),
     /// The file changed: nothing is written.
     Changed,
+    /// The file changed: it keeps its bytes, and the edits sent are in `name~~` (DOC-38, DOC-43).
+    Kept,
+    /// The file changed, and the edits merged with it: the file holds these bytes (DOC-38).
+    Merged(super::Written),
     /// A backup waits for the choice of the user: nothing is written (WRITE-26).
     Waits,
     /// The save failed: nothing is written, and one more try may write (WRITE-7).
@@ -22,21 +26,42 @@ impl Large {
     /// The save of the edits, off the loop, unless one runs, none is there, or they are a conflict.
     pub(super) fn save(&mut self) -> Vec<Out> {
         let (doc, path) = (self.doc, self.path.clone());
-        let Some((ticket, draft)) = self.writing.as_mut().and_then(Writing::start_save) else {
+        let Some(writing) = self.writing.as_mut() else {
             return Vec::new();
         };
-        vec![Out::Do(Cmd::Save {
+        let Some((ticket, draft)) = writing.start_save() else {
+            return Vec::new();
+        };
+        // A copy that failed or met other bytes is asked again first, in the ordered lane, so that
+        // the save can merge over it; not for the save of a conflict, whose file changed (DOC-40).
+        let retry = (!writing.conflict()).then(|| writing.copy().retry(doc));
+        let keep = retry.flatten().map(|(ticket, key)| {
+            let (path, base) = (path.clone(), Box::new(draft.base().clone()));
+            Out::Do(Cmd::Keep {
+                doc,
+                ticket,
+                path,
+                base,
+                key,
+            })
+        });
+        // The core names what the save does with a changed file: a merge over the copy of the
+        // base, or with no copy the append rule (DOC-38, DOC-43, ADR 0053).
+        let copy = writing.copy().for_save();
+        let save = Out::Do(Cmd::Save {
             doc,
             ticket,
             path,
             draft,
-        })]
+            copy,
+        });
+        keep.into_iter().chain([save]).collect()
     }
 
     /// The answer of a save; `view`: the lines of the document that the view shows. A save that
     /// wrote the file, or that met a change of it, scans the file again: the draft starts over the
     /// file that it wrote, keeping the lines of the view until they are read; or the view shows
-    /// the file on the disk, and the edits are a conflict (A6W-102).
+    /// the file on the disk, and the edits are a conflict (A6W-102), or are in `name~~` (DOC-31).
     pub(super) fn saved(
         &mut self,
         ticket: shared::Ticket,
@@ -46,10 +71,17 @@ impl Large {
         let told = match answer {
             Ok(Saved::Written(written)) => Told::Written(written.clone()),
             Ok(Saved::Changed) => Told::Changed,
+            Ok(Saved::Kept(_)) => Told::Kept,
+            Ok(Saved::Merged(written)) => Told::Merged(written.clone()),
             Ok(Saved::Waits(_)) => Told::Waits,
             Err(_) => Told::Failed,
         };
-        let changed = told == Told::Changed;
+        let changed = matches!(told, Told::Changed | Told::Kept | Told::Merged(_));
+        // A save that wrote but could not renew the copy of the base says so (DOC-40).
+        let uncopied = match answer {
+            Ok(Saved::Written(written) | Saved::Merged(written)) => written.copy_failed.clone(),
+            _ => None,
+        };
         let snapshot: Vec<String> = self
             .rows(view.clone())
             .into_iter()
@@ -64,7 +96,9 @@ impl Large {
         if !writing.saved(ticket, told, (view.start, snapshot)) && !changed {
             return Vec::new();
         }
-        self.scan()
+        let mut outs = self.scan();
+        outs.extend(uncopied.map(|error| self.no_renewal(&error)));
+        outs
     }
 
     /// Why the edits are in no file, when they are: they cannot be saved over the file on the
@@ -83,14 +117,23 @@ impl Large {
         }
     }
 
-    /// The last save failed, and one more try may write the edits (WRITE-7, A6W-202).
+    /// The last save failed, and one more try may write the edits (WRITE-7, A6W-202); or the save
+    /// of a conflict may go again: after a failure, after a backup that waits (WRITE-26), or for
+    /// keys typed during a save that merged or kept the edits (WRITE-18).
     pub fn retries(&self) -> bool {
         self.writing.as_ref().is_some_and(|writing| {
-            writing.refused() == Some(true)
-                && !writing.saving()
-                && !writing.conflict()
-                && writing.draft().edits().edited()
+            let failed = writing.refused() == Some(true) && !writing.conflict();
+            let tries = failed || (writing.conflict() && writing.recovers());
+            tries && !writing.saving() && writing.draft().edits().edited()
         })
+    }
+
+    /// The backup that a save met is chosen: that save goes again now (WRITE-26).
+    pub(super) fn backup_chosen(&mut self) -> Vec<Out> {
+        if !self.writing.as_mut().is_some_and(Writing::chosen) {
+            return Vec::new();
+        }
+        self.save()
     }
 
     /// After a scan ended: a save that was asked while one ran goes now.

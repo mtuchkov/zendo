@@ -22,7 +22,7 @@ pub use in_place::{Locked, in_place, is_backup};
 pub use in_place::{Step, disk};
 pub use lock::{
     Held, backup_for, backup_shown, backup_waits, hold, holds_backup, lock, read, read_within,
-    read_within_up_to, try_lock, user_locks,
+    read_within_up_to, remove_lock, try_lock, user_locks,
 };
 #[cfg(any(test, feature = "testing"))]
 pub use pause_hooks::{on_first_pause, pause_by, pauses};

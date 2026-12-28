@@ -54,7 +54,8 @@ impl super::Large {
         let (Some(scanned), Some(writing)) = (self.kept(), self.writing.as_ref()) else {
             return Err(NOT_YET);
         };
-        match (writing.over(), writing.conflict()) {
+        // While a save runs, also the save of a conflict, its answer decides (DOC-44).
+        match (writing.over(), writing.conflict() && !writing.saving()) {
             (false, true) => return Err(CONFLICT),
             (false, false) => return Err(SAVING),
             _ => {}

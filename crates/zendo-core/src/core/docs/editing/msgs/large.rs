@@ -20,6 +20,12 @@ impl Msg {
         Msg::Large(large::Msg::Reopen(path))
     }
 
+    /// The choice of the backup of the file at `path` is on the disk: a save of a large document
+    /// that met that backup goes again (WRITE-26).
+    pub(in crate::core::docs) fn large_chosen(path: PathBuf) -> Msg {
+        Msg::Large(large::Msg::Chosen(path))
+    }
+
     /// The exit asks: the edits of the document of the view go to the save, or, when they are in
     /// no file, the out `Stays` says that zendo stays open once (WRITE-7, WRITE-34).
     pub(in crate::core::docs) fn large_quit() -> Msg {

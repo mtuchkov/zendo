@@ -36,6 +36,9 @@ pub enum Msg {
     /// The file at `path` opens again: when the view shows it, its document is scanned again, and
     /// the place of the open waits for that scan (A6W-120).
     Reopen(PathBuf),
+    /// The choice of the backup of the file at `path` is on the disk: a save that met that backup
+    /// goes again now (WRITE-26).
+    Chosen(PathBuf),
     /// The exit asks: the edits of the document of the view go to the save, or, when they are in
     /// no file, the out `Stays` says that zendo stays open once (WRITE-7, WRITE-34).
     Quit,
@@ -196,6 +199,7 @@ impl LargeDocs {
                 .map(View::doc)
                 .map(|doc| self.reopen(doc))
                 .unwrap_or_default(),
+            Msg::Chosen(path) => self.chosen(&path),
             Msg::Quit => self.quit(),
             Msg::Close(doc) => self.close(doc),
             Msg::Move { by, height } => self.moved(Some(by), height),

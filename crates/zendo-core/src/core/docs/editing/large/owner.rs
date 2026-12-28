@@ -291,6 +291,7 @@ impl Large {
     pub(super) fn close(&mut self) -> Vec<Out> {
         let mut cmds = self.cancel_reads();
         cmds.extend(super::cancel(self.doc, Part::Index, self.scanned.cancel()));
+        cmds.extend(self.copies_close());
         cmds
     }
 }

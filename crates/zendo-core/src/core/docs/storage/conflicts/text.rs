@@ -6,9 +6,18 @@ use std::path::Path;
 
 /// The words of the question of the backup of `name`.
 pub(super) fn question(name: &str, waiting: &Waiting) -> String {
+    let large = waiting.versions.as_ref().is_some_and(|v| {
+        matches!(v.backup, Version::Large { .. }) || matches!(v.file, Version::Large { .. })
+    });
     let what = if waiting.ours && waiting.after_choice {
         format!(
             "The file {name} keeps the version that you chose; {name}~~ keeps the text of zendo, which that version does not have."
+        )
+    } else if waiting.ours && large {
+        // A large document: the save kept the edits beside a change from outside that it could
+        // not save them over, an append too (DOC-38, DOC-43).
+        format!(
+            "{name} changed outside zendo while zendo had edits that it could not save over that change. The file keeps the version from outside; {name}~~ keeps the text of zendo."
         )
     } else if waiting.ours {
         format!(
@@ -29,9 +38,6 @@ pub(super) fn question(name: &str, waiting: &Waiting) -> String {
         }
         _ => String::new(),
     };
-    let large = waiting.versions.as_ref().is_some_and(|v| {
-        matches!(v.backup, Version::Large { .. }) || matches!(v.file, Version::Large { .. })
-    });
     let lost = match waiting.lost.len() {
         // A large version is not compared on the loop: its size tells it (A6W-110).
         _ if large => String::new(),

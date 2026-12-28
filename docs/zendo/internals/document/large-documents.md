@@ -5,6 +5,7 @@ revision: "1"
 date: "2026-12-09"
 parent: "document.md"
 prev: "annotations.md"
+next: "large-changes.md"
 level: "a document larger than the budget of its windows: what stays in memory, the reads off the loop, the edit and the save"
 note: "The user approved the requirements DOC-27 to DOC-32 on 2026-12-09, with two decisions: the save of a large document reads the whole file under the lock (DOC-31), and a large document is editable (DOC-32). Decisions of the user of 2026-12-09 after the review: DOC-27 holds the head, the tail and the windows of the places viewed, in the ring of the document, together within 10 MB, not at most three windows; the base that the save of DOC-31 checks is the length and the block sums of the file; a large document shows no line numbers (DOC-34), a file of 10 MB or less is held whole and read again after a change from outside, and DOC-33, the bound on the scans that make the line numbers right, is not a requirement any more. The code implements DOC-27, DOC-28, DOC-30 and DOC-34 for the documents, and the save of DOC-31 without its wiring into write mode; the transcript (DOC-27), the read ahead of DOC-29, the wiring of DOC-31 and DOC-32 are not implemented yet. On 2026-12-09 the user approved DOC-35: an open note that grows past the budget shows as plain rows, whole and at its place (A6W-121)."
 ---
@@ -12,7 +13,8 @@ note: "The user approved the requirements DOC-27 to DOC-32 on 2026-12-09, with t
 # The document: large documents
 
 Parent: [The document](document.md). The writes of user data are in
-[File writes](../file-writes/file-writes.md).
+[File writes](../file-writes/file-writes.md). A change from outside during write mode is in
+[Changes from outside](large-changes.md).
 
 ## The windows
 

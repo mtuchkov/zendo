@@ -50,6 +50,8 @@ impl Docs {
                 chosen,
                 zendo,
             } => {
+                // A save of a large document that met the backup goes again (WRITE-26).
+                let large = self.editing_update(editing::Msg::large_chosen(path.clone()), at);
                 let typed = self.editing.unsaved_of(&path);
                 let chosen = storage::Msg::Chosen {
                     path,
@@ -57,7 +59,10 @@ impl Docs {
                     zendo,
                     typed,
                 };
-                self.storage_update(chosen, at)
+                large
+                    .into_iter()
+                    .chain(self.storage_update(chosen, at))
+                    .collect()
             }
             Said::Retry { path, body } => {
                 let new = false;

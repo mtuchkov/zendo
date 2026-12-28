@@ -7,11 +7,13 @@
 //! ops `since`: when the save wrote the file, the next scan of the file counts the lines of the
 //! document that was saved, so the draft starts over that scan with those ops again, and the undo
 //! goes on over them, as an op names lines of the document, not of the file. A scan of other bytes
-//! while the edits are not saved makes them a conflict (A6W-102): they stay, not saved, until a
-//! scan sees the bytes of their base again, or the user drops them.
+//! while the edits are not saved makes them a conflict (A6W-102), and their save goes once: where
+//! the file only grew, the runtime keeps them in `name~~` (DOC-31). Else they stay, not saved, until
+//! a scan sees the bytes of their base again, or the user drops them.
 use super::owner_save::Told;
 use super::{Draft, Scan, Written};
 use crate::core::shared::Latest;
+use crate::text::windows::Edits;
 use std::mem;
 
 /// One change of the lines of the edited document: the lines `at..at + removed.len()` became the
@@ -68,8 +70,12 @@ pub struct Writing {
     redo: Vec<Op>,
     /// The ops since the save was sent, for the draft over the scan of the saved file.
     since: Vec<Op>,
-    /// The lines of the document that the running save writes.
-    sent_lines: usize,
+    /// The edits that the running save sent: the lines of the document that it writes, and the
+    /// edits that a merge puts into the file (DOC-38).
+    sent: Option<Edits>,
+    /// The edits that a save kept in `name~~` while keys were typed: after the choice of that
+    /// backup, the save of the keys goes over the text that they make (WRITE-19).
+    kept_sent: Option<Edits>,
     /// The bytes that the last save wrote, until the scan after it (A6W-132).
     wrote: Option<Written>,
     save: Latest<()>,
@@ -82,20 +88,22 @@ pub struct Writing {
     over: bool,
     /// A scan of other bytes came while edits were not saved (A6W-102).
     conflict: bool,
-    /// The lines of the view when the save wrote the file, from its line `.0`, until the windows
-    /// of the new scan hold them: the view does not flicker to "loading".
+    /// That scan made the conflict, or its save failed: a save goes (DOC-44, DOC-40).
+    recover: bool,
+    /// The copy of the base on the disk (DOC-37).
+    copy: copy::Copy,
+    /// The lines of the view from its line `.0` when the save wrote, until the new scan holds them.
     snapshot: Option<(usize, Vec<String>)>,
     /// The changes made, and the changes that the last save asked for.
     changes: u64,
     asked: u64,
     /// The user was told that a second esc or quit drops edits that cannot be saved.
     warned: bool,
-    /// The last save did not write, and no save ran since: true for a failure, which one more
-    /// try can write (WRITE-7), false for a backup that waits for the choice of the user.
+    /// The last save did not write, and no save ran since: true for a failure (`refused()`).
     refused: Option<bool>,
 }
 
-/// The chars of a line of the snapshot: the view shows no more of a line.
+/// The chars of a line of the snapshot.
 const SNAPSHOT_CHARS: usize = 4096;
 
 impl Writing {
@@ -109,7 +117,8 @@ impl Writing {
             undo: Vec::new(),
             redo: Vec::new(),
             since: Vec::new(),
-            sent_lines: 0,
+            sent: None,
+            kept_sent: None,
             wrote: None,
             save: Latest::new(()),
             saving: Saving::Idle,
@@ -117,6 +126,8 @@ impl Writing {
             due: false,
             over: true,
             conflict: false,
+            recover: false,
+            copy: copy::Copy::default(),
             snapshot: None,
             changes: 0,
             asked: 0,
@@ -141,11 +152,6 @@ impl Writing {
     /// Write mode starts again over the draft that stays.
     pub(super) fn turn_on(&mut self) {
         self.on = true;
-    }
-
-    /// Write mode stops; the draft stays while it is not saved.
-    pub(super) fn turn_off(&mut self) {
-        self.on = false;
     }
 
     /// The cursor goes to the char `col` of its line.
@@ -286,6 +292,7 @@ fn push(ops: &mut Vec<Op>, op: Op) {
     }
 }
 
+pub mod copy;
 mod save;
 
 #[cfg(test)]

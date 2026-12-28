@@ -4,6 +4,8 @@
 pub mod block_sum;
 pub mod disk_look;
 pub(crate) mod find;
+pub mod large_base;
+pub(super) mod large_change;
 pub mod large_save;
 pub(super) mod link_resolve;
 pub(super) mod perform_backup;

@@ -115,7 +115,9 @@ fn answer(ask: &Cmd, text: &str) -> News {
                 grown: false,
             }
         }
-        Cmd::Save { .. } => panic!("no save in read mode"),
+        Cmd::Save { .. } | Cmd::Keep { .. } | Cmd::Forget { .. } => {
+            panic!("no save and no copy in read mode")
+        }
     }
 }
 
@@ -143,13 +145,19 @@ fn failing(ask: &Cmd, failure: Failure) -> News {
             answer: Err(failure),
             grown: false,
         },
-        Cmd::Save { .. } => panic!("no save in read mode"),
+        Cmd::Save { .. } | Cmd::Keep { .. } | Cmd::Forget { .. } => {
+            panic!("no save and no copy in read mode")
+        }
     }
 }
 
 fn ticket_of(ask: &Cmd) -> Ticket {
     match ask {
-        Cmd::Index { ticket, .. } | Cmd::Read { ticket, .. } | Cmd::Save { ticket, .. } => *ticket,
+        Cmd::Index { ticket, .. }
+        | Cmd::Read { ticket, .. }
+        | Cmd::Save { ticket, .. }
+        | Cmd::Keep { ticket, .. } => *ticket,
+        Cmd::Forget { .. } => panic!("a removal has no ticket"),
     }
 }
 
