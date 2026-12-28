@@ -120,10 +120,14 @@ impl Writer {
 }
 
 /// The rows on the screen as spans of the source `lines`, which start at the first line of the
-/// rows `shown`: the title rows in the head, when the title is in the rows, then the rows of the
-/// text where they start. Only the rows that a key or the wheel reaches have a span: the screen of
-/// `height` rows at `scroll` with a screen above and below it, and a screen of rows on each side
-/// of the cursor at `at`; a line of many rows makes no span of each of them (BUDGET-1).
+/// rows `shown`, in the order of the rows: the title rows in the head, when the title is in the
+/// rows, then the rows of the text where they start. Only the rows that a key or the wheel reaches
+/// have a span: the screen of `height` rows at `scroll` with a screen above and below it, and a
+/// screen of rows on each side of the cursor at `at`; a line of many rows makes no span of each of
+/// them (BUDGET-1).
+///
+/// The title can come after the front matter, whose rows are under the head (#74): the rows of the
+/// text end before the title line, and the title rows end with it (NOTE-30, NOTE-32).
 pub(super) fn spans_of(
     lines: &[String],
     shown: &Window,
@@ -134,26 +138,31 @@ pub(super) fn spans_of(
 ) -> Vec<RowSpan> {
     let line0 = shown.line0;
     let title = title.filter(|i| (line0..line0 + lines.len()).contains(i));
-    let mut starts: Vec<Start> = match title {
-        Some(i) if i == at.0 => editor::wrap_line(&lines[i - line0], w)
-            .into_iter()
-            .enumerate()
-            .map(|(k, (a, _))| (k, (i, a), 0))
-            .collect(),
-        Some(i) => vec![(0, (i, 0), 0)],
-        None => Vec::new(),
-    };
-    starts.extend(shown.starts.iter().copied());
     let mut line_rows = shown.line_rows[..lines.len()].to_vec();
+    // The title line starts on no row of the text: no row of the text reaches into it.
     if let Some(i) = title {
-        line_rows[i - line0] = 0;
+        line_rows[i - line0] = usize::MAX;
     }
-    spans_at(
-        lines,
-        line0,
-        (&starts, &line_rows),
-        &kept_starts(&starts, at, view),
-    )
+    let starts = title.map_or_else(Vec::new, |i| title_starts(&lines[i - line0], i, at, w));
+    let all: Vec<usize> = (0..starts.len()).collect();
+    let mut spans = spans_at(lines, line0, (&starts, &line_rows), &all);
+    let starts = &shown.starts;
+    let kept = kept_starts(starts, at, view);
+    spans.extend(spans_at(lines, line0, (starts, &line_rows), &kept));
+    spans
+}
+
+/// The starts of the rows of the title line `line`, the source line `i`, in the head: its rows of
+/// the width `w` while the cursor at `at` is on it, else one row.
+fn title_starts(line: &str, i: usize, at: (usize, usize), w: usize) -> Vec<Start> {
+    if i != at.0 {
+        return vec![(0, (i, 0), 0)];
+    }
+    editor::wrap_line(line, w)
+        .into_iter()
+        .enumerate()
+        .map(|(k, (a, _))| (k, (i, a), 0))
+        .collect()
 }
 
 /// The indices of the starts of the rows that have a span: the rows of the screen of `height` rows
@@ -188,3 +197,7 @@ pub(super) fn title_line(lines: &[String]) -> Option<usize> {
     let i = (after..lines.len()).find(|k| !lines[*k].trim().is_empty())?;
     lines[i].starts_with("# ").then_some(i)
 }
+
+#[cfg(test)]
+#[path = "view_write_rows_tests.rs"]
+mod tests;

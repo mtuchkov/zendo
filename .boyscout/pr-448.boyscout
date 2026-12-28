@@ -1,0 +1,63 @@
+pr = 448
+reviewed = "80c04a8faf32da23fad7f05af1aac0b8e58d0c3b"
+date = "2026-12-27"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "low"
+rule = "NOTE-30, NOTE-32; AGENTS.md: Tests"
+where = "tests/ui_panes/ui_flows.rs:418; the description of the pull request"
+summary = "The fault shows wherever the title is not on the first line, also after a blank line in a note without front matter; no test covered that case, and the description said such notes were not affected."
+fix = "Add view_write_rows::tests::a_blank_line_above_the_title_keeps_the_title_in_the_head (NOTE-30, NOTE-32), which fails without the fix, and correct the description."
+outcome = "fixed"
+
+[performance]
+compared = "origin/main dd677c54e -> 80c04a8faf32da23fad7f05af1aac0b8e58d0c3b 80c04a8fa"
+table = """
+| test | step | reference | gate | origin/main | 80c04a8faf32da23fad7f05af1aac0b8e58d0c3b | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.895 ms | 0.907 ms | +1.3 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.616 ms | 0.827 ms | +34.3 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.813 ms | 0.705 ms | -13.3 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.677 ms | 0.685 ms | +1.2 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.523 ms | 0.507 ms | -3.1 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.625 ms | 0.666 ms | +6.6 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.677 ms | 0.718 ms | +6.1 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.510 ms | 0.512 ms | +0.4 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.519 ms | 0.523 ms | +0.8 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.535 ms | 0.542 ms | +1.3 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.867 ms | 0.846 ms | -2.4 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.578 ms | 0.593 ms | +2.6 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.719 ms | 0.847 ms | +17.8 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.755 ms | 0.682 ms | -9.7 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.520 ms | 0.512 ms | -1.5 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.661 ms | 0.640 ms | -3.2 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.696 ms | 0.872 ms | +25.3 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.513 ms | 0.511 ms | -0.4 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.524 ms | 0.524 ms | +0.0 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.766 ms | 0.715 ms | -6.7 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.025 ms | 8.185 ms | +2.0 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 3.790 ms | 4.166 ms | +9.9 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.619 ms | 3.700 ms | +2.2 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 3.997 ms | 3.893 ms | -2.6 % | lower the reference |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 3.492 ms | 3.929 ms | +12.5 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.573 ms | 4.536 ms | -0.8 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.112 ms | 3.239 ms | +4.1 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.026 ms | 6.127 ms | +1.7 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.696 ms | 0.664 ms | -4.6 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.682 ms | 0.652 ms | -4.4 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 9.994 ms | 10.034 ms | +0.4 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.528 ms | 0.552 ms | +4.5 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.572 ms | 0.584 ms | +2.1 % | within |
+"""
