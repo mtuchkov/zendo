@@ -1,10 +1,10 @@
-//! The exit (WRITE-7): while the program says that the quit waits for its writes or for a change
-//! in order, the loop goes on: it draws, and takes the answers, the keys and the times, which the
-//! program judges. A write that fails at the exit keeps zendo open with its text not saved (WRITE-3,
-//! FAIL-1). Then the steps of the quit run once; the changes in order that they ask are waited for
-//! in the same way. At the end the executor gets one time limit; a write that does not end in it is
-//! given up: a write in place that stops keeps the backup of the file, which the next start
-//! reconciles (FAIL-7, WRITE-23).
+//! The exit (WRITE-7): first the steps of the quit run once. While the program says that the quit
+//! waits for its writes, for a change in order or for the services that stop, the loop goes on: it
+//! draws, and takes the answers, the keys and the times, which the program judges. A write that
+//! fails at the exit keeps zendo open with its text not saved (WRITE-3, FAIL-1). At the end the
+//! executor gets one time limit (WRITE-53); a write that does not end in it is given up: a write in
+//! place that stops keeps the backup of the file, which the next start reconciles (FAIL-7,
+//! WRITE-23).
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::program::{CmdOf, MsgOf, Program, Told};
@@ -28,11 +28,12 @@ pub enum Exit {
 
 /// The exit in its order (WRITE-7), as the loop calls it after each step while a quit is asked:
 /// `tell` gives the program a message in a step of the loop. First the steps of the quit, once,
-/// with the question about the sessions that run, which can keep zendo open (S76-6); then the
-/// program gets the fact whether a change in order waits when it changed, and while it says that
-/// the quit waits for the writes, the loop goes on and takes no input but the answers of the window
-/// of the quit, and while the services stop after the notice that the program gave (WRITE-46); then `finish` ends the writer of the frames, and the executor gets one time limit
-/// for the rest (S76-2).
+/// with the question about the sessions that run, which can keep zendo open (S76-6). Then the
+/// program gets the fact whether a change in order waits, at least once after the steps and when
+/// it changed, and the count of the programs that stop after the notice that the program gave
+/// (WRITE-46). While the program says that the quit waits, the loop goes on and takes no input but
+/// the window of the quit and a question over it (WRITE-55). Then `finish` ends the writer of the
+/// frames, and the executor gets one time limit for the rest (S76-2, WRITE-53).
 pub fn exit<P: Program>(
     app: &mut P,
     executor: &mut Executor<P::Route>,
