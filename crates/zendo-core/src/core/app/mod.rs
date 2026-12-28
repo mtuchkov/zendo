@@ -191,11 +191,8 @@ pub struct App {
     tab_run: TabRun,
     /// The first key of a sequence of two keys, while it waits for the second (NAV-19).
     key_seq: key_seq::KeySeq,
-    /// The width of the text column of the settings of the run, when the repository sets none.
+    /// The width of the text column from the config, when the repository sets none.
     width_default: u16,
-    /// The profile file or an overrides file that a change of `width` goes to sets it: its width
-    /// applies, and the width keys write the text column there (PANES-72).
-    width_layered: bool,
     /// The message of the status bar, and the ones that wait for it (ENV-7).
     status: status::Status,
     /// The messages that show in red: the strict settings with an error (PROFILE-19).

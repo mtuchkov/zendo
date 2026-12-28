@@ -6,7 +6,6 @@ use super::UserConfig;
 use super::layers::{Sources, load_in, profile_file, text_in};
 use super::read::read_raw;
 use super::repo_file::{overrides_file, profile_overrides_file};
-use crate::core::shared::settings::Settings;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -58,39 +57,6 @@ pub fn file_of_path_in(locks: &Path, config: &Path, sources: &Sources, path: &[&
         .flatten()
         .find(sets_path)
         .unwrap_or_else(|| config.to_path_buf())
-}
-
-/// What the core reads at its start of the settings `cfg` of the run (`settings_of`), with whether
-/// the width keys write the text column into a file (PANES-72), read under the locks in `locks`.
-pub fn settings_of_run(
-    cfg: &UserConfig,
-    locks: &Path,
-    config: &Path,
-    sources: &Sources,
-) -> Settings {
-    Settings {
-        width_layered: goes_where_set(locks, config, sources, "width"),
-        ..super::settings_of(cfg, locks)
-    }
-}
-
-/// The file that a change of the setting `key` goes to (REPO-3, PROFILE-23) is an overrides file
-/// or the profile file, and sets the setting already. A setting that only the repository file
-/// sets goes into an overrides file that does not set it, so this is false. It only reads, and
-/// records no choice, unlike `file_for_in`.
-fn goes_where_set(locks: &Path, config: &Path, sources: &Sources, key: &str) -> bool {
-    if config.as_os_str().is_empty() {
-        return false;
-    }
-    let name = sources.profile.as_deref();
-    let sets_key = |p: PathBuf| sets(&read_raw(&text_in(locks, &p)).all, &[key]);
-    let overrides = name.map(|n| profile_overrides_file(config, n));
-    let team = || sets(&load_in(locks, config, sources).from_repo, &[key]);
-    overrides
-        .into_iter()
-        .chain([overrides_file(config)])
-        .any(&sets_key)
-        || (!team() && name.is_some_and(|n| sets_key(profile_file(config, n))))
 }
 
 /// The extensions that a decline of `exts` in zendo writes into its file: a list goes into a file

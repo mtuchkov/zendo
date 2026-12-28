@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 pub use super::file_choice::{
     changed, declined_over_run, file_for_in, file_for_path_in, file_of_path_in, keys_override,
-    override_for, settings_of_run, winners,
+    override_for, winners,
 };
 pub use super::repo_file::Sources;
 

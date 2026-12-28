@@ -1,7 +1,7 @@
 //! Small getters of the app state.
 use super::{
-    ALL_KEY, App, Cmd, Commands, DEFAULT_WORDS, Duration, Instant, NEW_KEY, Pass, Path, PathBuf,
-    SESSIONS, SPLIT_PROMPT, Setting, THEMES, Theme, WAITS_FOR_NOTES, session_key,
+    ALL_KEY, App, Commands, DEFAULT_WORDS, Duration, Instant, NEW_KEY, Pass, Path, PathBuf,
+    SESSIONS, SPLIT_PROMPT, THEMES, Theme, WAITS_FOR_NOTES, session_key,
 };
 use crate::core::app::handoff::handoff_command;
 use crate::core::app::{chat, cmd, events, fit, side_info, version};
@@ -279,13 +279,9 @@ pub fn flash_each(app: &mut App, messages: impl IntoIterator<Item = String>) {
     );
 }
 
-/// The width of the text column: the one of this repository, else the one of the settings; the
-/// one of the settings while the width keys write it into a file (PANES-72).
+/// The width of the text column: the one of this repository, else the one of the config.
 pub fn column_width(app: &App) -> u16 {
-    app.state
-        .column
-        .filter(|_| !app.width_layered)
-        .unwrap_or(app.width_default)
+    app.state.column.unwrap_or(app.width_default)
 }
 
 /// The repository has no project structure file, and zendo init can make one.
@@ -302,29 +298,21 @@ pub fn code_width(app: &App) -> u16 {
 }
 
 /// `alt-=` and `alt--`: a wider or a narrower column, kept for the repository: the code column
-/// on a code file, else the text column (PANES-22). While the profile file or an overrides file
-/// that a change of `width` goes to sets it, the text column goes into that file (PANES-72), and the
-/// status bar says it when the answer comes (`config_set`).
+/// on a code file, else the text column.
 pub(in crate::core) fn change_width(app: &mut App, cmds: &mut Commands, by: i16) {
     let code = active_doc(app, Pass::Front).is_some_and(|path| code::is_code(path));
-    let now = if code {
+    let w = ((if code {
         code_width(app)
     } else {
         column_width(app)
-    };
-    let w = (now as i16 + by).clamp(30, 300) as u16;
-    match (code, app.width_layered) {
-        (true, _) => app.state.code_column = Some(w),
-        (false, false) => app.state.column = Some(w),
-        (false, true) => {
-            app.width_default = w;
-            return cmds.push(Cmd::SetConfig {
-                config: app.cfg.user_config.clone(),
-                layers: app.cfg.agent_env.sources(),
-                setting: Setting::Width(w),
-            });
-        }
-    }
+    }) as i16
+        + by)
+        .clamp(30, 300) as u16;
+    *(if code {
+        &mut app.state.code_column
+    } else {
+        &mut app.state.column
+    }) = Some(w);
     cmd::save_state(app, cmds);
     flash(
         app,

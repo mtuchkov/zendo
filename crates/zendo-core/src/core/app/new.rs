@@ -226,7 +226,6 @@ fn model(
         keys,
         key_help: KeyHelp::new(key_problems, user.keymap_file.clone()),
         width_default: user.width.unwrap_or(COLUMN).clamp(30, 300),
-        width_layered: user.width_layered,
         sound: shown::kept::keep_pillar(Sound::new(
             user.sound,
             user.music,
