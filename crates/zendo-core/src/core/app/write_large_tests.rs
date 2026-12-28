@@ -1434,6 +1434,7 @@ fn programs_that_do_not_stop_show_in_the_window_with_only_the_forced_close() {
     let mut app = tests::app();
     step(&mut app, Msg::leaving(leaving_group::Msg::quit()));
     step(&mut app, Msg::leaving(leaving_group::Msg::settle()));
+    step(&mut app, Msg::leaving(leaving_group::Msg::in_order(false)));
     assert!(app.leaving.noticed(), "the notice of the quit");
     step(&mut app, Msg::leaving(leaving_group::Msg::stopping(2)));
     let at = after(&app, 11);
@@ -1471,6 +1472,7 @@ fn a_write_that_fails_after_the_notice_offers_only_the_forced_close() {
     let mut app = tests::app();
     step(&mut app, Msg::leaving(leaving_group::Msg::quit()));
     step(&mut app, Msg::leaving(leaving_group::Msg::settle()));
+    step(&mut app, Msg::leaving(leaving_group::Msg::in_order(false)));
     assert!(app.leaving.noticed(), "the notice of the quit");
     step(&mut app, Msg::leaving(leaving_group::Msg::stopping(0)));
     step(

@@ -170,7 +170,7 @@ impl Program for Engine {
         query::exit_waits(&self.app)
     }
 
-    fn in_order(&self) -> bool {
+    fn in_order(&self) -> Option<bool> {
         query::in_order(&self.app)
     }
 

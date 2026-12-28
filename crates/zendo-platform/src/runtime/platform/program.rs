@@ -102,8 +102,9 @@ pub trait Program: Sized + 'static {
     /// The quit waits for its writes, or for a change in order: the loop goes on, and the program
     /// decides (WRITE-7, CORE-3).
     fn exit_waits(&self) -> bool;
-    /// The fact of the changes in order that the program has (`Told::InOrder`).
-    fn in_order(&self) -> bool;
+    /// The fact of the changes in order that the program has (`Told::InOrder`); none until it was
+    /// told after the steps of the quit.
+    fn in_order(&self) -> Option<bool>;
     /// The fact of the programs and works that stop that the program has (`Told::Stopping`); none
     /// before the notice of the quit.
     fn stopping(&self) -> Option<usize>;

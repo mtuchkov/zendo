@@ -639,6 +639,56 @@ async fn back_in_the_window_of_the_quit_keeps_the_services() {
     );
 }
 
+/// A write of the state of zendo fails; the other commands as `disk` does them.
+fn state_fails(command: Cmd, context: &Context) -> Vec<Msg> {
+    match command {
+        Cmd::Write {
+            file: app::Own::State,
+            ..
+        } => vec![Msg::Wrote {
+            file: app::Own::State,
+            failure: Some("db.json: read-only file system".into()),
+        }],
+        command => disk(command, context),
+    }
+}
+
+// WRITE-46, WRITE-45, WRITE-49, CORE-3: the steps of the quit write the state of zendo, a change
+// in order, and the write fails: through the order of the exit the core gives no notice before the
+// fact of the changes in order that came after the steps, so the window of the quit offers try
+// again and back, and no service has the notice.
+#[tokio::test]
+async fn a_change_in_order_of_the_steps_of_the_quit_comes_before_the_notice() {
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(state_fails, Context::default(), results);
+    let mut app = Engine::new(test_app::app());
+    quit(&mut app, &executor);
+    let mut last = String::new();
+    let end = Instant::now() + WITHIN;
+    while query::quit_window(&app).is_none_or(|w| w.failed == 0) {
+        assert!(
+            Instant::now() < end,
+            "not within {WITHIN:?}: the window of the failed write"
+        );
+        if leaving_now(&mut app, &mut executor, &mut last) != Some(Exit::Waits) {
+            break;
+        }
+        if let Ok(Some(msg)) = time::timeout(Duration::from_millis(50), answers.recv()).await {
+            run(&mut app, &executor, msg);
+        }
+    }
+    let window = query::quit_window(&app).expect("the window of the failed write of the state");
+    assert_eq!(
+        window.answers(),
+        [
+            leaving_group::Answer::Again,
+            leaving_group::Answer::Force,
+            leaving_group::Answer::Back
+        ]
+    );
+    assert_eq!(executor.stopping(), None, "no service has the notice");
+}
+
 /// The answers of the executor go to the model until the window of the quit shows a failed write
 /// (WRITE-43), and then back ends the quit, as `esc` does in the window (WRITE-49): the stop of a
 /// quit, before the model goes into the engine, for the steps after it that no message asks for.

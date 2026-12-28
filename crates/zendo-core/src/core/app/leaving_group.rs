@@ -136,7 +136,7 @@ impl Leaving {
     }
 
     /// A change in order waits or runs, as the runtime told it during the quit (WRITE-7).
-    pub fn in_order(&self) -> bool {
+    pub fn in_order(&self) -> Option<bool> {
         self.ending.in_order()
     }
 

@@ -119,8 +119,9 @@ pub(super) struct Wait {
     unsaved: Vec<PathBuf>,
     /// Each file that the quit waited for since its start.
     seen: Vec<PathBuf>,
-    /// A change in order waits or runs, as the runtime told it.
-    in_order: bool,
+    /// A change in order waits or runs, as the runtime told it; none since the steps of the quit
+    /// ran, until the runtime tells it again.
+    in_order: Option<bool>,
     /// The writes that failed during the wait (WRITE-43).
     failures: Vec<Failed>,
     /// The user forced the close in the window (WRITE-44).
@@ -143,7 +144,7 @@ impl Wait {
             files: Vec::new(),
             unsaved: Vec::new(),
             seen: Vec::new(),
-            in_order: false,
+            in_order: None,
             failures: Vec::new(),
             forced: false,
             stopping: None,
@@ -171,10 +172,16 @@ impl Wait {
 
     /// The runtime told whether a change in order waits; its end is an answer.
     pub(super) fn in_order(&mut self, busy: bool) {
-        if self.in_order != busy {
+        if self.in_order.unwrap_or(false) != busy {
             self.answered = self.answered.max(self.at);
         }
-        self.in_order = busy;
+        self.in_order = Some(busy);
+    }
+
+    /// The steps of the quit run: they can return changes in order of their own, so the fact of
+    /// before them is old until the runtime tells it again (WRITE-46).
+    pub(super) fn settle(&mut self) {
+        self.in_order = None;
     }
 
     /// The runtime told how many programs and works still stop; a change is an answer.
@@ -228,7 +235,7 @@ impl Wait {
     /// A write waits or failed, or a change in order runs.
     fn writes(&self, writes_done: bool) -> bool {
         let failed = !self.failures.is_empty() || !self.unsaved.is_empty();
-        failed || self.in_order || !writes_done
+        failed || self.busy() || !writes_done
     }
 
     /// The step at `now` of a quit that the steps decided: the notice once no write waits or
@@ -239,7 +246,7 @@ impl Wait {
             return None;
         }
         let Some(at) = self.noticed else {
-            let notice = !self.writes(writes_done);
+            let notice = !self.writes(writes_done) && self.in_order == Some(false);
             self.noticed = notice.then_some(now);
             return notice.then_some(QuitCmd::Notice);
         };
@@ -260,6 +267,12 @@ impl Wait {
 
     /// A change in order waits or runs.
     pub(super) fn busy(&self) -> bool {
+        self.in_order == Some(true)
+    }
+
+    /// The fact of the changes in order; none until the runtime told it after the steps of the
+    /// quit.
+    pub(super) fn in_order_fact(&self) -> Option<bool> {
         self.in_order
     }
 
@@ -288,7 +301,7 @@ impl Wait {
                 .iter()
                 .map(|file| (name(file), words.clone()))
                 .collect();
-            if silent_rows.is_empty() && self.in_order {
+            if silent_rows.is_empty() && self.busy() {
                 silent_rows.push(("a file of zendo or the config".to_string(), words.clone()));
             }
             rows.extend(silent_rows);

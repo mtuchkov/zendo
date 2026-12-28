@@ -64,8 +64,10 @@ fn waits<P: Program>(
     executor: &Executor<P::Route>,
     tell: &mut impl FnMut(&mut P, &Executor<P::Route>, Told),
 ) -> bool {
+    // The fact goes at least once after the steps of the quit, which can have returned changes in
+    // order of their own: the program waits for it before its notice (WRITE-46).
     let in_order = executor.changes_wait();
-    if app.in_order() != in_order {
+    if app.in_order() != Some(in_order) {
         tell(app, executor, Told::InOrder(in_order));
     }
     // After the notice the program gets the count once, also when no work stops: it knows then

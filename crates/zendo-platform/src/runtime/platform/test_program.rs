@@ -19,7 +19,7 @@ pub(crate) struct TestProgram {
     /// The steps of the quit ended the program.
     pub(crate) ends: bool,
     /// A change in order waits, as the exit told it.
-    pub(crate) in_order: bool,
+    pub(crate) in_order: Option<bool>,
     /// The programs that still stop, as the exit told it; none before the notice.
     pub(crate) stopping: Option<usize>,
     /// The writes whose answers did not come yet.
@@ -56,7 +56,7 @@ impl Program for TestProgram {
                 self.told.push(text);
             }
             Msg::Did(text) if text.starts_with("told:InOrder") => {
-                self.in_order = text == "told:InOrder(true)";
+                self.in_order = Some(text == "told:InOrder(true)");
                 self.told.push(text);
             }
             Msg::Did(text) if text.starts_with("told:") => {
@@ -148,10 +148,11 @@ impl Program for TestProgram {
 
     fn exit_waits(&self) -> bool {
         let stopping = self.stopping.is_some_and(|count| count > 0);
-        self.quit && (self.waiting > 0 || self.in_order || stopping)
+        let busy = self.in_order == Some(true);
+        self.quit && (self.waiting > 0 || busy || stopping)
     }
 
-    fn in_order(&self) -> bool {
+    fn in_order(&self) -> Option<bool> {
         self.in_order
     }
 

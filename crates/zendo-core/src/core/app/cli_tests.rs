@@ -396,8 +396,9 @@ fn settle_with_an_idle_shell(app: &mut App, t0: Instant, secs: u64) -> bool {
     query::quits(app)
 }
 
-// WRITE-46, WRITE-48: once the steps of the quit decided it, the watches of the core end, the quit
-// waits while programs stop, as the runtime tells, and the line counts them.
+// WRITE-46, WRITE-48: once the steps of the quit decided it and no change in order runs, the
+// watches of the core end with the notice, the quit waits while programs stop, as the runtime
+// tells, and the line counts them.
 #[test]
 fn the_quit_waits_for_the_programs_that_stop() {
     let mut app = tests::app();
@@ -408,6 +409,12 @@ fn the_quit_waits_for_the_programs_that_stop() {
     assert!(
         settle_with_an_idle_shell(&mut app, t0, 0),
         "the steps end zendo"
+    );
+    at_secs(
+        &mut app,
+        t0,
+        0,
+        Msg::leaving(leaving_group::Msg::in_order(false)),
     );
     assert!(sub::subscriptions(&app).is_empty(), "the watches end");
     at_secs(
@@ -435,9 +442,9 @@ fn asks(cmds: &[Cmd], quit: leaving_group::QuitCmd) -> bool {
 }
 
 // WRITE-46, WRITE-47, WRITE-50, CORE-3, SUB-2: the notice of the quit is a command of the core. It
-// goes once the steps decided the quit and no change waits; until then the core keeps its
-// subscriptions, which end with it. Two seconds after it the core asks once to kill what still
-// stops.
+// goes once the steps decided the quit and the runtime told, after them, that no change in order
+// waits; until then the core keeps its subscriptions, which end with it. Two seconds after it the
+// core asks once to kill what still stops.
 #[test]
 fn the_notice_and_the_kill_are_commands_of_the_core() {
     use leaving_group::QuitCmd;
@@ -446,20 +453,23 @@ fn the_notice_and_the_kill_are_commands_of_the_core() {
     step::run(&mut app, |app, cmds| events::agent_msg(app, cmds, open));
     let t0 = app.now.instant;
     at_secs(&mut app, t0, 0, quit_key());
-    at_secs(
-        &mut app,
-        t0,
-        0,
-        Msg::leaving(leaving_group::Msg::in_order(true)),
-    );
+    // The loop tells whether a change in order runs only after the steps of the quit: until a fact
+    // that came after them, the core gives no notice.
     assert!(
         settle_with_an_idle_shell(&mut app, t0, 0),
         "the steps end zendo"
     );
     assert!(
         !sub::subscriptions(&app).is_empty(),
-        "a change waits: the core keeps its subscriptions"
+        "no fact of the changes in order yet: the core keeps its subscriptions"
     );
+    let busy = at_secs(
+        &mut app,
+        t0,
+        0,
+        Msg::leaving(leaving_group::Msg::in_order(true)),
+    );
+    assert!(!asks(&busy, QuitCmd::Notice), "a change waits: no notice");
     let ended = at_secs(
         &mut app,
         t0,

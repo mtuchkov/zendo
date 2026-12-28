@@ -165,7 +165,9 @@ fn a_work_that_does_not_stop_shows_in_the_window_with_only_the_forced_close() {
     let t0 = times::now().instant;
     let secs = |n: u64| t0 + Duration::from_secs(n);
     let mut ending = Ending::default();
+    ending.update(follow(true, &[], t0));
     ending.update(Msg::Settled(Decided(true)));
+    ending.update(Msg::InOrder(false));
     assert_eq!(ending.update(follow(true, &[], t0)), [Out::Notice]);
     ending.update(Msg::Stopping(2));
     assert_eq!(ending.window(secs(9)), None, "no window before 10 s");
@@ -197,7 +199,9 @@ fn a_work_that_does_not_stop_shows_in_the_window_with_only_the_forced_close() {
 fn after_the_notice_a_failed_write_offers_only_the_forced_close() {
     let t0 = times::now().instant;
     let mut ending = Ending::default();
+    ending.update(follow(true, &[], t0));
     ending.update(Msg::Settled(Decided(true)));
+    ending.update(Msg::InOrder(false));
     assert_eq!(ending.update(follow(true, &[], t0)), [Out::Notice]);
     ending.update(Msg::Stopping(0));
     ending.update(failed("/r/db.json", "read-only", Again::State));
@@ -257,6 +261,7 @@ fn the_ending_decides_the_notice_and_the_kill() {
         "the steps did not decide"
     );
     ending.update(Msg::Settled(Decided(true)));
+    ending.update(Msg::InOrder(false));
     assert!(
         ending.update(step(true, false, t0)).is_empty(),
         "a write waits"
@@ -271,4 +276,23 @@ fn the_ending_decides_the_notice_and_the_kill() {
         ending.update(step(true, true, secs(4))).is_empty(),
         "the kill goes once"
     );
+}
+
+// WRITE-46, CORE-3, COMP-4: the notice needs a fact of the changes in order that came after the
+// steps of the quit: a fact from before them, which the steps can have made old with writes of
+// their own, does not count.
+#[test]
+fn the_notice_waits_for_a_fact_after_the_steps_of_the_quit() {
+    let t0 = times::now().instant;
+    let mut ending = Ending::default();
+    ending.update(follow(true, &[], t0));
+    ending.update(Msg::InOrder(false));
+    assert_eq!(ending.update(Msg::Settle), [Out::Settle]);
+    ending.update(Msg::Settled(Decided(true)));
+    assert!(
+        ending.update(follow(true, &[], t0)).is_empty(),
+        "the fact from before the steps is old"
+    );
+    ending.update(Msg::InOrder(false));
+    assert_eq!(ending.update(follow(true, &[], t0)), [Out::Notice]);
 }

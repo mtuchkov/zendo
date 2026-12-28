@@ -119,7 +119,11 @@ async fn the_exit_waits_for_a_change_in_order() {
         Exit::Waits
     );
     assert_eq!(settled, 1, "the steps of the quit come first");
-    assert!(program.in_order, "the exit told the program the fact");
+    assert_eq!(
+        program.in_order,
+        Some(true),
+        "the exit told the program the fact"
+    );
     *HOLDS.lock().unwrap() = false;
     GOES.notify_all();
     let woke = time::timeout(WITHIN, ended.notified()).await;

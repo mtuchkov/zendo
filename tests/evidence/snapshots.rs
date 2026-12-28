@@ -355,6 +355,8 @@ fn quit_programs() {
     a.send(Msg::leaving(app::leaving_group::Msg::quit()));
     a.send(Msg::leaving(app::leaving_group::Msg::settle()));
     assert!(app::query::quits(&a), "the steps of the quit decided it");
+    // As the exit tells after the steps: no change in order runs, so the core gives the notice.
+    a.send(Msg::leaving(app::leaving_group::Msg::in_order(false)));
     a.send(Msg::leaving(app::leaving_group::Msg::stopping(2)));
     let mut frames = vec![frame(&mut a, 100, 12)];
     a.pass(Duration::from_secs(11));

@@ -112,6 +112,7 @@ impl Ending {
             Msg::EndActions => vec![Out::EndActions],
             Msg::Settle => {
                 self.ends = false;
+                self.wait.iter_mut().for_each(Wait::settle);
                 vec![Out::Settle]
             }
             Msg::Settled(Decided(ends)) => {
@@ -232,9 +233,10 @@ impl Ending {
         self.wait.as_ref().and_then(Wait::stopping)
     }
 
-    /// A change in order waits or runs, as the runtime told it during the quit (WRITE-7).
-    pub fn in_order(&self) -> bool {
-        self.wait.as_ref().is_some_and(Wait::busy)
+    /// A change in order waits or runs, as the runtime told it during the quit (WRITE-7); none
+    /// until it told it after the steps of the quit, which ask for it again (WRITE-46).
+    pub fn in_order(&self) -> Option<bool> {
+        self.wait.as_ref().and_then(Wait::in_order_fact)
     }
 
     /// The time of the next change of the line or the window: the next whole second of the count,

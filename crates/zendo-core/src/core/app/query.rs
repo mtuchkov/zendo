@@ -190,7 +190,7 @@ pub fn stopping(app: &App) -> Option<usize> {
 }
 
 /// The fact of the changes in order that the core has: one waits or runs (WRITE-7).
-pub fn in_order(app: &App) -> bool {
+pub fn in_order(app: &App) -> Option<bool> {
     app.leaving.in_order()
 }
 
