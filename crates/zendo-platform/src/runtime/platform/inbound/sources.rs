@@ -209,7 +209,7 @@ impl<S> Sources<S> {
     pub fn scan_now(&self, scan: Scan) {
         let told = Arc::clone(&self.told_tree);
         let (tree, knows) = (Arc::clone(&self.sinks.tree.tree), self.knows);
-        thread::spawn(move || tell_tree(&told, &*tree, (scan, knows.scan), true));
+        thread::spawn(move || tell_tree(&told, &*tree, (scan, knows.scan)));
     }
 
     /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens,
@@ -358,31 +358,32 @@ pub type Around = Arc<dyn Fn(&dyn Fn() -> bool) -> bool + Send + Sync>;
 /// Without a watch, the source of the tree walks this often (FILES-104).
 pub const TREE_EVERY: Duration = Duration::from_secs(5);
 
-/// One scan: its fact goes to the core when `always`, else when it is new.
-fn tell_tree(
-    told: &ToldTree,
-    sink: &dyn Outlet<tree_io::News>,
-    (scan, scans): (Scan, Scans),
-    always: bool,
-) {
+/// One scan of the core: its fact always goes.
+fn tell_tree(told: &ToldTree, sink: &dyn Outlet<tree_io::News>, (scan, scans): (Scan, Scans)) {
     #[cfg(any(test, feature = "testing"))]
     super::tree_watch::held(&scan);
-    tell_found(told, sink, always, || (scans(scan, false).0, ()));
+    tell_found(told, sink, None, || (scans(scan, false).0, ()));
 }
 
-/// Under the lock of the facts of the tree, `find` finds the answer of a scan; it goes to the core
-/// when `always`, else when it is new. The scan runs under the lock, so the order of the facts in
-/// the queue is the order of the scans. The source keeps the answer without what the view makes
-/// of it, and makes that only for a fact that goes.
+/// Under the lock of the facts of the tree, `find` finds the answer of a scan. The answer of a
+/// scan of the core (`wanted` none) always goes to the core; the answer of the source of the
+/// subscription `wanted` goes when it is new and while the subscription still wants its scan, so
+/// a source whose subscription ended tells nothing after the source that came in its place
+/// (FILES-101). The scan runs under the lock, so the order of the facts in the queue is the order
+/// of the scans. The source keeps the answer without what the view makes of it, and makes that
+/// only for a fact that goes.
 pub(in crate::runtime) fn tell_found<T>(
     told: &ToldTree,
     sink: &dyn Outlet<tree_io::News>,
-    always: bool,
+    wanted: Option<&Watched<Scan>>,
     find: impl FnOnce() -> (Scanned, T),
 ) -> T {
     let mut last = told.lock().unwrap();
     let (found, more) = find();
-    if always || last.as_ref() != Some(&found) {
+    let tells = wanted.is_none_or(|wanted| {
+        last.as_ref() != Some(&found) && wanted.lock().unwrap().as_ref() == Some(&found.scan)
+    });
+    if tells {
         *last = Some(found.clone());
         sink.send(tree_io::News::Scanned(Box::new(found.with_made())));
     }
