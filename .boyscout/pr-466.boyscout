@@ -164,7 +164,7 @@ outcome = "fixed"
 
 [[finding]]
 id = "B-12"
-part = "correctness"
+part = "requirements"
 severity = "low"
 rule = "none: no requirement covers a key after an empty drag"
 where = "crates/zendo-core/src/core/docs/editing/editor/writer_read_facts.rs:76"
