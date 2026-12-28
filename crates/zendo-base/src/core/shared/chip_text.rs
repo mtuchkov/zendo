@@ -8,22 +8,34 @@ pub const OPEN: char = '⟦';
 
 pub const CLOSE: char = '⟧';
 
-/// A text chip says the first 15 chars of the text and, always, the number of its lines (CLAUDE-20, CLAUDE-41).
-pub fn text_label(text: &str) -> String {
+/// The first 15 chars of a text, each run of white space as one space, and `…` when the text goes
+/// on (CLAUDE-20, CLAUDE-87).
+pub fn text_head(text: &str) -> String {
     let flat = unescape(text)
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
     let head: String = flat.chars().take(15).collect();
-    let head = if flat.chars().count() > 15 {
+    if flat.chars().count() > 15 {
         format!("{head}…")
     } else {
         head
-    };
+    }
+}
+
+/// A text chip says the first 15 chars of the text and, always, the number of its lines (CLAUDE-20, CLAUDE-41).
+pub fn text_label(text: &str) -> String {
+    let head = text_head(text);
     match text.trim().lines().count().max(1) {
         1 => format!("{head} · 1 line"),
         n => format!("{head} · {n} lines"),
     }
+}
+
+/// A chip that brings an instruction says the instruction and then what it acts on, as
+/// `use this template: ates/spec.md` or `write here :12:5` (CLAUDE-87).
+pub fn task_label(instruction: &str, what: &str) -> String {
+    format!("{instruction} {what}").trim().to_string()
 }
 
 /// A file chip says the last 4 chars of its folder and the first 10 chars of its name: `ates/specificat`.

@@ -361,8 +361,9 @@ fn the_chip_of_the_chat_has_its_own_color(a: &mut App) {
     );
 }
 
-// NOTE-25, NOTE-33, CLAUDE-86: say here puts a chip with the line of the mark in the input, and
-// after it the default question as selected text; enter sends them as the input shows them.
+// NOTE-25, NOTE-33, CLAUDE-86, CLAUDE-87: say here puts a chip with the line and the column of the
+// mark in the input, and after it the default question as selected text; enter sends them as the
+// input shows them.
 #[tokio::test]
 async fn say_here_is_a_chip_with_the_line_and_a_selected_default_question() {
     let root = repo("chat-say", &files());
@@ -378,7 +379,10 @@ async fn say_here_is_a_chip_with_the_line_and_a_selected_default_question() {
     a.on_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::ALT));
     assert_eq!(
         (common::input::text(&a), common::input::selection(&a)),
-        (format!("⟦write here :3⟧ {SAY_HERE}"), Some(SAY_HERE.into())),
+        (
+            format!("⟦write here :3:3⟧ {SAY_HERE}"),
+            Some(SAY_HERE.into())
+        ),
         "the question shows selected after the chip"
     );
     key(&mut a, KeyCode::Enter);
@@ -402,7 +406,8 @@ async fn say_here_is_a_chip_with_the_line_and_a_selected_default_question() {
         .unwrap();
     // The transcript keeps the label of the chip and its text (CLAUDE-62).
     assert!(
-        asked.starts_with("⟦write here :3\u{2063}") && asked.ends_with(&format!("⟧ {}", SAY_HERE)),
+        asked.starts_with("⟦write here :3:3\u{2063}")
+            && asked.ends_with(&format!("⟧ {}", SAY_HERE)),
         "{asked}"
     );
     let _ = fs::remove_dir_all(&root);

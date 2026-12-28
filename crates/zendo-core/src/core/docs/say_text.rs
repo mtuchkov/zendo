@@ -2,6 +2,7 @@
 //! default question, and the context that the agent gets with the idea of the user: the place, the
 //! paragraphs or the code around it, and the task. The docs group builds them from its own text
 //! (seam 1).
+use crate::core::shared::chip_text::{task_label, text_head};
 
 /// The default question that say here puts into the chat input after its chip, selected.
 pub const SAY_HERE: &str =
@@ -25,17 +26,15 @@ pub(super) fn default_question(rewrite: bool, code: bool) -> &'static str {
     }
 }
 
-/// The chip of say here: what the agent does, and the line of the mark, as `write here :386`.
-pub(super) fn say_label(rewrite: bool, line: usize) -> String {
-    format!(
-        "{} :{}",
-        if rewrite {
-            "rewrite this"
-        } else {
-            "write here"
-        },
-        line + 1
-    )
+/// The chip of say here: what the agent does, the place of the mark (line and column), and with a
+/// selection its first chars, as `write here :386:5` or `rewrite this :12:5 IF a legal hold…`
+/// (NOTE-25, NOTE-26, CLAUDE-87).
+pub(super) fn say_label((line, col): (usize, usize), picked: Option<&str>) -> String {
+    let place = format!(":{}:{}", line + 1, col + 1);
+    match picked.map(text_head) {
+        None => task_label("write here", &place),
+        Some(head) => task_label("rewrite this", &format!("{place} {head}")),
+    }
 }
 
 fn blank(lines: &[&str], i: usize) -> bool {

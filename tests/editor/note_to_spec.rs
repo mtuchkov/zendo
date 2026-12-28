@@ -200,9 +200,10 @@ fn no_session_is_free(root: &Path) {
     });
 }
 
-// SPEC-10: when no agent session is free, `/new` and the task go to the start of the chat input of
-// the active session, with the draft under them, and nothing goes to the agent. The instructions of
-// the task are a chip of the task: they go only with it, and a second `s` does not add it again.
+// SPEC-10, CLAUDE-87: when no agent session is free, `/new` and the task go to the start of the
+// chat input of the active session, with the draft under them, and nothing goes to the agent. The
+// instructions of the task are a chip of the task, whose label names it: they go only with it, and
+// a second `s` does not add it again.
 #[tokio::test]
 async fn no_free_session_puts_new_and_the_task_into_the_input() {
     let root = repo(
@@ -234,6 +235,8 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     );
     let chips = common::input::chips(&a);
     assert_eq!(chips.len(), 1, "the instructions are one chip: {chips:?}");
+    // The label names the task and the note (CLAUDE-87).
+    assert_eq!(chips[0], "⟦turn into specs: otes/2026-11-17⟧");
     assert!(
         text.contains(&chips[0])
             && common::input::chip_text(&a, &chips[0])

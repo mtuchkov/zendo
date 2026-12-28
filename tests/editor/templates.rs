@@ -52,7 +52,8 @@ fn a_new_file_starts_from_the_template_of_its_folder() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// CLAUDE-25: ctrl-t in the chat suggests only templates; tab adds one as a chip with its use.
+// CLAUDE-25, CLAUDE-87: ctrl-t in the chat suggests only templates; tab adds one as a chip with its
+// use, whose label names that use; the status line says what was added.
 #[tokio::test]
 async fn ctrl_t_suggests_only_templates() {
     let root = repo("tmpl-pick", &files());
@@ -70,6 +71,9 @@ async fn ctrl_t_suggests_only_templates() {
     key(&mut a, KeyCode::Tab);
     assert!(common::input::at_hits(&a).is_none());
     let label = common::input::chips(&a).pop().expect("a chip");
+    assert_eq!(label, "⟦use this template: ates/spec.md⟧");
+    let said = query::status(&a).view().said.unwrap_or_default();
+    assert_eq!(said, "added use this template: ates/spec.md");
     let ctx = common::input::chip_text(&a, &label).unwrap_or_default();
     assert!(
         ctx.contains("docs/templates/spec.md") && ctx.contains("docs/specs"),
