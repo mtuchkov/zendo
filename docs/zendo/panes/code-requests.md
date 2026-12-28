@@ -1,13 +1,13 @@
 ---
-status: "implemented"
-approved: "2026-12-11"
-revision: "3"
-date: "2026-12-11"
+status: "approved"
+approved: "2026-12-27"
+revision: "4"
+date: "2026-12-27"
 parent: "panes.md"
 prev: "code-navigation.md"
 next: "code-hover.md"
 level: "the life of a request of code navigation: what it waits for, what ends it, what `esc` does, and what the flash line says"
-note: "Split from code-navigation.md, revision 2, to keep each document within two pages. From the review of the code of stage 3 on 2026-12-11: the request ends on a change of the mode, the float, the focus or the text (NAV-7), `esc` only cancels while a request waits (NAV-22), a place opened from write mode ends write mode (NAV-23), and the flash line tells the wait, an error and an unknown place (NAV-24 to NAV-26). Approved by the user on 2026-12-11 in chat. Revision 2: on 2026-12-11 the user decided in chat that a request waits only during the first indexing of the server, not during a check after a save (NAV-24, NAV-40). Revision 3 (2026-12-11): on 2026-12-11 the user decided in chat that zendo turns the check of rust-analyzer after a save off, as zendo shows no diagnostics (issue #174), through the key `options` of an entry, the `initializationOptions` of its server (LSP-23), and that the first indexing ends when no work has been open for 3 s (NAV-50). The user approved revision 3 on 2026-12-11 in chat. Implemented in zendo 0.163.0."
+note: "Split from code-navigation.md, revision 2, to keep each document within two pages. From the review of the code of stage 3 on 2026-12-11: the request ends on a change of the mode, the float, the focus or the text (NAV-7), `esc` only cancels while a request waits (NAV-22), a place opened from write mode ends write mode (NAV-23), and the flash line tells the wait, an error and an unknown place (NAV-24 to NAV-26). Approved by the user on 2026-12-11 in chat. Revision 2: on 2026-12-11 the user decided in chat that a request waits only during the first indexing of the server, not during a check after a save (NAV-24, NAV-40). Revision 3 (2026-12-11): on 2026-12-11 the user decided in chat that zendo turns the check of rust-analyzer after a save off, as zendo shows no diagnostics (issue #174), through the key `options` of an entry, the `initializationOptions` of its server (LSP-23), and that the first indexing ends when no work has been open for 3 s (NAV-50). The user approved revision 3 on 2026-12-11 in chat. Implemented in zendo 0.163.0. Revision 4 (issue #85, ADR 0054; the user, 2026-12-27): a place that opens in another tab keeps the tab that the user leaves in write mode, as the tab keeps its mode (NAV-23, TABS-11). The user approved revision 4 on 2026-12-27 (\"85 ok\")."
 ---
 
 # Requests of code navigation
@@ -34,8 +34,9 @@ half-typed text, or take the keys of the chat, and lines typed above the name wo
 **`esc`.** While a request waits, `esc` cancels it and does nothing else: the selection and write
 mode stay (NAV-22). With no request that waits, `esc` does what it did before.
 
-**Write mode.** A place that opens from write mode ends write mode first, as a link does, so the
-back button works (NAV-23).
+**Write mode.** A place of the same document that opens from write mode ends write mode first, as a
+link does, so the back button works; a place in another tab keeps the tab left in write mode
+(NAV-23).
 
 **What the flash line says.**
 
@@ -52,7 +53,7 @@ back button works (NAV-23).
 | NAV-7 | Event   | When a request waits and the user starts a new request, changes the tab, the agent session, the mode, the float or the focus, changes the text in write mode, or presses `esc`, the system shall cancel the request that waits. | Design |
 | NAV-8 | Unwanted | If the server knows no place for a request, then the system shall say so in the flash line and open nothing. | Design |
 | NAV-22 | State   | While a request waits, the system shall take `esc` only to cancel it, and keep the selection and the mode. | User, 2026-12-11 |
-| NAV-23 | Event   | When a place opens from write mode, the system shall end write mode first, as a link does. | User, 2026-12-11 |
+| NAV-23 | Event   | When a place of the document of the active tab opens from write mode, the system shall end write mode first, as a link does; when the place opens in another tab, the system shall keep the tab that the user leaves in write mode (TABS-11). | User, 2026-12-11; User, 2026-12-27 |
 | NAV-24 | State   | While a request waits for a server in its first indexing, the system shall say in the flash line that the place opens when the server answers and that `esc` cancels. | User, 2026-12-11 |
 | NAV-25 | Unwanted | If the server answers a request with an error, then the system shall say so in the flash line with the error, and open nothing. | User, 2026-12-11 |
 | NAV-26 | Unwanted | If zendo does not know the place under the cursor yet, then the system shall say so in the flash line and ask nothing. | User, 2026-12-11 |
