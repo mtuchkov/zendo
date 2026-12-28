@@ -8,6 +8,7 @@ use zendo_test_support::testing;
 const NO_TEXT: Context = Context {
     transcript: false,
     note: false,
+    cell: false,
 };
 
 fn press(p: &mut Pointer, region: Region, x: u16, y: u16) -> Vec<Out> {
@@ -69,18 +70,28 @@ fn a_release_without_text_leaves_no_selection() {
 }
 
 // PANES-13, PANES-41 (issue #91): a drag straight past the bottom or the top of the region keeps
-// the head on the cell of the press; the release still gives the selection to the parent, which
-// takes its text from the screen.
+// the head on the cell of the press; where the parent finds that the cell holds text, a cell of a
+// table, the release still gives the selection to the parent, and else there is no selection.
 #[test]
 fn a_drag_straight_past_the_edge_is_released() {
+    let cell = Context {
+        cell: true,
+        ..NO_TEXT
+    };
     for (y, by) in [(19, 5), (0, -3)] {
         let mut p = Pointer::default();
         press(&mut p, Region::Note, 2, y);
         drag(&mut p, (0, by), KeyModifiers::NONE);
-        let outs = release(&mut p, KeyModifiers::NONE, NO_TEXT);
-        let sel = p.view(NO_TEXT).sel.expect("a final selection");
+        assert!(p.view(cell).selects && !p.view(NO_TEXT).selects, "row {y}");
+        let outs = release(&mut p, KeyModifiers::NONE, cell);
+        let sel = p.view(cell).sel.expect("a final selection");
         assert_eq!((sel.anchor, sel.head), ((2, y), (2, y)), "the head stays");
         assert_eq!(outs, vec![Out::Released { sel, rows: false }], "row {y}");
+        // From plain text the parent finds no cell: no selection.
+        press(&mut p, Region::Note, 2, y);
+        drag(&mut p, (0, by), KeyModifiers::NONE);
+        assert_eq!(release(&mut p, KeyModifiers::NONE, NO_TEXT), Vec::new());
+        assert!(p.view(NO_TEXT).sel.is_none(), "row {y}: no selection");
     }
 }
 
@@ -94,6 +105,7 @@ fn a_selection_of_the_transcript_holds_the_text_of_its_rows() {
     let ctx = Context {
         transcript: true,
         note: false,
+        cell: false,
     };
     assert!(p.view(ctx).selects && !p.view(NO_TEXT).selects);
     let outs = release(&mut p, KeyModifiers::NONE, ctx);
@@ -178,6 +190,7 @@ fn a_press_with_ctrl_that_does_not_move_is_a_click() {
     let note = Context {
         transcript: false,
         note: true,
+        cell: false,
     };
     press(&mut p, Region::Note, 4, 2);
     drag(&mut p, (1, 0), KeyModifiers::CONTROL);
@@ -213,6 +226,7 @@ fn a_scroll_under_a_drag_is_a_move() {
     let note = Context {
         transcript: false,
         note: true,
+        cell: false,
     };
     press(&mut p, Region::Note, 2, 3);
     drag(&mut p, (1, 0), KeyModifiers::CONTROL);
@@ -263,6 +277,7 @@ fn the_wheel_goes_on_with_a_drag_in_the_transcript() {
     let rows = Context {
         transcript: true,
         note: false,
+        cell: false,
     };
     assert_eq!(p.update(Msg::Wheel(rows)), Vec::new(), "no drag");
     press_rows(&mut p, 2, 3);
@@ -335,6 +350,7 @@ fn the_pointer_tells_when_a_drag_at_the_edge_starts_and_ends() {
     let rows = Context {
         transcript: true,
         note: false,
+        cell: false,
     };
     let up = release(&mut p, KeyModifiers::NONE, rows);
     assert_eq!(up.first(), Some(&Out::Edge(None)), "{up:?}");

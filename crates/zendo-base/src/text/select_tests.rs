@@ -78,17 +78,15 @@ fn a_drag_past_the_panel_takes_the_column_of_a_cut_table() {
 
 // PANES-13, PANES-41 (issue #91): a drag straight down from a cell on the last row of the panel,
 // or straight up from one on its first row, keeps the head on the cell of the press; past the edge
-// it is no empty selection, and it takes the column of the cell to that edge.
+// it takes the column of the cell to that edge.
 #[test]
 fn a_drag_straight_past_the_edge_of_a_cut_table_takes_its_cell() {
     let (_, buf) = table_buffer();
     let mut down = Selection::start(Region::Note, Rect::new(0, 0, 30, 6), 9, 5);
     down.drag(9, 9);
-    assert!(!down.is_empty(), "below the panel: a selection");
     assert_eq!(down.text(&buf), "wrapped", "below the panel");
     let mut up = Selection::start(Region::Note, Rect::new(0, 4, 30, 3), 13, 4);
     up.drag(13, 0);
-    assert!(!up.is_empty(), "above the panel: a selection");
     assert_eq!(up.text(&buf), "first", "above the panel");
 }
 

@@ -119,10 +119,10 @@ impl Selection {
         self.past.map(|side| (side, edge(side)))
     }
 
-    /// No drag: the head is on the cell of the press, and the pointer is not past the edge, where a
-    /// table takes the column of the cell (PANES-41).
+    /// The head is on the cell of the press. Past the edge of the region, a cell of a table still
+    /// holds text, which only the screen tells (PANES-41).
     pub fn is_empty(&self) -> bool {
-        self.anchor == self.head && self.past.is_none()
+        self.anchor == self.head
     }
 
     /// A drag straight past the edge that keeps the head on the cell of the press: outside a table

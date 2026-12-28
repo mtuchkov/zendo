@@ -390,3 +390,77 @@ fn a_drag_on_the_last_row_of_the_view_copies_the_text_under_it() {
     assert_eq!(a.clip(), Some(under.as_str()), "{screen:#?}");
     let _ = fs::remove_dir_all(&root);
 }
+
+/// The note of a table whose `b2` is on the last row of the view of 120 by 30, with more rows
+/// below it.
+fn table_on_the_last_rows() -> String {
+    let lines = (1..=9).map(|i| format!("Line {i} of text.\n\n"));
+    let after = (1..=20).map(|i| format!("After {i}.\n\n"));
+    format!(
+        "# Bottom\n\n{}| a | b |\n|---|---|\n| a1 | b1 |\n| a2 | b2 |\n\n{}",
+        lines.collect::<String>(),
+        after.collect::<String>()
+    )
+}
+
+/// A drag from `from` to `to`, a frame after each event: the rows of the frame during the drag.
+fn drag_with_frames(a: &mut Driver, from: (usize, usize), to: (usize, usize)) -> Vec<String> {
+    mouse(a, MouseEventKind::Down(MouseButton::Left), from.0, from.1);
+    draw(a, 120, 30);
+    mouse(a, MouseEventKind::Drag(MouseButton::Left), to.0, to.1);
+    let (during, _) = frame(a);
+    mouse(a, MouseEventKind::Up(MouseButton::Left), to.0, to.1);
+    draw(a, 120, 30);
+    during
+}
+
+// PANES-13, PANES-41, PANES-45 (issue #91): a drag straight down past the view from a cell on its
+// last row is a selection: the status bar names it, and the release copies the cell.
+#[test]
+fn a_drag_straight_past_the_bottom_from_a_cell_is_a_selection() {
+    let root = repo("table-straight-cell", &[(NOTE, &table_on_the_last_rows())]);
+    let mut a = app(&root);
+    let screen = draw(&mut a, 120, 30);
+    let (x, y) = cell_at(&screen, "b2");
+    let during = drag_with_frames(&mut a, (x, y), (x, y + 2));
+    assert!(
+        during.iter().any(|r| r.contains("MOUSE SELECTION")),
+        "the label: {during:#?}"
+    );
+    assert_eq!(a.clip(), Some("b2"));
+    let _ = fs::remove_dir_all(&root);
+}
+
+// PANES-13, PANES-45 (issue #91): the same drag from plain text is no selection: no label, no copy
+// and no selection after the release; a drag along the row after it still copies.
+#[test]
+fn a_drag_straight_past_the_bottom_from_plain_text_is_no_selection() {
+    let lines: String = (1..=60).map(|i| format!("Line {i} of text.\n\n")).collect();
+    let root = repo(
+        "table-straight-plain",
+        &[(NOTE, &format!("# Plain\n\n{lines}"))],
+    );
+    let mut a = app(&root);
+    let screen = draw(&mut a, 120, 30);
+    let y = screen
+        .iter()
+        .rposition(|r| r.contains("Line "))
+        .expect("a row of text");
+    let x = screen[y][..screen[y].find("Line ").unwrap()]
+        .chars()
+        .count();
+    let during = drag_with_frames(&mut a, (x + 2, y), (x + 2, y + 2));
+    assert!(
+        !during.iter().any(|r| r.contains("MOUSE SELECTION")),
+        "no label: {during:#?}"
+    );
+    assert_eq!(a.clip(), None, "no copy");
+    assert!(query::pointer(&a).selection().is_none(), "no selection");
+    drag_with_frames(&mut a, (x, y), (x + 6, y));
+    assert!(
+        a.clip().is_some_and(|c| c.starts_with("Line")),
+        "{:?}",
+        a.clip()
+    );
+    let _ = fs::remove_dir_all(&root);
+}

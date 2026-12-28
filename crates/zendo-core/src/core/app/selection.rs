@@ -61,11 +61,22 @@ fn selection_context(app: &App) -> Option<String> {
 }
 
 /// What the root knows of a release that the pointer does not see: whether the transcript
-/// selects text, and whether a click on the note opens a link (PANES-50, LINK-1, NAV-1).
+/// selects text, whether a click on the note opens a link, and whether a drag straight past the
+/// edge holds the text of a cell (PANES-50, LINK-1, NAV-1, PANES-41).
 pub(in crate::core) fn pointer_context(app: &App) -> PointerContext {
     let transcript = app.agent.transcript_selects();
     let note = info::reads(app, Pass::Front) || code_nav::writes_code(app);
-    PointerContext { transcript, note }
+    let straight = app
+        .pointer
+        .selection()
+        .filter(|s| s.is_empty() && s.past().is_some());
+    let cell =
+        straight.is_some_and(|s| read_drag(app, &s, None).is_some_and(|(t, _)| !t.is_empty()));
+    PointerContext {
+        transcript,
+        note,
+        cell,
+    }
 }
 
 /// A drag moves a pane edge in the grab, else the end of the selection, until the button is up.
