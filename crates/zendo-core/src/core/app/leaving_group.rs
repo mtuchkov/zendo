@@ -53,8 +53,17 @@ impl Msg {
 
     /// The end of a step: whether a quit is asked, the files that it waits for, and the time of
     /// the step (WRITE-7, WRITE-41).
-    pub(in crate::core) fn follow(quit: bool, files: Vec<PathBuf>, now: Instant) -> Self {
-        Msg::Ending(ending::Msg::Follow(ending::Follow { quit, files, now }))
+    pub(in crate::core) fn follow(
+        quit: bool,
+        (files, unsaved): (Vec<PathBuf>, Vec<PathBuf>),
+        now: Instant,
+    ) -> Self {
+        Msg::Ending(ending::Msg::Follow(ending::Follow {
+            quit,
+            files,
+            unsaved,
+            now,
+        }))
     }
 
     /// While a quit is asked, the runtime tells whether a change in order waits or runs (WRITE-7).
@@ -128,7 +137,7 @@ impl Leaving {
     }
 
     /// The programs and works that still stop after the notice of the quit (WRITE-46).
-    pub fn stopping(&self) -> usize {
+    pub fn stopping(&self) -> Option<usize> {
         self.ending.stopping()
     }
 

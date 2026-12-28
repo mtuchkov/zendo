@@ -27,6 +27,8 @@ pub struct Ending {
 pub struct Follow {
     pub(in crate::core) quit: bool,
     pub(in crate::core) files: Vec<PathBuf>,
+    /// The texts of documents whose write failed, until a write saves them (WRITE-43).
+    pub(in crate::core) unsaved: Vec<PathBuf>,
     pub(in crate::core) now: Instant,
 }
 
@@ -133,14 +135,20 @@ impl Ending {
     }
 
     /// The wait follows the facts of a step: it starts at the quit and ends with it (WRITE-7).
-    fn follow(&mut self, Follow { quit, files, now }: Follow) {
+    fn follow(&mut self, follow: Follow) {
+        let Follow {
+            quit,
+            files,
+            unsaved,
+            now,
+        } = follow;
         if !quit {
             (self.ends, self.wait) = (false, None);
             return;
         }
         self.wait
             .get_or_insert_with(|| Wait::new(now))
-            .follow(files, now);
+            .follow(files, unsaved, now);
     }
 
     /// An answer of the window, while it shows at `now` (WRITE-44, WRITE-45, WRITE-49).
@@ -202,8 +210,8 @@ impl Ending {
 
     /// The programs and works that still stop after the notice of the quit, as the runtime told
     /// it (WRITE-46).
-    pub fn stopping(&self) -> usize {
-        self.wait.as_ref().map_or(0, Wait::stopping)
+    pub fn stopping(&self) -> Option<usize> {
+        self.wait.as_ref().and_then(Wait::stopping)
     }
 
     /// A change in order waits or runs, as the runtime told it during the quit (WRITE-7).

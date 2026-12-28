@@ -20,8 +20,8 @@ pub(crate) struct TestProgram {
     pub(crate) ends: bool,
     /// A change in order waits, as the exit told it.
     pub(crate) in_order: bool,
-    /// The programs that still stop, as the exit told it.
-    pub(crate) stopping: usize,
+    /// The programs that still stop, as the exit told it; none before the notice.
+    pub(crate) stopping: Option<usize>,
     /// The writes whose answers did not come yet.
     pub(crate) waiting: usize,
     /// The answers that came, in their order.
@@ -52,7 +52,7 @@ impl Program for TestProgram {
                     .trim_start_matches("told:Stopping(")
                     .trim_end_matches(')')
                     .parse()
-                    .unwrap_or_default();
+                    .ok();
                 self.told.push(text);
             }
             Msg::Did(text) if text.starts_with("told:InOrder") => {
@@ -147,14 +147,15 @@ impl Program for TestProgram {
     }
 
     fn exit_waits(&self) -> bool {
-        self.quit && (self.waiting > 0 || self.in_order || self.stopping > 0)
+        let stopping = self.stopping.is_some_and(|count| count > 0);
+        self.quit && (self.waiting > 0 || self.in_order || stopping)
     }
 
     fn in_order(&self) -> bool {
         self.in_order
     }
 
-    fn stopping(&self) -> usize {
+    fn stopping(&self) -> Option<usize> {
         self.stopping
     }
 

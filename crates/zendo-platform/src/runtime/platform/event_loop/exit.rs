@@ -75,8 +75,12 @@ fn waits<P: Program>(
     if app.in_order() != in_order {
         tell(app, executor, Told::InOrder(in_order));
     }
-    let stopping = executor.stopping();
-    if app.stopping() != stopping {
+    // After the notice the program gets the count once, also when no work stops: it knows then
+    // that the services ended (WRITE-46).
+    if let Some(stopping) = executor
+        .stopping()
+        .filter(|count| app.stopping() != Some(*count))
+    {
         tell(app, executor, Told::Stopping(stopping));
     }
     app.exit_waits()

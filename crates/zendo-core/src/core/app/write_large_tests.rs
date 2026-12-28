@@ -1460,3 +1460,25 @@ fn programs_that_do_not_stop_show_in_the_window_with_only_the_forced_close() {
         "force close ends the wait"
     );
 }
+
+// WRITE-46, WRITE-49: a write that fails after the notice of the quit shows in the window with only
+// the forced close: the buttons that the screen draws are the answers of the ending.
+#[test]
+fn a_write_that_fails_after_the_notice_offers_only_the_forced_close() {
+    use crate::core::app::Own;
+    let mut app = tests::app();
+    step(&mut app, Msg::leaving(leaving_group::Msg::quit()));
+    step(&mut app, Msg::leaving(leaving_group::Msg::stopping(0)));
+    step(
+        &mut app,
+        Msg::Wrote {
+            file: Own::State,
+            failure: Some("read-only file system".into()),
+        },
+    );
+    let screen = shown(&mut app);
+    assert!(screen.contains("[ force close · f ]"), "{screen}");
+    for part in ["[ try again", "[ back"] {
+        assert!(!screen.contains(part), "no {part:?} in\n{screen}");
+    }
+}

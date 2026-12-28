@@ -104,8 +104,9 @@ pub trait Program: Sized + 'static {
     fn exit_waits(&self) -> bool;
     /// The fact of the changes in order that the program has (`Told::InOrder`).
     fn in_order(&self) -> bool;
-    /// The fact of the programs and works that stop that the program has (`Told::Stopping`).
-    fn stopping(&self) -> usize;
+    /// The fact of the programs and works that stop that the program has (`Told::Stopping`); none
+    /// before the notice of the quit.
+    fn stopping(&self) -> Option<usize>;
     /// The moves that the exit gives up, in words; only a held move when `change` is none (S76-38).
     fn moves(&self, change: Option<&'static str>) -> Vec<String>;
     /// The words of what the exit gave up: the writes, the `moves` and the `unsent` texts, or else

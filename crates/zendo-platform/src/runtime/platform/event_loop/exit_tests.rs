@@ -154,8 +154,11 @@ fn the_steps_of_the_quit_can_keep_the_program() {
         Exit::Stays
     );
     program.ends = true;
+    // After the notice the program gets the count of the works that stop, once (WRITE-46).
     let again = (
-        |_: &mut TestProgram, _: &Executor, told: Told| panic!("the steps ran already: {told:?}"),
+        |_: &mut TestProgram, _: &Executor, told: Told| {
+            assert!(!matches!(told, Told::Settle), "the steps ran already");
+        },
         |_: &mut TestProgram, _: &Executor| {},
     );
     assert_eq!(
@@ -190,7 +193,7 @@ fn the_exit_gives_the_notice_and_waits_for_the_programs_that_stop() {
     );
     assert_eq!(
         (*quits.lock().unwrap(), program.stopping),
-        (1, 2),
+        (1, Some(2)),
         "the notice, and the fact"
     );
     assert_eq!(
@@ -222,7 +225,7 @@ fn the_notice_waits_for_the_writes() {
     );
     assert_eq!(
         (*quits.lock().unwrap(), program.stopping),
-        (0, 0),
+        (0, None),
         "no notice while a write waits"
     );
     program.waiting = 0;
@@ -232,7 +235,7 @@ fn the_notice_waits_for_the_writes() {
     );
     assert_eq!(
         (*quits.lock().unwrap(), program.stopping),
-        (1, 2),
+        (1, Some(2)),
         "the notice once the writes ended, and the fact"
     );
 }

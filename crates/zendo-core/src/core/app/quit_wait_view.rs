@@ -13,7 +13,7 @@ pub(in crate::core) fn line(app: &App) -> Option<String> {
         .leaving
         .waiting()
         .filter(|_| exit_waits(app) && window(app).is_none())?;
-    let stopping = app.leaving.stopping();
+    let stopping = app.leaving.stopping().unwrap_or(0);
     if wait.files.is_empty() && !app.leaving.in_order() && stopping > 0 {
         let programs = if stopping == 1 { "program" } else { "programs" };
         return Some(format!(

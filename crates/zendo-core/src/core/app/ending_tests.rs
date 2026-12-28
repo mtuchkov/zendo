@@ -52,6 +52,7 @@ fn follow(quit: bool, files: &[&str], now: Instant) -> Msg {
     Msg::Follow(Follow {
         quit,
         files: files.iter().map(PathBuf::from).collect(),
+        unsaved: Vec::new(),
         now,
     })
 }
@@ -184,5 +185,49 @@ fn a_work_that_does_not_stop_shows_in_the_window_with_only_the_forced_close() {
     }
     assert!(ending.window(secs(600)).is_some(), "the window stays");
     ending.update(Msg::Chosen(Chosen(Answer::Force, secs(600))));
+    assert!(!ending.holds(true), "the forced close ends the wait");
+}
+
+// WRITE-46, WRITE-49, COMP-4: once the runtime told the notice of the quit, a write that fails
+// after it shows in the window with only the forced close: the services ended, so back cannot
+// return to a working zendo, and try again and back do nothing.
+#[test]
+fn after_the_notice_a_failed_write_offers_only_the_forced_close() {
+    let t0 = times::now().instant;
+    let mut ending = Ending::default();
+    ending.update(follow(true, &[], t0));
+    ending.update(Msg::Stopping(0));
+    ending.update(failed("/r/db.json", "read-only", Again::State));
+    let window = ending.window(t0).expect("the window of the failed write");
+    assert_eq!(window.answers(), [Answer::Force]);
+    for answer in [Answer::Again, Answer::Back] {
+        assert!(
+            ending.update(Msg::Chosen(Chosen(answer, t0))).is_empty(),
+            "{answer:?} does nothing"
+        );
+    }
+    ending.update(Msg::Chosen(Chosen(Answer::Force, t0)));
+    assert!(!ending.holds(true), "the forced close ends the wait");
+}
+
+// WRITE-43, WRITE-44, COMP-4: a text whose write failed, as the documents tell it at a step, is a
+// row of the window of the ending, so each button that the window shows is one that the ending
+// takes: the forced close ends the wait.
+#[test]
+fn a_text_not_saved_is_a_row_whose_buttons_the_ending_takes() {
+    let t0 = times::now().instant;
+    let mut ending = Ending::default();
+    ending.update(Msg::Follow(Follow {
+        quit: true,
+        files: Vec::new(),
+        unsaved: vec![PathBuf::from("/r/a.md")],
+        now: t0,
+    }));
+    assert!(ending.holds(true), "the text not saved holds the quit");
+    assert_eq!(
+        rows(&ending, t0),
+        [("a.md".to_string(), "not saved".to_string())]
+    );
+    ending.update(Msg::Chosen(Chosen(Answer::Force, t0)));
     assert!(!ending.holds(true), "the forced close ends the wait");
 }

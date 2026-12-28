@@ -174,7 +174,7 @@ impl Program for Engine {
         query::in_order(&self.app)
     }
 
-    fn stopping(&self) -> usize {
+    fn stopping(&self) -> Option<usize> {
         query::stopping(&self.app)
     }
 

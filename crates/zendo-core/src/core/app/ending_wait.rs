@@ -69,16 +69,18 @@ pub struct Window {
     /// The first `failed` rows are writes that failed; the others gave no answer.
     pub failed: usize,
     /// The window shows only the programs and works that do not stop after the notice of the
-    /// quit: the services ended, so it offers only the forced close (WRITE-46).
+    /// quit (WRITE-51).
     pub stops: bool,
+    /// The services got the notice of the quit: they ended, so the window offers only the forced
+    /// close (WRITE-46).
+    pub noticed: bool,
 }
 
 impl Window {
-    /// The answers that the window offers: only the forced close while it shows only the works
-    /// that do not stop, as nothing can go again and the services that ended do not come back
-    /// (WRITE-44, WRITE-45, WRITE-46).
+    /// The answers that the window offers: only the forced close after the notice of the quit, as
+    /// the services that ended do not come back (WRITE-44, WRITE-45, WRITE-46, WRITE-49).
     pub fn answers(&self) -> &'static [Answer] {
-        if self.stops {
+        if self.noticed {
             &[Answer::Force]
         } else {
             &[Answer::Again, Answer::Force, Answer::Back]
@@ -98,6 +100,8 @@ pub(super) struct Wait {
     answered: Instant,
     /// The files that the quit waits for now.
     files: Vec<PathBuf>,
+    /// The texts of documents whose write failed, as the documents told it at the last step.
+    unsaved: Vec<PathBuf>,
     /// Each file that the quit waited for since its start.
     seen: Vec<PathBuf>,
     /// A change in order waits or runs, as the runtime told it.
@@ -106,8 +110,9 @@ pub(super) struct Wait {
     failures: Vec<Failed>,
     /// The user forced the close in the window (WRITE-44).
     forced: bool,
-    /// The programs and works that still stop after the notice of the quit (WRITE-46).
-    stopping: usize,
+    /// The programs and works that still stop after the notice of the quit; none before the
+    /// runtime told the notice (WRITE-46).
+    stopping: Option<usize>,
 }
 
 impl Wait {
@@ -117,17 +122,20 @@ impl Wait {
             at: now,
             answered: now,
             files: Vec::new(),
+            unsaved: Vec::new(),
             seen: Vec::new(),
             in_order: false,
             failures: Vec::new(),
             forced: false,
-            stopping: 0,
+            stopping: None,
         }
     }
 
     /// The files of a step at `now`: each change of them is an answer; the time only goes forward.
-    pub(super) fn follow(&mut self, files: Vec<PathBuf>, now: Instant) {
+    /// The texts not saved are rows of the window (WRITE-43).
+    pub(super) fn follow(&mut self, files: Vec<PathBuf>, unsaved: Vec<PathBuf>, now: Instant) {
         self.at = self.at.max(now);
+        self.unsaved = unsaved;
         if self.files != files {
             self.answered = self.answered.max(now);
             let new: Vec<PathBuf> = files
@@ -150,14 +158,14 @@ impl Wait {
 
     /// The runtime told how many programs and works still stop; a change is an answer.
     pub(super) fn stop(&mut self, count: usize) {
-        if self.stopping != count {
+        if self.stopping != Some(count) {
             self.answered = self.answered.max(self.at);
         }
-        self.stopping = count;
+        self.stopping = Some(count);
     }
 
-    /// The programs and works that still stop.
-    pub(super) fn stopping(&self) -> usize {
+    /// The programs and works that still stop; none before the notice.
+    pub(super) fn stopping(&self) -> Option<usize> {
         self.stopping
     }
 
@@ -176,7 +184,12 @@ impl Wait {
             .drain(..)
             .partition(|failed| failed.again == Again::Cannot);
         self.failures = kept;
-        again.into_iter().map(|failed| failed.again).collect()
+        let texts = (!self.unsaved.is_empty()).then_some(Again::Text);
+        again
+            .into_iter()
+            .map(|failed| failed.again)
+            .chain(texts)
+            .collect()
     }
 
     /// The user forced the close (WRITE-44).
@@ -184,11 +197,13 @@ impl Wait {
         self.forced = true;
     }
 
-    /// The quit still waits: for a failed write, a change in order, or a write of user data while
-    /// `writes_done` is false; not once the user forced the close.
+    /// The quit still waits: for a failed write, a text not saved, a change in order, a write of
+    /// user data while `writes_done` is false, or a work that stops; not once the user forced the
+    /// close.
     pub(super) fn holds(&self, writes_done: bool) -> bool {
-        let writes = !self.failures.is_empty() || self.in_order || !writes_done;
-        !self.forced && (writes || self.stopping > 0)
+        let failed = !self.failures.is_empty() || !self.unsaved.is_empty();
+        let writes = failed || self.in_order || !writes_done;
+        !self.forced && (writes || self.stopping.is_some_and(|count| count > 0))
     }
 
     /// The user forced the close (WRITE-44).
@@ -210,6 +225,13 @@ impl Wait {
             .iter()
             .map(|failed| (name(&failed.file), failed.why().to_string()))
             .collect();
+        let unsaved: Vec<String> = self.unsaved.iter().map(|path| name(path)).collect();
+        for file in unsaved {
+            if !rows.iter().any(|(row, _)| *row == file) {
+                rows.push((file, "not saved".to_string()));
+            }
+        }
+        let failed = rows.len();
         let silent = now.max(self.at).saturating_duration_since(self.answered);
         let mut stops = false;
         if silent >= NO_ANSWER {
@@ -223,16 +245,17 @@ impl Wait {
                 silent_rows.push(("a file of zendo or the config".to_string(), words.clone()));
             }
             rows.extend(silent_rows);
-            if rows.is_empty() && self.stopping > 0 {
-                rows.push((programs(self.stopping), words));
+            let stopping = self.stopping.unwrap_or(0);
+            if rows.is_empty() && stopping > 0 {
+                rows.push((programs(stopping), words));
                 stops = true;
             }
         }
-        let failed = self.failures.len();
         (!self.forced && !rows.is_empty()).then_some(Window {
             rows,
             failed,
             stops,
+            noticed: self.stopping.is_some(),
         })
     }
 

@@ -183,9 +183,9 @@ pub fn quit_window(app: &App) -> Option<leaving_group::Window> {
     quit_wait::window(app)
 }
 
-/// The programs and works that still stop after the notice of the quit, as the core knows it
-/// (WRITE-46).
-pub fn stopping(app: &App) -> usize {
+/// The programs and works that still stop after the notice of the quit, as the core knows it;
+/// none before the runtime told the notice (WRITE-46).
+pub fn stopping(app: &App) -> Option<usize> {
     app.leaving.stopping()
 }
 

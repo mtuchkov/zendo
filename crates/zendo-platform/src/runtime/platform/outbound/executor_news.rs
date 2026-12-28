@@ -45,11 +45,10 @@ impl<R: Route> Executor<R> {
 
     /// The programs and works of the services that still stop after the notice (WRITE-46); none
     /// before it.
-    pub fn stopping(&self) -> usize {
-        if !self.noticed.get() {
-            return 0;
-        }
-        self.services.borrow_mut().stopping(Instant::now())
+    pub fn stopping(&self) -> Option<usize> {
+        self.noticed
+            .get()
+            .then(|| self.services.borrow_mut().stopping(Instant::now()))
     }
 
     /// The messages that the services have now: the news of the find panel and of the terminals,

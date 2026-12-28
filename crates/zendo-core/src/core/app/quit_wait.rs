@@ -20,38 +20,19 @@ pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
     if !app.quit && !app.leaving.waits() {
         return;
     }
-    let files = app.docs.writes_waited();
+    let files = (app.docs.writes_waited(), app.docs.writes_failed());
     let msg = leaving_group::Msg::follow(app.quit, files, app.now.instant);
     leaving::leaving_msg(app, cmds, msg);
 }
 
-/// The window of the quit at the time of the step, while the quit waits: the rows of the ending,
-/// and a row for each text of a document whose write failed, until a write saves it (WRITE-42,
-/// WRITE-43).
+/// The window of the quit at the time of the step, while the quit waits: the window of the ending,
+/// whose rows hold each text of a document whose write failed as the last step told it, so that
+/// each answer that it shows is one that the ending takes (WRITE-42, WRITE-43).
 pub(in crate::core) fn window(app: &App) -> Option<Window> {
-    if !exit_waits(app) || app.leaving.forced() {
+    if !exit_waits(app) {
         return None;
     }
-    let mut window = app.leaving.window(app.now.instant).unwrap_or(Window {
-        rows: Vec::new(),
-        failed: 0,
-        stops: false,
-    });
-    for path in app.docs.writes_failed() {
-        let name = path
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned();
-        if !window.rows.iter().any(|(row, _)| *row == name) {
-            window.stops = false;
-            window
-                .rows
-                .insert(window.failed, (name, "not saved".to_string()));
-            window.failed += 1;
-        }
-    }
-    (!window.rows.is_empty()).then_some(window)
+    app.leaving.window(app.now.instant)
 }
 
 /// While a quit is asked, a paste is dropped, not kept for later; a key or a click goes on only to
