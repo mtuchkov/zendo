@@ -267,7 +267,7 @@ fn a_steer_now_carries_the_held_ids_and_the_texts_in_order() {
         })
         .collect();
     assert_eq!(got, [(Priority::Now, sequence, Vec::<String>::new())]);
-    answer(&mut th, &c, SteerOutcome::Injected);
+    answer(&mut th, &tickets(&outs)[0], SteerOutcome::Injected);
     assert!(waiting(&th).is_empty());
     assert!(
         put_back(&end(&mut th, "cancelled", false)).is_empty(),
@@ -299,12 +299,11 @@ fn a_codex_steer_now_stays_unread_until_a_step() {
         let mut th = running(Steering::NextStep);
         ask(&mut th, "b", Way::Later);
         let outs = ask(&mut th, "c", Way::SteerNow);
-        let c = id_of(&th, "c");
         assert_eq!(
             steers(&outs),
             [(Priority::Now, None, vec!["b".into(), "c".into()])]
         );
-        answer(&mut th, &c, SteerOutcome::Injected);
+        answer(&mut th, &tickets(&outs)[0], SteerOutcome::Injected);
         assert_eq!(waiting(&th), [("b".into(), true), ("c".into(), true)]);
         if step {
             let text = Msg::Text {
@@ -604,4 +603,38 @@ fn a_hand_over_after_an_overdue_answer_sends_the_message_once() {
     update(&mut th, handed, times::now());
     assert!(waiting(&th).is_empty());
     assert_eq!(next(&end(&mut th, "end_turn", false)), None);
+}
+
+/// The tickets of the steering requests among `outs`.
+fn tickets(outs: &[Out]) -> Vec<String> {
+    outs.iter()
+        .filter_map(|o| match o {
+            Out::Steer { ticket, .. } => Some(ticket.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+// TICKET-1, CLAUDE-74 (C-7 of #132): each steering request has a ticket of its own: a ctrl-s on an
+// empty input while a message of `chat.send` has no answer yet does not take its ticket, so the
+// answer of that request does not change the state of the ctrl-s.
+#[test]
+fn each_steering_request_has_a_ticket_of_its_own() {
+    let mut th = running(Steering::Hold);
+    let first = tickets(&ask(&mut th, "a", Way::Send));
+    let urgent = tickets(&update(
+        &mut th,
+        Msg::SteerNow { key: K.into() },
+        times::now(),
+    ));
+    assert_eq!((first.len(), urgent.len()), (1, 1));
+    assert_ne!(first, urgent, "a ticket of its own");
+    assert!(answer(&mut th, &first[0], SteerOutcome::Failed).is_empty());
+    assert_eq!(
+        waiting(&th),
+        [("a".into(), true)],
+        "the ctrl-s waits for its answer"
+    );
+    answer(&mut th, &urgent[0], SteerOutcome::Injected);
+    assert!(waiting(&th).is_empty());
 }

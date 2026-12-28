@@ -70,7 +70,13 @@ pub(super) fn busy_ask(
         out,
         at: sent_at(ticket, now, false, false),
     });
-    vec![steer_out(key, ticket, Priority::Next, zendo, prompt)]
+    vec![steer_out(
+        key,
+        wire_id(ticket),
+        Priority::Next,
+        zendo,
+        prompt,
+    )]
 }
 
 /// `chat.steer_now` in the thread `t` while its turn runs: the agent gets at once each message
@@ -111,9 +117,10 @@ pub(super) fn steer_now(
 /// that zendo holds, in the order sent, as one message (ADR 0055).
 fn hold_now(t: &mut Thread, key: &str, now: Instant) -> Vec<Out> {
     let waiting = |s: &&mut Steer| s.at != Held::Read;
-    let Some(ticket) = t.steers.iter_mut().filter(waiting).map(|s| s.out.n).max() else {
+    if !t.steers.iter().any(|s| s.at != Held::Read) {
         return Vec::new();
-    };
+    }
+    let ticket = next_urgent(t);
     let mut sequence = Vec::new();
     for s in t.steers.iter_mut().filter(waiting) {
         let agent = !matches!(s.at, Held::Zendo);
@@ -121,22 +128,35 @@ fn hold_now(t: &mut Thread, key: &str, now: Instant) -> Vec<Out> {
         s.at = sent_at(ticket, now, agent, true);
     }
     let zendo = Some(ZendoMeta::Sequence(sequence));
-    vec![steer_out(key, ticket, Priority::Now, zendo, Vec::new())]
+    vec![steer_out(
+        key,
+        urgent_id(ticket),
+        Priority::Now,
+        zendo,
+        Vec::new(),
+    )]
 }
 
 /// Codex holds the messages of `chat.send` already: it gets the messages that zendo holds and the
 /// new text, in the order sent, as one message (CLAUDE-80).
 fn next_step_now(t: &mut Thread, key: &str, now: Instant) -> Vec<Out> {
     let held = |s: &&mut Steer| s.at == Held::Zendo;
-    let Some(ticket) = t.steers.iter_mut().filter(held).map(|s| s.out.n).max() else {
+    if !t.steers.iter().any(|s| s.at == Held::Zendo) {
         return Vec::new();
-    };
+    }
+    let ticket = next_urgent(t);
     let mut prompt = Vec::new();
     for s in t.steers.iter_mut().filter(held) {
         prompt.push(text_of(&s.out));
         s.at = sent_at(ticket, now, false, true);
     }
-    vec![steer_out(key, ticket, Priority::Now, None, prompt)]
+    vec![steer_out(
+        key,
+        urgent_id(ticket),
+        Priority::Now,
+        None,
+        prompt,
+    )]
 }
 
 /// The answer `outcome` of the agent to the request `ticket`; an answer that no message waits for
@@ -160,7 +180,7 @@ pub(super) fn steered(
         else {
             continue;
         };
-        if wire_id(n) != ticket {
+        if ticket_id(n, urgent) != ticket {
             continue;
         }
         found = true;
@@ -392,16 +412,33 @@ fn sent_at(ticket: usize, since: Instant, agent: bool, now: bool) -> Held {
     }
 }
 
+/// A new ticket for a request of `chat.steer_now`: its own, apart from the ids of the messages
+/// (TICKET-1, C-7 of #132).
+fn next_urgent(t: &mut Thread) -> usize {
+    t.urgent += 1;
+    t.urgent
+}
+
+/// The ticket of a request of `chat.steer_now` on the wire.
+fn urgent_id(k: usize) -> String {
+    format!("s{k}")
+}
+
+/// The ticket of the request `n` on the wire: the id of its message, or of a `chat.steer_now`.
+fn ticket_id(n: usize, urgent: bool) -> String {
+    if urgent { urgent_id(n) } else { wire_id(n) }
+}
+
 fn steer_out(
     key: &str,
-    ticket: usize,
+    ticket: String,
     priority: Priority,
     zendo: Option<ZendoMeta>,
     prompt: Vec<SteerText>,
 ) -> Out {
     Out::Steer {
         key: key.to_string(),
-        ticket: wire_id(ticket),
+        ticket,
         priority,
         zendo,
         prompt,
