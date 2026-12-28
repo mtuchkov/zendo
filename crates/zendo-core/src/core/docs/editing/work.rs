@@ -213,9 +213,11 @@ impl Work {
     }
 
     /// The text of the base for `ticket`, while the model waits for it (TICKET-1); a checkout
-    /// whose default base `main` is missing while `origin/main` is there needs `main` (FILES-147).
+    /// whose default base `main` is missing while `origin/main` is there needs `main`, unless the
+    /// base moved since the read was asked (FILES-147).
     fn head_read(&mut self, ticket: Ticket, rel: String, read: AtBase) -> Option<Out> {
-        let need = read.said.main_from_origin.clone();
+        let asked_now = self.head_commit == self.of();
+        let need = read.said.main_from_origin.clone().filter(|_| asked_now);
         if !self
             .head
             .resolve(ticket, Some((self.head_commit, rel, read)))

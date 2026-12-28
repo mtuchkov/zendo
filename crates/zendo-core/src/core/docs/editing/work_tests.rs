@@ -784,3 +784,34 @@ fn a_base_without_main_asks_for_main() {
         "{out:?}"
     );
 }
+
+// FILES-147, TICKET-1: a text of the default base that comes after the user chose another base is
+// old: it tells no need of `main`.
+#[test]
+fn a_base_read_before_a_moved_base_needs_no_main() {
+    let mut w = Work::default();
+    w.update(Msg::Toggle);
+    let ticket = w
+        .update(ask_head("a.md"))
+        .into_iter()
+        .find_map(|o| match o {
+            Out::Do(Cmd::Read { ticket, .. }) => Some(ticket),
+            _ => None,
+        })
+        .expect("a read");
+    w.update(Msg::BaseMoved);
+    let said = base::BaseSaid {
+        main_from_origin: Some("/r/.worktrees/1".into()),
+        ..Default::default()
+    };
+    let read = Msg::News(News::Read {
+        rel: "a.md".into(),
+        ticket,
+        read: Box::new(AtBase { text: None, said }),
+    });
+    let out = w.update(read);
+    assert!(
+        !out.iter().any(|o| matches!(o, Out::NeedMain(_))),
+        "{out:?}"
+    );
+}
