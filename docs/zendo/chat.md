@@ -1,12 +1,12 @@
 ---
 status: "draft"
-revision: "8"
-date: "2026-12-23"
+revision: "9"
+date: "2026-12-27"
 parent: "zendo.md"
 prev: "board-watch.md"
 next: "chat-text-chips.md"
 level: "the chat input: lines, chips, attachments and @ file suggestions"
-note: "Split from claude.md; the user approved the requirements in the chat on 2026-11-14, with CLAUDE-17 for `Image #n` chips and CLAUDE-37 to CLAUDE-39 for image names. Revision 3: CLAUDE-41 and CLAUDE-42 (text chips, approved by the user on 2026-11-13 as CLAUDE-35 and CLAUDE-36 in feat/paste-chips) got new numbers, because main gave those numbers to other requirements. Revision 4: a link to the chip window and the open document in chat-chips.md, asked and approved by the user on 2026-11-17. Revision 5: the queue was CLAUDE-33, the same ID as a requirement of claude.md; it is now CLAUDE-66 (the user, 2026-11-17). Revision 6, asked and approved by the user on 2026-11-19: CLAUDE-28 keeps the commands of zendo, `/new` (ADR 0027). On 2026-12-01 the text of CLAUDE-19, 23, 29, 30 and 36 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of CLAUDE-25 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 7 (2026-12-15, issue #238), to keep each document within two pages: rows CLAUDE-20 to CLAUDE-23, CLAUDE-25, CLAUDE-41 and CLAUDE-42 moved unchanged to chat-text-chips.md; rows CLAUDE-16 to CLAUDE-18 and CLAUDE-37 to CLAUDE-39 moved unchanged to chat-attachments.md. Revision 8, a draft for issue #103: CLAUDE-28 suggests the commands of the agent also after a space in the input, and the commands of zendo, with `/side`, `/btw` and `/fork`, at the start; it waits for the review of the user."
+note: "Split from claude.md; the user approved the requirements in the chat on 2026-11-14, with CLAUDE-17 for `Image #n` chips and CLAUDE-37 to CLAUDE-39 for image names. Revision 3: CLAUDE-41 and CLAUDE-42 (text chips, approved by the user on 2026-11-13 as CLAUDE-35 and CLAUDE-36 in feat/paste-chips) got new numbers, because main gave those numbers to other requirements. Revision 4: a link to the chip window and the open document in chat-chips.md, asked and approved by the user on 2026-11-17. Revision 5: the queue was CLAUDE-33, the same ID as a requirement of claude.md; it is now CLAUDE-66 (the user, 2026-11-17). Revision 6, asked and approved by the user on 2026-11-19: CLAUDE-28 keeps the commands of zendo, `/new` (ADR 0027). On 2026-12-01 the text of CLAUDE-19, 23, 29, 30 and 36 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of CLAUDE-25 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 7 (2026-12-15, issue #238), to keep each document within two pages: rows CLAUDE-20 to CLAUDE-23, CLAUDE-25, CLAUDE-41 and CLAUDE-42 moved unchanged to chat-text-chips.md; rows CLAUDE-16 to CLAUDE-18 and CLAUDE-37 to CLAUDE-39 moved unchanged to chat-attachments.md. Revision 8, a draft for issue #103: CLAUDE-28 suggests the commands of the agent also after a space in the input, and the commands of zendo, with `/side`, `/btw` and `/fork`, at the start; it waits for the review of the user. Revision 9, a draft for issue #83: the paragraph \"The queue\" becomes \"During an answer\", and CLAUDE-66 and CLAUDE-34 moved with a new text to chat-during-an-answer.md; it waits for the review of the user."
 ---
 
 # Chat
@@ -17,9 +17,9 @@ The chat input is where the user writes to the agent. The connection, threads an
 **The chat input** is an editor: the arrows and the word keys move in it, every word can change.
 `ctrl-j` (or `shift-enter`) adds a line; the status bar names `ctrl-j`, because a terminal without
 the kitty keyboard protocol sends `shift-enter` as `enter`. `alt-enter` (or `ctrl-enter`) sends,
-also from a code block ([Formatting](panes/text-input/text-formatting.md)). A `\` at the end of the
-line and `enter` also add a line, in every terminal. The input grows up to a quarter of the panel,
-then scrolls.
+also from a code block ([Formatting](panes/text-input/text-formatting.md)); during an answer, at the
+end of the turn. A `\` at the end of the line and `enter` also add a line, in every terminal. The
+input grows up to a quarter of the panel, then scrolls.
 
 **Chips.** A chip in the input brings a text, a file or a template to the agent; `@` suggests files
 and `ctrl-t` templates ([Text and file chips](chat-text-chips.md)).
@@ -32,9 +32,9 @@ new run. The cursor and the selection keys of read mode work in the transcript. 
 selection, or the message under the cursor; `a` adds it to the chat input as a chip with `↩` in
 its own color. `esc` or `i` goes back to the input.
 
-**The queue.** While the agent answers, `enter` puts the question in a queue under the answer; the
-next question of the queue goes when the turn ends, as in Claude Code and Codex. `esc` stops the
-answer and puts the queued questions back into the input. While the Claude Code session of the
+**During an answer.** `enter` gives the message to the agent in the same turn, `ctrl-s` at once,
+and `alt-enter` at the end of the turn; `esc` stops only the answer
+([Messages during an answer](chat-during-an-answer.md)). While the Claude Code session of the
 agent session runs, the question goes to it (see [Sessions](sessions.md)).
 
 **Slash commands.** zendo passes the slash commands of the agent through. The agent sends its list
@@ -58,12 +58,11 @@ the agent with the same name ([ADR 0027](../architecture/decisions/0027-zendo-sl
 | CLAUDE-30 | Event      | When the user runs the action `chat.newline`, the system shall add a line, and the status bar shall name the key of the action. | User, 2026-11-12; changed by the user, 2026-11-17: `alt-enter` sends |
 | CLAUDE-29 | Event      | When the user runs the action `global.next_pane` in the chat input, the system shall move the keys to the transcript, where the actions of `transcript` work: the cursor, the selection, `transcript.copy`, and `transcript.add_to_chat`, which adds the text to the input as a chip of its own color. | User, 2026-11-12 |
 | CLAUDE-36 | Event      | When the user runs the action `global.next_pane` in the chat input or the transcript after another key, a click, a paste, or a pause of 2 seconds, the system shall move the keys to the other pane of the two; when the user runs it again, the system shall move the focus around the panes and back into the chat at the pane where the runs started. | User, 2026-11-13 |
-| CLAUDE-66 | Event      | When the user sends a question while the agent answers, the system shall show it in a queue under the answer, and send it when the turn ends. | User, 2026-11-12 |
-| CLAUDE-34 | Event      | When the user presses `esc` while the agent answers, the system shall stop the answer and put the queued questions back into the chat input. | User, 2026-11-12 |
 | CLAUDE-28 | Event      | When the user types `/` at the start of the chat input or after a space in it, the system shall show the slash commands of the agent that match, and at the start of the input also the commands of zendo that match, do a command of zendo itself, and send a command of the agent to the agent as the user typed it. | User, 2026-11-12; User, 2026-11-19; issue #103 |
 | CLAUDE-19 | Event      | When the user runs the action `chat.send` after a `\` at the end of the chat input, the system shall replace the `\` with a new line.    | User, 2026-11-12 |
 | CLAUDE-24 | Ubiquitous | The system shall show the messages of the user on a block of their own color, and the messages of the agent on the panel, with inline code that stands out from the panel. | User, 2026-11-12 |
 
+CLAUDE-66 and CLAUDE-34 are in [Messages during an answer](chat-during-an-answer.md);
 CLAUDE-20 to CLAUDE-23, CLAUDE-25, CLAUDE-41 and CLAUDE-42 are in
 [Text and file chips](chat-text-chips.md); CLAUDE-16 to CLAUDE-18 and CLAUDE-37 to CLAUDE-39 are in
 [Attachments of the chat input](chat-attachments.md).
@@ -73,7 +72,5 @@ Tests that verify detailed requirements: `user_and_agent_messages_look_different
 `slash_commands_come_from_the_agent_and_go_to_it_as_typed` (CLAUDE-28),
 `ctrl_j_is_a_new_line_and_the_status_bar_says_so` (CLAUDE-15, CLAUDE-30),
 `the_cursor_moves_and_selects_in_the_transcript` and
-`tab_goes_to_the_transcript_to_select_copy_and_add` (CLAUDE-29),
-`the_first_tab_goes_to_the_sister_pane_of_the_chat` (CLAUDE-36),
-`a_question_while_the_agent_answers_waits_in_the_queue` (CLAUDE-66) and
-`esc_stops_and_puts_the_queue_back_in_the_input` (CLAUDE-34) in `tests/chat/chat_queue.rs`.
+`tab_goes_to_the_transcript_to_select_copy_and_add` (CLAUDE-29) and
+`the_first_tab_goes_to_the_sister_pane_of_the_chat` (CLAUDE-36).

@@ -1,12 +1,12 @@
 ---
 status: "draft"
-revision: "2"
-date: "2026-11-13"
+revision: "3"
+date: "2026-12-27"
 parent: "zendo.md"
 prev: "session-names/session-names.md"
 next: "cli-messages.md"
 level: "ctrl-o while the chat answers: the waiting session view, the stop, and the start of Claude Code"
-note: "Draft from the decisions of the user on 2026-11-13 in chat. It replaces SESSIONS-15 of sessions.md. Not reviewed by the user as a document. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the user approved the new text of HANDOFF-1, 4, 7 and 9: a requirement names the action of the keymap, not its key."
+note: "Draft from the decisions of the user on 2026-11-13 in chat. It replaces SESSIONS-15 of sessions.md. Not reviewed by the user as a document. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the user approved the new text of HANDOFF-1, 4, 7 and 9: a requirement names the action of the keymap, not its key. Revision 3, a draft for issue #83: HANDOFF-11 puts into the input only the messages that zendo holds; a message that the agent holds stays with it; it waits for the review of the user."
 ---
 
 # Hand-off during a turn
@@ -77,7 +77,7 @@ The tests are in `tests/sessions_term/handoff.rs`, with the mock agent and the m
 | HANDOFF-8 | State   | While the session view waits after a stop, the system shall show `stopping the turn…` on its bottom line.                                            | User, 2026-11-13 |
 | HANDOFF-9 | State   | While the session view waits, the system shall keep the actions `session.leave`, `global.terminal`, `global.session_0` to `global.session_4`, `global.next_session`, `global.prev_session`, `global.new_note` and `global.find`, and shall ignore all other keys and paste.                     | User, 2026-11-13 |
 | HANDOFF-10 | Event  | When the user leaves the session view while it waits, the system shall not start the Claude Code session when the turn ends.                         | Design           |
-| HANDOFF-11 | Event  | When the turn ends while the session view waits, the system shall put the queued questions of the chat into the chat input, and shall not send them to the agent. | Design |
+| HANDOFF-11 | Event  | When the turn ends while the session view waits, the system shall put the messages that zendo holds into the chat input and shall not send them; a message that the agent already holds stays with the agent. | Design |
 
 Tests of the detailed requirements: `keys_in_the_waiting_view` (HANDOFF-9, HANDOFF-10) and
 `queued_questions_go_to_the_input` (HANDOFF-11) in `tests/sessions_term/handoff.rs`.
