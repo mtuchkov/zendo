@@ -1,6 +1,6 @@
 use super::{
-    BTreeSet, Backend, Duration, FULL, Instant, Known, Knows, Path, PathBuf, Scan, Sinks, ToldTree,
-    Want, Watched, follow, full, hold, interval, watch_tree,
+    BTreeSet, Backend, Duration, FULL, Instant, Known, Knows, PASSES, Path, PathBuf, Scan, Sinks,
+    ToldTree, Want, Watched, follow, full, hold, interval, watch_tree,
 };
 use crate::core::shared::tree_io;
 use crate::core::shared::watches::WatchStop;
@@ -150,6 +150,9 @@ struct Fake {
     /// Each watch of a folder in this folder renames it to `s<n>`, up to `CHURN` times: another
     /// program that makes folders again and again; the number counts the renames.
     churn: Option<(PathBuf, usize)>,
+    /// At this number of renames of the churn the subscription ends, from inside the watch: the
+    /// test does not race the source.
+    ends: Option<(usize, Watched<Scan>)>,
 }
 
 /// The most renames of a churn of a test: a source that never gives its loop back ends there.
@@ -176,6 +179,10 @@ impl<const N: usize> Watcher for FakeWatcher<N> {
         }
         if let Some(churn) = fake.churn.as_mut() {
             churned(churn, folder);
+        }
+        let renames = fake.churn.as_ref().map_or(0, |c| c.1);
+        if let Some((_, wanted)) = fake.ends.take_if(|(at, _)| renames >= *at) {
+            *wanted.lock().unwrap() = None;
         }
         fake.watched.insert(folder.to_path_buf());
         Ok(())
@@ -600,7 +607,9 @@ fn a_folder_made_again_after_its_failed_watch_gets_a_watch() {
 
 // FILES-101: another program renames the folders of the notes again and again, each right after
 // its watch, so each walk after a watch finds a new folder: the source still ends when its
-// subscription ends, while the churn goes on, and does not first follow the churn to its end.
+// subscription ends, while the churn goes on, at most a round of `PASSES` passes later, and does
+// not first follow the churn to its end. The subscription ends at the third rename, from inside
+// the watch.
 #[test]
 fn a_churn_of_folders_lets_the_subscription_end() {
     let root = repo("churn", &["notes/s0/n.md"]);
@@ -612,21 +621,24 @@ fn a_churn_of_folders_lets_the_subscription_end() {
         named: Vec::new(),
     };
     let backend = fake::<11>(1_000);
-    with_fake::<11, _>(|f| f.churn = Some((notes, 0)));
     let (queue, _inbox) = tokio_sync_mpsc::unbounded_channel();
     let (watched, sinks) = (Arc::new(Mutex::new(Some(scan))), sinks(&queue));
+    with_fake::<11, _>(|f| {
+        f.churn = Some((notes, 0));
+        f.ends = Some((3, Arc::clone(&watched)));
+    });
     let (ended, end) = std_sync_mpsc::channel();
-    let wanted = Arc::clone(&watched);
     thread::spawn(move || {
         let known = (Duration::from_secs(30), test_sources::KNOWS);
-        watch_tree(known, wanted, sinks, &ToldTree::default(), backend);
-        drop(ended.send(()));
+        watch_tree(known, watched, sinks, &ToldTree::default(), backend);
+        let _ = ended.send(());
     });
-    let renames = || with_fake::<11, _>(|f| f.churn.as_ref().map_or(0, |c| c.1));
-    wait_until("the churn of the folders of the notes", || renames() >= 3);
-    *watched.lock().unwrap() = None;
     assert!(end.recv_timeout(WITHIN).is_ok(), "the end of the source");
-    assert!(renames() < CHURN, "the source followed the whole churn");
+    let renames = with_fake::<11, _>(|f| f.churn.as_ref().map_or(0, |c| c.1));
+    assert!(
+        renames <= 3 + PASSES,
+        "the source followed the churn after the end of its subscription: {renames} renames"
+    );
 }
 
 // FILES-101: a burst tells all its paths, and as dropped only the paths of the events that drop
