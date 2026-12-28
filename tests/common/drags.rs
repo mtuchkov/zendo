@@ -24,9 +24,9 @@ pub struct Drag {
     pub text: &'static str,
 }
 
-/// Drags that end inside a row; each but the last starts inside a row too, and the last starts
-/// right of the text of its row, so it starts on the next row.
-pub const DRAGS: [Drag; 5] = [
+/// Drags that start inside a row or right of its text, which starts on the next row, and end
+/// inside a row or right of its text, which ends at the end of that row.
+pub const DRAGS: [Drag; 6] = [
     Drag {
         name: "from the middle of a row to the middle of the next",
         from: (0, "two", 0),
@@ -56,6 +56,12 @@ pub const DRAGS: [Drag; 5] = [
         from: (0, "while.", 6),
         to: (1, "three", 2),
         text: "Charlie thr",
+    },
+    Drag {
+        name: "from the middle of a row to right of the text of the next",
+        from: (0, "two", 0),
+        to: (1, "for a", 6),
+        text: "two is here and it goes on for a while. Charlie three is here and it goes on for a",
     },
 ];
 
