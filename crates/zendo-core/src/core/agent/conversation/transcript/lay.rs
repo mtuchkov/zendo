@@ -116,14 +116,20 @@ pub(in crate::core) fn question_of(s: &str) -> &str {
 /// CLAUDE-64).
 pub(in crate::core::agent) fn user_inked(s: &str, w: usize) -> (Vec<Row>, MessageChips) {
     let (pieces, contents) = message_pieces(s, Ink::of(Hue::Fg), chip_inks());
-    let mut wrapped = markdown::wrap_with(pieces, w.saturating_sub(1), " › ", "   ");
-    move_lone_pads(&mut wrapped, Ink::of(Hue::Fg), w.saturating_sub(1));
+    let width = w.saturating_sub(1);
+    let (mut wrapped, conts) = markdown::wrap_marked(pieces, width, " › ", "   ");
+    move_lone_pads(&mut wrapped, Ink::of(Hue::Fg), width);
     if let Some(first) = wrapped.first_mut().and_then(|row| row.first_mut()) {
         first.1.ink = Ink::of(Hue::Acc).bold();
     }
+    // Each row keeps how it continues the row above it: a copy joins them (PANES-70).
     let rows: Vec<Row> = wrapped
         .into_iter()
-        .map(|row| tinted(row, Hue::Sel, w))
+        .zip(conts)
+        .map(|(row, cont)| Row {
+            cont,
+            ..tinted(row, Hue::Sel, w)
+        })
         .collect();
     let places = chip_places(&rows, &contents);
     (rows, places)
@@ -159,6 +165,7 @@ fn put_play(row: &mut Row, w: usize) {
     *row = Row {
         fill: row.fill,
         clock: row.clock,
+        cont: row.cont,
         ..Row::of(pieces)
     };
 }

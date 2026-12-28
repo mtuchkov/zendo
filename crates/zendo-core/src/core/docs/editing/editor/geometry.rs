@@ -8,6 +8,7 @@ use crate::text::code;
 use crate::text::editor::Editor;
 use crate::text::markdown::{Kept, Live, Mark};
 use crate::text::memo;
+use crate::text::rejoin::Cont;
 use std::mem;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -29,6 +30,9 @@ pub struct Geometry {
     pub code: Column<bool>,
     /// Whether each row is a row of an annotation, which the cursor goes over (DOC-19, DOC-22).
     pub note: Column<bool>,
+    /// How each row continues the row above it where the wrap broke a line of the text; the head
+    /// and the rows of an annotation start lines (PANES-70).
+    pub cont: Column<Option<Cont>>,
     /// After a render of a window under the same text: the key of the rows before it, and the
     /// first row that it changed; the rows above it are the same (DOC-25).
     pub kept: Option<(u64, usize)>,
@@ -344,7 +348,7 @@ mod make;
 
 #[path = "geometry_column.rs"]
 mod column;
-pub use column::{Column, Flags, Texts};
+pub use column::{Column, Conts, Flags, Texts};
 
 pub use crate::core::shared::row_map::{say_row, source_to_shown_in};
 

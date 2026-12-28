@@ -99,8 +99,9 @@ pub(in crate::core) fn released(app: &mut App, cmds: &mut Commands, sel: Selecti
     let (region, to_chat) = (sel.region, sel.chat);
     count::count_selection(app, cmds, region, to_chat);
     let chat = to_chat.then_some(sel);
-    // A selection in the transcript is of its rows, which the model has (PANES-50); the
-    // text of each other selection is what the last frame shows in its cells.
+    // A selection in the transcript is of its rows, which the model has (PANES-50), and so is a
+    // selection in the note in read mode, whose rows the wrap broke join as the source holds them
+    // (PANES-70); the text of each other selection is what the last frame shows in its cells.
     if rows {
         let text = transcript_text(app);
         selected(app, cmds, text, chat, true);
@@ -112,8 +113,12 @@ pub(in crate::core) fn released(app: &mut App, cmds: &mut Commands, sel: Selecti
             anchor: sel.anchor,
             head: sel.head,
         };
-        match comments::screen_source(app, cells).filter(|_| !to_chat) {
-            Some(text) => selected(app, cmds, text, None, false),
+        let source = comments::screen_source(app, cells).filter(|_| !to_chat);
+        match source
+            .map(|text| (text, None))
+            .or_else(|| read_drag(app, &sel, chat))
+        {
+            Some((text, chat)) => selected(app, cmds, text, chat, false),
             None => {
                 pointer::pointer_msg(app, cmds, PointerMsg::ReadScreen);
             }
@@ -122,6 +127,29 @@ pub(in crate::core) fn released(app: &mut App, cmds: &mut Commands, sel: Selecti
     if region != Region::Panel {
         work::interact(app, cmds, 2);
     }
+}
+
+/// The text of a drag of the mouse in the note in read mode, which the docs group gives from the
+/// rows of its model, with where it goes (`chat`, PANES-44, PANES-70); none in another region or
+/// mode, and where the read view keeps no rows: the cells of the screen are the text then.
+fn read_drag(
+    app: &App,
+    sel: &Selection,
+    chat: Option<Selection>,
+) -> Option<(String, Option<Selection>)> {
+    if sel.region != Region::Note || !info::reads(app, Pass::Front) {
+        return None;
+    }
+    let cell = |(x, y): (u16, u16)| {
+        (
+            usize::from(x.saturating_sub(sel.rect.x)),
+            usize::from(y.saturating_sub(sel.rect.y)),
+        )
+    };
+    let key = fit::shown_key(app, Pass::Front);
+    let ends = (cell(sel.anchor), cell(sel.head));
+    let text = app.docs.read_drag_text(key, ends, sel.free)?;
+    Some((text, chat))
 }
 
 /// The text of a mouse selection came: with alt it goes to the chat input as a chip, with the
