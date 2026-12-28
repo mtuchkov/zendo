@@ -64,7 +64,6 @@ impl Library {
     /// The answer of the open `ticket`: `path` is the current document, with the note `read` of
     /// its file in the library when it had none. An answer that is not of the open of now changes
     /// nothing.
-
     #[cfg(test)]
     pub(super) fn opened(&mut self, ticket: u64, path: PathBuf, read: Option<Note>) -> Option<Out> {
         self.opened_then(ticket, path, read, true)

@@ -4,6 +4,7 @@
 use crate::text::loglets::Loglets;
 use crate::text::zendo_dir;
 use std::fs;
+use std::io::{self, Read};
 use std::path::Path;
 
 pub const FILE: &str = "db.log.json";
@@ -15,14 +16,13 @@ pub const ANOTHER: &str = "another zendo keeps the undo history of this project"
 /// older write, or none, or a text with no number. A later number in the file is of another run
 /// of zendo in the project: then nothing is written (FILES-146). The number is at the start of
 /// both texts (`Loglets`), so only that start is read.
-pub fn writable(root: &Path, text: &str) -> std::io::Result<&'static str> {
-    use std::io::Read;
+pub fn writable(root: &Path, text: &str) -> io::Result<&'static str> {
     let mut start = [0u8; 64];
     let file = fs::File::open(zendo_dir::dir(root).join(FILE));
     let read = file.and_then(|mut file| file.read(&mut start)).unwrap_or(0);
     let there = gen_of(&String::from_utf8_lossy(&start[..read]));
     match (there, gen_of(text)) {
-        (Some(there), Some(new)) if there >= new => Err(std::io::Error::other(ANOTHER)),
+        (Some(there), Some(new)) if there >= new => Err(io::Error::other(ANOTHER)),
         _ => Ok(FILE),
     }
 }

@@ -331,26 +331,16 @@ fn a_new_note_gets_its_title_in_the_template() {
         ),
         Ok(Some("# Plain\n\n".into()))
     );
-    assert_eq!(
-        done(
-            &dir,
-            FileOp::MakeFolder {
-                path: dir.join("a/b")
-            }
-        ),
-        Ok(None)
-    );
+    let folder = FileOp::MakeFolder {
+        path: dir.join("a/b"),
+    };
+    assert_eq!(done(&dir, folder), Ok(None));
     assert!(dir.join("a/b").is_dir());
-    assert_eq!(
-        done(
-            &dir,
-            FileOp::Delete {
-                path: path.clone(),
-                trash: None
-            }
-        ),
-        Ok(None)
-    );
+    let delete = FileOp::Delete {
+        path: path.clone(),
+        trash: None,
+    };
+    assert_eq!(done(&dir, delete), Ok(None));
     assert!(!path.exists());
     fs::remove_dir_all(dir).unwrap();
 }

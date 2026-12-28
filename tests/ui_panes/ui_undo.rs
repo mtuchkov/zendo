@@ -4,10 +4,11 @@ use crate::common;
 use common::{app, ctrl, draw, key, repo};
 use std::fs;
 use std::path::{Path, PathBuf};
-use zendo::core::app::{Focus, query};
+use zendo::core::app::{Config, Focus, query};
 use zendo::core::docs;
 use zendo::core::shared::Keep;
 use zendo::core::shared::file_prompt::FilePrompt;
+use zendo::core::shared::notes_repo::NotesRepo;
 use zendo::keys::KeyCode;
 use zendo::runtime::Driver;
 use zendo_test_support::test_folder;
@@ -146,9 +147,9 @@ fn an_item_outside_the_trust_is_named_before_the_answer() {
     let notes = test_folder::temp("undo-outside-notes");
     fs::create_dir_all(&notes).unwrap();
     fs::write(notes.join("2026-11-13-b.md"), "# B\n").unwrap();
-    let config = zendo::core::app::Config {
+    let config = Config {
         notes_dir: notes.clone(),
-        notes_repo: Some(zendo::core::shared::notes_repo::NotesRepo {
+        notes_repo: Some(NotesRepo {
             path: notes.clone(),
             machine: "m".into(),
             sync_seconds: 15,

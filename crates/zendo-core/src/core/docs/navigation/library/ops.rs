@@ -65,9 +65,10 @@ impl Library {
                     Some(QuestionAct::Yes),
                 ) => self.count_folder(root, &rel, keep),
                 (FilePrompt::Undo(_), Some(QuestionAct::Yes)) => self.check_undo(),
-                (prompt @ (FilePrompt::Delete { .. } | FilePrompt::DeleteFolder { .. }), act)
-                    if act == Some(QuestionAct::Yes) =>
-                {
+                (
+                    prompt @ (FilePrompt::Delete { .. } | FilePrompt::DeleteFolder { .. }),
+                    Some(QuestionAct::Yes),
+                ) => {
                     self.prompt = Some(prompt);
                     None
                 }

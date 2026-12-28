@@ -1,6 +1,7 @@
 //! The undo history of the documents alone (COMP-4; docs/zendo/panes/text-input/undo-documents.md).
 use super::{Kept, Logs, MAX_DOCS, Msg, Out};
 use crate::core::shared::own_text::OwnText;
+use crate::core::shared::{TreeChange, TreeEntry, Undo};
 use crate::text::loglet::Loglet;
 use crate::text::ot::Op;
 use zendo_test_support::testing;
@@ -178,9 +179,9 @@ fn a_change_of_the_history_tells_its_file() {
 }
 
 /// An action of the file tree for the list.
-fn made(path: &str) -> crate::core::shared::TreeEntry {
-    crate::core::shared::TreeEntry {
-        undo: crate::core::shared::Undo::MadeFolder { path: path.into() },
+fn made(path: &str) -> TreeEntry {
+    TreeEntry {
+        undo: Undo::MadeFolder { path: path.into() },
         id: None,
         dropped: false,
     }
@@ -191,7 +192,6 @@ fn made(path: &str) -> crate::core::shared::TreeEntry {
 // (FILES-146), and the file holds the lists of each workspace.
 #[test]
 fn each_workspace_keeps_its_own_lists() {
-    use crate::core::shared::TreeChange;
     let at = testing::clock().1;
     let mut logs = with("docs/a.md");
     assert!(changed(
@@ -219,7 +219,6 @@ fn each_workspace_keeps_its_own_lists() {
 // dropped are marked; a workspace closed for good takes its lists along.
 #[test]
 fn the_list_follows_the_undo_the_trash_and_the_close() {
-    use crate::core::shared::{TreeChange, TreeEntry, Undo};
     let at = testing::clock().1;
     let mut logs = Logs::default();
     let delete = TreeEntry {

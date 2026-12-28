@@ -12,6 +12,7 @@ use crate::core::docs;
 use crate::core::shared::editor_io;
 use crate::core::shared::field_msg::FieldAt;
 use crate::keys::QuestionAct;
+use std::path::Path;
 
 /// A message of the docs group: the root does what the group cannot do alone (COMP-3).
 pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
@@ -227,7 +228,7 @@ pub(in crate::core) fn notes_came(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The file of an undo is back from the trash: the tree and the lists show it again (FILES-135).
-pub(in crate::core) fn file_restored(app: &mut App, cmds: &mut Commands, path: &std::path::Path) {
+pub(in crate::core) fn file_restored(app: &mut App, cmds: &mut Commands, path: &Path) {
     info::scan_tree(app, cmds);
     library::reload(app, cmds);
     info::flash(app, format!("restored {}", info::rel(app, path)));

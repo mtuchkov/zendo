@@ -2,10 +2,10 @@
 //! facts of the other groups, and what it tells its parent, the docs group (COMP-3, COMP-5).
 use super::plain::Plain;
 use super::{base_pick, find, library, link_open, tree};
-use crate::core::shared::Ticket;
 use crate::core::shared::disk::Stamp;
 use crate::core::shared::field_msg::{FieldAt, FieldMsg};
 use crate::core::shared::library_io::Asked;
+use crate::core::shared::{Ticket, TreeChange};
 use crate::text::shared::Shared;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -139,7 +139,7 @@ pub enum Out {
     /// the writes and the visit follow (B4B-190).
     Rebased { old: PathBuf, target: PathBuf },
     /// A change of the undo list of the file tree, for the history of the documents (FILES-136).
-    UndoList(crate::core::shared::TreeChange),
+    UndoList(TreeChange),
     /// A rename from outside: the editors, the writes and the visit follow (TOOLS-16).
     Renamed { old: PathBuf, new: PathBuf },
     /// The user took a base in the base window: the delta reads its base again (WORK-16).

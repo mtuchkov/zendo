@@ -6,13 +6,15 @@
 //! their copies share their texts and their operations with the model (BUDGET-1).
 pub use crate::core::shared::own_text::Kept;
 use crate::core::shared::own_text::OwnText;
-use crate::core::shared::{TreeChange, TreeEntry};
+use crate::core::shared::{TreeChange, TreeEntry, Undo};
 use crate::text::loglet::Loglet;
 use crate::text::loglets::{DocLog, Lists, Loglets, SharedLog};
 use crate::text::shared::Shared;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fmt::{Debug, Formatter};
+use std::mem;
+use std::path::Path;
 
 /// The most documents that the history keeps; the documents that the user changed last stay.
 pub const MAX_DOCS: usize = 64;
@@ -175,7 +177,7 @@ impl Logs {
 
     /// The workspace `n` is active now: its loglets are at hand.
     fn switch(&mut self, n: usize) {
-        let docs = std::mem::take(&mut self.docs);
+        let docs = mem::take(&mut self.docs);
         self.ws.entry(self.active).or_default().docs = docs;
         self.active = n;
         self.docs = self.ws.entry(n).or_default().docs.clone();
@@ -209,9 +211,8 @@ impl Logs {
                 let mut marked = false;
                 let entries = self.ws.values_mut().flat_map(|lists| lists.tree.iter_mut());
                 for entry in entries {
-                    let in_slot =
-                        |trashed: &std::path::Path| slots.iter().any(|s| trashed.starts_with(s));
-                    if let crate::core::shared::Undo::Deleted { trashed, .. } = &entry.undo
+                    let in_slot = |trashed: &Path| slots.iter().any(|s| trashed.starts_with(s));
+                    if let Undo::Deleted { trashed, .. } = &entry.undo
                         && !entry.dropped
                         && in_slot(trashed)
                     {
