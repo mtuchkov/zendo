@@ -26,10 +26,12 @@ last user message (Claude through the adapter of zendo), the copy matches the as
 - the parent is the session that the tab asked to copy;
 - the last user message and one of the texts that the thread sent last start the same, with the
   whitespace collapsed: one of them is the start of the other. The texts that the thread sent last
-  are its last texts that went to the agent as user messages, also an urgent send as one text, and
-  its messages that wait in the turn; after a restart, before it sends again, its last user
-  messages as the agent replayed them. A side chat whose agent stopped copies its own session, and
-  its own texts count.
+  are its last texts that reached the agent as user messages, also an urgent send as one text with
+  the links of its files and a held message from its hand-over, and its messages that wait in the
+  turn. After a restart, before it sends again, they are its last user messages as the agent
+  replayed them; the replay joins messages that come one after the other, so the last user message
+  may be anywhere in one. A side chat whose agent stopped copies its own session, and its own texts
+  count.
 
 A message that the agent could not read checks only the parent. Codex reports nothing: zendo checks
 only the ask.

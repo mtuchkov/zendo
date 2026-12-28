@@ -128,21 +128,10 @@ async fn apply(conn: &mut Conn, cmd: Cmd) -> Result<(), agent_client_protocol::E
         }
         Cmd::Cancel { key } => conn.cancel(&key)?,
         Cmd::Forget { key } => conn.forget(&key).await,
-        Cmd::Fork {
-            key,
-            from,
-            servers_of,
-            read_only,
-            ticket,
-        } => {
-            conn.fork(fork::Fork {
-                key,
-                from,
-                servers_of,
-                read_only,
-                ticket,
-            })
-            .await
+        fork @ Cmd::Fork { .. } => {
+            if let Some(f) = fork::Fork::of(fork) {
+                conn.fork(f).await
+            }
         }
         Cmd::Model { key, model } => conn.model(key, &model).await?,
         Cmd::Steer {

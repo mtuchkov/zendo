@@ -1,7 +1,7 @@
 //! The forks that the tabs ask for: the ticket and the session of each ask, and the check of the
 //! copy that comes (TICKET-1, FORK-25).
 use super::{Out, SideChats};
-use crate::core::shared::agent::ForkParent;
+use crate::core::shared::agent::{ForkParent, SentTexts};
 
 /// The last fork that a tab asked for: its ticket, the session that it copies, and the texts that
 /// the thread sent last, one of which the copy ends with (TICKET-1, FORK-25).
@@ -9,7 +9,7 @@ use crate::core::shared::agent::ForkParent;
 pub(super) struct Asked {
     ticket: u64,
     from: String,
-    last: Vec<String>,
+    last: SentTexts,
 }
 
 impl SideChats {
@@ -22,7 +22,7 @@ impl SideChats {
         from: String,
         servers_of: String,
         read_only: bool,
-        last: Vec<String>,
+        last: SentTexts,
     ) -> Option<Out> {
         let ticket = self.tickets + 1;
         let side = self.get_mut(&key)?;
@@ -68,19 +68,21 @@ impl SideChats {
     }
 }
 
-/// The last user message that the agent told of a copy and one of the texts `sent` that the
-/// thread sent last start the same, with the whitespace collapsed: one is the start of the other.
-/// The agent cuts the message to 200 code points, and adds to the text of the thread the links of
-/// its files and the texts that went with it in one message. A message that the agent could not
-/// read, or a thread that knows no text, checks nothing (FORK-25).
-fn ends_with_sent(told: &ForkParent, sent: &[String]) -> bool {
+/// The last user message that the agent told of a copy matches one of the texts `sent` that the
+/// thread sent last, with the whitespace collapsed: one starts the other, as the agent cuts the
+/// message to 200 code points and adds to a text the links of its files and the texts that went
+/// with it in one message; a replayed user message holds it anywhere, as the replay joins the
+/// messages that come one after the other. A message that the agent could not read, or a thread
+/// that knows no text, checks nothing (FORK-25).
+fn ends_with_sent(told: &ForkParent, sent: &SentTexts) -> bool {
     let words = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
     let Some(last) = told.last_user.as_deref().map(words) else {
         return true;
     };
     let same = |t: &String| {
         let t = words(t);
-        !t.is_empty() && (t.starts_with(&last) || last.starts_with(&t))
+        let starts = t.starts_with(&last) || last.starts_with(&t);
+        !t.is_empty() && (starts || sent.replayed && t.contains(&last))
     };
-    sent.is_empty() || sent.iter().any(same)
+    sent.texts.is_empty() || sent.texts.iter().any(same)
 }

@@ -4,6 +4,7 @@
 use super::Msg;
 use super::sessions;
 use crate::core::shared::Outgoing;
+use crate::core::shared::agent::SentTexts;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -76,7 +77,7 @@ impl Msg {
         from: String,
         servers_of: String,
         read_only: bool,
-        last: Vec<String>,
+        last: SentTexts,
     ) -> Msg {
         Msg::Sessions(sessions::Msg::side_ask_fork(
             key, from, servers_of, read_only, last,

@@ -470,7 +470,10 @@ fn ask_fork_after(sides: &mut SideChats, key: &str, from: &str, last: &[&str]) -
         from: from.into(),
         servers_of: key.into(),
         read_only: false,
-        last: last.iter().map(|t| t.to_string()).collect(),
+        last: agent::SentTexts {
+            texts: last.iter().map(|t| t.to_string()).collect(),
+            replayed: false,
+        },
     });
     match &asked[..] {
         [
@@ -611,4 +614,43 @@ fn a_tab_opens_no_copy_whose_told_parent_or_last_message_differs() {
         came(&told(&mut s, "p", joined)),
         "a text joined with the next one"
     );
+}
+
+// FORK-25 (B-13 of #454): after a restart the replay joins user messages, such as the mark of a
+// stopped turn and the next question, or two questions with only tool calls between them: a
+// copy whose last user message is inside a replayed message opens; inside a text that went in
+// this run, it does not.
+#[test]
+fn a_copy_may_end_inside_a_replayed_message() {
+    let mut s = SideChats::default();
+    let key = open_fork(&mut s, 0, 0, true).unwrap();
+    let joined = "[Request interrupted by user for tool use]Question: second".to_string();
+    let questions = "Question: aQuestion: b".to_string();
+    let ask = |s: &mut SideChats, replayed| {
+        let last = agent::SentTexts {
+            texts: vec![joined.clone(), questions.clone()],
+            replayed,
+        };
+        let asked = s.update(Msg::AskFork {
+            key: key.clone(),
+            from: "p".into(),
+            servers_of: key.clone(),
+            read_only: false,
+            last,
+        });
+        match &asked[..] {
+            [Out::Fork { ticket, .. }] => *ticket,
+            _ => panic!("{asked:?}"),
+        }
+    };
+    let t = ask(&mut s, true);
+    for last in ["Question: second", "Question: b"] {
+        let told = Some(("p", Some(last)));
+        let came = forked_told(&mut s, &key, (t, "p"), told);
+        assert!(matches!(&came[..], [Out::ForkCame(_)]), "{last}: {came:?}");
+    }
+    let t = ask(&mut s, false);
+    let told = Some(("p", Some("Question: second")));
+    let other = forked_told(&mut s, &key, (t, "p"), told);
+    assert!(matches!(&other[..], [Out::ForkOfOther(_)]), "{other:?}");
 }

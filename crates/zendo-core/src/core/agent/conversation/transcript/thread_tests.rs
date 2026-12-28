@@ -151,7 +151,7 @@ fn a_thread_keeps_its_last_four_texts_sent() {
     for text in ["one", "two", "three", "four", "five"] {
         t.said(text.into());
     }
-    assert_eq!(t.sent_last(), ["two", "three", "four", "five"]);
+    assert_eq!(t.sent_last().texts, ["two", "three", "four", "five"]);
 }
 
 // FORK-25: after a restart, with no text sent in this run, a thread offers its last three user
@@ -176,7 +176,7 @@ fn a_thread_with_no_text_sent_offers_its_replayed_user_messages() {
         t.push(item, now);
     }
     assert_eq!(
-        t.sent_last(),
+        t.sent_last().texts,
         [
             "[Request interrupted by user]",
             "Question: second",
@@ -185,7 +185,7 @@ fn a_thread_with_no_text_sent_offers_its_replayed_user_messages() {
     );
     t.said("Question: third".into());
     assert_eq!(
-        t.sent_last(),
+        t.sent_last().texts,
         ["Question: third"],
         "a text sent in this run comes first"
     );

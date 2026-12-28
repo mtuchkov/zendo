@@ -23,6 +23,29 @@ pub(super) struct Fork {
     pub ticket: u64,
 }
 
+impl Fork {
+    /// What `cmd` asks for, when it is a `Cmd::Fork`.
+    pub(super) fn of(cmd: Cmd) -> Option<Self> {
+        let Cmd::Fork {
+            key,
+            from,
+            servers_of,
+            read_only,
+            ticket,
+        } = cmd
+        else {
+            return None;
+        };
+        Some(Self {
+            key,
+            from,
+            servers_of,
+            read_only,
+            ticket,
+        })
+    }
+}
+
 /// What the connection can do with a fork: whether the agent forks and closes sessions, and the
 /// folder of the sessions.
 pub(super) struct Can<'a> {

@@ -6,7 +6,7 @@
 use super::Msg;
 use super::side_chats::Msg as Side;
 use crate::core::shared::Outgoing;
-use crate::core::shared::agent::ForkParent;
+use crate::core::shared::agent::{ForkParent, SentTexts};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -78,7 +78,7 @@ impl Msg {
         from: String,
         servers_of: String,
         read_only: bool,
-        last: Vec<String>,
+        last: SentTexts,
     ) -> Msg {
         Msg::Sides(Side::AskFork {
             key,

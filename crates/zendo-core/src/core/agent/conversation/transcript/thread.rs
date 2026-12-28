@@ -1,6 +1,7 @@
 //! A chat thread and its items.
 use super::laid::Laid;
 use super::steer::{Held, Steer};
+use crate::core::shared::agent::SentTexts;
 use crate::core::shared::{Ask, Item, Items, Outgoing};
 use std::ops::Range;
 use std::time::Instant;
@@ -233,7 +234,7 @@ impl Thread {
     }
 
     /// The text `text` went to the agent as a user message (FORK-25).
-    pub(in crate::core::agent) fn said(&mut self, text: String) {
+    pub(super) fn said(&mut self, text: String) {
         self.said.push(text);
         if self.said.len() > SAID {
             self.said.remove(0);
@@ -243,17 +244,23 @@ impl Thread {
     /// The texts that the thread sent last, one of which a copy of its session ends with: the last
     /// texts that went to the agent as user messages in this run, and the messages of its turn.
     /// With none sent in this run, its last user messages, as the agent replayed them (FORK-25).
-    pub fn sent_last(&self) -> Vec<String> {
+    pub fn sent_last(&self) -> SentTexts {
         let steers = self.steers.iter().map(|s| s.out.text.clone());
-        let sent: Vec<String> = self.said.iter().cloned().chain(steers).collect();
-        if !sent.is_empty() {
-            return sent;
+        let texts: Vec<String> = self.said.iter().cloned().chain(steers).collect();
+        if !texts.is_empty() {
+            return SentTexts {
+                texts,
+                replayed: false,
+            };
         }
         let users = self.items.iter().rev().filter_map(|i| match i {
             Item::User(text) => Some(text.clone()),
             _ => None,
         });
-        users.take(REPLAYED).collect()
+        SentTexts {
+            texts: users.take(REPLAYED).collect(),
+            replayed: true,
+        }
     }
 }
 

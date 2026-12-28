@@ -114,6 +114,15 @@ pub struct ForkParent {
     pub last_user: Option<String>,
 }
 
+/// The texts that a thread sent last, one of which a copy of its session ends with; `replayed`:
+/// its user messages as the agent replayed them after a restart, where joined messages may hold
+/// it anywhere (FORK-25).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SentTexts {
+    pub texts: Vec<String>,
+    pub replayed: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct DiffView {
     pub path: PathBuf,

@@ -4,7 +4,7 @@
 //! stays. The parent asks the agent for the forks, and keeps the threads and the chat inputs: a tab
 //! names the slot of its own chat input (ASIDE-12). The side chats ask the runtime about the
 //! checkouts of the forks, and decide what the answer about an edit of a fork does (`forks`).
-use crate::core::shared::agent::{ForkParent, SidesView, Tab, fork_id, is_side};
+use crate::core::shared::agent::{ForkParent, SentTexts, SidesView, Tab, fork_id, is_side};
 use crate::core::shared::{Outgoing, SESSIONS};
 use crate::text::session_ids as ids;
 use std::mem;
@@ -143,7 +143,7 @@ pub enum Msg {
         from: String,
         servers_of: String,
         read_only: bool,
-        last: Vec<String>,
+        last: SentTexts,
     },
     /// The agent copied the session `from` for the tab `key` as the answer `ticket`, and told
     /// `told` of its parent, where it tells it (FORK-25).
