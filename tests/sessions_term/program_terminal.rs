@@ -1169,3 +1169,79 @@ fn the_writer_writes_through_a_terminal_of_its_own() {
     let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
     assert!(output.contains("writer: EachWrite, its output blocks: false, its frames block: false, stdout blocks: true"), "{output:?}");
 }
+
+/// The color resets that end each frame of ratatui.
+const FRAME_END: &str = "\x1b[39m\x1b[49m\x1b[59m\x1b[0m";
+
+/// The cursor that a frame of ratatui sets at the start of `text`: hidden, or shown at a place.
+fn cursor_of(text: &str) -> Option<&str> {
+    const HIDE: &str = "\x1b[?25l";
+    const SHOW_AT: &str = "\x1b[?25h\x1b[";
+    if text.starts_with(HIDE) {
+        return Some(&text[..HIDE.len()]);
+    }
+    let place = text.strip_prefix(SHOW_AT)?;
+    let end = place.find('H')?;
+    place[..end]
+        .chars()
+        .all(|c| c.is_ascii_digit() || c == ';')
+        .then(|| &text[..SHOW_AT.len() + end + 1])
+}
+
+/// The frames of `output` that sent no cell and the cursor of the frame before again: the end of
+/// a frame right after the cursor of the frame before, then the same cursor (FRAME-4).
+fn equal_frames(output: &str) -> usize {
+    output
+        .match_indices(FRAME_END)
+        .filter(|(at, _)| {
+            cursor_of(&output[at + FRAME_END.len()..])
+                .is_some_and(|cursor| output[..*at].ends_with(cursor))
+        })
+        .count()
+}
+
+// FRAME-4 (issue #152): a move of the mouse that changes nothing on the screen writes nothing to
+// the terminal: no frame with no cell that sets the same cursor again. The moves go before a key
+// that changes the screen, and the loop takes the input in its order: when the key shows, each move
+// was handled.
+#[test]
+fn a_move_of_the_mouse_that_changes_nothing_writes_nothing() {
+    let before_the_fix = "\x1b[?25h\x1b[3;23H\x1b[39m\x1b[49m\x1b[59m\x1b[0m\x1b[?25h\x1b[3;23H";
+    assert_eq!(
+        equal_frames(before_the_fix),
+        1,
+        "the check finds the frame that a move wrote before the fix"
+    );
+    let (dir, root) = place("still-mouse");
+    let Program {
+        mut child,
+        mut keys,
+        screen,
+        wrote,
+        ..
+    } = start(&dir, &root);
+    let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
+    until("the note of the start shows", &screen, || {
+        shows("first line")
+    });
+    // Moves with no button, as SGR reports of the mouse, over the note and the panes beside it.
+    let moves: String = (0..40)
+        .map(|n| format!("\x1b[<35;{};{}M", 10 + 2 * n, 5 + n % 20))
+        .collect();
+    keys.write_all(moves.as_bytes()).unwrap();
+    keys.write_all(b"iQQ\x1b").unwrap();
+    keys.flush().unwrap();
+    until("the key after the moves shows", &screen, || shows("QQ"));
+    let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
+    assert_eq!(
+        equal_frames(&output),
+        0,
+        "a frame with no change went to the terminal"
+    );
+    keys.write_all(b"\x11").unwrap();
+    keys.flush().unwrap();
+    until("the program ends", &screen, || {
+        child.try_wait().unwrap().is_some()
+    });
+    let _ = fs::remove_dir_all(dir);
+}
