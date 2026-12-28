@@ -819,3 +819,41 @@ async fn copy_after_a_drag_that_ends_on_an_annotation_ends_above_it() {
     assert_eq!(copy, released);
     let _ = fs::remove_dir_all(&root);
 }
+
+// DOC-19, NOTE-6: a drag from right of the text of a row onto the annotation right below it holds
+// no text: the release copies nothing, and `copy` right after it copies as with no selection, as
+// after a click at the place of the press, not the start of the row below the annotation.
+#[tokio::test]
+async fn copy_after_a_drag_that_holds_only_an_annotation_copies_as_with_no_selection() {
+    let (root, mut a) = opened("annotations-drag-empty", THREE);
+    ask(&mut a, &[]);
+    answer(&mut a, &AUTHORS);
+    let screen = draw(&mut a, 100, 40);
+    let y = screen
+        .iter()
+        .position(|r| r.contains("Bob"))
+        .expect("the author row");
+    let past = (screen[y - 1].trim_end().chars().count() + 2) as u16;
+    let at = screen[y][..screen[y].find("week").unwrap()].chars().count() as u16;
+    let (press, release) = ((past, y as u16 - 1), (at, y as u16));
+    let mouse = |a: &mut Driver, kind, (column, row): (u16, u16)| {
+        a.on_mouse(MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        });
+    };
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), press);
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), press);
+    let clicked = copied(&mut a);
+    assert!(!clicked.contains("two"), "{clicked:?}");
+    let _ = a.take_clip();
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), press);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), release);
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), release);
+    draw(&mut a, 100, 40);
+    assert_eq!(a.take_clip(), None, "the release copies nothing");
+    assert_eq!(copied(&mut a), clicked);
+    let _ = fs::remove_dir_all(&root);
+}

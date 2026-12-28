@@ -133,7 +133,7 @@ impl Editing {
         key: Option<u64>,
         ends: ((usize, usize), (usize, usize)),
         lines: bool,
-    ) -> ((usize, usize), (usize, usize)) {
+    ) -> Option<((usize, usize), (usize, usize))> {
         self.writer.read_drag_places(key, ends, lines)
     }
 

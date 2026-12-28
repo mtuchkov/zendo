@@ -3,7 +3,7 @@
 //! the ones of the key `key` that the parent makes from the theme, the head of the note and the
 //! width; while the model has no rows of that key, the answers are of no rows.
 use super::Writer;
-use crate::core::docs::editing::editor::reader::{drag_places, drag_text, rows_text};
+use crate::core::docs::editing::editor::reader::{drag_places, drag_text, places_text, rows_text};
 use crate::core::docs::editing::editor::{Geometry, Pos};
 use crate::text::rejoin::Cont;
 use std::collections::HashSet;
@@ -71,15 +71,18 @@ impl Writer {
     }
 
     /// The places of a drag of the mouse in the read view of the key `key` from `anchor` to `head`,
-    /// in the order of the drag, as `drag_text` takes them (PANES-70, NOTE-18).
+    /// in the order of the drag, as `drag_text` takes them (PANES-70, NOTE-18); none where they
+    /// hold no text, as only the row of an annotation (DOC-19): the release copies nothing there.
     pub fn read_drag_places(
         &self,
         key: Option<u64>,
         (anchor, head): (Pos, Pos),
         lines: bool,
-    ) -> (Pos, Pos) {
+    ) -> Option<(Pos, Pos)> {
         let rows = self.read_rows(key);
-        drag_places((&rows.text, &rows.note), anchor, head, lines)
+        let (anchor, head) = drag_places((&rows.text, &rows.note), anchor, head, lines);
+        let text = places_text((&rows.text, &rows.note, &rows.cont), anchor, head, lines);
+        (!text.is_empty()).then_some((anchor, head))
     }
 
     /// The selection is in a table (PANES-34).
