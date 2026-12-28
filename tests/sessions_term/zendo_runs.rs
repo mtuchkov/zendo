@@ -1,7 +1,7 @@
 //! Whether a zendo of a number runs, for a folder of a delete that did not finish, with real
 //! processes (FILES-151; ADR 0049, Tests: a test that starts a program is in the root `tests/`).
 use std::process;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use zendo::board::{proc_there, zendo_runs};
 use zendo::procs;
 
@@ -50,4 +50,25 @@ fn an_ended_process_is_not_there() {
     child.wait().unwrap();
     assert_eq!(proc_there(pid), Some(false));
     assert!(!zendo_runs(pid, Some(SystemTime::now())));
+}
+
+// FILES-151: the start of a process is a time of the wall clock, as the change time of a folder is:
+// a child started after `before` started between `before`, less the whole seconds of the boot time
+// of Linux, and now.
+#[test]
+fn the_start_of_a_process_is_a_time_of_the_wall_clock() {
+    let before = SystemTime::now();
+    let mut child = process::Command::new("sleep")
+        .arg("60")
+        .spawn()
+        .expect("sleep starts");
+    let started = procs::started(child.id());
+    let now = SystemTime::now();
+    child.kill().unwrap();
+    child.wait().unwrap();
+    let earliest = before - Duration::from_secs(2);
+    assert!(
+        started.is_some_and(|at| earliest <= at && at <= now),
+        "{started:?}"
+    );
 }

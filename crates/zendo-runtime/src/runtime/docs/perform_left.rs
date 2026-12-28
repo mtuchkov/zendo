@@ -3,9 +3,10 @@
 //! Here the disk is read for them; the core decides, and `perform_files` moves one back.
 use crate::board;
 use crate::core::shared::library_io::{Left, LeftDelete, News};
+use std::fs::Metadata;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{fs, process};
 
 /// The words in the hidden name of a folder of a delete, between its name and its process.
@@ -46,10 +47,7 @@ fn left_of(aside: &Path) -> Option<LeftDelete> {
     let path = aside.with_file_name(name);
     // The rename of the folder aside changed its change time: a process that started after it did
     // not move it.
-    let meta = fs::symlink_metadata(aside).ok()?;
-    let changed = u64::try_from(meta.ctime()).ok();
-    let nanos = u32::try_from(meta.ctime_nsec()).unwrap_or(0);
-    let aside_at = changed.map(|secs| UNIX_EPOCH + Duration::new(secs, nanos));
+    let aside_at = changed_at(&fs::symlink_metadata(aside).ok()?);
     let running = pid == process::id() || board::zendo_runs(pid, aside_at);
     Some(LeftDelete {
         aside: aside.to_path_buf(),
@@ -57,6 +55,14 @@ fn left_of(aside: &Path) -> Option<LeftDelete> {
         path,
         running,
     })
+}
+
+/// The change time of a file or a folder, which a rename of it sets: the time of the status of its
+/// inode, not of its content.
+fn changed_at(meta: &Metadata) -> Option<SystemTime> {
+    let secs = u64::try_from(meta.ctime()).ok()?;
+    let nanos = u32::try_from(meta.ctime_nsec()).unwrap_or(0);
+    Some(UNIX_EPOCH + Duration::new(secs, nanos))
 }
 
 #[cfg(test)]

@@ -1,10 +1,11 @@
 //! The folders of deletes that did not finish, on the disk.
-use super::found;
+use super::{changed_at, found};
 use crate::core::shared::library_io::{Left, LeftDelete, News};
 use crate::runtime::docs::perform_files::put_back_left;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process;
+use std::time::{Duration, SystemTime};
 use zendo_test_support::test_folder;
 
 /// A number of a process that no process has: above the largest one of Linux and of macOS.
@@ -135,4 +136,23 @@ fn a_left_folder_that_is_gone_moves_nothing() {
         })
     ));
     assert!(path.join("sub/a.md").is_file());
+}
+
+// FILES-151: the change time of a folder is the time of its move aside: a folder renamed after
+// `before` gives a time between `before`, less the coarse clock of the file system, and now.
+#[test]
+fn the_move_aside_sets_the_change_time_of_the_folder() {
+    let root = repo("left-changed-at");
+    let folder = root.join("docs/x");
+    fs::create_dir_all(&folder).unwrap();
+    let before = SystemTime::now();
+    let aside = root.join("docs/.x.zendo-delete-1-0");
+    fs::rename(&folder, &aside).unwrap();
+    let changed = changed_at(&fs::symlink_metadata(&aside).unwrap());
+    let now = SystemTime::now();
+    let earliest = before - Duration::from_secs(1);
+    assert!(
+        changed.is_some_and(|at| earliest <= at && at <= now),
+        "{changed:?}"
+    );
 }
