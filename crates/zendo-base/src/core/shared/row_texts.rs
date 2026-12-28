@@ -1,5 +1,6 @@
 //! The reads of the rows, of their marks and of the rows of the source lines that a map between
 //! shown rows and source lines does, from a list or from a store of the caller (DOC-2, BUDGET-1).
+use crate::text::rejoin::Cont;
 use std::borrow::Cow;
 use std::ops::Range;
 
@@ -124,5 +125,29 @@ impl<const N: usize> LineRows for [usize; N] {
 
     fn row(&self, i: usize) -> Option<usize> {
         self.get(i).copied()
+    }
+}
+
+/// How each row of a read view continues the row above it where the wrap broke a line of the text
+/// (PANES-70).
+pub trait Conts {
+    fn cont(&self, i: usize) -> Option<Cont>;
+}
+
+impl Conts for [Option<Cont>] {
+    fn cont(&self, i: usize) -> Option<Cont> {
+        self.get(i).copied().flatten()
+    }
+}
+
+impl Conts for Vec<Option<Cont>> {
+    fn cont(&self, i: usize) -> Option<Cont> {
+        self.as_slice().cont(i)
+    }
+}
+
+impl<const N: usize> Conts for [Option<Cont>; N] {
+    fn cont(&self, i: usize) -> Option<Cont> {
+        self.as_slice().cont(i)
     }
 }

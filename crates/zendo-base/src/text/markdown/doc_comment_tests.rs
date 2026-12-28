@@ -1,6 +1,7 @@
 //! A comment of documentation in read mode (FILES-119, FILES-121, FILES-125).
 use super::{Hue, Ink, Inked, Mark, Opener, Parse, Row, labeled, render, strip};
 use crate::text::highlight::Kind;
+use crate::text::rejoin::{Part, joined};
 
 fn src(lines: &[&str]) -> Vec<(String, Mark)> {
     lines.iter().map(|l| (l.to_string(), Mark::None)).collect()
@@ -401,6 +402,24 @@ fn the_indent_of_an_item_counts_its_tabs_as_columns() {
     );
     let r = comment(&["/// - item", "///\t- inner", "///", "///\t\t\tlet a = 1;"]);
     assert_eq!(r.code.last(), Some(&true), "{:#?}", texts(&r));
+}
+
+// PANES-70: the rows of a paragraph of a comment join with no bar of the frame inside the text: the
+// marks of the wrap move past the frame.
+#[test]
+fn the_rows_of_a_framed_paragraph_join_with_no_bar() {
+    let words = "/// one two three four five six seven eight nine ten eleven twelve";
+    let r = comment_at(&[words], 20).0;
+    assert!(r.lines.len() > 2, "{:#?}", texts(&r));
+    let parts: Vec<Part> = r
+        .lines
+        .iter()
+        .map(|row| Part::whole(&row.text, row.cont))
+        .collect();
+    assert_eq!(
+        joined(&parts),
+        "│ one two three four five six seven eight nine ten eleven twelve"
+    );
 }
 
 // NOTE-54, FILES-125: a comment reads its fences as a note does: a fence of four tildes holds a

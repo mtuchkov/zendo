@@ -11,6 +11,7 @@ use super::split::Parse;
 use super::{
     FILE_FENCE, Hue, Ink, Inked, Logical, Mark, Opener, Renderer, Row, code_pieces, join, piece,
 };
+use crate::text::rejoin::Cont;
 use md::{Md, markdown};
 use std::iter;
 use std::sync::Arc;
@@ -236,8 +237,16 @@ fn framed(r: Inked, n: usize, md: &[Md], indent: usize) -> Inked {
         format!("{}{BAR}", " ".repeat(indent)),
         Ink::of(Hue::Dim).bg(Hue::Bg),
     );
-    let framed =
-        |row: Row| Row::of(iter::once(lead.clone()).chain(row.pieces()).collect()).filled(row.fill);
+    // A row that the wrap continued keeps its mark, past the chars of the frame (PANES-70).
+    let bar = lead.0.chars().count();
+    let framed = |row: Row| Row {
+        cont: row.cont.map(|c| Cont {
+            above: c.above + bar,
+            lead: c.lead + bar,
+            ..c
+        }),
+        ..Row::of(iter::once(lead.clone()).chain(row.pieces()).collect()).filled(row.fill)
+    };
     let mut lines: Vec<Row> = r.lines.into_iter().map(framed).collect();
     let (starts, code) = if lines.is_empty() {
         lines.push(Row::of(vec![lead]));

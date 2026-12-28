@@ -13,7 +13,8 @@ note: "From the request of the user on 2026-12-03 in chat: a ctrl-click on a lin
 # Links
 
 Parent: [Panes and layouts](panes.md). Before: [Tab colors](tab-colors.md). Next: [Jumps](jumps.md). The decision is
-[ADR 0031](../../architecture/decisions/0031-tabs-of-a-session-and-links-found-on-demand.md).
+[ADR 0031](../../architecture/decisions/0031-tabs-of-a-session-and-links-found-on-demand.md). A link
+that the word wrap broke over rows: [Text that the word wrap broke](wrapped-text.md).
 
 **What is a link.** zendo finds a link in the text of the line under the pointer or the cursor,
 when the user opens it:
