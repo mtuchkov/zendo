@@ -240,7 +240,8 @@ async fn a_paste_with_carriage_returns_is_a_chip_of_its_lines() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// NOTE-25, NOTE-27, NOTE-33: ctrl-shift-s shows the arrow and puts the chip of the place in the input; the end of the answer removes it.
+// NOTE-25, NOTE-27, NOTE-33, CLAUDE-87: ctrl-shift-s shows the arrow and puts the chip of the place
+// in the input; the end of the answer removes it.
 #[tokio::test]
 async fn say_marks_the_place_until_the_answer_ends() {
     let root = repo("flow-say", &files());
@@ -255,7 +256,7 @@ async fn say_marks_the_place_until_the_answer_ends() {
     ctrl_shift(&mut a, 's');
     assert_eq!(
         common::input::text(&a),
-        format!("⟦write here :3⟧ {SAY_HERE}"),
+        format!("⟦write here :3:1⟧ {SAY_HERE}"),
         "a chip with the line of the mark, and the default question (NOTE-33)"
     );
     assert!(
@@ -530,7 +531,7 @@ async fn say_and_add_to_chat_work_in_write_mode() {
     draw(&mut a, 120, 30);
     ctrl_shift(&mut a, 's');
     assert!(
-        common::input::text(&a).starts_with("⟦write here :3⟧"),
+        common::input::text(&a).starts_with("⟦write here :3:"),
         "{}",
         common::input::text(&a)
     );

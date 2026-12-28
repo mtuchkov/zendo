@@ -52,14 +52,13 @@ pub(in crate::core) fn key_at(app: &mut App, cmds: &mut Commands, k: KeyEvent) -
     let ctx = template_context(app, &rel);
     let file = Attachment::of(app.cfg.root.join(&rel));
     let label = super::chat::label_of(super::chat::input(app, cmds, |n| {
-        agent::Msg::input_chip(n, chips::file_label(&rel), Some(ctx), Some(file), false)
+        // The label names the use of the template (CLAUDE-87).
+        let label = chips::task_label("use this template:", &chips::file_label(&rel));
+        agent::Msg::input_chip(n, label, Some(ctx), Some(file), false)
     }));
     info::flash(
         app,
-        format!(
-            "template {}",
-            label.trim_matches([chips::OPEN, chips::CLOSE])
-        ),
+        format!("added {}", label.trim_matches([chips::OPEN, chips::CLOSE])),
     );
     true
 }

@@ -160,13 +160,9 @@ fn input_hint(app: &App, pass: Pass, key: &str) -> String {
         let stop = query::key(app, Pane::Chat, "back").map(|k| format!("{k} stops"));
         send.into_iter().chain(stop).collect::<Vec<_>>().join(" · ")
     } else if let Some(about) = query::agent(app).context_about(side_info::input_slot(app)) {
+        // No send key: a send of the empty input asks nothing (CLAUDE-71).
         let about = if about.is_empty() { "it" } else { about };
-        format!(
-            "ask about {about}{}",
-            query::key(app, Pane::Chat, "send")
-                .map(|k| format!(", or press {k}"))
-                .unwrap_or_default()
-        )
+        format!("ask about {about}")
     } else if info::scope(app, pass) == ALL_KEY {
         "ask about all notes".to_string()
     } else {

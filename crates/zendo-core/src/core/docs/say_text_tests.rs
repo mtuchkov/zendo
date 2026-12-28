@@ -1,6 +1,6 @@
 use super::{
     SAY_DIFFERENTLY, SAY_HERE, cursor_place, default_question, paragraph, paragraph_after,
-    paragraph_before, say_context, with_the_idea,
+    paragraph_before, say_context, say_label, with_the_idea,
 };
 
 const DOC: &str = "# T\n\nOne a.\nOne b.\n\nTwo.\n\n\nThree a.\nThree b.";
@@ -104,10 +104,10 @@ fn the_line_of_the_idea_follows_the_context() {
     }
 }
 
-// NOTE-33, NOTE-44: the question of a chip sent alone is about code in a code file, and about text
-// in a note.
+// NOTE-33, NOTE-44: the default question that say here puts into the input is about code in a
+// code file, and about text in a note.
 #[test]
-fn the_question_of_a_chip_alone_fits_the_file() {
+fn the_default_question_fits_the_file() {
     assert_eq!(default_question(false, false), SAY_HERE);
     assert_eq!(default_question(true, false), SAY_DIFFERENTLY);
     assert_eq!(
@@ -118,4 +118,17 @@ fn the_question_of_a_chip_alone_fits_the_file() {
         default_question(true, true),
         "Write the selected code again, clearer and simpler."
     );
+}
+
+// NOTE-25, NOTE-26, CLAUDE-87: the label of the chip names its task and the place, line and
+// column; with a selection also the first 15 chars of the selected text, as a text chip does.
+#[test]
+fn the_label_names_the_task_the_place_and_the_selection() {
+    assert_eq!(say_label((11, 4), None), "write here :12:5");
+    assert_eq!(
+        say_label((11, 4), Some("IF a legal\n  hold applies.")),
+        "rewrite this :12:5 IF a legal hold…"
+    );
+    assert_eq!(say_label((0, 0), Some("short")), "rewrite this :1:1 short");
+    assert_eq!(say_label((0, 0), Some(" \n")), "rewrite this :1:1");
 }

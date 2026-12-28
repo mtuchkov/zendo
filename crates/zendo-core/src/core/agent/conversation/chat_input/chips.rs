@@ -32,6 +32,8 @@ impl Composer {
         if at_end {
             self.input.move_to_end();
         }
+        // A selection, such as the default question, goes before the space is decided (CLAUDE-86).
+        self.input.delete_selection();
         let before = self.input.lines[self.input.row]
             .chars()
             .nth(self.input.col.wrapping_sub(1));

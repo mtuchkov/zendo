@@ -11,15 +11,15 @@ use crate::core::shared::wrap;
 use std::path::PathBuf;
 
 /// What "say it here" starts: the mark (its key comes from the root), the chip of the input, the
-/// question of a chip that goes alone, and whether a float keeps the keys (FLOAT-3, FLOAT-10).
+/// default question after it, and whether a float keeps the keys (FLOAT-3, FLOAT-10).
 #[derive(Clone, Debug)]
 pub struct SayStart {
     pub say: Say,
-    /// The label of the chip, as `write here :386`.
+    /// The label of the chip, as `write here :386:5` (CLAUDE-87).
     pub label: String,
     /// The context of the chip: the place, the text around it, the task, and the idea.
     pub context: String,
-    /// The question when the chip goes alone (NOTE-33, NOTE-44).
+    /// The default question that follows the chip in the input, selected (NOTE-33, NOTE-44).
     pub question: String,
     /// What the question is about: the mark or the selection.
     pub about: &'static str,
@@ -84,7 +84,7 @@ impl Docs {
                 key: String::new(),
                 rewrite,
             },
-            label: say_label(rewrite, mark.0),
+            label: say_label(mark, picked.as_deref()),
             context: with_the_idea(&ctx),
             question: default_question(rewrite, code).to_string(),
             about: if rewrite { "the selection" } else { "the mark" },

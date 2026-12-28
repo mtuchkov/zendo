@@ -35,7 +35,7 @@ pub struct Composer {
     /// Text attached to the next question, e.g. the delta.
     context: Option<String>,
     /// The selection of the input is the default question of an action: the first typed char takes
-    /// its place (CLAUDE-71).
+    /// its place (CLAUDE-86).
     offer: bool,
     /// What the context is, for the input placeholder: "the changes", "the selection".
     about: &'static str,
@@ -240,7 +240,7 @@ impl Composer {
 
     /// The default question of an action, and what the context is about: while the input holds no
     /// words of the user, the question goes into it after the chips as selected text, in place of
-    /// the default question that waits there; words of the user stay (CLAUDE-71).
+    /// the default question that waits there; words of the user stay (CLAUDE-86).
     pub(in crate::core::agent::conversation::chat_input::composer) fn set_default(
         &mut self,
         question: String,
@@ -309,7 +309,7 @@ impl Composer {
 
     /// The question to send: the text of the input, with each chip at its place (CLAUDE-59,
     /// CLAUDE-60), as the transcript shows it and as it goes to the agent. The files of the chips go
-    /// to the attachments. Nothing is added: chips alone go alone (CLAUDE-68, CLAUDE-71).
+    /// to the attachments. Nothing is added: chips alone go alone (CLAUDE-71).
     pub(in crate::core::agent::conversation::chat_input::composer) fn take_question(
         &mut self,
         absent: &BTreeSet<PathBuf>,

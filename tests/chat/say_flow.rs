@@ -32,11 +32,11 @@ fn prompts(root: &Path) -> Vec<String> {
         .collect()
 }
 
-// NOTE-26, NOTE-27, NOTE-33, CLAUDE-26, ASK-1, WRITE-11: say it here with a selection in write
-// mode: the chip of the chat input names the line, the default question follows it selected, the
-// agent gets the selection with the paragraphs around it and the file of the selected tool `open
-// document`, its edit is allowed at once and comes into write mode with no question, and the arrow
-// goes at the end of the answer.
+// NOTE-26, NOTE-27, NOTE-33, CLAUDE-26, CLAUDE-87, ASK-1, WRITE-11: say it here with a selection in
+// write mode: the chip of the chat input names the line, the column and the start of the
+// selection, the default question follows it selected, the agent gets the selection with the
+// paragraphs around it and the file of the selected tool `open document`, its edit is allowed at
+// once and comes into write mode with no question, and the arrow goes at the end of the answer.
 #[tokio::test]
 async fn say_with_a_selection_sends_the_text_around_and_takes_the_edit() {
     let root = repo(
@@ -63,7 +63,7 @@ async fn say_with_a_selection_sends_the_text_around_and_takes_the_edit() {
     assert_eq!(
         (common::input::text(&a), common::input::selection(&a)),
         (
-            "⟦rewrite this :3⟧ Write the selected text again, clearer and shorter.".into(),
+            "⟦rewrite this :3:5 first⟧ Write the selected text again, clearer and shorter.".into(),
             Some("Write the selected text again, clearer and shorter.".into())
         ),
         "the chip and the default question, selected (NOTE-33)"

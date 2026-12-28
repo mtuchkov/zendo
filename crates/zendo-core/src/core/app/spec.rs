@@ -2,7 +2,7 @@
 //! turn a note into specifications; the agent chooses to update them or to write new ones. The task
 //! goes to the free agent session with the lowest id, else into the chat input of the active one
 //! with `/new` (SPEC-1, SPEC-9, SPEC-10). In the float, the button closes the float first (SPEC-6).
-use super::{App, Commands, Pass, Path, PathBuf, SESSIONS, session_key};
+use super::{App, Commands, Pass, Path, PathBuf, SESSIONS, chips, session_key};
 use crate::core::agent;
 use crate::core::app::{chat, cli, events, files, float, info, library, side_info, version};
 use crate::keys::Pane;
@@ -25,8 +25,11 @@ pub fn spec_question(rel: &str) -> String {
     format!("Turn {rel} into specifications: update the ones that cover it, or write new ones.")
 }
 
-/// The label of the chip that carries the instructions of the task in the chat input (SPEC-10).
-const SPEC_CHIP: &str = "note to spec";
+/// The label of the chip that carries the instructions of the task for the note `rel` in the chat
+/// input: it names the task and the note (SPEC-10, CLAUDE-87).
+fn spec_chip(rel: &str) -> String {
+    chips::task_label("turn into specs:", &chips::file_label(Path::new(rel)))
+}
 
 /// The file is a note of the notes folder: only a note turns into a spec (SPEC-3).
 pub fn is_note(app: &App, path: &Path) -> bool {
@@ -131,7 +134,7 @@ fn spec_into_input(app: &mut App, cmds: &mut Commands, path: &Path, rel: &str) {
         slot: side_info::input_slot(app),
         path: path.to_path_buf(),
         question: spec_question(rel),
-        chip: SPEC_CHIP.to_string(),
+        chip: spec_chip(rel),
         task: spec_task(rel),
         blocks: cli::blocks_of(app),
         there: "the task is in the chat input".to_string(),

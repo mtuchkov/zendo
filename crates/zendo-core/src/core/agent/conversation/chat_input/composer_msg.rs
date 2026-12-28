@@ -41,7 +41,7 @@ pub enum Msg {
     Context(String),
     DropContext,
     /// The default question of an action, as selected text of the input, and what the context is
-    /// about (CLAUDE-71).
+    /// about (CLAUDE-86).
     Default {
         question: String,
         about: &'static str,

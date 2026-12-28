@@ -98,16 +98,17 @@ async fn the_busy_chat_names_its_keys() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// PANES-28: a question about a selection names the send key of the keymap.
+// PANES-28, CLAUDE-71: the hint of a question about a selection names no send key, of the keymap
+// or of the defaults: a send of the empty input asks nothing.
 #[tokio::test]
-async fn the_question_about_a_selection_names_the_send_key() {
+async fn the_question_about_a_selection_names_no_send_key() {
     let (root, mut a) = with_notes("hints-ask");
     a.open_panel();
     a.focus_on(Focus::Claude);
     a.composer(|n| agent::Msg::input_context(n, "Text.".into()));
     let s = screen(&mut a);
-    assert!(s.contains("or press ^s"), "{s}");
-    assert!(!s.contains("press enter"), "{s}");
+    assert!(s.contains("ask about"), "{s}");
+    assert!(!s.contains("press ^s") && !s.contains("press enter"), "{s}");
     let _ = fs::remove_dir_all(&root);
 }
 

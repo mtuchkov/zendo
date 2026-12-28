@@ -602,7 +602,7 @@ fn a_switch_of_documents_shows_the_diff_of_each() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// ASYNC-4, WORK-8 (D26-8), CLAUDE-71: the ask about the changes makes its diff in a command: the
+// ASYNC-4, WORK-8 (D26-8), CLAUDE-86: the ask about the changes makes its diff in a command: the
 // key asks the runtime, and the chat gets the changes with the answer, and its default question in
 // the input as selected text.
 #[tokio::test]

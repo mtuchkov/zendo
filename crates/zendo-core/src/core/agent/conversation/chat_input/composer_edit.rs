@@ -50,7 +50,7 @@ pub fn update(composer: &mut Composer, msg: EditMsg, at: At) -> Vec<EditOut> {
 
 impl Composer {
     fn edit(&mut self, msg: EditMsg, at: At) -> Vec<EditOut> {
-        // The first char over the default question of an action takes its place (CLAUDE-71).
+        // The first char over the default question of an action takes its place (CLAUDE-86).
         let offer = mem::take(&mut self.offer);
         let (act, w, history) = match msg {
             EditMsg::Type { c, dates } => {
