@@ -431,7 +431,7 @@ async fn copy_copies_the_exact_text_of_a_drag() {
     for (i, d) in DRAGS.iter().enumerate() {
         let (root, mut a, _) = wrapped(&format!("flow-copy-exact-{i}"));
         drags::drag(&mut a, d);
-        // The release copied the screen text already (PANES-43): the clip after the key is the
+        // The release copied the screen text already (PANES-13): the clip after the key is the
         // copy of the key.
         let _ = a.take_clip();
         key(&mut a, KeyCode::Char('y'));
