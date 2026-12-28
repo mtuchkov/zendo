@@ -2,7 +2,7 @@
 //! (ASIDE-1 to ASIDE-24, ADR 0032). The side chats component keeps the tabs; the root asks the
 //! agent for the forks and moves the questions between the inputs and the threads.
 use super::{App, Commands, Focus, Item, Outgoing, Question, agent, session_key};
-use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
+use crate::core::agent::{Msg as AgentMsg, Out as AgentOut, Wish};
 use crate::core::app::side_info::{side_session, slot_of_key, thread_key};
 use crate::core::app::{chat, events, forks, info};
 use crate::core::shared::agent::MOST_TABS;
@@ -183,7 +183,7 @@ pub(super) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
 /// The fork of a side chat or a fork is there: its first question goes with the boundary, and the
 /// parent of a fork hears of it (ASIDE-3, FORK-2, FORK-11).
 pub(super) fn side_forked(app: &mut App, cmds: &mut Commands, key: &str) {
-    let Some(out) = take_pending(app, cmds, key) else {
+    let Some(out) = take_first(app, cmds, key) else {
         return;
     };
     if let Some(id) = fork_id(key) {
@@ -203,6 +203,18 @@ pub(super) fn side_forked(app: &mut App, cmds: &mut Commands, key: &str) {
         reads: out.reads,
     };
     events::to_agent(app, cmds, cmd);
+}
+
+/// The first question of the tab `key`, whose fork is there, with the notes for the agent of its
+/// thread before its text; it leaves the tab (ASIDE-3, BG-15).
+fn take_first(app: &mut App, cmds: &mut Commands, key: &str) -> Option<Outgoing> {
+    let first = AgentMsg::Wish(Wish::SideFirst(key.to_string()));
+    sides_msg(app, cmds, first)
+        .into_iter()
+        .find_map(|o| match o {
+            AgentOut::SidePending(out) => Some(*out),
+            _ => None,
+        })
 }
 
 /// The first question of the tab `key`, while its fork is made; it leaves the tab.

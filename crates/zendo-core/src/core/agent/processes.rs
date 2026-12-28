@@ -1,11 +1,11 @@
 //! The background work in the group (decision D-S6-1, COMP-7, COMP-8): the group gives the failure
 //! of the log of a stop to the connection, the one owner of the failures of the log file
-//! (COMMAND-8, FAIL-1), a line of the background processes to the thread that it names (BG-7,
-//! BG-8), and the prompt of a job to the agent. The scans skip the subtrees of the terminals of the
+//! (COMMAND-8, FAIL-1), a line of the background processes and a note for the agent to the thread
+//! that it names (BG-7, BG-8, BG-15), and the prompt of a job to the agent. The scans skip the subtrees of the terminals of the
 //! user, a child of the group (BG-2). The root gets the rest: the outs of the jobs and the titles,
 //! the groups to place in a thread, the lines for the status bar, the answers of the quit and the
 //! commands for the runtime.
-use super::{Agent, Cmd, Msg, Out, connection};
+use super::{Agent, Cmd, Msg, Out, connection, conversation};
 use crate::core::agent::background_work::{self as work, BackgroundWork};
 use crate::core::shared::agent;
 use crate::core::shared::agent::ProcessesOut as Said;
@@ -77,7 +77,7 @@ impl Agent {
 
     /// What the background work tells: the prompt of a job goes to the agent, and a job that went
     /// makes it forget its session; the failure of the log of a stop goes to the connection, a line
-    /// to its thread; a command goes up as a command of the group (COMP-6); the root gets the rest.
+    /// and a note for the agent to its thread; a command goes up as a command of the group (COMP-6); the root gets the rest.
     fn work_said(&mut self, outs: Vec<work::Out>, at: At, out: &mut Vec<Out>) {
         use work::Out as W;
         for o in outs {
@@ -99,6 +99,10 @@ impl Agent {
                 }
                 W::Info { key, text } => {
                     self.route(Msg::thread_item(key, Item::Info(text)), at, out);
+                }
+                W::Note { key, text } => {
+                    let note = conversation::Msg::thread_note(key, text);
+                    self.route(Msg::Conversation(note), at, out);
                 }
                 W::Stop { pgid, force, label } => {
                     out.push(Out::Ask(Cmd::Stop { pgid, force, label }))

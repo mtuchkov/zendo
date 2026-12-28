@@ -6,8 +6,8 @@
 use crate::core::shared::LogFailure;
 use crate::core::shared::procs::{self, Proc};
 use crate::core::shared::session::QUIT_AGAIN;
-use std::mem;
 use std::time::{Duration, Instant};
+use std::{iter, mem};
 
 mod view;
 pub use view::ran;
@@ -94,6 +94,8 @@ pub enum Out {
     Place(Vec<(u32, Instant)>),
     /// A line in the chat of the thread `key` (BG-7, BG-8).
     Info { key: String, text: String },
+    /// Words for the agent of the thread `key`, which go with its next question (BG-15).
+    Note { key: String, text: String },
     /// A line for the status bar.
     Flash(String),
     /// The line of a stop did not go into the log of the agent: the parent gives the failure to
@@ -167,17 +169,15 @@ impl Background {
         Vec::new()
     }
 
-    /// The groups that ended leave the list with a line in their chat, and a stop that did not
-    /// end goes by force (BG-7, BG-9, BG-10).
+    /// The groups that ended leave the list with a line in their chat, and a note for its agent
+    /// where the user stopped them; a stop that did not end goes by force (BG-7, BG-9, BG-10,
+    /// BG-15).
     fn scanned(&mut self, procs: &[Proc], exist: &[u32], at: Instant) -> Vec<Out> {
         let runs = |b: &Bg| procs::alive(procs, b.pgid) || exist.contains(&b.pgid);
         let (alive, ended): (Vec<Bg>, Vec<Bg>) =
             mem::take(&mut self.list).into_iter().partition(runs);
         self.list = alive;
-        let ended = ended.into_iter().map(|b| Out::Info {
-            text: format!("{} ended · {}", b.label, ran(since(at, b.started))),
-            key: b.key,
-        });
+        let ended = ended.into_iter().flat_map(|b| ended_outs(b, at));
         let late = self
             .list
             .iter()
@@ -278,6 +278,23 @@ impl Group {
             stopping: None,
         }
     }
+}
+
+/// The line of the end of `b` in its chat, and the note for the agent of its thread when the user
+/// stopped it: else the agent sees only the exit code of the signal (BG-7, BG-15).
+fn ended_outs(b: Bg, at: Instant) -> impl Iterator<Item = Out> {
+    let note = b.stopping.map(|_| Out::Note {
+        key: b.key.clone(),
+        text: format!(
+            "The user stopped the background process `{}` in zendo: it did not end by itself.",
+            b.label
+        ),
+    });
+    let line = Out::Info {
+        text: format!("{} ended · {}", b.label, ran(since(at, b.started))),
+        key: b.key,
+    };
+    iter::once(line).chain(note)
 }
 
 /// The signal to the group of `b`: the stop, or the kill with `force` (BG-3, BG-9).

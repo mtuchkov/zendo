@@ -79,6 +79,11 @@ pub enum Out {
         key: String,
         text: String,
     },
+    /// Words for the agent of the thread `key`, which go with its next question (BG-15).
+    Note {
+        key: String,
+        text: String,
+    },
     /// The line of a stop did not go into the log of the agent, whose owner shows it once in a run
     /// (COMMAND-8, FAIL-1).
     LogFailed(LogFailure),
