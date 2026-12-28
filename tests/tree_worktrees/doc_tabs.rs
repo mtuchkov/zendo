@@ -1265,6 +1265,101 @@ async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
     let _ = fs::remove_dir_all(&d);
 }
 
+/// Rename the file `rel` of the tree to `name` in its folder, as the user does (`r`, the name,
+/// `enter`), with no tick after the key.
+fn rename_to(a: &mut App, rel: &str, name: &str) {
+    file_act(a, rel, 'r');
+    for _ in 0..30 {
+        key(a, KeyCode::Backspace);
+    }
+    typ(a, name);
+    key(a, KeyCode::Enter);
+}
+
+// TABS-14: the tab of a renamed file shows its new name in the same step in which the tree shows
+// it, with the state of the tab: no tick comes between them.
+#[tokio::test]
+async fn a_rename_changes_the_tab_in_one_step() {
+    let d = scratch("rename-one-step");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.tick();
+    rename_to(&mut a, "docs/b.md", "z.md");
+    assert!(
+        root.join("docs/z.md").is_file(),
+        "the file has its new name"
+    );
+    let rows = draw(&mut a, 120, 30);
+    let tree = rows.iter().skip(2).any(|r| r.contains("z.md"));
+    assert_eq!(
+        (rows[1].contains(" z.md "), tree, tabs(&a).0),
+        (
+            true,
+            true,
+            vec!["docs/a.md".to_string(), "docs/z.md".into()]
+        ),
+        "{rows:#?}"
+    );
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-32: a rename in zendo onto the path of a tab whose file is not there closes that tab and
+// keeps the tab of the moved file, active where the closed tab was.
+#[tokio::test]
+async fn a_move_onto_a_gone_file_keeps_one_tab() {
+    let d = scratch("move-onto-gone");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.open_in_tab(root.join("docs/c.md"), None);
+    a.tick();
+    fs::remove_file(root.join("docs/b.md")).unwrap();
+    a.look();
+    rename_to(&mut a, "docs/a.md", "b.md");
+    a.tick();
+    assert!(root.join("docs/b.md").is_file(), "a.md has the name b.md");
+    assert_eq!(
+        tabs(&a),
+        (vec!["docs/b.md".to_string(), "docs/c.md".into()], 1)
+    );
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-32, FAIL-1: a rename in zendo onto the path of a tab whose text is not saved, as its save
+// failed, is refused and says why; the file keeps its name.
+#[tokio::test]
+async fn a_move_onto_a_tab_with_unsaved_text_is_refused() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = scratch("move-onto-unsaved");
+    let root = d.join("repo");
+    let docs = root.join("docs");
+    let mut a = on_a(&root);
+    a.open_in_tab(docs.join("b.md"), None);
+    a.tick();
+    key(&mut a, KeyCode::Char('i'));
+    typ(&mut a, "zz");
+    fs::set_permissions(&docs, Permissions::from_mode(0o555)).unwrap();
+    if fs::write(docs.join("probe"), "x").is_ok() {
+        // root writes into a read-only folder: the save cannot fail here.
+        fs::set_permissions(&docs, Permissions::from_mode(0o755)).unwrap();
+        return eprintln!("skipped: a read-only folder does not stop this user");
+    }
+    alt(&mut a, ',');
+    fs::set_permissions(&docs, Permissions::from_mode(0o755)).unwrap();
+    fs::remove_file(docs.join("b.md")).unwrap();
+    a.look();
+    rename_to(&mut a, "docs/c.md", "b.md");
+    a.tick();
+    assert!(
+        docs.join("c.md").is_file() && !docs.join("b.md").exists(),
+        "the move is refused"
+    );
+    let said = query::status(&a).view().said.unwrap_or_default();
+    assert!(said.contains("not saved"), "{said}");
+    let _ = fs::remove_dir_all(&d);
+}
+
 // TABS-14 (B4A-1): a rename in the checkout of one session renames the tabs and the last
 // document of the sessions whose checkout holds the file, not those of a session whose file of the
 // same name did not move.

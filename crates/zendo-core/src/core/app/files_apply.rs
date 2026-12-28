@@ -6,7 +6,8 @@ use crate::core::app::find::find_said;
 use crate::core::app::shown;
 use crate::core::app::work::work_said;
 use crate::core::app::{
-    Task, cmd, field_keys, files, files_open, info, library, library_said, new, version, work,
+    Task, cmd, field_keys, files, files_open, info, library, library_said, new, note_tabs, version,
+    work,
 };
 use crate::core::docs;
 use crate::core::shared::editor_io;
@@ -297,7 +298,14 @@ pub(in crate::core) fn prompt_waits(app: &App) -> Option<String> {
 /// A file operation that the library asks for goes to the runtime, unless a waiting move or a
 /// conflict holds it.
 pub(in crate::core) fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
-    if let Some(path) = waits_for_a_move(app, &op) {
+    // A tab of the target with text that is not saved holds the move (TABS-32).
+    let blocked = match &op {
+        FileOp::Move { target, .. } => note_tabs::move_blocked(app, target),
+        _ => None,
+    };
+    if let Some(why) = blocked {
+        info::flash(app, why);
+    } else if let Some(path) = waits_for_a_move(app, &op) {
         info::flash(
             app,
             format!(

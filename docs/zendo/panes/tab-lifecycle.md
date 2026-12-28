@@ -22,8 +22,8 @@ outside before it takes a key (TABS-30).
 
 **The file of a tab.** A rename or move in zendo changes the path of the tab of the file in each
 workspace in one step (TABS-14). A delete in zendo, also of a folder, closes the tab of each deleted
-file in each workspace (TABS-33). A file renamed, moved or deleted outside zendo keeps its tab on the
-old path, which says that the file is not there (TABS-26).
+file in each workspace (TABS-33). A file renamed, moved or deleted outside zendo keeps its tab on
+the old path, which says that the file is not there (TABS-26).
 
 ## Detailed requirements
 
@@ -46,12 +46,17 @@ old path, which says that the file is not there (TABS-26).
 Tests that verify these requirements are in `tests/tree_worktrees/doc_tabs.rs`,
 `tests/ui_panes/tab_waits.rs`, `tests/editor/agent_work.rs`,
 `crates/zendo-core/src/core/app/note_tabs_tests.rs` and
-`crates/zendo-core/src/core/docs/editing/tabs_tests.rs`; each test names its requirements. Among them: `a_file_gone_outside_keeps_its_tab` (TABS-26),
-`a_delete_in_zendo_closes_the_tab_in_each_workspace` (TABS-33),
-`a_rename_in_zendo_changes_the_path_of_its_tab` (TABS-14), `at_most_twelve_tabs_open` and
-`a_tab_with_unsaved_text_stays_over_twelve_tabs` (TABS-17),
-`a_tab_of_a_document_missing_in_the_session_stays` (TABS-19),
-`an_open_during_a_workspace_switch_stays` (TABS-27),
-`a_tab_in_write_mode_sees_a_change_from_outside` (TABS-11, TABS-30),
-`closing_a_tab_in_write_mode_leaves_write_mode` (TABS-31),
-`a_move_onto_a_gone_file_keeps_one_tab` (TABS-32), and `the_tabs_stay_after_a_restart` (TABS-13).
+`crates/zendo-core/src/core/docs/editing/tabs_tests.rs`; each test names its requirements. Among
+them:
+
+- `a_file_gone_outside_keeps_its_tab` (TABS-26);
+- `a_delete_in_zendo_closes_the_tab_in_each_workspace` (TABS-33);
+- `a_rename_in_zendo_changes_the_path_of_its_tab`, `a_rename_changes_the_tab_in_one_step` (TABS-14);
+- `at_most_twelve_tabs_open`, `a_tab_with_unsaved_text_stays_over_twelve_tabs` (TABS-17);
+- `a_tab_of_a_document_missing_in_the_session_stays` (TABS-19);
+- `an_open_during_a_workspace_switch_stays` (TABS-27);
+- `a_tab_in_write_mode_sees_a_change_from_outside` (TABS-11, TABS-30);
+- `closing_a_tab_in_write_mode_leaves_write_mode` (TABS-31);
+- `a_move_onto_a_gone_file_keeps_one_tab`, `a_move_onto_a_tab_with_unsaved_text_is_refused`
+  (TABS-32);
+- `the_tabs_stay_after_a_restart` (TABS-13).

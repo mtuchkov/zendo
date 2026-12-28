@@ -2,6 +2,7 @@
 //! delete in zendo, and a second path of one file (docs/zendo/panes/tab-lifecycle.md, TABS-9,
 //! TABS-17, TABS-20, TABS-29, TABS-33).
 use super::{LastDoc, Tabs};
+use crate::core::shared::renamed;
 
 impl Tabs {
     /// Close the tab that was active the longest time ago, never the active one and never one whose
@@ -92,5 +93,36 @@ impl Tabs {
             changed |= self.close_at(i);
         }
         changed
+    }
+
+    /// Before a rename or a move in zendo of `old` to `new`: each tab that did not move and whose
+    /// path a moved tab takes closes; where it was the active tab, the moved tab is active
+    /// (TABS-32).
+    pub(super) fn close_taken(&mut self, old: &str, new: &str) {
+        if self.docs.is_empty() {
+            return;
+        }
+        let paths: Vec<String> = self.docs.iter().map(|d| d.path.clone()).collect();
+        let to: Vec<String> = paths.iter().map(|p| renamed(p, old, new)).collect();
+        let moved = |i: usize| paths[i] != to[i];
+        let taken = |i: usize| !moved(i) && (0..paths.len()).any(|j| moved(j) && to[j] == to[i]);
+        let active = self.index();
+        let mover = |i: usize| (0..paths.len()).find(|j| moved(*j) && to[*j] == to[i]);
+        let next = if taken(active) {
+            mover(active)
+        } else {
+            Some(active)
+        };
+        let keep: Vec<bool> = (0..paths.len()).map(|i| !taken(i)).collect();
+        if keep.iter().all(|k| *k) {
+            return;
+        }
+        self.used.resize(self.docs.len(), 0);
+        let at = next.map(|n| keep[..n].iter().filter(|k| **k).count());
+        let mut k = keep.iter();
+        self.docs.retain(|_| *k.next().unwrap_or(&true));
+        let mut k = keep.iter();
+        self.used.retain(|_| *k.next().unwrap_or(&true));
+        self.active = at.unwrap_or(0);
     }
 }

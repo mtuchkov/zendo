@@ -314,11 +314,14 @@ impl Tabs {
         n > 0
     }
 
-    /// A rename or a move in zendo, of a file or of a folder that holds it (TABS-14, B4B-223).
+    /// A rename or a move in zendo, of a file or of a folder that holds it (TABS-14, B4B-223). A
+    /// tab on the new path, whose file was not there, closes (TABS-32).
     fn rename(&mut self, old: &str, new: &str) {
+        self.close_taken(old, new);
         self.docs
             .iter_mut()
             .for_each(|d| d.path = renamed(&d.path, old, new));
+        self.files.retain(|key, _| renamed(key, old, new) == *key);
         // The places of the history follow the rename too (HIST-8).
         self.history.rename(old, new);
     }

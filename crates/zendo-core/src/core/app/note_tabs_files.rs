@@ -64,3 +64,22 @@ pub(super) fn tell_unsaved(app: &mut App, cmds: &mut Commands) {
     let msg = docs::Msg::tabs_unsaved(app.state.session, keys);
     files_apply::docs_msg(app, cmds, msg);
 }
+
+/// A move in zendo onto `target` waits while a tab of `target` has text that is not saved: why, to
+/// say; none when the move can go (TABS-32).
+pub(in crate::core) fn move_blocked(app: &App, target: &Path) -> Option<String> {
+    let key = version::doc_key(app, target);
+    let unsaved = app.docs.writes_running().into_iter();
+    let mut unsaved = unsaved.chain(app.docs.writes_failed());
+    let tab = |n: usize| {
+        app.docs
+            .tabs_view(n)
+            .is_some_and(|t| t.paths.contains(&key))
+    };
+    let tabbed = app
+        .docs
+        .tab_sessions()
+        .any(|n| tab(n) && version::holds(app, n, target));
+    (tabbed && unsaved.any(|p| p == target))
+        .then(|| format!("{key} has a tab with text that is not saved: save it or close it first"))
+}

@@ -403,3 +403,18 @@ fn two_paths_of_one_file_are_one_tab() {
         (vec!["a", "b"], Some("a"))
     );
 }
+
+#[test]
+fn a_move_onto_the_path_of_a_tab_closes_that_tab() {
+    // TABS-32: `a` moves to `b`, whose tab says that its file is not there: the tab of `b` closes,
+    // and the moved tab is active where it was.
+    let mut t = tabs(&["a", "b", "c"], 1);
+    t.update(Msg::Rename {
+        old: "a".into(),
+        new: "b".into(),
+    });
+    assert_eq!(
+        (paths(&t), t.active().map(|d| d.path.as_str())),
+        (vec!["b", "c"], Some("b"))
+    );
+}

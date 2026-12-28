@@ -367,7 +367,7 @@ pub mod colors;
 #[path = "note_tabs_files.rs"]
 mod files_of_tabs;
 use files_of_tabs::{ask_file, ask_file_of, tell_unsaved};
-pub(in crate::core) use files_of_tabs::{delete_tabs, tab_file};
+pub(in crate::core) use files_of_tabs::{delete_tabs, move_blocked, tab_file};
 
 #[cfg(test)]
 #[path = "note_tabs_tests.rs"]
