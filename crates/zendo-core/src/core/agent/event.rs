@@ -8,7 +8,7 @@
 use super::{Agent, Msg, Out};
 use crate::core::agent::conversation::{self, Msg as Talk};
 use crate::core::agent::{background_work, connection, sessions};
-use crate::core::shared::agent::{Choice, Cmd, Event, ForkPermission, SideOut, fork_id};
+use crate::core::shared::agent::{Block, Choice, Cmd, Event, ForkPermission, SideOut, fork_id};
 use crate::core::shared::{Ask, At, IMAGE_PREFIX, Item, RECAP_PREFIX, ToolUse};
 use std::path::Path;
 
@@ -97,7 +97,7 @@ impl Agent {
             Event::UserText { key, text } => To::Thread(Talk::thread_user(key, text)),
             Event::Text { key, text } => To::Thread(Talk::thread_text(key, text)),
             Event::Thought { key } => To::Thread(Talk::thread_thought(key)),
-            Event::Blocked { key, title } => To::Thread(blocked(key, title)),
+            Event::Blocked { key, title, why } => To::Thread(blocked(key, title, why)),
             Event::Permission {
                 request, choices, ..
             } => return self.allow(request, &choices, at, out),
@@ -293,9 +293,9 @@ fn in_root(root: &Path, p: String) -> String {
     inside.unwrap_or(p)
 }
 
-/// A shell command of the thread `key` that a policy blocked, as an item of the thread.
-fn blocked(key: String, title: String) -> Talk {
-    Talk::thread_item(key, Item::Blocked(title))
+/// A request of the thread `key` that zendo answered no at once, as an item of the thread.
+fn blocked(key: String, title: String, why: Block) -> Talk {
+    Talk::thread_item(key, Item::Blocked(why, title))
 }
 
 /// The thread an event belongs to.

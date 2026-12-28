@@ -1,6 +1,6 @@
 //! The shared types of the core: what each component may name. They name no component and
 //! nothing of the root (COMP-2).
-use crate::core::shared::agent::{Attachment, Pick, Question, ToolInfo, ToolState};
+use crate::core::shared::agent::{Attachment, Block, Pick, Question, ToolInfo, ToolState};
 use chrono::Local;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -179,7 +179,8 @@ pub enum Item {
         started: Instant,
         took: Option<Duration>,
     },
-    Blocked(String),
+    /// A request of the agent that zendo answered no at once: its title, and why (ASIDE-26).
+    Blocked(Block, String),
     Info(String),
     Error(String),
     /// A question of the agent with choices (ACT-4).

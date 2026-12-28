@@ -5,7 +5,7 @@ use crate::core::agent::conversation::transcript::lay::item_inked;
 use crate::core::agent::conversation::transcript::lay::steps::shown_time;
 use crate::core::app::{Ask, ToolUse, chips};
 use crate::core::shared::agent;
-use crate::core::shared::agent::{ToolInfo, ToolState};
+use crate::core::shared::agent::{Block, ToolInfo, ToolState};
 use crate::core::shared::ink;
 use crate::core::shared::paint::{cursor_line, tint_keep};
 use crate::core::shared::theme::THEMES;
@@ -139,7 +139,7 @@ fn item() -> impl Strategy<Value = (Item, Duration)> {
         2 => text().prop_map(Item::User),
         3 => text().prop_map(Item::Agent),
         2 => prop::collection::vec(tool(), 0..5).prop_map(move |uses| Item::Tools { uses, started: now, took: None }),
-        1 => text().prop_map(Item::Blocked),
+        1 => (prop::sample::select(vec![Block::Shell, Block::ReadOnly]), text()).prop_map(|(why, s)| Item::Blocked(why, s)),
         1 => prop::sample::select(vec!["stopped", "two\nlines", ""]).prop_map(|s| Item::Info(s.into())),
         1 => text().prop_map(Item::Error),
         1 => ask().prop_map(|a| Item::Question(Box::new(a))),
