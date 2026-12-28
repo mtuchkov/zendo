@@ -298,3 +298,34 @@ fn copy_after_a_drag_with_ctrl_in_a_table_copies_what_the_release_copied() {
     assert_eq!(a.take_clip(), Some(released));
     let _ = fs::remove_dir_all(&root);
 }
+
+// PANES-34, NOTE-6: a drag upward from a cell of the second column to right of the text of a row
+// above copies only the cells of that column, and `copy` right after it copies the same.
+#[test]
+fn a_drag_up_to_right_of_a_row_in_a_table_keeps_to_the_column() {
+    let root = repo("table-up-padding", &files());
+    let mut a = app(&root);
+    let screen = draw(&mut a, 120, 30);
+    let y = screen
+        .iter()
+        .position(|r| r.contains("Branch"))
+        .expect("the table row");
+    let x = screen[y]
+        .find("main")
+        .map(|i| screen[y][..i].chars().count())
+        .unwrap();
+    let past = screen[y - 1].trim_end().chars().count() + 2;
+    assert!(screen[y - 1].contains("keep it"), "{screen:#?}");
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), past, y - 1);
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), past, y - 1);
+    draw(&mut a, 120, 30);
+    let released = a.take_clip().expect("the release copies");
+    assert!(
+        !released.contains("Branch") && !released.contains("Name"),
+        "{released:?}"
+    );
+    key(&mut a, KeyCode::Char('y'));
+    assert_eq!(a.take_clip(), Some(released));
+    let _ = fs::remove_dir_all(&root);
+}

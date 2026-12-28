@@ -73,7 +73,7 @@ fn drag_to_reader(app: &mut App, cmds: &mut Commands) {
         return;
     };
     let key = fit::shown_key(app, Pass::Front);
-    let Some((from, to)) = app.docs.read_drag_places(key, s.cells()) else {
+    let Some((from, to)) = app.docs.read_drag_places(key, s.cells(), s.free) else {
         return;
     };
     files_apply::docs_msg(app, cmds, docs::Msg::read_place(from.0, from.1));

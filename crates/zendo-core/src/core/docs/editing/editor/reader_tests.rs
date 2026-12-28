@@ -280,7 +280,7 @@ fn a_drag_copies_no_annotation() {
 fn the_places_of_a_drag_keep_out_of_annotations() {
     let rows = ["first row", "by Ann", "second row", "by Bob", "third"].map(String::from);
     let notes = [false, true, false, true, false];
-    let places = |a, h| drag_places((&rows, &notes), a, h);
+    let places = |a, h| drag_places((&rows, &notes), a, h, false);
     assert_eq!(
         places((0, 2), (1, 3)),
         ((0, 2), (0, 9)),

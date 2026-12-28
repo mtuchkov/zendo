@@ -125,7 +125,7 @@ pub fn drag_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
     head: Pos,
     lines: bool,
 ) -> String {
-    let (anchor, head) = drag_places((text, note), anchor, head);
+    let (anchor, head) = drag_places((text, note), anchor, head, lines);
     places_text((text, note, cont), anchor, head, lines)
 }
 
@@ -153,13 +153,20 @@ pub fn places_text<T: Texts + ?Sized, F: Flags + ?Sized, C: Conts + ?Sized>(
 
 /// The places of a drag of the mouse from `anchor` to `head`, in the order of the drag: a start
 /// right of the text of its row starts on the next row, and an end on the row of an annotation
-/// goes into the drag, to the text next to it (DOC-19). The release of the drag and a key right
-/// after it take their text from these places (PANES-70, NOTE-18).
+/// goes into the drag, to the text next to it (DOC-19). In a table with box borders, unless the
+/// drag selects whole lines (`lines`), the places stay: the cells of the columns between them are
+/// its text (PANES-34). The release of the drag and a key right after it take their text from these
+/// places (PANES-70, NOTE-18).
 pub fn drag_places<T: Texts + ?Sized, F: Flags + ?Sized>(
     (text, note): (&T, &F),
     anchor: Pos,
     head: Pos,
+    lines: bool,
 ) -> (Pos, Pos) {
+    let (lo, rows) = near(text, anchor.0);
+    if !lines && boxtable::in_table(&rows, rel(lo, anchor), rel(lo, head)).is_some() {
+        return (anchor, head);
+    }
     let len = |r: usize| text.text(r).map_or(0, |row| row.trim_end().chars().count());
     let flagged = |r: usize| note.flag(r) == Some(true);
     let (start, end) = (anchor.min(head), anchor.max(head));
