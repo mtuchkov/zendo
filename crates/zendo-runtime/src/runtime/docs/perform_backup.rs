@@ -166,7 +166,11 @@ pub(in crate::runtime) fn file_op_waits(real: &app::FileOp) -> Option<app::Refus
         FileOp::Delete { path } | FileOp::Make { path, .. } => vec![path.clone()],
         // The name that a move takes can have a backup with no file too (S73-9).
         FileOp::Move { old, target, .. } => vec![old.clone(), target.clone()],
-        FileOp::MakeFolder { .. } => return None,
+        // A folder has no backup; the delete of all that a folder holds looks at the backups of
+        // its files itself (FILES-129).
+        FileOp::MakeFolder { .. } | FileOp::DeleteFolder { .. } | FileOp::DeleteAll { .. } => {
+            return None;
+        }
     };
     let (path, why) = paths
         .into_iter()

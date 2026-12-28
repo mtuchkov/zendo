@@ -3,7 +3,9 @@
 //! the runtime does for it, and its news, the answers of the runtime (COMP-6).
 use crate::core::shared::disk::{Look, Seen, StructureNow};
 use crate::core::shared::note::Note;
-use crate::core::shared::{FileOp, FileRequest, Other, Place, Refusal, Ticket, Visible, Wrap};
+use crate::core::shared::{
+    FileOp, FileRequest, FolderCount, Other, Place, Refusal, Ticket, Visible, Wrap,
+};
 use crate::keys::KeyEvent;
 use crate::keys::QuestionAct;
 use crate::text::shared::Shared;
@@ -32,8 +34,8 @@ pub enum Msg {
         works: bool,
         at: String,
     },
-    /// `d`, `r` or `m` (`what`) on the file `rel` of the tree, from its root (FILES-37); `works`
-    /// and `at` as in `NewFile`.
+    /// `d`, `r` or `m` (`what`) on the file `rel` of the tree, or `D` on its folder `rel`
+    /// (FILES-126), from its root (FILES-37); `works` and `at` as in `NewFile`.
     FileAct {
         rel: Option<PathBuf>,
         what: char,
@@ -213,6 +215,11 @@ pub enum Msg {
     Folders {
         parent: String,
         names: Vec<PathBuf>,
+    },
+    /// What the folder `path` holds, for the question of its delete (FILES-127).
+    FolderCounted {
+        path: PathBuf,
+        count: Result<FolderCount, String>,
     },
     /// The worktree `wt` of the worktree view, with its base and the name of the base: the runtime
     /// reads its changes for the recap at most every `RECAP_EVERY` (FILES-29).

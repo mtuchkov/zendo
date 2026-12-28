@@ -120,35 +120,6 @@ fn free_beside(path: &Path) -> PathBuf {
         .unwrap_or_else(|| path.to_path_buf())
 }
 
-/// The operation on the files as they are: a note that got a different name is under that name,
-/// and a name inside a folder that moved before is inside its new name, also the target of a move
-/// (B4B-190).
-pub(in crate::runtime) fn in_place(context: &Context, op: FileOp) -> FileOp {
-    let placed = context.placed.lock().unwrap();
-    match op {
-        FileOp::Delete { path } => FileOp::Delete {
-            path: placed.real(path),
-        },
-        FileOp::Move { old, target, done } => FileOp::Move {
-            old: placed.real(old),
-            target: placed.inside(target),
-            done,
-        },
-        FileOp::Make {
-            path,
-            title,
-            template,
-        } => FileOp::Make {
-            path: placed.inside(path),
-            title,
-            template,
-        },
-        FileOp::MakeFolder { path } => FileOp::MakeFolder {
-            path: placed.inside(path),
-        },
-    }
-}
-
 pub(in crate::runtime) fn file_op(locks: &Path, op: &FileOp) -> Result<Option<String>, Refusal> {
     file_op_when(atomic::alive(), locks, op)
 }
@@ -165,6 +136,18 @@ pub(in crate::runtime) fn file_op_when(
     let folder_of = |path: &Path| path.parent().map_or(Ok(()), fs::create_dir_all);
     match op {
         FileOp::Delete { path } => fs::remove_file(path).map(|()| None).map_err(failed),
+        FileOp::DeleteAll { path, count } => {
+            super::perform_folder::delete_all(path, count, &atomic::alive).map(|()| None)
+        }
+        // `remove_dir` deletes only an empty folder: what it holds stays (FILES-126).
+        FileOp::DeleteFolder { path } => {
+            fs::remove_dir(path)
+                .map(|()| None)
+                .map_err(|error| match error.kind() {
+                    ErrorKind::DirectoryNotEmpty => Refusal::Failed(NOT_EMPTY.to_string()),
+                    _ => failed(error),
+                })
+        }
         FileOp::Move { target, .. } | FileOp::Make { path: target, .. } if target.exists() => {
             Err(Refusal::Exists)
         }
@@ -257,6 +240,9 @@ fn unreadable(error: &anyhow::Error) -> String {
         None => error.to_string(),
     }
 }
+
+/// A folder that holds a file or a folder is not deleted (FILES-127).
+const NOT_EMPTY: &str = "the folder is not empty: delete what it holds first";
 
 /// A file that is not UTF-8 text keeps its bytes (FAIL-5).
 const NOT_UTF8: &str = "the file is not UTF-8 text, and zendo does not write over it: save it as UTF-8 in another editor";

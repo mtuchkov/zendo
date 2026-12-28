@@ -6,7 +6,7 @@
 use crate::core::shared::disk::{Look, Seen, Source, Stamp};
 use crate::core::shared::note::Note;
 use crate::core::shared::{
-    Changed, FileOp, FileRequest, Other, Place, Refusal, Ticket, Visible, Wrap,
+    Changed, FileOp, FileRequest, FolderCount, Other, Place, Refusal, Ticket, Visible, Wrap,
 };
 use crate::text::field::Typed;
 use crate::text::markdown;
@@ -38,6 +38,9 @@ pub enum Cmd {
     },
     /// List the folders in the folder `parent` of the repository `root`.
     ListFolders { root: PathBuf, parent: String },
+    /// Count what the folder `path` of the repository `root` holds, for the question of its delete
+    /// (FILES-127).
+    CountFolder { root: PathBuf, path: PathBuf },
     /// Look at the disk: the facts beside the documents.
     LookAtDisk(Look),
     /// Which files of `known` (path from `root`, hash of the text) changed, for the marks of the
@@ -69,6 +72,7 @@ impl Cmd {
             Cmd::HashFiles { ticket, .. } => Some((Asked::Marks, *ticket)),
             Cmd::OpenDocument { .. }
             | Cmd::ListFolders { .. }
+            | Cmd::CountFolder { .. }
             | Cmd::LookAtDisk(_)
             | Cmd::HashNote { .. }
             | Cmd::WorktreeDiff { .. } => None,
@@ -124,6 +128,11 @@ pub enum News {
     },
     /// The folders in a folder of the repository.
     Folders { parent: String, names: Vec<PathBuf> },
+    /// What the folder `path` holds, or why it could not be read (FILES-127).
+    FolderCounted {
+        path: PathBuf,
+        count: Result<FolderCount, String>,
+    },
     /// What a look at the disk found.
     Seen(Box<Seen>),
     /// The files whose text differs from the last visit that counted, for the ask `ticket`.

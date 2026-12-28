@@ -46,6 +46,7 @@ pub(super) fn message(news: News, waiting: &[PathBuf], held: Option<PathBuf>) ->
         News::LoadFailed { ticket, error } => Msg::LoadFailed { ticket, error },
         News::Hashed { body, hash } => Msg::Hashed { body, hash },
         News::Folders { parent, names } => Msg::Folders { parent, names },
+        News::FolderCounted { path, count } => Msg::FolderCounted { path, count },
         News::Seen(seen) => Msg::Seen(seen),
         News::Marked { ticket, marks } => Msg::Marked { ticket, marks },
         News::Sync(label) => Msg::Sync(label),

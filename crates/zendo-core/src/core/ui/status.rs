@@ -1,4 +1,5 @@
 //! The status bar.
+use super::status_delete;
 use super::status_keys::{KeysOf, NoteKeys, bar_keys, question_key};
 use super::{
     App, Cache, Focus, Frame, Line, Modifier, Paragraph, Rect, Span, Style, THEMES, Theme,
@@ -14,7 +15,7 @@ use crate::core::shared::doc_facts::Save;
 use crate::core::shared::structure::Structure;
 use crate::core::shared::theme;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The chat pane has the keys.
 fn claude(app: &App) -> bool {
@@ -33,7 +34,7 @@ pub(in crate::core) fn draw_bottom(
     area: Rect,
 ) {
     if query::docs(app).library_view().prompt.is_some() {
-        draw_file_prompt(f, app, t, area);
+        draw_file_prompt(f, app, t, (area, fr.now().instant));
     } else {
         draw_status(f, app, fr, t, area);
     }
@@ -233,7 +234,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
 
 /// The line of the status bar while a question about a file is open: `delete a.md? y / n`, or a
 /// field for a name or a folder, with the folder that `tab` completes to.
-fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
+fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, (area, now): (Rect, Instant)) {
     use crate::core::shared::file_prompt::FilePrompt;
     let Some(p) = &query::docs(app).library_view().prompt else {
         return;
@@ -245,6 +246,8 @@ fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     };
     let (badge, ask) = match p {
         FilePrompt::Delete(rel) => ("DELETE", format!("delete {}? ", name(rel))),
+        FilePrompt::DeleteFolder(rel) => ("DELETE", format!("delete the folder {}/? ", name(rel))),
+        FilePrompt::DeleteAll { rel, count, .. } => status_delete::ask(&name(rel), count.as_ref()),
         FilePrompt::Rename(rel, _) => ("RENAME", format!("{} → ", name(rel))),
         FilePrompt::Move(rel, _) => ("MOVE", format!("{} to folder ", name(rel))),
         FilePrompt::NewFile(_) => ("NEW FILE", String::new()),
@@ -265,7 +268,11 @@ fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     let used = 2 + badge.width() + 2 + 2 + ask.width();
     let Some(text) = p.field() else {
         let yes = question_key(app, "yes");
-        spans.push(Span::styled(format!("{yes} / n"), Style::new().fg(t.dim)));
+        let keys = match p {
+            FilePrompt::DeleteAll { ready, .. } => status_delete::keys(&yes, *ready, now),
+            _ => format!("{yes} / n"),
+        };
+        spans.push(Span::styled(keys, Style::new().fg(t.dim)));
         return f.render_widget(Paragraph::new(Line::from(spans)), area);
     };
     let ghost = files_apply::complete_folder(app, text.text())

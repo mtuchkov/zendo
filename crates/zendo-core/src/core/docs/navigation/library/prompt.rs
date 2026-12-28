@@ -29,7 +29,11 @@ pub(super) fn moved(prompt: &mut FilePrompt, old: &Path, new: &Path) {
         let at = name.cursor();
         name.replace_at(&new.file_name().unwrap_or_default().to_string_lossy(), at);
     }
-    if let FilePrompt::Delete(rel) | FilePrompt::Rename(rel, _) | FilePrompt::Move(rel, _) = prompt
+    if let FilePrompt::Delete(rel)
+    | FilePrompt::DeleteFolder(rel)
+    | FilePrompt::DeleteAll { rel, .. }
+    | FilePrompt::Rename(rel, _)
+    | FilePrompt::Move(rel, _) = prompt
         && let Some(to) = follow(rel)
     {
         *rel = to;
@@ -41,7 +45,10 @@ pub(super) fn moved(prompt: &mut FilePrompt, old: &Path, new: &Path) {
         FilePrompt::NewFile(text) | FilePrompt::NewFolder(text) => {
             follow_text(text, (&old, &new), false)
         }
-        FilePrompt::Delete(_) | FilePrompt::Rename(..) => {}
+        FilePrompt::Delete(_)
+        | FilePrompt::DeleteFolder(_)
+        | FilePrompt::DeleteAll { .. }
+        | FilePrompt::Rename(..) => {}
     }
 }
 

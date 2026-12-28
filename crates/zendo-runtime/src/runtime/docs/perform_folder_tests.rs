@@ -1,0 +1,262 @@
+//! The count and the delete of a folder with all that it holds, on the disk.
+use super::{count, count_on, delete_all, delete_on};
+use crate::core::app::Refusal;
+use std::cell::Cell;
+use std::io;
+use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+use std::{env, fs};
+use zendo_test_support::test_folder;
+
+/// zendo goes on: no panic stops its removals.
+fn live() -> io::Result<()> {
+    Ok(())
+}
+
+/// A repository of the test `name` with the folder `docs/x`: `a.md`, `sub/b.md`, a file that
+/// `.gitignore` names, a hidden file, a file that is not text, and an empty folder; beside it
+/// `docs/keep.md`, and `outside.md` at the root.
+fn repo(name: &str) -> (PathBuf, PathBuf) {
+    let root = test_folder::temp(name);
+    test_folder::make_repo(&root);
+    let x = root.join("docs/x");
+    fs::create_dir_all(x.join("sub")).unwrap();
+    fs::create_dir_all(x.join("empty")).unwrap();
+    fs::write(root.join(".gitignore"), "ignored.md\n").unwrap();
+    for (file, text) in [
+        ("a.md", "# A\n"),
+        ("sub/b.md", "# B\n"),
+        ("ignored.md", "# I\n"),
+    ] {
+        fs::write(x.join(file), text).unwrap();
+    }
+    fs::write(x.join(".hidden.md"), "# H\n").unwrap();
+    fs::write(x.join("picture.bin"), [0u8, 159, 146, 150]).unwrap();
+    fs::write(root.join("docs/keep.md"), "# K\n").unwrap();
+    fs::write(root.join("outside.md"), "# O\n").unwrap();
+    (root, x)
+}
+
+// FILES-127: the count names the files and the folders in the folder at any depth, and the files
+// that the text view of the tree does not show: ignored, hidden or not text.
+#[test]
+fn a_count_names_the_files_the_folders_and_the_hidden_files() {
+    let (root, x) = repo("folder-count");
+    let counted = count(&root, &x).unwrap();
+    assert_eq!(
+        (counted.files, counted.folders, counted.hidden),
+        (5, 2, 3),
+        "{counted:?}"
+    );
+    let missing = count(&root, &root.join("docs/none"));
+    assert!(missing.is_err_and(|why| why.starts_with("could not read none/")));
+}
+
+// FILES-127, FILES-132: the delete takes the folder with all that it holds; a link in it goes as
+// a link, and its target and the files beside the folder stay.
+#[test]
+fn a_delete_takes_all_and_a_link_as_a_link() {
+    let (root, x) = repo("folder-delete");
+    symlink(root.join("outside.md"), x.join("sub/link.md")).unwrap();
+    symlink(root.join("docs"), x.join("up")).unwrap();
+    let counted = count(&root, &x).unwrap();
+    assert_eq!(delete_all(&x, &counted, &live), Ok(()));
+    assert!(!x.exists(), "the folder is gone");
+    assert_eq!(
+        fs::read_to_string(root.join("outside.md")).unwrap(),
+        "# O\n"
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("docs/keep.md")).unwrap(),
+        "# K\n"
+    );
+}
+
+// FILES-130: a folder that changed after its count keeps all that it holds.
+#[test]
+fn a_changed_folder_deletes_nothing() {
+    let (root, x) = repo("folder-changed");
+    let counted = count(&root, &x).unwrap();
+    fs::write(x.join("sub/new.md"), "# N\n").unwrap();
+    assert_eq!(delete_all(&x, &counted, &live), Err(Refusal::Changed));
+    for file in ["a.md", "sub/b.md", "sub/new.md", "picture.bin"] {
+        assert!(x.join(file).is_file(), "{file} stays");
+    }
+}
+
+// FILES-129: a file in the folder whose backup waits for the choice of the user keeps the folder
+// as it is, and the refusal names the file.
+#[test]
+fn a_waiting_backup_deletes_nothing() {
+    let (root, x) = repo("folder-backup");
+    fs::write(x.join("a.md~~"), "# A before\n").unwrap();
+    let counted = count(&root, &x).unwrap();
+    let refused = delete_all(&x, &counted, &live);
+    assert!(
+        matches!(&refused, Err(Refusal::Waits { path, .. }) if path.ends_with("docs/x/a.md")),
+        "{refused:?}"
+    );
+    assert!(x.join("a.md").is_file() && x.join("a.md~~").is_file());
+}
+
+// FILES-131: a delete that stops on a failure keeps each file that it did not delete yet, and
+// says how far it came.
+#[test]
+fn a_stopped_delete_keeps_the_rest_and_says_how_far() {
+    // Setup: a folder with no write right that an interrupted run left gets it back, so that the
+    // setup of `test_folder` removes it.
+    let left = env::temp_dir().join(format!("folder-stopped-{:016x}", test_folder::tag()));
+    let _ = fs::set_permissions(left.join("docs/x/sub"), fs::Permissions::from_mode(0o755));
+    let (root, x) = repo("folder-stopped");
+    let locked = x.join("sub");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+    let counted = count(&root, &x).unwrap();
+    let refused = delete_all(&x, &counted, &live);
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    let Err(Refusal::Failed(why)) = refused else {
+        panic!("a failure: {refused:?}");
+    };
+    // In path order `.hidden.md`, `a.md` and `ignored.md` go before `picture.bin`, and
+    // `sub/b.md` stops the delete.
+    assert!(
+        why.starts_with("stopped after 4 of 5 files, 1 left in x/: "),
+        "{why}"
+    );
+    assert!(x.join("sub/b.md").is_file(), "the rest stays");
+    assert!(!x.join("a.md").exists());
+}
+
+// FILES-129, S73-9: a backup `name~~` whose `name` is gone still waits: the folder stays, and the
+// refusal names its file.
+#[test]
+fn a_backup_with_no_file_deletes_nothing() {
+    let (root, x) = repo("folder-orphan");
+    fs::write(x.join("gone.md~~"), "# Only copy\n").unwrap();
+    let counted = count(&root, &x).unwrap();
+    let refused = delete_all(&x, &counted, &live);
+    assert!(
+        matches!(&refused, Err(Refusal::Waits { path, .. }) if path.ends_with("docs/x/gone.md")),
+        "{refused:?}"
+    );
+    assert!(x.join("gone.md~~").is_file() && x.join("a.md").is_file());
+}
+
+// FILES-132: a folder path that is itself a link to a folder is not counted and not deleted: the
+// files of its target stay.
+#[test]
+fn a_linked_folder_keeps_its_target() {
+    let (root, x) = repo("folder-linked");
+    let link = root.join("docs/link");
+    symlink(&x, &link).unwrap();
+    let counted = count(&root, &x).unwrap();
+    let not = count(&root, &link);
+    assert!(not.is_err_and(|why| why.contains("link/ is not a folder")));
+    assert!(delete_all(&link, &counted, &live).is_err());
+    assert!(x.join("a.md").is_file() && x.join("sub/b.md").is_file());
+}
+
+// FILES-130: a file whose text changed with the same size after the count keeps the folder.
+#[test]
+fn a_changed_text_of_the_same_size_deletes_nothing() {
+    let (root, x) = repo("folder-same-size");
+    let counted = count(&root, &x).unwrap();
+    fs::write(x.join("a.md"), "# Z\n").unwrap();
+    let later = SystemTime::now() + Duration::from_secs(3600);
+    fs::File::options()
+        .write(true)
+        .open(x.join("a.md"))
+        .and_then(|file| file.set_modified(later))
+        .unwrap();
+    assert_eq!(delete_all(&x, &counted, &live), Err(Refusal::Changed));
+    assert_eq!(fs::read_to_string(x.join("a.md")).unwrap(), "# Z\n");
+}
+
+// FAIL-9, FILES-131: once zendo ends by a panic, the delete stops before its next removal, and
+// says how far it came.
+#[test]
+fn a_delete_stops_when_zendo_ends() {
+    let (root, x) = repo("folder-panic");
+    let counted = count(&root, &x).unwrap();
+    let calls = Cell::new(0);
+    let alive = || {
+        calls.set(calls.get() + 1);
+        match calls.get() {
+            1 | 2 => Ok(()),
+            _ => Err(io::Error::other("zendo ends")),
+        }
+    };
+    let refused = delete_all(&x, &counted, &alive);
+    assert_eq!(
+        refused,
+        Err(Refusal::Failed(
+            "stopped after 2 of 5 files, 3 left in x/: zendo ends".into()
+        ))
+    );
+    assert!(x.join("ignored.md").is_file() && x.join("sub/b.md").is_file());
+}
+
+/// The disk of each path as the system tells it, but a folder named `mnt`, where another disk is
+/// mounted.
+fn mnt_mounted(path: &Path, meta: &fs::Metadata) -> u64 {
+    meta.dev() + u64::from(path.file_name() == Some("mnt".as_ref()))
+}
+
+// FILES-134: another disk mounted on a folder in the folder of a delete: the count does not go
+// into it, the delete takes nothing, and the refusal names it.
+#[test]
+fn a_mounted_disk_in_the_folder_deletes_nothing() {
+    let (root, x) = repo("folder-mount");
+    fs::create_dir_all(x.join("sub/mnt")).unwrap();
+    fs::write(x.join("sub/mnt/disk.md"), "# D\n").unwrap();
+    let why = "x/sub/mnt is another disk mounted in the folder";
+    assert_eq!(count_on(&root, &x, mnt_mounted), Err(why.to_string()));
+    let counted = count(&root, &x).unwrap();
+    let refused = delete_on(&x, &counted, &live, mnt_mounted);
+    assert_eq!(refused, Err(Refusal::Failed(why.into())));
+    assert!(x.join("sub/mnt/disk.md").is_file() && x.join("a.md").is_file());
+}
+
+// FILES-134: a folder that is itself the mount point of another disk is not counted and not
+// deleted.
+#[test]
+fn a_folder_that_is_a_mounted_disk_deletes_nothing() {
+    let (root, x) = repo("folder-mount-self");
+    let mnt = root.join("docs/mnt");
+    fs::rename(&x, &mnt).unwrap();
+    let why = "mnt is another disk mounted in the folder";
+    assert_eq!(count_on(&root, &mnt, mnt_mounted), Err(why.to_string()));
+    let counted = count(&root, &mnt).unwrap();
+    let refused = delete_on(&mnt, &counted, &live, mnt_mounted);
+    assert_eq!(refused, Err(Refusal::Failed(why.into())));
+    assert!(mnt.join("a.md").is_file());
+}
+
+// FILES-127, FILES-25: a folder of the notes outside the repository, as the tree gives it with its
+// whole path: the count names as hidden only the files that the notes of the tree do not show,
+// and the delete takes the folder and leaves the notes beside it.
+#[test]
+fn a_notes_folder_outside_the_repository_counts_and_goes() {
+    let (root, _) = repo("folder-notes");
+    let notes = test_folder::temp("folder-notes-outside");
+    let old = notes.join("old");
+    fs::create_dir_all(&old).unwrap();
+    for (file, text) in [
+        ("a.md", "# A\n"),
+        ("b.md", "# B\n"),
+        (".hidden.md", "# H\n"),
+    ] {
+        fs::write(old.join(file), text).unwrap();
+    }
+    fs::write(old.join("picture.bin"), [0u8, 159]).unwrap();
+    fs::write(notes.join("keep.md"), "# K\n").unwrap();
+    let counted = count(&root, &old).unwrap();
+    assert_eq!(
+        (counted.files, counted.folders, counted.hidden),
+        (4, 0, 2),
+        "{counted:?}"
+    );
+    assert_eq!(delete_all(&old, &counted, &live), Ok(()));
+    assert!(!old.exists() && notes.join("keep.md").is_file());
+    let _ = fs::remove_dir_all(&notes);
+}

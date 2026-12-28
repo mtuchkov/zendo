@@ -77,6 +77,12 @@ pub(in crate::core) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path,
     library::reload(app, cmds);
 }
 
+/// The files in the folder `path` whose text is not saved, from the repository (FILES-129).
+pub(super) fn unsaved_in(app: &App, path: &Path) -> Vec<String> {
+    let files = app.docs.unsaved_under(path);
+    files.iter().map(|file| info::rel(app, file)).collect()
+}
+
 /// The thread, the session and the history of a deleted file go with it: its name is free
 /// for a new note (NOTE-35).
 pub(in crate::core) fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
@@ -84,8 +90,10 @@ pub(in crate::core) fn file_deleted(app: &mut App, cmds: &mut Commands, key: Str
     let path = app.cfg.root.join(&key);
     docs_msg(app, cmds, docs::Msg::writes_deleted(path));
     app.state.forget_note(&key);
-    app.state.files.remove(&key);
-    app.state.recent.retain(|opened| opened.path != key);
+    // A deleted folder takes the state of the files in it along (FILES-127).
+    let gone = |rel: &str| Path::new(rel).starts_with(&key);
+    app.state.files.retain(|rel, _| !gone(rel));
+    app.state.recent.retain(|opened| !gone(&opened.path));
     docs_msg(app, cmds, docs::Msg::logs_remove(key.clone()));
     cmd::save_state(app, cmds);
     events::agent_msg(app, cmds, agent::Msg::thread_remove(key.clone()));
@@ -220,7 +228,11 @@ fn take_back(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
 /// (B4B-221, B4B-222).
 pub(super) fn waits_for_a_move(app: &App, op: &FileOp) -> Option<PathBuf> {
     let names = match op {
-        FileOp::Delete { path } | FileOp::Make { path, .. } | FileOp::MakeFolder { path } => {
+        FileOp::Delete { path }
+        | FileOp::DeleteFolder { path }
+        | FileOp::DeleteAll { path, .. }
+        | FileOp::Make { path, .. }
+        | FileOp::MakeFolder { path } => {
             vec![path]
         }
         FileOp::Move { old, target, .. } => vec![old, target],

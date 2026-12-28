@@ -264,6 +264,8 @@ pub(in crate::core) fn file_refused(
             return undo_move(app, cmds, &op, "a file with that name exists".to_string());
         }
         Refusal::Failed(error) => error,
+        // The library counts the folder again (FILES-130).
+        Refusal::Changed => "the folder changed since the question".to_string(),
         // The core asks the backups to look at the two files, so that the question shows
         // (WRITE-26, WRITE-23).
         Refusal::Waits { path, why } => {
@@ -272,7 +274,12 @@ pub(in crate::core) fn file_refused(
         }
     };
     let text = match &op {
-        FileOp::Delete { .. } => format!("delete failed: {why}"),
+        FileOp::Delete { .. } | FileOp::DeleteFolder { .. } => format!("delete failed: {why}"),
+        // FILES-131: the tree shows what is left.
+        FileOp::DeleteAll { .. } => {
+            info::scan_tree(app, cmds);
+            format!("delete failed: {why}")
+        }
         FileOp::Move { done, .. } => format!("{} failed: {why}", done.unwrap_or("rename")),
         FileOp::Make { .. } => format!("could not make the file: {why}"),
         FileOp::MakeFolder { .. } => format!("could not make the folder: {why}"),
@@ -296,7 +303,18 @@ pub(in crate::core) fn prompt_waits(app: &App) -> Option<String> {
 /// A file operation that the library asks for goes to the runtime, unless a waiting move or a
 /// conflict holds it.
 pub(in crate::core) fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
-    if let Some(path) = waits_for_a_move(app, &op) {
+    // FILES-129: a folder with unsaved text in it stays, with all its files.
+    let unsaved = match &op {
+        FileOp::DeleteAll { path, .. } => unsaved_in(app, path),
+        _ => Vec::new(),
+    };
+    if !unsaved.is_empty() {
+        let files = unsaved.join(", ");
+        info::flash(
+            app,
+            format!("delete failed: unsaved text in {files}: save it first"),
+        );
+    } else if let Some(path) = waits_for_a_move(app, &op) {
         info::flash(
             app,
             format!(
@@ -332,7 +350,7 @@ pub(in crate::core) fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
 #[path = "files_moves.rs"]
 mod moves;
 pub(in crate::core) use moves::{file_deleted, file_moved, move_file, moved_outside, note_placed};
-use moves::{undo_move, waits_for_a_move};
+use moves::{undo_move, unsaved_in, waits_for_a_move};
 
 #[cfg(test)]
 #[path = "files_apply_tests.rs"]

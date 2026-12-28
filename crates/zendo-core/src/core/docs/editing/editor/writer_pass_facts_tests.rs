@@ -138,3 +138,25 @@ fn the_mark_of_say_it_here_is_of_its_file() {
     assert_eq!(w.say_line_in(Pass::Front), None, "the float has no file");
     assert_eq!(w.say_line_in(Pass::Screen), Some(2));
 }
+
+// FILES-129, COMP-4: the files whose text no save wrote are those of each editor, also of the
+// float in front of the note pane: a saved float that has new text names its file.
+#[test]
+fn a_float_with_unsaved_text_names_its_file() {
+    let mut w = held();
+    let at = times::now();
+    update(&mut w, Msg::OpenFloat { error: None }, at);
+    update(&mut w, Msg::TypeStr("idea".into()), at);
+    update(&mut w, Msg::Touch, at);
+    let saved = Msg::Saved {
+        path: "/r/docs/idea.md".into(),
+    };
+    update(&mut w, saved, at);
+    assert!(
+        w.unsaved_docs().is_empty(),
+        "the float is saved, the pane reads"
+    );
+    update(&mut w, Msg::TypeStr(" more".into()), at);
+    update(&mut w, Msg::Touch, at);
+    assert_eq!(w.unsaved_docs(), [PathBuf::from("/r/docs/idea.md")]);
+}

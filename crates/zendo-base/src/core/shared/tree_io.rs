@@ -55,7 +55,8 @@ pub enum Out {
     Unused,
     /// `enter` in the name filter: open this file, from the root of the repository.
     FilterOpen(PathBuf),
-    /// A key of a file action on the selected file: `d` delete, `r` rename, `m` move (FILES-37).
+    /// A key of a file action on the selected file: `d` delete, `r` rename, `m` move (FILES-37); or
+    /// `D` delete on the selected folder (FILES-126).
     File {
         rel: Option<PathBuf>,
         what: char,

@@ -8,7 +8,7 @@ use crate::core::shared::large_draw::Draw;
 use crate::core::shared::large_draw::Row;
 #[cfg(test)]
 use std::ops::Range;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 impl Editing {
     /// A read view of a large document is open, also when the note pane shows another document
@@ -66,6 +66,11 @@ impl Editing {
     ) -> Option<Draw> {
         self.large_shows(open)
             .then(|| self.large.draw(height, width))
+    }
+
+    /// The files of the large documents whose write mode has edits that no save wrote (FILES-129).
+    pub(in crate::core::docs) fn large_unsaved_paths(&self) -> Vec<PathBuf> {
+        self.large.unsaved_paths()
     }
 }
 

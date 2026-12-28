@@ -2,18 +2,24 @@
 use crate::common;
 use crate::common::docs_mode;
 use common::{app, ctrl, draw, key, repo, typ, until};
-use std::fs;
-use std::path::Path;
+use std::env;
+use std::fs::{self, Permissions};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 use zendo::core::agent;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, fit, info};
+use zendo::core::app::{Focus, Mode, fit, info, wake};
 use zendo::core::docs;
+use zendo::core::shared::FolderCount;
 use zendo::core::shared::agent::Event;
 use zendo::core::shared::file_prompt::FilePrompt;
 use zendo::core::shared::read_place;
 use zendo::core::shared::state::Recap;
+use zendo::core::shared::tree::{Kind, View as TreeView};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::Driver;
+use zendo_test_support::test_folder;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";
 
@@ -88,6 +94,229 @@ fn f4_starts_in_the_folder_of_the_selection_and_tab_completes() {
         query::docs(&a).library_view().prompt.cloned(),
         Some(FilePrompt::NewFile("docs/zendo/".into()))
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// FILES-18, FILES-19 (issue #80): `f3` on a folder and a name with `.md` make a file from the
+// template of the folder, and the tree shows it as a file, not as a folder.
+#[test]
+fn f3_with_a_markdown_name_makes_a_file_not_a_folder() {
+    let mut with_template = files();
+    with_template.push((
+        "project-structure.toml",
+        "[project]\nname = \"t\"\n[[entry]]\npath = \"docs/zendo\"\nmain = true\ntemplate = \"docs/spec.md\"\n",
+    ));
+    with_template.push(("docs/spec.md", "# Title\n\n## Requirements\n"));
+    let root = repo("flow-new-md", &with_template);
+    let mut a = in_tree(&root, "docs/zendo");
+    key(&mut a, KeyCode::F(3));
+    assert_eq!(
+        query::docs(&a).library_view().prompt.cloned(),
+        Some(FilePrompt::NewFile("docs/zendo/".into()))
+    );
+    typ(&mut a, "at-spec.md");
+    key(&mut a, KeyCode::Enter);
+    let made = root.join("docs/zendo/at-spec.md");
+    assert!(made.is_file(), "{} is a file", made.display());
+    let text = fs::read_to_string(&made).unwrap();
+    assert!(
+        text.contains("# At spec\n") && text.contains("## Requirements"),
+        "{text}"
+    );
+    a.tree(docs::Msg::tree_scan_again());
+    a.settle();
+    let tree = query::docs(&a).tree_view();
+    let row = tree
+        .rows
+        .iter()
+        .find(|r| r.rel == Path::new("docs/zendo/at-spec.md"));
+    assert_eq!(
+        row.map(|r| r.kind.clone()),
+        Some(Kind::File),
+        "the row of the new file"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// An app with the text view of the tree, which shows every folder (FILES-17), and the folder
+/// `rel` selected.
+fn on_folder(root: &Path, rel: &str) -> Driver {
+    reselect(app(root), rel)
+}
+
+/// The app `a` with the text view of the tree in focus, and the folder `rel` selected.
+fn reselect(mut a: Driver, rel: &str) -> Driver {
+    if !query::state(&a).tree {
+        a.toggle_tree();
+    }
+    a.settle();
+    a.tree(docs::Msg::tree_show_view(TreeView::Text));
+    a.tree(docs::Msg::tree_scan_again());
+    a.settle();
+    draw(&mut a, 140, 30);
+    a.focus_on(Focus::Tree);
+    a.tree(docs::Msg::tree_reveal(rel.into()));
+    let tree = query::docs(&a).tree_view();
+    let picked = tree
+        .rows
+        .get(tree.sel)
+        .map(|r| (r.rel.clone(), r.kind.clone()));
+    assert!(
+        matches!(&picked, Some((at, Kind::Dir { .. })) if at == Path::new(rel)),
+        "the tree selects the folder {rel}: {picked:?}"
+    );
+    a
+}
+
+// FILES-126 (issue #80): `delete` on an empty folder asks, and `y` deletes the folder.
+#[test]
+fn delete_and_yes_delete_an_empty_folder() {
+    let root = repo("flow-del-dir", &files());
+    fs::create_dir_all(root.join("docs/zendo/at-spec.md")).unwrap();
+    let mut a = on_folder(&root, "docs/zendo/at-spec.md");
+    key(&mut a, KeyCode::Delete);
+    assert_eq!(
+        query::docs(&a).library_view().prompt.cloned(),
+        Some(FilePrompt::DeleteFolder("docs/zendo/at-spec.md".into()))
+    );
+    key(&mut a, KeyCode::Char('y'));
+    assert!(
+        !root.join("docs/zendo/at-spec.md").exists(),
+        "the folder is gone"
+    );
+    assert!(root.join("docs/zendo/zendo.md").is_file());
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// The first question on the folder `docs/zendo`, which holds `inner/` and `picture.bin` too, and
+/// its `y`, on a clock that moves only when the test lets time pass.
+fn asked_twice(name: &str) -> (PathBuf, Driver) {
+    let root = repo(name, &files());
+    fs::create_dir_all(root.join("docs/zendo/inner")).unwrap();
+    fs::write(root.join("docs/zendo/picture.bin"), [0u8, 159, 146, 150]).unwrap();
+    let mut a = on_folder(&root, "docs/zendo");
+    a.freeze();
+    key(&mut a, KeyCode::Delete);
+    key(&mut a, KeyCode::Char('y'));
+    (root, a)
+}
+
+fn second_question(a: &Driver) -> Option<FolderCount> {
+    match query::docs(a).library_view().prompt {
+        Some(FilePrompt::DeleteAll { count, .. }) => *count,
+        _ => None,
+    }
+}
+
+// FILES-127, FILES-133 (issue #80): a folder with files asks a second question with its count;
+// a `y` within 2 s of it is dropped and starts the wait again, and a `y` 2 s after the last one
+// deletes the folder with all that it holds.
+#[test]
+fn a_folder_with_files_asks_twice_and_goes_whole() {
+    let (root, mut a) = asked_twice("flow-del-full");
+    let count = second_question(&a).expect("the second question");
+    assert_eq!((count.files, count.folders, count.hidden), (3, 1, 1));
+    let screen = draw(&mut a, 140, 30);
+    assert!(
+        screen[29].contains("DELETE ALL")
+            && screen[29].contains("zendo/ holds 3 files and 1 folder, 1 not shown in the tree"),
+        "the last row: {}",
+        screen[29]
+    );
+    // VIEW-11: the `y` of the key hint comes at a wake.
+    let wake_at = |a: &Driver| {
+        let timers = wake::timers(a);
+        timers
+            .into_iter()
+            .find(|(name, _)| *name == "delete question")
+            .and_then(|(_, at)| at)
+    };
+    assert!(
+        wake_at(&a).is_some(),
+        "the y of the question waits for a wake"
+    );
+    a.pass(Duration::from_millis(1999));
+    key(&mut a, KeyCode::Char('y'));
+    assert!(root.join("docs/zendo/zendo.md").is_file(), "a y too early");
+    assert!(second_question(&a).is_some(), "the question stays");
+    // The early `y` starts the wait again (FILES-133).
+    a.pass(Duration::from_millis(1999));
+    assert!(wake_at(&a).is_some(), "the y still waits");
+    a.pass(Duration::from_millis(1));
+    assert!(wake_at(&a).is_none(), "the wake came");
+    let screen = draw(&mut a, 140, 30);
+    assert!(
+        screen[29].contains("delete all? y / n"),
+        "the last row: {}",
+        screen[29]
+    );
+    key(&mut a, KeyCode::Char('y'));
+    assert!(!root.join("docs/zendo").exists(), "the folder is gone");
+    assert!(root.join(NOTE).is_file(), "the files beside stay");
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// New text in the note `docs/zendo/notes.md`, the delete of `docs/zendo`, its first `y` and the
+/// wait of 2 s of the second question, in which the save after a pause of 1.5 s runs. Where
+/// `locked`, the folder has no write right, so that the save fails.
+fn typed_then_delete(root: &Path, locked: bool) -> Driver {
+    let mut a = app(root);
+    a.open_file(root.join("docs/zendo/notes.md"));
+    a.focus_on(Focus::Note);
+    a.freeze();
+    draw(&mut a, 140, 30);
+    key(&mut a, KeyCode::Char('i'));
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
+    typ(&mut a, "more ");
+    let mut a = reselect(a, "docs/zendo");
+    if locked {
+        fs::set_permissions(root.join("docs/zendo"), Permissions::from_mode(0o555)).unwrap();
+    }
+    key(&mut a, KeyCode::Delete);
+    key(&mut a, KeyCode::Char('y'));
+    a.pass(Duration::from_secs(2));
+    key(&mut a, KeyCode::Char('y'));
+    a
+}
+
+// FILES-129 (issue #80): a folder with a file whose text no save could write stays whole, and the
+// status bar names the file.
+#[test]
+fn a_folder_with_unsaved_text_stays() {
+    // Setup: a folder with no write right that an interrupted run left gets it back, so that the
+    // setup of `repo` removes it.
+    let left = env::temp_dir().join(format!("zendo-ui-flow-del-unsaved-{}", test_folder::tag()));
+    let _ = fs::set_permissions(left.join("docs/zendo"), Permissions::from_mode(0o755));
+    let root = repo("flow-del-unsaved", &files());
+    let a = typed_then_delete(&root, true);
+    fs::set_permissions(root.join("docs/zendo"), Permissions::from_mode(0o755)).unwrap();
+    assert!(
+        root.join("docs/zendo/zendo.md").is_file(),
+        "the folder stays"
+    );
+    let said = query::status(&a).view().said.unwrap_or_default();
+    assert!(
+        said.contains("unsaved text in docs/zendo/notes.md"),
+        "{said}"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// FILES-130, FILES-133 (issue #80): text that the save writes while the second question waits
+// changes the folder: nothing is deleted, the folder is counted again and the question asks again.
+#[test]
+fn text_saved_in_the_wait_counts_the_folder_again() {
+    let root = repo("flow-del-saved", &files());
+    let a = typed_then_delete(&root, false);
+    let text = fs::read_to_string(root.join("docs/zendo/notes.md")).unwrap();
+    assert!(text.contains("more "), "the save wrote the text: {text}");
+    assert!(
+        root.join("docs/zendo/zendo.md").is_file(),
+        "the folder stays"
+    );
+    assert!(second_question(&a).is_some(), "the question asks again");
+    let said = query::status(&a).view().said.unwrap_or_default();
+    assert!(said.contains("it is counted again"), "{said}");
     let _ = fs::remove_dir_all(&root);
 }
 

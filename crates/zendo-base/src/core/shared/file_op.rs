@@ -8,6 +8,17 @@ pub enum FileOp {
     Delete {
         path: PathBuf,
     },
+    /// Delete the folder `path` only while it is empty: the runtime deletes no file and no folder
+    /// in it (FILES-126).
+    DeleteFolder {
+        path: PathBuf,
+    },
+    /// Delete the folder `path` with all that it holds, while it holds what the question counted
+    /// (`count`): else nothing goes (FILES-127, FILES-130). A link goes as a link (FILES-132).
+    DeleteAll {
+        path: PathBuf,
+        count: FolderCount,
+    },
     /// Rename or move: the runtime makes the folder of `target`, and refuses a target that is
     /// there. `done` is the word for the message, "renamed" or "moved"; none for a move that the
     /// model made by itself and shows already.
@@ -40,6 +51,29 @@ pub enum Refusal {
         path: PathBuf,
         why: String,
     },
+    /// The folder of a delete holds other files or folders than the question counted (FILES-130).
+    Changed,
+}
+
+/// What a folder holds, as the runtime counted it for the question of its delete (FILES-127).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FolderCount {
+    /// The files in it and in its folders; a link counts as a file.
+    pub files: usize,
+    /// The folders in it, at any depth, not itself.
+    pub folders: usize,
+    /// The files of `files` that the text view of the tree does not show: ignored or hidden.
+    pub hidden: usize,
+    /// The hash of the paths, the kinds and the sizes of all that it holds: a change between the
+    /// question and the delete changes it (FILES-130).
+    pub print: u64,
+}
+
+impl FolderCount {
+    /// The folder holds nothing.
+    pub fn is_empty(&self) -> bool {
+        self.files == 0 && self.folders == 0
+    }
 }
 
 /// A request of the runtime for a file, which the library passes up to its parent (decision D3 of
