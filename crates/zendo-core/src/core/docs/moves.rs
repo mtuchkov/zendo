@@ -120,8 +120,9 @@ impl Docs {
             old: old.clone(),
             new: new.clone(),
         };
-        let outs = self.storage_update(msg, at);
-        self.follow(old, new, true, at);
+        let mut outs = self.storage_update(msg, at);
+        self.follow(old.clone(), new.clone(), true, at);
+        outs.push(Out::RenamedOutside { old, new });
         outs
     }
 

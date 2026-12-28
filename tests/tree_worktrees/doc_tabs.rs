@@ -217,8 +217,8 @@ async fn each_session_has_its_own_tabs() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-4, TABS-8, TABS-9, TABS-10: the file tree changes the active tab; `alt-.`, `alt-,`, `alt-w`
-// and a click change the tabs; the last tab does not close.
+// TABS-1, TABS-8, TABS-9, TABS-10: the file tree opens a tab; `alt-.`, `alt-,`, `alt-w` and a click
+// change the tabs; the last tab does not close.
 #[tokio::test]
 async fn the_keys_and_a_click_change_the_tabs() {
     let d = scratch("keys");
@@ -229,8 +229,11 @@ async fn the_keys_and_a_click_change_the_tabs() {
     a.tick();
     assert_eq!(
         tabs(&a),
-        (vec!["docs/a.md".into(), "docs/c.md".into()], 1),
-        "the open changes the active tab"
+        (
+            vec!["docs/a.md".into(), "docs/b.md".into(), "docs/c.md".into()],
+            2
+        ),
+        "the open opens a tab"
     );
     alt(&mut a, '.');
     assert!(current(&a).ends_with("docs/a.md"), "around the end");
@@ -251,6 +254,7 @@ async fn the_keys_and_a_click_change_the_tabs() {
         });
     }
     assert!(current(&a).ends_with("docs/c.md"), "the click");
+    alt(&mut a, 'w');
     alt(&mut a, 'w');
     assert_eq!(tabs(&a), (vec!["docs/a.md".into()], 0));
     alt(&mut a, 'w');
@@ -527,8 +531,8 @@ fn mark_at(a: &mut App, mark: char) -> Option<(u16, u16)> {
     Some((rows[1][..x].chars().count() as u16, 1))
 }
 
-// TABS-4, TABS-5: the active tab holds what the note pane shows, also while the tree has the
-// focus; the tab row shows also one tab, with the name of the document on the screen.
+// TABS-5, TABS-24: the tab row shows also one tab; a document that the tree opens while the tree
+// has the focus names its own tab at once, and the tab keeps it.
 #[tokio::test]
 async fn the_active_tab_holds_what_the_note_pane_shows() {
     let d = scratch("container");
@@ -543,7 +547,13 @@ async fn the_active_tab_holds_what_the_note_pane_shows() {
         "the name follows at once"
     );
     a.tick();
-    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/c.md".into()], 1));
+    assert_eq!(
+        tabs(&a),
+        (
+            vec!["docs/a.md".into(), "docs/b.md".into(), "docs/c.md".into()],
+            2
+        )
+    );
     alt(&mut a, ',');
     alt(&mut a, '.');
     assert!(
@@ -710,9 +720,10 @@ async fn a_tab_of_a_document_missing_in_the_session_stays() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-4: the tab of a deleted document takes the next document of the tree.
+// TABS-26: the file of a tab deleted outside zendo keeps its tab, which says that the file is not
+// there; a file from the tree opens a tab of its own.
 #[tokio::test]
-async fn the_tab_of_a_deleted_document_takes_the_next_one() {
+async fn a_file_gone_outside_keeps_its_tab() {
     let d = scratch("deleted");
     let root = d.join("repo");
     let mut a = on_a(&root);
@@ -721,7 +732,16 @@ async fn the_tab_of_a_deleted_document_takes_the_next_one() {
     a.focus_on(Focus::Tree);
     a.open_file(root.join("docs/c.md"));
     a.tick();
-    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/c.md".into()], 1));
+    let names = vec!["docs/a.md".into(), "docs/b.md".into(), "docs/c.md".into()];
+    assert_eq!(tabs(&a), (names.clone(), 2));
+    alt(&mut a, ',');
+    a.tick();
+    assert_eq!(tabs(&a), (names, 1), "the tab of the gone file stays");
+    let rows = draw(&mut a, 120, 30);
+    assert!(
+        rows.iter().any(|r| r.contains("is not there")),
+        "the tab says that its file is not there: {rows:#?}"
+    );
     let _ = fs::remove_dir_all(&d);
 }
 
@@ -789,6 +809,59 @@ async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
         (1, 0),
         "the first line of find"
     );
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-1, TABS-28: each open of a document that no tab holds opens a tab right of the active
+// one: from the tree, from find (`alt-/`, its name, `enter`), from the notes list (`o`, `enter`)
+// and by a link; a move of the cursor of the tree opens none and keeps the document.
+#[tokio::test]
+async fn every_open_of_a_new_document_opens_a_tab() {
+    let d = scratch("every-open");
+    let root = d.join("repo");
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    fs::write(root.join("docs/notes/d.md"), "# D\n\nsee docs/e.md\n").unwrap();
+    fs::write(root.join("docs/e.md"), "# E\n").unwrap();
+    let mut a = on_a(&root);
+    a.toggle_tree();
+    a.focus_on(Focus::Tree);
+    key(&mut a, KeyCode::Char('j'));
+    key(&mut a, KeyCode::Char('j'));
+    a.tick();
+    assert_eq!(
+        tabs(&a),
+        (vec!["docs/a.md".into()], 0),
+        "a move of the tree"
+    );
+    assert!(current(&a).ends_with("docs/a.md"), "{}", current(&a));
+    a.open_file(root.join("docs/b.md"));
+    a.tick();
+    alt(&mut a, '/');
+    typ(&mut a, "c.md");
+    a.settle_find();
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    assert!(current(&a).ends_with("docs/c.md"), "find: {}", current(&a));
+    a.focus_on(Focus::Tree);
+    key(&mut a, KeyCode::Char('o'));
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    assert!(
+        current(&a).ends_with("docs/notes/d.md"),
+        "notes: {}",
+        current(&a)
+    );
+    a.focus_on(Focus::Note);
+    ctrl_click(&mut a, "docs/e.md", 2);
+    let names = [
+        "docs/a.md",
+        "docs/b.md",
+        "docs/c.md",
+        "docs/notes/d.md",
+        "docs/e.md",
+    ];
+    assert_eq!(tabs(&a), (names.map(String::from).to_vec(), 4));
+    assert!(current(&a).ends_with("docs/e.md"), "{}", current(&a));
     let _ = fs::remove_dir_all(&d);
 }
 
@@ -1356,9 +1429,9 @@ async fn the_class_follows_the_disk() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-4, TABS-22: while the float is open, the tab row shows the document behind it in its active
-// tab, though no tab holds it yet: that tab has the color of its file too. The screen behind the
-// float is dim, so the test reads the class that the tab row draws.
+// TABS-1, TABS-22: while the float is open, a document that opens behind it opens its tab, and the
+// tab has the color of its file. The screen behind the float is dim, so the test reads the class
+// that the tab row draws.
 #[tokio::test]
 async fn a_tab_behind_the_float_has_the_color_of_its_file() {
     let d = with_others("float");
@@ -1371,10 +1444,13 @@ async fn a_tab_behind_the_float_has_the_color_of_its_file() {
     a.tick();
     assert!(query::docs(&a).float_open(), "the float stays");
     assert!(
-        draw(&mut a, 120, 30)[1].starts_with(" gen.md "),
+        draw(&mut a, 120, 30)[1].contains(" gen.md "),
         "the tab row shows the document behind the float"
     );
-    assert_eq!(tabs(&a).0, ["docs/a.md"], "no tab holds it yet");
+    assert_eq!(
+        tabs(&a),
+        (vec!["docs/a.md".into(), "target/gen.md".into()], 1)
+    );
     let whose = colors::whose(&a, "target/gen.md");
     assert_eq!(whose, Whose::Foreign, "the active tab behind the float");
     let _ = fs::remove_dir_all(&d);

@@ -74,6 +74,12 @@ pub fn doc_missing(app: &App) -> bool {
     app.docs.library_view().peek.is_none() && app.docs.library_view().open_missing
 }
 
+/// The open document is not there in the checkout of an agent session with no worktree of its
+/// own: its file was renamed, moved or deleted outside zendo, and its tab says so (TABS-26).
+pub fn doc_gone(app: &App) -> bool {
+    doc_missing(app) && app.docs.worktree_of(app.state.session).is_none()
+}
+
 /// After a change of the agent session: the last document of that session, else the open
 /// document, in the version of that session (FILES-39, FILES-41, FILES-50, FILES-51).
 pub(in crate::core) fn follow_session(app: &mut App, cmds: &mut Commands) {
@@ -96,6 +102,10 @@ fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
     let Some((p, last)) = session_doc(app) else {
         return false;
     };
+    // The document of the active tab opens already, at the place of its opener (TABS-1, TABS-2).
+    if app.docs.library_view().opening == Some(&p) {
+        return true;
+    }
     // The open that waits is dropped too: the session shows its own document (DOC-12).
     if !app.docs.shows(&p) {
         files::open_file(app, cmds, p);

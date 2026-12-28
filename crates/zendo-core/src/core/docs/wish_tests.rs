@@ -240,15 +240,14 @@ fn active(d: &Docs) -> Option<String> {
     d.active_tab(0).map(|doc| doc.path.clone())
 }
 
-// TABS-3, TABS-4: the document that the note pane shows goes into the active tab; while the screen
-// waits for a look to follow the session that the user chose, it shows the document of the session
-// that the user left, which goes into no tab.
+// TABS-3, TABS-24: with no tab, the document that the note pane shows is the first tab; while the
+// screen waits for a look to follow the session that the user chose, it shows the document of the
+// session that the user left, which goes into no tab.
 #[test]
 fn a_tab_takes_the_shown_document_unless_the_screen_follows_a_session() {
     let shown = || Wish::TabShown {
         session: 0,
         path: "docs/a.md".into(),
-        own_tab: false,
     };
     let mut d = group();
     d.update(Msg::library_follow_at_look(), times::now());

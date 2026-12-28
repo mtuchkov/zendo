@@ -121,8 +121,11 @@ pub enum Out {
         gone: Vec<String>,
     },
     /// The tab that holds the document that opens became active: the note pane goes to its place
-    /// (TABS-4, TABS-16).
+    /// (TABS-2, TABS-25).
     TabAt(LastDoc),
+    /// The open document was renamed from outside, and write mode follows it (TOOLS-16): its
+    /// tabs follow it too, so that the tab names the document on the screen (TABS-24).
+    RenamedOutside { old: PathBuf, new: PathBuf },
     /// The undo history changed: the history file is written again, with this text.
     Logs(OwnText),
     /// What a key did in a field.

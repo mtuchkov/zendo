@@ -46,16 +46,9 @@ fn tab_file(app: &App, path: &str) -> PathBuf {
 }
 
 /// The question of the tabs of the active session: the files of the tabs as the tab row draws
-/// them in each pass, the screen behind a float too (TABS-4), with the facts of the disk that the
-/// looks found.
+/// them (TABS-24), with the facts of the disk that the looks found.
 fn question(app: &App) -> Files {
-    let (mut paths, _) = note_tabs::tab_paths(app, Pass::Front);
-    let (screen, _) = note_tabs::tab_paths(app, Pass::Screen);
-    let behind: Vec<String> = screen
-        .into_iter()
-        .filter(|path| !paths.contains(path))
-        .collect();
-    paths.extend(behind);
+    let (paths, _) = note_tabs::tab_paths(app, Pass::Front);
     let tabs: Vec<(String, PathBuf)> = paths
         .into_iter()
         .filter(|p| in_repo(app, p))

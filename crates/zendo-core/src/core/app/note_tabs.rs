@@ -1,6 +1,7 @@
-//! The tabs of the note pane (docs/zendo/panes/tabs.md, ADR 0031): a link opens its document in a
-//! tab, the actions and a click change the active tab. The tabs are in the state of the repo, by
-//! agent session; each step writes the open document into the active tab (TABS-3, TABS-4, TABS-13).
+//! The tabs of the note pane (docs/zendo/panes/tabs.md, ADR 0031, ADR 0054): each open of a
+//! document opens it in its tab or in a new tab, the actions and a click change the active tab. The
+//! tabs are in the state of the repo, by agent session; a tab keeps its path, and each step gives
+//! the active tab the place of its document (TABS-1, TABS-3, TABS-13, TABS-24).
 use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Target, Why};
 use crate::core::app::shown;
 use crate::core::app::{cmd, docs_calls, files, files_apply, find, info, jumps, version};
@@ -70,9 +71,9 @@ pub(super) fn keep_tabs(app: &mut App) {
     app.state.session_tabs = app.docs.tabs_saved();
 }
 
-/// The active tab holds the document that the note pane shows, also a preview of the tree, with
-/// its place in read mode; not the float, a session on the full screen or another version
-/// (TABS-4).
+/// The active tab takes the place of the document that the note pane shows, in read mode, when it
+/// holds that document; not the float, a session on the full screen or another version. No path
+/// of a tab changes (TABS-24, TABS-25).
 pub(in crate::core) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
     // After the key of a session the screen follows at the answer of a look: until then it shows
     // the document of the session that the user left, which is no tab of this one; the docs group
@@ -80,21 +81,14 @@ pub(in crate::core) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
     let Some(path) = shown_tab(app, Pass::Front) else {
         return;
     };
-    // A tab whose document is missing only in the checkout of this session stays: the document
-    // goes into a tab of its own (FILES-51, TABS-19). A deleted document leaves its tab.
-    let own_tab = active_tab(app).is_some_and(|d| d.path != path && missing_here(app, &d.path));
     let session = app.state.session;
-    let shown = docs::Wish::TabShown {
-        session,
-        path,
-        own_tab,
-    };
+    let shown = docs::Wish::TabShown { session, path };
     tabs_msg(app, cmds, docs::Msg::Wish(shown));
 }
 
-/// A document opens: where another tab holds it, that tab becomes active, at its place. The
-/// opener moves the cursor to its line after this, as find and the file of a step do (TABS-4,
-/// TABS-16).
+/// The user opens a document: the tab that holds it becomes active, at its place, else a new tab
+/// right of the active one holds it. The opener moves the cursor to its line after this, as find
+/// and the file of a step do (TABS-1, TABS-2).
 pub(in crate::core) fn show_tab_of_open(app: &mut App, cmds: &mut Commands) {
     let files = app.docs.library_view();
     let Some(path) = files
@@ -122,14 +116,6 @@ pub(in crate::core) fn show_tab_of_open(app: &mut App, cmds: &mut Commands) {
             out => files_apply::docs_said(app, cmds, out),
         }
     }
-}
-
-/// The document `path` is missing in the checkout of the session, as the last look found it, but
-/// the main checkout has it.
-fn missing_here(app: &App, path: &str) -> bool {
-    let main = app.cfg.root.join(path);
-    let here = version::session_path(app, &main);
-    here != main && !app.docs.is_there(&here) && app.docs.is_there(&main)
 }
 
 /// The key of the document that the note pane shows for the active tab (TABS-4, TABS-5). A
@@ -312,14 +298,13 @@ pub fn tab_outside(app: &App, path: &str) -> bool {
     version::doc_rel(app, &p).is_none() && !p.starts_with(app.docs.library_view().notes_dir)
 }
 
-/// The paths of the tabs of the active session and the active index; the active tab holds the
-/// document on the screen, also before the tick writes it (TABS-4).
+/// The paths of the tabs of the active session and the active index: each tab names its own path
+/// (TABS-24). With no tab yet, the document on the screen is the first tab, as the next step makes
+/// it (TABS-1, TABS-5).
 pub(in crate::core) fn tab_paths(app: &App, pass: Pass) -> (Vec<String>, usize) {
     let TabsView { mut paths, active } = tabs_view(app).unwrap_or_default();
-    match (shown_tab(app, pass), paths.get_mut(active)) {
-        (Some(live), Some(p)) => *p = live,
-        (Some(live), None) => paths.push(live),
-        _ => {}
+    if paths.is_empty() {
+        paths.extend(shown_tab(app, pass));
     }
     (paths, active)
 }

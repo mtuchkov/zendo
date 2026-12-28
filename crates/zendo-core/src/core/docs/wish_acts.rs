@@ -12,11 +12,7 @@ impl Docs {
         match wish {
             Wish::Fit(fit) => self.fit(fit, at),
             Wish::TabShown { .. } if self.follows() => Vec::new(),
-            Wish::TabShown {
-                session,
-                path,
-                own_tab,
-            } => self.route(Msg::tab_shown(session, path, own_tab), at),
+            Wish::TabShown { session, path } => self.route(Msg::tab_shown(session, path), at),
             Wish::ScanTree {
                 root,
                 notes,

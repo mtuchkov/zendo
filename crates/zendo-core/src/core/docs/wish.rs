@@ -68,14 +68,10 @@ pub enum Wish {
     /// A fit of the rows of the note pane or of the float, from the plan of the screen (DOC-10,
     /// DOC-25).
     Fit(Fit),
-    /// The note pane shows the document `path` of agent session `session`: it goes into the
-    /// active tab, with `own_tab` into a tab of its own; not while the screen follows the session
-    /// that the user left (TABS-3, TABS-4, FILES-51).
-    TabShown {
-        session: usize,
-        path: String,
-        own_tab: bool,
-    },
+    /// The note pane shows the document `path` of agent session `session`: the active tab takes
+    /// its place when it holds that document; not while the screen follows the session that the
+    /// user left (TABS-3, TABS-24).
+    TabShown { session: usize, path: String },
     /// The rect of the float over the note pane of the screen behind it, which the root gives at
     /// each fit: the float takes it, and the group tells `FloatFits`; with no float, nothing
     /// (FLOAT-8).

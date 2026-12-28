@@ -60,20 +60,32 @@ fn tabs(ps: &[&str], active: usize) -> Tabs {
 }
 
 #[test]
-fn the_open_document_is_the_active_tab() {
-    // TABS-4: the tree, find and the notes list change the document of the active tab.
+fn a_tab_keeps_its_path_and_takes_only_its_place() {
+    // TABS-24: the document on the screen changes no path of a tab; the active tab takes the place
+    // of its own document only. TABS-1: with no tab, the document on the screen is the first tab.
     let mut t = Tabs::default();
-    t.update(Msg::Sync(doc("a.md")));
+    t.update(Msg::Place(doc("a.md")));
     assert_eq!((paths(&t), t.active), (vec!["a.md"], 0));
-    t.update(Msg::Sync(LastDoc {
+    t.update(Msg::Place(LastDoc {
         path: "b.md".into(),
+        row: 5,
+        ..LastDoc::default()
+    }));
+    assert_eq!(
+        (paths(&t), t.active().map(|d| d.row)),
+        (vec!["a.md"], Some(0))
+    );
+    t.update(Msg::Place(LastDoc {
+        path: "a.md".into(),
         scroll: 3,
         row: 5,
         col: 1,
         ..LastDoc::default()
     }));
-    assert_eq!(paths(&t), vec!["b.md"]);
-    assert_eq!(t.active().map(|d| d.row), Some(5));
+    assert_eq!(
+        t.active().map(|d| (d.scroll, d.row, d.col)),
+        Some((3, 5, 1))
+    );
 }
 
 #[test]
@@ -133,8 +145,8 @@ fn an_active_index_past_the_end_is_the_last_tab() {
     // TABS-13: a state file that an older zendo or a hand edit left.
     let mut t = tabs(&["a", "b"], 7);
     assert_eq!(t.active().map(|d| d.path.as_str()), Some("b"));
-    t.update(Msg::Sync(doc("c")));
-    assert_eq!(paths(&t), vec!["a", "c"]);
+    t.update(Msg::Place(LastDoc { row: 4, ..doc("b") }));
+    assert_eq!(t.active().map(|d| d.row), Some(4));
 }
 
 #[test]
@@ -263,18 +275,17 @@ fn an_old_state_with_more_than_twelve_tabs_gets_twelve() {
 }
 
 #[test]
-fn a_document_that_another_tab_holds_makes_that_tab_active() {
-    // TABS-2, TABS-4: no two tabs hold the same document.
+fn a_document_that_another_tab_holds_changes_no_tab() {
+    // TABS-24: the place of a document that another tab holds changes no tab.
     let mut t = tabs(&["a", "b", "c"], 0);
-    t.update(Msg::Sync(doc("c")));
-    assert_eq!((paths(&t), t.active), (vec!["a", "b", "c"], 2));
+    t.update(Msg::Place(doc("c")));
+    assert_eq!((paths(&t), t.active), (vec!["a", "b", "c"], 0));
 }
 
 #[test]
 fn an_old_state_with_two_tabs_of_a_document_keeps_one() {
-    // TABS-2, TABS-4: a state file of an older zendo can hold a document twice.
-    let mut t = tabs(&["a", "b", "a", "c"], 2);
-    t.update(Msg::Sync(doc("a")));
+    // TABS-29: a state file of an older zendo can hold a document twice.
+    let t = Tabs::from(&tabs(&["a", "b", "a", "c"], 2).saved());
     assert_eq!((paths(&t), t.active), (vec!["a", "b", "c"], 0));
 }
 

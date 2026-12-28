@@ -6,7 +6,7 @@ use crate::core::app::find::find_said;
 use crate::core::app::shown;
 use crate::core::app::work::work_said;
 use crate::core::app::{
-    Task, cmd, field_keys, files, files_open, info, library, library_said, new, work,
+    Task, cmd, field_keys, files, files_open, info, library, library_said, new, version, work,
 };
 use crate::core::docs;
 use crate::core::shared::editor_io;
@@ -73,6 +73,7 @@ pub(in crate::core::app) fn docs_said(app: &mut App, cmds: &mut Commands, out: d
         // The sender of `docs::Msg::tab_of_open` reads the place of the tab
         // (`note_tabs::show_tab_of_open`).
         docs::Out::TabsChanged | docs::Out::Went { .. } | docs::Out::TabAt(_) => {}
+        docs::Out::RenamedOutside { old, new } => version::rename_session_docs(app, &old, &new),
         docs::Out::BackupFailed(_) => super::conflict::backup_failed(app),
         docs::Out::TabsCancel { session, ticket } => {
             cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(session), ticket)))

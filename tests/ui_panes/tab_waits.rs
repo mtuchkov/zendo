@@ -110,8 +110,8 @@ async fn a_session_key_keeps_the_tabs_of_the_session() {
     a.tick();
     assert_eq!(
         tabs(&a).0,
-        ["docs/c.md"],
-        "session 2 has the document of the tree"
+        ["docs/b.md", "docs/c.md"],
+        "session 2 has the open document in its first tab (FILES-51) and the document of the tree"
     );
     after_a_pause(&mut a, Duration::from_millis(300));
     key(&mut a, KeyCode::F(6));

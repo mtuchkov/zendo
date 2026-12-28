@@ -15,10 +15,10 @@ fn of(session: usize, msg: SessionMsg) -> Msg {
 }
 
 impl Msg {
-    /// The open document `doc` and its place go into the active tab of agent session `session`,
-    /// or into the tab that holds it already (TABS-2, TABS-4).
-    pub(in crate::core::docs) fn tab_sync(session: usize, doc: LastDoc) -> Msg {
-        of(session, SessionMsg::Sync(doc))
+    /// The place `doc` of the document on the screen goes into the active tab of agent session
+    /// `session` when that tab holds the document (TABS-24, TABS-25).
+    pub(in crate::core::docs) fn tab_place(session: usize, doc: LastDoc) -> Msg {
+        of(session, SessionMsg::Place(doc))
     }
 
     /// A link opens the document `key` in agent session `session`: its tab is active, else a new
@@ -83,19 +83,14 @@ impl Msg {
         Msg::Tabs(tabs::Msg::follow(session, files))
     }
 
-    /// The note pane shows the document `path` of agent session `session`; `own_tab` while the
-    /// document of the active tab is missing only in the checkout of the session (TABS-4,
-    /// FILES-51, TABS-19).
-    pub(in crate::core::docs) fn tab_shown(session: usize, path: String, own_tab: bool) -> Msg {
-        Msg::Tabs(tabs::Msg::Shown {
-            session,
-            path,
-            own_tab,
-        })
+    /// The note pane shows the document `path` of agent session `session`: the active tab takes
+    /// its place when it holds that document (TABS-24, TABS-25).
+    pub(in crate::core::docs) fn tab_shown(session: usize, path: String) -> Msg {
+        Msg::Tabs(tabs::Msg::Shown { session, path })
     }
 
-    /// The document `path` opens in agent session `session`: where another tab holds it, that tab
-    /// becomes active, at its place (TABS-4, TABS-16).
+    /// The user opens the document `path` in agent session `session`: its tab, else a new tab
+    /// (TABS-1, TABS-2).
     pub(in crate::core::docs) fn tab_of_open(session: usize, path: String) -> Msg {
         Msg::Tabs(tabs::Msg::OfOpen { session, path })
     }

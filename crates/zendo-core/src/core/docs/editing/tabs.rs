@@ -1,8 +1,10 @@
 //! The tabs of the note pane of one agent session as a component (COMP-1, MODEL-3;
 //! docs/zendo/panes/tabs.md, ADR 0031): the documents with their places, the active one, and the
-//! navigation history of the session (docs/zendo/panes/history.md). The active tab is the last
-//! document of the session (FILES-50): each step writes the open document into it. The saved form
-//! is `saved::Saved`, and the editing group holds the tabs of each session (`editing::tabs_feed`).
+//! navigation history of the session (docs/zendo/panes/history.md). A tab keeps the path that it
+//! opened with; the note pane shows the active tab, and the tab takes only the place of its own
+//! document (TABS-24, ADR 0054). The active tab is the last document of the session (FILES-50).
+//! The saved form is `saved::Saved`, and the editing group holds the tabs of each session
+//! (`editing::tabs_feed`).
 use crate::core::shared::renamed;
 use crate::core::shared::state::LastDoc;
 pub use crate::core::shared::tab_row::TabsView as View;
@@ -49,26 +51,22 @@ pub enum Msg {
     },
     /// What the runtime tells the tabs (COMP-6).
     News(News),
-    /// The note pane shows the document `path` of agent session `session`: it goes into the active
-    /// tab, with its place in read mode; `own_tab` while the document of the active tab is
-    /// missing only in the checkout of the session, so the shown one goes into a tab of its own
-    /// (TABS-4, FILES-51, TABS-19). The docs group decides it.
-    Shown {
-        session: usize,
-        path: String,
-        own_tab: bool,
-    },
-    /// The document `path` opens in agent session `session`: where another tab holds it, that
-    /// tab becomes active, at its place (TABS-4, TABS-16). The docs group decides it.
+    /// The note pane shows the document `path` of agent session `session`: the active tab takes
+    /// its place in read mode when it is the document of that tab (TABS-24, TABS-25). The docs
+    /// group decides it.
+    Shown { session: usize, path: String },
+    /// The user opens the document `path` in agent session `session`: the tab that holds it
+    /// becomes active, at its place, else a new tab right of the active one (TABS-1, TABS-2). The
+    /// docs group decides it.
     OfOpen { session: usize, path: String },
 }
 
 /// A message of the tabs of one session.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SessionMsg {
-    /// The open document and its place go into the active tab, or into the tab that holds it
-    /// already (TABS-2, TABS-4).
-    Sync(LastDoc),
+    /// The place of the document on the screen: the active tab takes it when the document is its
+    /// own; with no tab, the document is the first tab (TABS-1, TABS-24, TABS-25).
+    Place(LastDoc),
     /// A link opens the document: its tab is active, else a new tab right of the active one
     /// (TABS-1, TABS-2, TABS-17).
     Open(String),
@@ -104,10 +102,7 @@ pub enum SessionMsg {
 impl Tabs {
     pub fn update(&mut self, msg: SessionMsg) -> Out {
         let changed = match msg {
-            SessionMsg::Sync(doc) => {
-                self.sync(&doc);
-                false
-            }
+            SessionMsg::Place(doc) => self.place(doc),
             SessionMsg::Open(path) => self.open(&path),
             SessionMsg::Show(i) => self.show(i),
             SessionMsg::Step(by) => self.docs.len() > 1 && self.step(by),
@@ -177,27 +172,20 @@ impl Tabs {
         self.active.min(self.docs.len().saturating_sub(1))
     }
 
-    /// The open document and its place go into the active tab, or into the tab that holds it
-    /// already: no two tabs hold the same document (TABS-2, TABS-4).
-    fn sync(&mut self, doc: &LastDoc) {
-        self.dedupe();
-        self.active = self.index();
-        if let Some(i) = self
-            .docs
-            .iter()
-            .position(|d| d.path == doc.path)
-            .filter(|i| *i != self.active)
-        {
-            self.active = i;
+    /// The place of the document on the screen goes into the active tab when the tab holds that
+    /// document; the path of no tab changes (TABS-24). With no tab, the document is the first tab
+    /// (TABS-1). True for a new tab.
+    fn place(&mut self, doc: LastDoc) -> bool {
+        if self.docs.is_empty() {
+            self.docs.push(doc);
             self.touch();
+            return true;
         }
-        match self.docs.get_mut(self.active) {
-            Some(d) => *d = doc.clone(),
-            None => {
-                self.docs.push(doc.clone());
-                self.touch();
-            }
+        let i = self.index();
+        if let Some(d) = self.docs.get_mut(i).filter(|d| d.path == doc.path) {
+            *d = doc;
         }
+        false
     }
 
     /// One tab for each document: a state file of an older zendo can hold a document twice; the
