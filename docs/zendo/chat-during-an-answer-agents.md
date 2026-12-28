@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "chat-during-an-answer.md"
 next: "background.md"
 level: "how the messages during an answer and the stop differ for Claude and for Codex"
-note: "Issue #83, from the decisions of the user on 2026-12-27. The shared behavior is in chat-during-an-answer.md; this document states only the difference of each agent (ADR 0046). CLAUDE-75 and CLAUDE-78 to CLAUDE-81 are new identifiers. It waits for the review of the user. Later on 2026-12-27: limit (a) says that Claude answers a message of the window right after the stop, as an answer of its own, and a turn that fails puts back as a stop does (contract of the adapter)."
+note: "Issue #83, from the decisions of the user on 2026-12-27. The shared behavior is in chat-during-an-answer.md; this document states only the difference of each agent (ADR 0046). CLAUDE-75 and CLAUDE-78 to CLAUDE-81 are new identifiers. It waits for the review of the user. Later on 2026-12-27: limit (a) says that Claude answers a message of the window right after the stop, as an answer of its own, and a turn that fails puts back as a stop does (contract of the adapter). Later on 2026-12-27 (C-11 of the review of #132): CLAUDE-78 leaves the text of `chat.steer_now` in the input, as the user worded it; it waits for the review of the user."
 ---
 
 # Messages during an answer: each agent
@@ -62,8 +62,8 @@ Claude adapter; verifies CLAUDE-78)
 
 - Given a running turn.
 - When the user sends `a` with `chat.send`, and types `b` and runs `chat.steer_now`.
-- Then nothing goes during the turn, zendo says that the urgent send needs the adapter of zendo,
-  and when the turn ends the agent gets `a` and then `b`.
+- Then nothing goes during the turn, `b` stays in the input, zendo says that the urgent send needs
+  the adapter of zendo, and when the turn ends the agent gets `a`.
 
 **`codex_reads_a_message_at_its_next_step`** (mock agent as Codex; verifies CLAUDE-79, CLAUDE-80)
 
@@ -85,7 +85,7 @@ hand-over, the order, the report of a drop, and the workflows that go on after `
 
 | ID        | Pattern  | Requirement | Source |
 | --------- | -------- | ----------- | ------ |
-| CLAUDE-78 | Unwanted | If the adapter of Claude does not announce that it holds messages for zendo, then the system shall treat Claude as an agent that cannot steer (INTER-8), keep the text of `chat.steer_now` as INTER-8 keeps a message, and say that the urgent send needs the adapter of zendo. | Design; proposed |
+| CLAUDE-78 | Unwanted | If the adapter of Claude does not announce that it holds messages for zendo, then the system shall treat Claude as an agent that cannot steer (INTER-8), leave the text of `chat.steer_now` in the input, and say that the urgent send needs the adapter of zendo. | Design; proposed |
 | CLAUDE-80 | Optional | Where the agent is Codex, when the user runs `chat.steer_now`, the system shall send the waiting messages of `chat.send_now` and the text of the input in the order sent, after the messages of `chat.send` that Codex already holds. | Design; proposed |
 
 CLAUDE-76 is reserved for a stop of a command of Codex that runs on after `esc`.

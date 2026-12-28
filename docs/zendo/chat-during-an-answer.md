@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "interactivity.md"
 next: "chat-during-an-answer-agents.md"
 level: "what the user can send while the agent answers, the three ways to send, and the stop; the behavior that all agents share"
-note: "Issue #83. The three ways to send and the stop, from the decisions of the user on 2026-12-27; INTER-1, INTER-6 and INTER-8 moved unchanged from interactivity.md; INTER-7, INTER-13 and INTER-14 moved from interactivity.md with a new text; CLAUDE-66 and CLAUDE-34 moved from chat.md with a new text; CLAUDE-72 to CLAUDE-74, CLAUDE-77 and CLAUDE-82 are new identifiers. The difference of each agent is in chat-during-an-answer-agents.md (ADR 0046). It waits for the review of the user."
+note: "Issue #83. The three ways to send and the stop, from the decisions of the user on 2026-12-27; INTER-1, INTER-6 and INTER-8 moved unchanged from interactivity.md; INTER-7, INTER-13 and INTER-14 moved from interactivity.md with a new text; CLAUDE-66 and CLAUDE-34 moved from chat.md with a new text; CLAUDE-72 to CLAUDE-74, CLAUDE-77 and CLAUDE-82 are new identifiers. The difference of each agent is in chat-during-an-answer-agents.md (ADR 0046). It waits for the review of the user. Later on 2026-12-27 (C-12 of the review of #132): CLAUDE-66 also covers a question that zendo sends by itself; it waits for the review of the user."
 ---
 
 # Messages during an answer
@@ -20,7 +20,7 @@ agent, which reads it in the same turn when the commands that run now end. `ctrl
 (`chat.steer_now`) is urgent: the agent reads at once all that waits, in the order sent, and then
 the new text; on an empty input it gets only what waits. `alt-enter` (`chat.send_now`) keeps the
 message in a queue under the answer until the turn ends, also from a code block. While no answer
-runs, each key sends at once. An agent *can steer* when it takes a message during a turn: Claude
+runs, each key sends. An agent *can steer* when it takes a message during a turn: Claude
 through the adapter of zendo, and Codex.
 
 **Stop.** `esc` stops only the answer. Sub-agents, workflows, background commands and monitors go
@@ -33,7 +33,7 @@ the text typed after `esc`. Nothing is sent by itself.
 | --------- | ---------- | ----------- | ------ |
 | INTER-1   | Event      | When the user sends a question while a turn runs, where the agent can steer, the system shall give the question to the agent in the running turn when the step that runs now ends. | User, 2026-11-18 |
 | INTER-7   | Event      | When the user runs `chat.steer_now` while a turn runs, the system shall give the agent at once, in one message, each message that waits, in the order that the user sent them, and then the text of the input, or only the waiting messages where the input is empty. | User, 2026-11-18; User, 2026-12-27 |
-| CLAUDE-66 | Event      | When the user runs `chat.send_now` while the agent answers, the system shall show the message in a queue under the answer, and send it when the turn ends, each message as a question of its own, in order. | User, 2026-11-12; User, 2026-12-27 |
+| CLAUDE-66 | Event      | When the user runs `chat.send_now`, or zendo sends a question by itself, while the agent answers, the system shall show the message in a queue under the answer, and send it when the turn ends, each message as a question of its own, in order. | User, 2026-11-12; User, 2026-12-27 |
 | CLAUDE-34 | Event      | When the user presses `esc` while the agent answers, the system shall stop only the answer, put each message that the agent did not read back into the chat input, once and in the order that the user sent them, and send nothing by itself. | User, 2026-11-12; User, 2026-12-27 |
 | CLAUDE-72 | Ubiquitous | The system shall give `chat.send`, `chat.steer_now`, `chat.send_now` and `esc` the same meaning for each agent, with the keys of the three actions from the keymap and `esc` as the fixed key. | User, 2026-12-27; proposed |
 | CLAUDE-73 | Event      | When the system stops an answer, the system shall leave the background work of the agent running: its sub-agents, workflows, background commands and monitors. | User, 2026-12-27; proposed |
@@ -41,7 +41,7 @@ the text typed after `esc`. Nothing is sent by itself.
 
 ### Acceptance tests
 
-Tests: `tests/chat/chat_during_an_answer.rs`, with a mock agent that can steer.
+Tests: `tests/chat/chat_during_an_answer.rs`, with a mock agent.
 
 **`a_question_during_a_turn_steers_it`** (mock agent; verifies INTER-1, INTER-7)
 
@@ -74,7 +74,7 @@ CLAUDE-34, CLAUDE-73)
 - Given a running turn with a background task, `a` handed over, `b` not handed over, `c` in the
   queue.
 - When the user presses `esc`.
-- Then the turn stops, the background task goes on, the input holds `b` and `c`, and nothing goes.
+- Then the turn stops, the background task goes on, and the input holds `b` and `c`.
 
 **`the_three_keys_mean_the_same_for_claude_and_codex`** (mock agent as Claude and as Codex;
 verifies CLAUDE-72)
