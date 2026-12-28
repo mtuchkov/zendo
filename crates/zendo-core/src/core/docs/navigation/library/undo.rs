@@ -21,6 +21,10 @@ pub(super) struct History {
     /// operation: its answer takes it out of the list.
     asked: Option<TreeEntry>,
     undoing: Option<(FileOp, TreeEntry)>,
+    /// The operations of the tree that the library asked for, each with the workspace where the
+    /// user asked: its action goes into the list of that workspace, also when the answer comes
+    /// after a switch (FILES-136).
+    asked_in: Vec<(FileOp, usize)>,
     /// A `y` came on the question of a delete before the runtime found whether the trash keeps
     /// the item: it counts when the trash keeps it, as nothing is lost then (FILES-139).
     pub(super) yes_waits: bool,
@@ -145,7 +149,13 @@ impl Library {
             _ => return Vec::new(),
         };
         let clean = matches!(undo, Undo::Deleted { .. }).then(|| self.clean_trash());
-        [Some(Out::Do(Cmd::Identify { undo })), clean]
+        let at = self
+            .history
+            .asked_in
+            .iter()
+            .position(|(asked, _)| asked == op);
+        let ws = at.map_or(self.session, |at| self.history.asked_in.remove(at).1);
+        [Some(Out::Do(Cmd::Identify { undo, ws })), clean]
             .into_iter()
             .flatten()
             .collect()
@@ -161,12 +171,26 @@ impl Library {
 
     /// The identity of the item of `undo` came: the action goes into the list of the active
     /// workspace (FILES-136).
-    pub(super) fn identified(undo: Undo, id: Option<FileId>) -> Out {
-        Out::Tree(TreeChange::Did(TreeEntry {
+    pub(super) fn identified(undo: Undo, id: Option<FileId>, ws: usize) -> Out {
+        let entry = TreeEntry {
             undo,
             id,
             dropped: false,
-        }))
+        };
+        Out::Tree(TreeChange::Did { ws, entry })
+    }
+
+    /// The operations of the tree among `outs` are asked in the workspace of now (FILES-136); the
+    /// oldest go when more than a few wait.
+    pub(super) fn asked_in_workspace(&mut self, outs: &[Out]) {
+        let ws = self.session;
+        let asked = outs.iter().filter_map(|out| match out {
+            Out::File(op) => Some((op.clone(), ws)),
+            _ => None,
+        });
+        self.history.asked_in.extend(asked);
+        let over = self.history.asked_in.len().saturating_sub(16);
+        self.history.asked_in.drain(..over);
     }
 
     /// Ask the runtime whether the trash can keep the item `rel` of the question of a delete

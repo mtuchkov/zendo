@@ -107,7 +107,7 @@ fn library(ask: library_io::Cmd, context: &Context) -> library_io::News {
         Ask::CountFolder { root, path } => undo::counted(&context.trusted, root, path),
         Ask::CheckKeep { root, path } => undo::kept(&context.trusted, root, path),
         Ask::CleanTrash { trash } => undo::cleaned(&trash),
-        Ask::Identify { undo } => undo::identified(undo),
+        Ask::Identify { undo, ws } => undo::identified(undo, ws),
         Ask::CheckUndo { entry } => undo::checked(entry),
         Ask::LookAtDisk(look) => News::Seen(Box::new(disk_look::look(&look))),
         Ask::HashFiles {

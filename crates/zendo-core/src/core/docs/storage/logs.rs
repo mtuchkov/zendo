@@ -13,7 +13,6 @@ use crate::text::shared::Shared;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fmt::{Debug, Formatter};
-use std::mem;
 use std::path::Path;
 
 /// The most documents that the history keeps; the documents that the user changed last stay.
@@ -23,30 +22,37 @@ pub const MAX_DOCS: usize = 64;
 pub const MAX_TREE: usize = 100;
 
 /// The undo lists of each workspace, in `.zendo/db.log.json` (UNDO-4, FILES-136): `active` is the
-/// workspace that the user works in, and `generation` the number of the last write of the file
-/// (FILES-146).
+/// workspace that the user works in, `editing` the document of write mode with the workspace
+/// where its edits began, and `generation` the number of the last write of the file (FILES-146).
 #[derive(Default)]
 pub struct Logs {
     ws: BTreeMap<usize, Lists>,
     active: usize,
+    editing: Option<(String, usize)>,
     generation: u64,
-    /// The loglets of the active workspace.
-    docs: BTreeMap<String, SharedLog>,
 }
 
 impl Debug for Logs {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        f.debug_list().entries(self.docs.keys()).finish()
+        f.debug_map()
+            .entries(
+                self.ws
+                    .iter()
+                    .map(|(n, l)| (n, l.docs.keys().collect::<Vec<_>>())),
+            )
+            .finish()
     }
 }
 
 /// A message of the undo history of the documents.
 #[derive(Debug)]
 pub enum Msg {
-    /// Keep the history of `rel`, at the time of the update.
+    /// Keep the history of `rel`, at the time of the update, in the workspace where its edits
+    /// began, else in `ws`, the workspace of the save.
     Put {
         rel: String,
         kept: Kept,
+        ws: usize,
     },
     /// Give the history of `rel` back, when there is one (UNDO-4).
     Resume(String),
@@ -78,9 +84,11 @@ pub enum Out {
 }
 
 impl Logs {
-    /// The stored history of the document `rel`, if it has one.
-    fn resume(&self, rel: &str) -> Option<Out> {
-        self.docs.get(rel).map(|doc| {
+    /// The stored history of the document `rel` in the active workspace, if it has one: the edits
+    /// of write mode on it belong to that workspace (UNDO-4).
+    fn resume(&mut self, rel: &str) -> Option<Out> {
+        self.editing = Some((rel.to_string(), self.active));
+        self.docs_of(self.active).get(rel).map(|doc| {
             Out::Resume(Kept {
                 log: doc.log.clone(),
                 text: doc.text.clone(),
@@ -94,8 +102,10 @@ impl Logs {
     pub fn update(&mut self, msg: Msg, at: chrono::DateTime<chrono::Local>) -> Vec<Out> {
         let changed = match msg {
             Msg::Resume(rel) => return self.resume(&rel).into_iter().collect(),
-            Msg::Put { rel, kept } => {
-                self.put(rel, kept.log, kept.text, at);
+            Msg::Put { rel, kept, ws } => {
+                let began = self.editing.as_ref().filter(|(r, _)| *r == rel);
+                let ws = began.map_or(ws, |(_, n)| *n);
+                self.put(ws, rel, (kept.log, kept.text), at);
                 true
             }
             Msg::Loaded(saved, last) => {
@@ -105,7 +115,7 @@ impl Logs {
             Msg::Remove(rel) => self.each(|docs| docs.remove(&rel).is_some()),
             Msg::Rename { old, new } => self.each(|docs| rename(docs, &old, new.clone())),
             Msg::Workspace(n) => {
-                self.switch(n);
+                self.active = n;
                 false
             }
             Msg::Close(n) => self.close(n),
@@ -122,40 +132,54 @@ impl Logs {
     /// model, from which the runtime makes the text of the file (VIEW-1, BUDGET-1).
     pub fn view(&self) -> Loglets {
         let mut ws = self.ws.clone();
-        ws.entry(self.active).or_default().docs = self.docs.clone();
         ws.retain(|_, lists| !lists.docs.is_empty() || !lists.tree.is_empty());
         Loglets::of_workspaces(ws, self.generation)
     }
 
-    /// The newest action of the list of the file tree of the active workspace (FILES-136).
-    pub fn newest_tree(&self) -> Option<&TreeEntry> {
-        self.ws.get(&self.active)?.tree.last()
+    /// The newest action of the list of the file tree of the workspace `ws` (FILES-136).
+    pub fn newest_tree(&self, ws: usize) -> Option<&TreeEntry> {
+        self.ws.get(&ws)?.tree.last()
     }
 
-    /// The history keeps the loglet of the document `rel` (UNDO-4, NOTE-35).
+    /// The history keeps the loglet of the document `rel` in the active workspace (UNDO-4,
+    /// NOTE-35).
     pub fn has(&self, rel: &str) -> bool {
-        self.docs.contains_key(rel)
+        self.ws
+            .get(&self.active)
+            .is_some_and(|lists| lists.docs.contains_key(rel))
     }
 
-    /// The history of the document `rel`, when it has one.
+    /// The history of the document `rel` in the active workspace, when it has one.
     #[cfg(test)]
     pub fn get(&self, rel: &str) -> Option<&DocLog> {
-        self.docs.get(rel).map(|doc| &**doc)
+        let docs = &self.ws.get(&self.active)?.docs;
+        docs.get(rel).map(|doc| &**doc)
     }
 
-    /// The loglet of the document `rel` and the text at its head. An empty loglet takes the
-    /// document out; over MAX_DOCS, the document saved first goes.
-    fn put(&mut self, rel: String, log: Loglet, text: Shared, at: chrono::DateTime<chrono::Local>) {
+    /// The loglets of the workspace `ws`.
+    fn docs_of(&mut self, ws: usize) -> &mut BTreeMap<String, SharedLog> {
+        &mut self.ws.entry(ws).or_default().docs
+    }
+
+    /// The loglet of the document `rel` and the text at its head, in the workspace `ws`. An empty
+    /// loglet takes the document out; over MAX_DOCS, the document saved first goes.
+    fn put(
+        &mut self,
+        ws: usize,
+        rel: String,
+        (log, text): (Loglet, Shared),
+        at: chrono::DateTime<chrono::Local>,
+    ) {
+        let docs = self.docs_of(ws);
         if log.is_empty() {
-            self.docs.remove(&rel);
+            docs.remove(&rel);
             return;
         }
-        self.docs
-            .insert(rel, SharedLog::new(DocLog { text, log, at }));
-        while self.docs.len() > MAX_DOCS {
-            let oldest = self.docs.iter().min_by_key(|(_, d)| d.at);
+        docs.insert(rel, SharedLog::new(DocLog { text, log, at }));
+        while docs.len() > MAX_DOCS {
+            let oldest = docs.iter().min_by_key(|(_, d)| d.at);
             let oldest = oldest.map(|(rel, _)| rel.clone());
-            oldest.map(|rel| self.docs.remove(&rel));
+            oldest.map(|rel| docs.remove(&rel));
         }
     }
 
@@ -164,40 +188,29 @@ impl Logs {
     fn loaded(&mut self, saved: Loglets, last: usize) {
         let (generation, ws) = saved.into_workspaces(last);
         (self.generation, self.ws, self.active) = (generation, ws, last);
-        self.docs = self.ws.entry(last).or_default().docs.clone();
     }
 
     /// The loglets of each workspace through `change`; true when one changed. A rename or a delete
     /// in zendo reaches every workspace (TABS-14).
     fn each(&mut self, mut change: impl FnMut(&mut BTreeMap<String, SharedLog>) -> bool) -> bool {
-        let active = change(&mut self.docs);
-        let others = self.ws.iter_mut().filter(|(n, _)| **n != self.active);
-        others.fold(active, |any, (_, lists)| change(&mut lists.docs) || any)
-    }
-
-    /// The workspace `n` is active now: its loglets are at hand.
-    fn switch(&mut self, n: usize) {
-        let docs = mem::take(&mut self.docs);
-        self.ws.entry(self.active).or_default().docs = docs;
-        self.active = n;
-        self.docs = self.ws.entry(n).or_default().docs.clone();
+        // Each workspace takes the change: no short cut after the first one that changed.
+        let changed = self.ws.values_mut().map(|lists| change(&mut lists.docs));
+        changed.filter(|changed| *changed).count() > 0
     }
 
     /// The lists of the workspace `n` go; the items of the trash stay to its limit (UNDO-20).
     fn close(&mut self, n: usize) -> bool {
-        if n == self.active {
-            self.docs.clear();
-        }
+        self.editing = self.editing.take().filter(|(_, ws)| *ws != n);
         self.ws.remove(&n).is_some()
     }
 
-    /// A change of the list of the file tree: a new action of the active workspace, an action that
+    /// A change of the list of the file tree: a new action of the workspace that did it, an action that
     /// leaves the list of any workspace, or the deletes whose items the trash dropped (FILES-136,
     /// FILES-138, FILES-144).
     fn tree(&mut self, change: TreeChange) -> bool {
         match change {
-            TreeChange::Did(entry) => {
-                let tree = &mut self.ws.entry(self.active).or_default().tree;
+            TreeChange::Did { ws, entry } => {
+                let tree = &mut self.ws.entry(ws).or_default().tree;
                 tree.push(entry);
                 let over = tree.len().saturating_sub(MAX_TREE);
                 tree.drain(..over);

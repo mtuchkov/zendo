@@ -211,9 +211,9 @@ impl Msg {
         Msg::Logs(logs::Msg::Rename { old, new })
     }
 
-    /// Keep the history `kept` of `rel` (UNDO-4).
-    pub(in crate::core::docs) fn log_put(rel: String, kept: Kept) -> Msg {
-        Msg::Logs(logs::Msg::Put { rel, kept })
+    /// Keep the history `kept` of `rel`, saved in the workspace `ws` (UNDO-4).
+    pub(in crate::core::docs) fn log_put(rel: String, kept: Kept, ws: usize) -> Msg {
+        Msg::Logs(logs::Msg::Put { rel, kept, ws })
     }
 
     /// Give the history of `rel` back, when there is one (UNDO-4).

@@ -26,6 +26,7 @@ impl Library {
     pub fn update(&mut self, msg: Msg, now: At) -> Vec<Out> {
         let was = self.waiting_load();
         let mut outs = self.apply(msg, now);
+        self.asked_in_workspace(&outs);
         let open = self.open_note();
         for out in &mut outs {
             if let Out::Load { open: named, .. } = out {
@@ -132,7 +133,7 @@ impl Library {
                 super::out::flash(format!("the trash could not be cleaned: {why}"))
             }
             Msg::TrashCleaned(Ok(slots)) => Some(Out::Tree(TreeChange::Dropped(slots))),
-            Msg::Identified { undo, id } => Some(Self::identified(undo, id)),
+            Msg::Identified { undo, id, ws } => Some(Self::identified(undo, id, ws)),
             Msg::KeepChecked { path, keep } => self.keep_checked(&path, keep, now),
             Msg::FieldKey { act, key } => self.field_key(act, &key),
             Msg::FieldPaste(text) => self.field_paste(&text),

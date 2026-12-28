@@ -48,7 +48,10 @@ fn the_root_does_what_the_docs_group_tells() {
     files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::KeepLog { rel: "a.md".into() },
+        docs::Msg::KeepLog {
+            rel: "a.md".into(),
+            ws: 0,
+        },
     );
     assert!(
         step::finish(&mut app, mem::take(&mut cmds))

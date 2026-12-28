@@ -171,7 +171,7 @@ fn a_kept_history_comes_back() {
         log,
         text: "ab".into(),
     };
-    let outs = s.update(Msg::log_put("a.md".into(), kept.clone()), times::now());
+    let outs = s.update(Msg::log_put("a.md".into(), kept.clone(), 0), times::now());
     assert!(matches!(&outs[..], [Out::Logs(_)]), "{outs:?}");
     assert!(s.has_log("a.md"));
     let outs = s.update(Msg::log_resume("a.md".into()), times::now());

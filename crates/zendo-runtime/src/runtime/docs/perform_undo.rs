@@ -31,11 +31,12 @@ pub(in crate::runtime) fn cleaned(trash: &Path) -> News {
     News::TrashCleaned(super::perform_trash::clean(trash).map_err(|e| e.to_string()))
 }
 
-/// The identity of the item of the action `undo` (FILES-136).
-pub(in crate::runtime) fn identified(undo: Undo) -> News {
+/// The identity of the item of the action `undo` of the workspace `ws` (FILES-136).
+pub(in crate::runtime) fn identified(undo: Undo, ws: usize) -> News {
     News::Identified {
         id: id_of(item_of(&undo)),
         undo,
+        ws,
     }
 }
 

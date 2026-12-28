@@ -49,7 +49,7 @@ pub(super) fn message(news: News, waiting: &[PathBuf], held: Option<PathBuf>) ->
         News::FolderCounted { path, count, keep } => Msg::FolderCounted { path, count, keep },
         News::KeepChecked { path, keep } => Msg::KeepChecked { path, keep },
         News::TrashCleaned(result) => Msg::TrashCleaned(result),
-        News::Identified { undo, id } => Msg::Identified { undo, id },
+        News::Identified { undo, id, ws } => Msg::Identified { undo, id, ws },
         News::UndoChecked { entry, fits } => Msg::UndoChecked { entry, fits },
         News::Seen(seen) => Msg::Seen(seen),
         News::Marked { ticket, marks } => Msg::Marked { ticket, marks },

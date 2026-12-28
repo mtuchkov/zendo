@@ -65,12 +65,16 @@ pub enum Msg {
         path: PathBuf,
         rel: String,
     },
-    /// `tree.undo`: the library asks about the newest action of the undo list of the active
-    /// workspace, which the history of the documents keeps (FILES-135, FILES-136).
-    TreeUndo,
-    /// The document `rel` is on disk: the history of the editor goes to the store (UNDO-4).
+    /// `tree.undo` in the workspace `ws`: the library asks about the newest action of its undo
+    /// list, which the history of the documents keeps (FILES-135, FILES-136).
+    TreeUndo {
+        ws: usize,
+    },
+    /// The document `rel` is on disk, saved in the workspace `ws`: the history of the editor goes
+    /// to the store (UNDO-4).
     KeepLog {
         rel: String,
+        ws: usize,
     },
     /// The model takes the file `old` as `new` now: the library and the visit follow it, and the
     /// editors that hold it and its writes that wait as `follow` says (FILES-13, NOTE-35).

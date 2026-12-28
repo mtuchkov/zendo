@@ -73,8 +73,8 @@ impl Msg {
     }
 
     /// `tree.undo`: the question about the newest action of the tree (FILES-135).
-    pub fn library_undo() -> Msg {
-        Msg::TreeUndo
+    pub fn library_undo(ws: usize) -> Msg {
+        Msg::TreeUndo { ws }
     }
 
     /// zendo starts: the runtime cleans the trash (FILES-144).

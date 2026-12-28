@@ -155,8 +155,8 @@ pub struct TreeEntry {
 /// documents through the docs group (FILES-136).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TreeChange {
-    /// A new action of the active workspace.
-    Did(TreeEntry),
+    /// A new action of the workspace `ws`, where the user asked for it.
+    Did { ws: usize, entry: TreeEntry },
     /// The action leaves the list: undone, or it cannot be undone any more (FILES-138).
     Remove(TreeEntry),
     /// The trash dropped its folders `slots`: the deletes of their items cannot be undone

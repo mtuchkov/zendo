@@ -31,7 +31,7 @@ pub(in crate::core) fn ask(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -
 
 /// `tree.undo`: the question about the newest action of the tree (FILES-135).
 pub(in crate::core) fn undo(app: &mut App, cmds: &mut Commands) {
-    send(app, cmds, docs::Msg::library_undo());
+    send(app, cmds, docs::Msg::library_undo(app.state.session));
 }
 
 /// zendo starts: the runtime cleans the trash (FILES-144).

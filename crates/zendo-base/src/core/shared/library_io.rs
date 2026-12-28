@@ -48,8 +48,9 @@ pub enum Cmd {
     /// Remove the oldest items of the trash `trash` until it holds at most `trash::TOTAL`
     /// (FILES-144).
     CleanTrash { trash: PathBuf },
-    /// The identity of the item of the action `undo` after it, for the undo list (FILES-138).
-    Identify { undo: Undo },
+    /// The identity of the item of the action `undo` after it, for the undo list of the workspace
+    /// `ws`, where the user asked for the action (FILES-136, FILES-138).
+    Identify { undo: Undo, ws: usize },
     /// Whether the disk still fits the action `entry`, before its undo (FILES-138).
     CheckUndo { entry: TreeEntry },
     /// Look at the disk: the facts beside the documents.
@@ -153,8 +154,13 @@ pub enum News {
     KeepChecked { path: PathBuf, keep: Keep },
     /// The trash was cleaned, with the folders that it dropped; or why not (FILES-144).
     TrashCleaned(Result<Vec<PathBuf>, String>),
-    /// The identity of the item of the action `undo`; none when it cannot be read.
-    Identified { undo: Undo, id: Option<FileId> },
+    /// The identity of the item of the action `undo` of the workspace `ws`; none when it cannot be
+    /// read.
+    Identified {
+        undo: Undo,
+        id: Option<FileId>,
+        ws: usize,
+    },
     /// The disk fits the action `entry` for its undo, or why not and whether the action stays in
     /// the list (FILES-138).
     UndoChecked {

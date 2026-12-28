@@ -182,6 +182,7 @@ fn each_action_goes_into_the_list_with_its_identity() {
     let out = done(&mut f, delete, None);
     let identify = Out::Do(Cmd::Identify {
         undo: deleted.clone(),
+        ws: 0,
     });
     let clean = Out::Do(Cmd::CleanTrash {
         trash: root.join(".zendo/trash"),
@@ -190,8 +191,12 @@ fn each_action_goes_into_the_list_with_its_identity() {
     let came = Msg::Identified {
         undo: deleted.clone(),
         id: None,
+        ws: 0,
     };
-    let did = Out::Tree(TreeChange::Did(entry(deleted)));
+    let did = Out::Tree(TreeChange::Did {
+        ws: 0,
+        entry: entry(deleted),
+    });
     assert_eq!(f.update(came, now()), [did]);
     let forgood = FileOp::Delete { path, trash: None };
     assert_eq!(done(&mut f, forgood, None).len(), 1, "only the delete");
@@ -344,5 +349,42 @@ fn a_rename_a_move_and_a_new_file_go_back() {
         body: "# B\n".into(),
     };
     assert_eq!(op_of(made), unmake);
+    fake_disk::remove_dir_all(&root);
+}
+
+// COMP-4, FILES-136: a tree action goes into the list of the workspace where the user asked for
+// it, also when its answer and the identity of its item come after a switch to another workspace.
+#[test]
+fn an_action_answered_after_a_switch_stays_with_its_workspace() {
+    let (root, mut f) = library("switch");
+    f.update(Msg::Session(1), now());
+    let act = Msg::NewFile {
+        folder: true,
+        works: false,
+        at: String::new(),
+    };
+    f.update(act, now());
+    for c in "new".chars() {
+        let key = KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE);
+        f.update(Msg::FieldKey { act: None, key }, now());
+    }
+    let key = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+    let act = Keymap::defaults().get::<QuestionAct>(&key);
+    let enter = Msg::Prompt {
+        key,
+        act,
+        root: root.clone(),
+    };
+    let out = f.update(enter, now());
+    let [Out::File(made)] = out.as_slice() else {
+        panic!("the new folder: {out:?}");
+    };
+    f.update(Msg::Session(2), now());
+    let out = done(&mut f, made.clone(), None);
+    let ws = out.iter().find_map(|o| match o {
+        Out::Do(Cmd::Identify { ws, .. }) => Some(*ws),
+        _ => None,
+    });
+    assert_eq!(ws, Some(1), "{out:?}");
     fake_disk::remove_dir_all(&root);
 }

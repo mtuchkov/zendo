@@ -7,7 +7,7 @@ use crate::core::shared::own_text::Kept;
 
 impl Docs {
     /// The history of the editor goes to the store of the histories.
-    pub(super) fn keep_log(&mut self, rel: String, at: core_shared::At) -> Vec<Out> {
+    pub(super) fn keep_log(&mut self, rel: String, ws: usize, at: core_shared::At) -> Vec<Out> {
         let outs = self.give_editing(editing::Msg::editor_history(), at);
         let Some((log, text)) = outs.into_iter().find_map(|o| {
             if let editing::Out::Editor(EditorOut::History { log, text }) = o {
@@ -18,6 +18,6 @@ impl Docs {
         }) else {
             return vec![];
         };
-        self.storage_update(storage::Msg::log_put(rel, Kept { log, text }), at)
+        self.storage_update(storage::Msg::log_put(rel, Kept { log, text }, ws), at)
     }
 }

@@ -121,10 +121,10 @@ impl Docs {
             Msg::TreeMove { old, target, asked } => {
                 self.storage_update(storage::Msg::TreeMove { old, target, asked }, at)
             }
-            Msg::KeepLog { rel } => self.keep_log(rel, at),
+            Msg::KeepLog { rel, ws } => self.keep_log(rel, ws, at),
             // The newest action of the list goes to the library with the key (FILES-136).
-            Msg::TreeUndo => {
-                let newest = self.storage.newest_tree().cloned();
+            Msg::TreeUndo { ws } => {
+                let newest = self.storage.newest_tree(ws).cloned();
                 self.navigation_update(navigation::Msg::library_undo(newest), at)
             }
             Msg::Navigation(msg) => self.navigation_update(msg, at),

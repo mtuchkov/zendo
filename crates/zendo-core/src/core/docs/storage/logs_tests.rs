@@ -14,6 +14,7 @@ fn loglet(a: &str, b: &str) -> Loglet {
 
 fn put(rel: &str) -> Msg {
     Msg::Put {
+        ws: 0,
         rel: rel.into(),
         kept: Kept {
             log: loglet("a", "ab"),
@@ -109,6 +110,7 @@ fn the_oldest_documents_go() {
     for i in 0..MAX_DOCS + 3 {
         let at = start + chrono::Duration::seconds(i as i64);
         let msg = Msg::Put {
+            ws: 0,
             rel: format!("docs/{i}.md"),
             kept: Kept {
                 log: loglet("", "x"),
@@ -128,6 +130,7 @@ fn the_oldest_documents_go() {
 fn an_empty_loglet_goes() {
     let mut logs = with("docs/a.md");
     let empty = Msg::Put {
+        ws: 0,
         rel: "docs/a.md".into(),
         kept: Kept {
             log: Loglet::default(),
@@ -194,25 +197,33 @@ fn made(path: &str) -> TreeEntry {
 fn each_workspace_keeps_its_own_lists() {
     let at = testing::clock().1;
     let mut logs = with("docs/a.md");
-    assert!(changed(
-        logs.update(Msg::Tree(TreeChange::Did(made("/r/one"))), at)
-    ));
+    assert!(changed(logs.update(
+        Msg::Tree(TreeChange::Did {
+            ws: 0,
+            entry: made("/r/one")
+        }),
+        at
+    )));
     assert!(logs.update(Msg::Workspace(2), at).is_empty());
     assert!(
         logs.get("docs/a.md").is_none(),
         "workspace 2 has no loglet of a.md"
     );
-    assert_eq!(logs.newest_tree(), None);
-    assert!(changed(
-        logs.update(Msg::Tree(TreeChange::Did(made("/r/two"))), at)
-    ));
+    assert_eq!(logs.newest_tree(2), None);
+    assert!(changed(logs.update(
+        Msg::Tree(TreeChange::Did {
+            ws: 2,
+            entry: made("/r/two")
+        }),
+        at
+    )));
     let file = logs.view();
     assert_eq!(file.generation, 3);
     let (_, ws) = file.into_workspaces(0);
     assert_eq!(ws.keys().copied().collect::<Vec<_>>(), [0, 2]);
     logs.update(Msg::Workspace(0), at);
     assert!(logs.get("docs/a.md").is_some());
-    assert_eq!(logs.newest_tree(), Some(&made("/r/one")));
+    assert_eq!(logs.newest_tree(0), Some(&made("/r/one")));
 }
 
 // FILES-138, FILES-144, UNDO-20: an action leaves the list; the deletes whose folder the trash
@@ -229,14 +240,53 @@ fn the_list_follows_the_undo_the_trash_and_the_close() {
         id: None,
         dropped: false,
     };
-    logs.update(Msg::Tree(TreeChange::Did(delete.clone())), at);
-    logs.update(Msg::Tree(TreeChange::Did(made("/r/new"))), at);
+    logs.update(
+        Msg::Tree(TreeChange::Did {
+            ws: 0,
+            entry: delete.clone(),
+        }),
+        at,
+    );
+    logs.update(
+        Msg::Tree(TreeChange::Did {
+            ws: 0,
+            entry: made("/r/new"),
+        }),
+        at,
+    );
     assert!(changed(
         logs.update(Msg::Tree(TreeChange::Remove(made("/r/new"))), at)
     ));
     let dropped = TreeChange::Dropped(vec!["/r/.zendo/trash/1-1-1".into()]);
     assert!(changed(logs.update(Msg::Tree(dropped), at)));
-    assert!(logs.newest_tree().is_some_and(|e| e.dropped));
+    assert!(logs.newest_tree(0).is_some_and(|e| e.dropped));
     assert!(changed(logs.update(Msg::Close(0), at)));
-    assert_eq!(logs.newest_tree(), None);
+    assert_eq!(logs.newest_tree(0), None);
+}
+
+// UNDO-4, COMP-4: the edits of write mode belong to the workspace where it started: a save after a
+// switch to another workspace keeps them in the list of the first, and write mode on the document
+// in the other workspace does not get them back.
+#[test]
+fn a_save_after_a_switch_stays_with_the_workspace_of_the_edits() {
+    let at = testing::clock().1;
+    let mut logs = Logs::default();
+    logs.update(Msg::Workspace(1), at);
+    assert!(logs.update(Msg::Resume("docs/a.md".into()), at).is_empty());
+    logs.update(Msg::Workspace(2), at);
+    let mut save = put("docs/a.md");
+    if let Msg::Put { ws, .. } = &mut save {
+        *ws = 2;
+    }
+    assert!(changed(logs.update(save, at)));
+    assert!(
+        logs.get("docs/a.md").is_none(),
+        "not in the list of workspace 2"
+    );
+    assert!(logs.update(Msg::Resume("docs/a.md".into()), at).is_empty());
+    logs.update(Msg::Workspace(1), at);
+    assert!(
+        logs.get("docs/a.md").is_some(),
+        "in the list of workspace 1"
+    );
 }

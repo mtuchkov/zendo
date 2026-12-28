@@ -239,10 +239,11 @@ pub enum Msg {
         entry: TreeEntry,
         fits: Result<(), (String, bool)>,
     },
-    /// The identity of the item of the action `undo` came (FILES-138).
+    /// The identity of the item of the action `undo` of the workspace `ws` came (FILES-138).
     Identified {
         undo: Undo,
         id: Option<FileId>,
+        ws: usize,
     },
     /// zendo starts: the runtime cleans the trash (FILES-144).
     CleanTrash,

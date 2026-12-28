@@ -49,6 +49,7 @@ fn the_group_resumes_the_history_of_the_document_of_its_editor() {
     let put = logs::Msg::Put {
         rel: "docs/a.md".into(),
         kept,
+        ws: 0,
     };
     d.update(Msg::Logs(put), times::now());
     wish(&mut d, Wish::ResumeLog);

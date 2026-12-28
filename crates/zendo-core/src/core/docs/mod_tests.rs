@@ -1367,6 +1367,7 @@ fn the_group_says_when_the_undo_history_changes() {
     log.record(ot::Op::diff("a", "ab"));
     let put = d.update(
         Msg::Logs(logs::Msg::Put {
+            ws: 0,
             rel: "docs/a.md".into(),
             kept: logs::Kept {
                 log,
@@ -1405,6 +1406,7 @@ fn the_group_tells_whether_a_document_has_a_history() {
     log.record(ot::Op::diff("a", "ab"));
     d.update(
         Msg::Logs(logs::Msg::Put {
+            ws: 0,
             rel: "docs/a.md".into(),
             kept: logs::Kept {
                 log,
@@ -1439,6 +1441,7 @@ fn the_group_resumes_the_stored_history_in_its_editor() {
     log.record(ot::Op::diff("note", "note mine"));
     d.update(
         Msg::Logs(logs::Msg::Put {
+            ws: 0,
             rel: "docs/a.md".into(),
             kept: logs::Kept {
                 log,
@@ -2109,6 +2112,7 @@ fn each_child_takes_the_time_that_the_group_got() {
     log.record(ot::Op::diff("a", "ab"));
     d.update(
         Msg::Logs(logs::Msg::Put {
+            ws: 0,
             rel: "docs/a.md".into(),
             kept: logs::Kept {
                 log,
