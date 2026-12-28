@@ -338,7 +338,7 @@ An upgrade does not touch your data:
 |---|---|
 | `docs/notes/*.md` in each repository | Your notes |
 | `.zendo/db.json` in each repository | Theme, layout, Claude thread ids, visits, delta bases, recaps, the history of the chat messages |
-| `.zendo/prompt.md` in each repository | Your instructions for Claude |
+| `.zendo/instructions_on_session_start.md` in each repository | Your instructions for the agent, given at the start of each session |
 | `~/.zendo/config.toml` | Agent command and environment from `zendo setup` |
 | `~/.local/share/zendo/agent` | The installed Claude adapter |
 | `~/.cache/zendo/target` | The build folder; it makes the next upgrade faster. You can delete it. |

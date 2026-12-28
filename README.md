@@ -73,7 +73,9 @@ beside it when you need them.
 
 The agent edits the files at once; zendo does not ask you for each edit. You
 check the result in the delta. Tell the agent how to review you in
-`.zendo/prompt.md`: requirement style, tone, how blunt.
+`.zendo/instructions_on_session_start.md`: requirement style, tone, how blunt.
+An edit reaches new threads and `/new`. An open, resumed or forked thread
+keeps the text it started with until the agent compacts it.
 
 ## Build
 
