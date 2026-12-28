@@ -110,3 +110,40 @@ fn the_spans_of_kept_rows_are_their_spans_of_all_rows() {
         assert_eq!(kept, want, "the rows {keep:?}");
     }
 }
+
+// NOTE-32 (#74): the spans go by the rows on the screen, and the title of a note with front
+// matter is in the head, above the rows of the front matter that come before it in the source:
+// the span of the cursor is the one that starts last at or before it, wherever it is in the list.
+#[test]
+fn the_span_of_the_cursor_is_the_last_start_before_it_in_the_source() {
+    let src = lines("---\na: b\n---\n# zendo\ntext");
+    let title = spans(&src, 0, &[(0, (3, 0), 0)], &[2, 3, 4, 0, 5]);
+    let line_rows = [2, 3, 4, usize::MAX, 5];
+    let body = spans(
+        &src,
+        0,
+        &[
+            (2, (0, 0), 0),
+            (3, (1, 0), 0),
+            (4, (2, 0), 0),
+            (5, (4, 0), 0),
+        ],
+        &line_rows,
+    );
+    let s: Vec<_> = title.into_iter().chain(body).collect();
+    assert_eq!(s[0].text(), "# zendo");
+    assert_eq!(
+        s[3].text(),
+        "---",
+        "the end of the front matter holds no char of the title"
+    );
+    assert_eq!(
+        cursor_span(&s, (3, 0)),
+        Some(0),
+        "the title row of the head"
+    );
+    assert_eq!(cursor_span(&s, (3, 4)), Some(0));
+    assert_eq!(cursor_span(&s, (2, 1)), Some(3));
+    assert_eq!(cursor_span(&s, (4, 2)), Some(4));
+    assert_eq!(cursor_span(&s, (0, 0)), Some(1));
+}

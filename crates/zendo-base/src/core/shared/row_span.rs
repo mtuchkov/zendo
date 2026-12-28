@@ -149,11 +149,17 @@ impl RowSpan {
     }
 }
 
-/// The span with the cursor: the last one that starts at or before it.
+/// The span with the cursor: the one that starts last at or before it in the source, the later
+/// one of two that start there. The spans go by the rows on the screen, which is not the order of
+/// the source where the head shows a title that comes after the front matter (NOTE-32, #74).
 pub fn cursor_span(spans: &[RowSpan], pos: (usize, usize)) -> Option<usize> {
+    let start = |s: &RowSpan| s.chars.first().map_or(s.end, |c| c.0);
     spans
         .iter()
-        .rposition(|s| s.chars.first().map_or(s.end, |c| c.0) <= pos)
+        .enumerate()
+        .filter(|(_, s)| start(s) <= pos)
+        .max_by_key(|(_, s)| start(s))
+        .map(|(k, _)| k)
         .or((!spans.is_empty()).then_some(0))
 }
 

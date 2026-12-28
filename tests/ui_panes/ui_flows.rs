@@ -415,6 +415,53 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// NOTE-30, NOTE-32 (#74): in a document with front matter, up from the text above the title goes to
+// the blank line above it, not into the title; a new heading typed there shows as the title in the
+// head, the old one as a heading of the text, only the cursor row as source, and the file keeps
+// `# zendo` on one line.
+#[test]
+fn a_new_heading_above_the_title_after_front_matter() {
+    const DOC: &str = "docs/zendo/zendo.md";
+    let text = "---\nstatus: \"draft\"\n---\n\n# zendo\n\nThe first paragraph.\n";
+    let root = repo("flow-new-heading", &[(NOTE, "# Idea\n"), (DOC, text)]);
+    let mut a = app(&root);
+    a.open_file(root.join(DOC));
+    draw(&mut a, 100, 24);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(docs::Msg::editor_cursor(6, 2));
+    draw(&mut a, 100, 24);
+    key(&mut a, KeyCode::Up);
+    draw(&mut a, 100, 24);
+    assert_eq!(
+        query::docs(&a).edit_cursor(),
+        (3, 0),
+        "up goes to the blank line above the title"
+    );
+    typ(&mut a, "# this is a new title");
+    let screen = draw(&mut a, 100, 24);
+    let sources = |screen: &[String], s: &str| screen.iter().filter(|r| r.contains(s)).count();
+    assert_eq!(
+        sources(&screen, "# this is a new title"),
+        1,
+        "the cursor row on the title of the head, once: {screen:#?}"
+    );
+    key(&mut a, KeyCode::Down);
+    let screen = draw(&mut a, 100, 24);
+    assert!(
+        screen.iter().any(|r| r.trim() == "this is a new title")
+            && screen.iter().any(|r| r.trim() == "zendo")
+            && sources(&screen, "# ") == 0,
+        "both headings, as read mode shows them: {screen:#?}"
+    );
+    key(&mut a, KeyCode::Esc);
+    let saved = fs::read_to_string(root.join(DOC)).unwrap();
+    assert_eq!(
+        saved,
+        "---\nstatus: \"draft\"\n---\n# this is a new title\n# zendo\n\nThe first paragraph.\n"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
 // NOTE-29: typing past the text column breaks the line at a word, in the file.
 #[test]
 fn typing_past_the_column_breaks_the_line() {
