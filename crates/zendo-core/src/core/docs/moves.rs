@@ -2,6 +2,7 @@
 //! moves that wait for their answers and the writes that follow a moved file; the library, the
 //! editors and the visit follow it here. A move from a name that a waiting move goes to waits for
 //! that answer (S76-34, S76-35).
+use super::session_tabs::TabsAct;
 use super::{Docs, Out, editing, navigation, storage};
 use crate::core::shared::At;
 use crate::core::shared::file_op::{FileOp, Follow};
@@ -114,7 +115,8 @@ impl Docs {
         outs
     }
 
-    /// A rename from outside: the editors, the writes and the visit follow (TOOLS-16).
+    /// A rename from outside: the editors, the writes, the visit and the tabs follow (TOOLS-16,
+    /// TABS-24).
     pub(super) fn renamed(&mut self, old: PathBuf, new: PathBuf, at: At) -> Vec<Out> {
         let msg = storage::Msg::Renamed {
             old: old.clone(),
@@ -122,7 +124,7 @@ impl Docs {
         };
         let mut outs = self.storage_update(msg, at);
         self.follow(old.clone(), new.clone(), true, at);
-        outs.push(Out::RenamedOutside { old, new });
+        outs.extend(self.tabs_act(TabsAct::Renamed { old, new }, at));
         outs
     }
 

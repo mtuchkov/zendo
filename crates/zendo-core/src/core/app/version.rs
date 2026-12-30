@@ -30,19 +30,6 @@ pub fn session_path(app: &App, p: &Path) -> PathBuf {
     }
 }
 
-/// The checkout of agent session `session` holds the file `p`: its worktree, or the main checkout
-/// while it has none; a file outside the repo is in each of them.
-pub(in crate::core) fn holds(app: &App, session: usize, p: &Path) -> bool {
-    let Some(doc) = doc_rel(app, p) else {
-        return true;
-    };
-    let checkout = app
-        .docs
-        .worktree_of(session)
-        .map_or_else(|| app.cfg.root.clone(), |wt| app.cfg.root.join(wt));
-    checkout.join(doc) == lexical(p)
-}
-
 /// The file of a new note: in the notes folder of the checkout of the session; the notes of a
 /// notes repo outside the repo stay there (FILES-49).
 pub fn new_note_path(app: &App, title: &str) -> PathBuf {
@@ -75,7 +62,7 @@ pub fn doc_missing(app: &App) -> bool {
 
 /// The open document is not there in the checkout of an agent session with no worktree of its
 /// own: its file was renamed, moved or deleted outside zendo, and its tab says so (TABS-26).
-pub fn doc_gone(app: &App) -> bool {
+pub(in crate::core) fn doc_gone(app: &App) -> bool {
     doc_missing(app) && app.docs.worktree_of(app.state.session).is_none()
 }
 
@@ -113,18 +100,6 @@ fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
         note_tabs::show_state(app, cmds, &last);
     }
     true
-}
-
-/// A rename or a move in zendo: the tabs of the file follow it in each session whose checkout holds
-/// it, also in a renamed folder (TABS-14, B4B-223). The file of the same name in another checkout
-/// did not move (B4A-1).
-pub(in crate::core) fn rename_session_docs(app: &mut App, old: &Path, new: &Path) {
-    let moved = app.cfg.root.join(old);
-    let known: Vec<usize> = app.docs.tab_sessions().collect();
-    let sessions = known.into_iter();
-    let sessions: Vec<usize> = sessions.filter(|n| holds(app, *n, &moved)).collect();
-    let (old, new) = (doc_key(app, old), doc_key(app, new));
-    note_tabs::rename_tabs(app, old, new, sessions);
 }
 
 /// `m` or `u` in read mode: show the other version, or note one more auto-repeat of the key. The

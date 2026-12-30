@@ -3,7 +3,6 @@
 //! tabs are in the state of the repo, by agent session; a tab keeps its path, and each step gives
 //! the active tab the place of its document (TABS-1, TABS-3, TABS-13, TABS-24).
 use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Target, Why};
-use crate::core::app::shown;
 use crate::core::app::{cmd, docs_calls, files, files_apply, find, info, jumps, library, version};
 use crate::core::docs;
 use crate::core::shared::disk::Source;
@@ -54,32 +53,12 @@ pub(super) fn tabs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> Op
 }
 
 /// The tabs of the saved state replace the tabs of each session, and their questions that wait end
-/// (TABS-13, TICKET-7). The last document of a session that a state file of an older zendo keeps
-/// apart is the first tab of a session with no tab: the tabs are the one record (FILES-50,
-/// ADR 0054).
+/// (TABS-13, TICKET-7). The tabs take the last documents that a state file of an older zendo keeps
+/// apart: the tabs are the one record (FILES-50, ADR 0054).
 pub(super) fn load_tabs(app: &mut App, cmds: &mut Commands) {
     let last = mem::take(&mut app.state.session_docs);
-    for (session, doc) in last {
-        let tabs = app.state.session_tabs.entry(session).or_default();
-        if tabs.docs.is_empty() {
-            tabs.docs.push(doc);
-        }
-    }
-    let msg = docs::Msg::tabs_loaded(app.state.session_tabs.clone());
+    let msg = docs::Msg::tabs_loaded(app.state.session_tabs.clone(), last);
     files_apply::docs_msg(app, cmds, msg);
-    // The files of the tabs of the state, so that an open of another path of one finds its tab
-    // (TABS-29).
-    let tabs = app.state.session_tabs.iter();
-    let keys = tabs.flat_map(|(n, t)| t.docs.iter().map(|d| (*n, d.path.clone())));
-    keys.collect::<Vec<_>>()
-        .into_iter()
-        .for_each(|(n, key)| ask_file_of(app, cmds, n, key));
-}
-
-/// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the
-/// file, follow it, and the state keeps them (TABS-14).
-pub(super) fn rename_tabs(app: &mut App, old: String, new: String, sessions: Vec<usize>) {
-    shown::docs(app, docs::Msg::tabs_renamed(old, new, sessions));
     keep_tabs(app);
 }
 
@@ -118,13 +97,11 @@ pub(in crate::core) fn show_tab_of_open(app: &mut App, cmds: &mut Commands) {
     else {
         return;
     };
-    tell_unsaved(app, cmds);
     let msg = docs::Msg::tab_of_open(app.state.session, path);
     let outs = docs_calls::docs_update(app, cmds, msg);
     keep_tabs(app);
     if outs.iter().any(|out| matches!(out, docs::Out::TabsChanged)) {
         cmd::save_state(app, cmds);
-        ask_file(app, cmds, app.state.session);
     }
     for out in outs {
         match out {
@@ -233,33 +210,26 @@ fn change_tab(app: &mut App, cmds: &mut Commands, change: TabChange) {
 /// of the editor cursor, as read mode shows it, and the keys after the change go to the
 /// document of the new tab (TABS-11, TABS-16).
 pub(super) fn leave_and_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
-    let writing = app.docs.writing() && !matches!(change, TabChange::Jump(_));
+    if !matches!(change, TabChange::Jump(_)) {
+        files_apply::docs_msg(app, cmds, docs::Msg::tab_leave(app.state.session));
+    }
     files::finish_writing(app, cmds);
-    do_change(app, cmds, change, writing);
+    do_change(app, cmds, change);
 }
 
-fn do_change(app: &mut App, cmds: &mut Commands, change: TabChange, writing: bool) {
+fn do_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
     if let TabChange::Jump(line) = change {
         return jumps::jump_in_doc(app, cmds, line);
     }
     // The place of the open document goes into the active tab before it changes, with write mode
     // when the user leaves it so (TABS-11, TABS-25).
     find::track_recent(app, cmds);
-    if writing {
-        tabs_msg(app, cmds, docs::Msg::tab_left_writing(app.state.session));
-    }
     let Some(msg) = msg_of(app, &change) else {
         return;
     };
     let opens = matches!(change, TabChange::Open { .. });
-    if opens {
-        tell_unsaved(app, cmds);
-    }
     if tabs_msg(app, cmds, msg).is_none() && !opens {
         return;
-    }
-    if opens {
-        ask_file(app, cmds, app.state.session);
     }
     show_active_tab(app, cmds);
     if let TabChange::Open { line, .. } = change {
@@ -366,8 +336,7 @@ pub mod colors;
 
 #[path = "note_tabs_files.rs"]
 mod files_of_tabs;
-use files_of_tabs::{ask_file, ask_file_of, tell_unsaved};
-pub(in crate::core) use files_of_tabs::{delete_tabs, move_blocked, tab_file};
+pub(in crate::core) use files_of_tabs::{delete_tabs, tabs_news};
 
 #[cfg(test)]
 #[path = "note_tabs_tests.rs"]

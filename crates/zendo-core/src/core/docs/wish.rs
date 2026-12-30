@@ -2,6 +2,7 @@
 //! rule 2): the root names the act, and the group chooses what its editors, its library and its
 //! writes do, by write mode, the float, the document of the editor in front and the large document
 //! that shows. Each act tells what the messages of the children that it gives tell.
+use super::session_tabs::TabsAct;
 use super::wish_fit::Fit;
 use super::{Docs, Msg, Out};
 use crate::core::shared::edit_mode::Mode;
@@ -106,6 +107,9 @@ pub enum Wish {
     /// The runtime found the file `0` of the tab that the user chose: a file that the last look
     /// found missing is read again (TABS-4).
     TabThere(PathBuf),
+    /// An event of the tabs, which needs the checkouts and the writes (TABS-14, TABS-17, TABS-29,
+    /// TABS-33).
+    Tabs(TabsAct),
 }
 
 impl Docs {
@@ -163,6 +167,7 @@ impl Docs {
             | Wish::AskChanges { .. }
             | Wish::RecapReady(_)
             | Wish::ScanTree { .. }
+            | Wish::Tabs(_)
             | Wish::Confirm(_)) => self.act(wish, at),
             Wish::LargeRefused(act) => {
                 let why = self.library_view().refused.unwrap_or_default().to_string();

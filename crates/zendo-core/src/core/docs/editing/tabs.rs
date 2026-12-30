@@ -5,10 +5,11 @@
 //! document (TABS-24, ADR 0054). The active tab is the last document of the session (FILES-50).
 //! The saved form is `saved::Saved`, and the editing group holds the tabs of each session
 //! (`editing::tabs_feed`).
-use crate::core::shared::renamed;
 use crate::core::shared::state::LastDoc;
 pub use crate::core::shared::tab_row::TabsView as View;
+use crate::core::shared::{Latest, Ticket, renamed};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
 pub(in crate::core::docs) mod history;
 pub use crate::core::shared::tabs_io::{Cmd, News, Out};
@@ -33,12 +34,13 @@ pub struct Tabs {
     history: History,
     /// Whose file each tab shows, as the runtime told it (TABS-21, TABS-22); not saved.
     whose: whose::Classes,
-    /// The tabs whose text is not saved, as the parent told it last: no limit closes them
-    /// (TABS-17); not saved.
-    unsaved: BTreeSet<String>,
-    /// Which file each tab holds, as the runtime told it: two tabs of one file are one (TABS-29);
-    /// not saved.
-    files: BTreeMap<String, String>,
+    /// The question which file each tab holds: only the answer to the latest one counts, and no
+    /// answer stays, as the disk can give the inode of a gone file to a new one (TABS-29,
+    /// TICKET-1); not saved.
+    same: Latest<()>,
+    /// The user leaves the active tab in write mode, until a tab opens, closes or shows: its place
+    /// keeps write mode (TABS-11, TABS-25); not saved.
+    leaving: bool,
 }
 
 /// A message of the tabs of the agent sessions, which the editing group routes
@@ -47,8 +49,13 @@ pub struct Tabs {
 pub enum Msg {
     /// A message of the tabs of agent session `session`; a session with no tabs gets them.
     Of { session: usize, msg: SessionMsg },
-    /// The tabs of the saved state replace the tabs of each session, at the start (TABS-13).
-    Loaded(BTreeMap<usize, saved::Saved>),
+    /// The tabs of the saved state replace the tabs of each session, at the start (TABS-13). The
+    /// last document of a session, which the state file of an older zendo keeps apart, is the
+    /// first tab of a session with no tab (FILES-50, ADR 0054).
+    Loaded {
+        saved: BTreeMap<usize, saved::Saved>,
+        last: BTreeMap<usize, LastDoc>,
+    },
     /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the
     /// file, follow it (TABS-14).
     Renamed {
@@ -65,10 +72,9 @@ pub enum Msg {
     /// its place in read mode when it is the document of that tab (TABS-24, TABS-25). The docs
     /// group decides it.
     Shown { session: usize, path: String },
-    /// The user opens the document `path` in agent session `session`: the tab that holds it
-    /// becomes active, at its place, else a new tab right of the active one (TABS-1, TABS-2). The
-    /// docs group decides it.
-    OfOpen { session: usize, path: String },
+    /// The user leaves the active tab of agent session `session`, in write mode when the editor in
+    /// front writes (TABS-11, TABS-25). The editing group decides it.
+    Leave { session: usize },
 }
 
 /// A message of the tabs of one session.
@@ -77,20 +83,32 @@ pub enum SessionMsg {
     /// The place of the document on the screen: the active tab takes it when the document is its
     /// own; with no tab, the document is the first tab (TABS-1, TABS-24, TABS-25).
     Place(LastDoc),
-    /// The user leaves the active tab in write mode: it comes back in write mode (TABS-11,
-    /// TABS-25).
-    LeftWriting,
-    /// The paths of the tabs whose text is not saved now: no limit closes them (TABS-17).
-    Unsaved(BTreeSet<String>),
-    /// The tab `key` holds the file `file`, as the runtime told it; none: it is not there. A tab
-    /// of another path that holds the same file takes its place (TABS-29).
-    File {
-        key: String,
-        file: Option<String>,
+    /// The user leaves the active tab, in write mode or not: a tab left in write mode comes back
+    /// in write mode (TABS-11, TABS-25).
+    Leave {
+        writing: bool,
     },
-    /// A link opens the document: its tab is active, else a new tab right of the active one
-    /// (TABS-1, TABS-2, TABS-17).
-    Open(String),
+    /// Ask which file each tab holds, by its path and its file (TABS-29).
+    AskFiles(Vec<(String, PathBuf)>),
+    /// The answer to the question `ticket`: the file of each tab; none: it is not there. Two tabs
+    /// of one file become one (TABS-29).
+    Files {
+        ticket: Ticket,
+        files: Vec<(String, Option<String>)>,
+    },
+    /// A link opens the document: its tab is active, else a new tab right of the active one. The
+    /// limit closes no tab of `unsaved`, the paths whose text is not saved (TABS-1, TABS-2,
+    /// TABS-17).
+    Open {
+        path: String,
+        unsaved: BTreeSet<String>,
+    },
+    /// The document opens in the note pane: as `Open`, but a tab that held it tells its place, and
+    /// a session with no tab gets its first tab when the document shows (TABS-1, TABS-2).
+    OfOpen {
+        path: String,
+        unsaved: BTreeSet<String>,
+    },
     /// The tab of this index is active (TABS-8, TABS-18).
     Show(usize),
     /// The next tab for 1, the previous for -1, around the ends (TABS-8).
@@ -127,20 +145,16 @@ impl Tabs {
     pub fn update(&mut self, msg: SessionMsg) -> Out {
         let changed = match msg {
             SessionMsg::Place(doc) => self.place(doc),
-            SessionMsg::Unsaved(paths) => {
-                self.unsaved = paths;
+            SessionMsg::Leave { writing } => {
+                self.leaving = writing;
                 false
             }
-            SessionMsg::File { key, file } => self.file(key, file),
-            SessionMsg::LeftWriting => {
-                let i = self.index();
-                self.docs
-                    .get_mut(i)
-                    .into_iter()
-                    .for_each(|d| d.write = true);
-                false
+            SessionMsg::AskFiles(tabs) => return self.ask_files(tabs),
+            SessionMsg::Files { ticket, files } => {
+                self.same.resolve(ticket, ()) && self.merge(&files)
             }
-            SessionMsg::Open(path) => self.open(&path),
+            SessionMsg::Open { path, unsaved } => self.open(&path, &unsaved),
+            SessionMsg::OfOpen { path, unsaved } => return self.of_open(&path, &unsaved),
             SessionMsg::Show(i) => self.show(i),
             SessionMsg::Step(by) => self.docs.len() > 1 && self.step(by),
             SessionMsg::Close => self.close(),
@@ -213,7 +227,8 @@ impl Tabs {
     /// The place of the document on the screen goes into the active tab when the tab holds that
     /// document; the path of no tab changes (TABS-24). With no tab, the document is the first tab
     /// (TABS-1). True for a new tab.
-    fn place(&mut self, doc: LastDoc) -> bool {
+    fn place(&mut self, mut doc: LastDoc) -> bool {
+        doc.write |= self.leaving;
         if self.docs.is_empty() {
             self.docs.push(doc);
             self.touch();
@@ -251,6 +266,7 @@ impl Tabs {
 
     /// The active tab was made active now (TABS-17). A state file without use times gets them.
     fn touch(&mut self) {
+        self.leaving = false;
         self.used.resize(self.docs.len(), 0);
         self.clock += 1;
         let i = self.index();
@@ -271,7 +287,7 @@ impl Tabs {
 
     /// A link opens `path`: the tab that shows it becomes active (TABS-2), else a new tab right of
     /// the active one (TABS-1). True for a new tab.
-    fn open(&mut self, path: &str) -> bool {
+    fn open(&mut self, path: &str, unsaved: &BTreeSet<String>) -> bool {
         if let Some(i) = self.docs.iter().position(|d| d.path == path) {
             self.active = i;
             self.touch();
@@ -296,7 +312,7 @@ impl Tabs {
         // A state file of an older zendo can hold more tabs; tabs with unsaved text stay.
         while self.docs.len() > MAX_TABS {
             let n = self.docs.len();
-            self.evict();
+            self.evict(unsaved);
             if self.docs.len() == n {
                 break;
             }
@@ -321,7 +337,6 @@ impl Tabs {
         self.docs
             .iter_mut()
             .for_each(|d| d.path = renamed(&d.path, old, new));
-        self.files.retain(|key, _| renamed(key, old, new) == *key);
         // The places of the history follow the rename too (HIST-8).
         self.history.rename(old, new);
     }

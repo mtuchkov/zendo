@@ -168,6 +168,7 @@ fn the_colors_of_the_tabs_are_facts_of_the_group() {
     let ticket: Option<Ticket> = outs.iter().find_map(|o| match o {
         Out::Do(docs::Cmd::Tabs { session: 1, ask }) => match ask {
             TabsCmd::Whose { ticket, .. } => Some(*ticket),
+            TabsCmd::Files { .. } => None,
         },
         _ => None,
     });
@@ -215,12 +216,18 @@ fn the_saved_tabs_end_the_question_that_waits() {
     let [(1, ticket)] = d.tabs_waiting()[..] else {
         panic!("a question waits");
     };
-    let outs = send(&mut d, Msg::tabs_loaded(Default::default()));
+    let outs = send(
+        &mut d,
+        Msg::tabs_loaded(Default::default(), Default::default()),
+    );
     assert!(
         matches!(&outs[..], [Out::TabsCancel { session: 1, ticket: t }] if *t == ticket),
         "{outs:?}"
     );
     assert!(d.tabs_waiting().is_empty());
-    let again = send(&mut d, Msg::tabs_loaded(Default::default()));
+    let again = send(
+        &mut d,
+        Msg::tabs_loaded(Default::default(), Default::default()),
+    );
     assert!(again.is_empty(), "nothing waits");
 }

@@ -34,7 +34,11 @@ fn the_delta_pane_opens_through_the_group() {
 #[test]
 fn a_tab_that_opens_tells_its_session() {
     let mut e = Editing::default();
-    let outs = e.update(Msg::tab_open(3, "docs/a.md".into()), None, times::now());
+    let outs = e.update(
+        Msg::tab_open(3, "docs/a.md".into(), Default::default()),
+        None,
+        times::now(),
+    );
     assert!(
         matches!(
             &outs[..],

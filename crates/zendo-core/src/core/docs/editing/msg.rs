@@ -3,7 +3,6 @@
 use super::plain::Plain;
 use super::{editor, large, tabs, work};
 use crate::core::shared::Ticket;
-use crate::core::shared::state::LastDoc;
 use crate::core::shared::{editor_io, large_read, tabs_io, work_io};
 
 /// A message of the editing group: the message of one child (COMP-5).
@@ -34,9 +33,6 @@ pub enum Out {
     Tabs { session: usize, out: tabs_io::Out },
     /// What the large documents tell.
     Large(large_read::Out),
-    /// The tab that holds the document that opens became active: the note pane goes to its place
-    /// (TABS-4, TABS-16).
-    TabAt(LastDoc),
     /// The question of the colors of the tabs of agent session `session` with the ticket `ticket`
     /// goes with the tabs that the saved state replaces (TICKET-7).
     TabsGone { session: usize, ticket: Ticket },

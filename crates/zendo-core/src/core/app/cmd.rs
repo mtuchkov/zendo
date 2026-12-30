@@ -137,9 +137,6 @@ pub enum Why {
     },
     /// A tab of the note pane shows this file: the runtime tells whether it is there (TABS-26).
     Tab(PathBuf),
-    /// Which file the tab `key` of agent session `session` holds: two paths of one file are one tab
-    /// (TABS-29).
-    TabFile { session: usize, key: String },
 }
 
 /// A file of zendo itself in `.zendo`, whole in one write.

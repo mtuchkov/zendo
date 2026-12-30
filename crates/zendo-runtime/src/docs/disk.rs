@@ -65,7 +65,6 @@ pub fn read(locks: &Path, source: &Source) -> Option<String> {
     match source {
         Source::File(path) => text_of(locks, path),
         Source::IsFile(path) => path.is_file().then(String::new),
-        Source::Identity(path) => identity(path),
         Source::Head { root, rel } => match worktree::split(rel) {
             Some((wt, rest)) => show(&root.join(wt), format!("HEAD:{rest}")),
             None => show(root, format!("HEAD:{rel}")),
@@ -75,21 +74,6 @@ pub fn read(locks: &Path, source: &Source) -> Option<String> {
         // before it reads any other source here.
         Source::At { .. } => None,
     }
-}
-
-/// The file that `path` names, through symbolic links: its device and its inode, which a hard link
-/// and another case of the letters share too (TABS-29).
-#[cfg(unix)]
-fn identity(path: &Path) -> Option<String> {
-    use std::os::unix::fs::MetadataExt;
-    let meta = fs::metadata(path).ok()?;
-    Some(format!("{}:{}", meta.dev(), meta.ino()))
-}
-
-/// The file that `path` names, through symbolic links: its path with the links resolved (TABS-29).
-#[cfg(not(unix))]
-fn identity(path: &Path) -> Option<String> {
-    Some(fs::canonicalize(path).ok()?.display().to_string())
 }
 
 /// The text of `spec` (`commit:path`) in the repository of `dir`; none when there is no such file

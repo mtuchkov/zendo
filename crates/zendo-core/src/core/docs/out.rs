@@ -123,9 +123,9 @@ pub enum Out {
     /// The tab that holds the document that opens became active: the note pane goes to its place
     /// (TABS-2, TABS-25).
     TabAt(LastDoc),
-    /// The open document was renamed from outside, and write mode follows it (TOOLS-16): its
-    /// tabs follow it too, so that the tab names the document on the screen (TABS-24).
-    RenamedOutside { old: PathBuf, new: PathBuf },
+    /// The tabs followed a rename, in zendo or of the open document from outside: the saved state
+    /// takes their paths (TABS-13, TABS-14, TABS-24).
+    TabsRenamed,
     /// The undo history changed: the history file is written again, with this text.
     Logs(OwnText),
     /// What a key did in a field.

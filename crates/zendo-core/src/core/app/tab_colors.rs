@@ -98,10 +98,13 @@ pub(in crate::core) fn follow_whose(app: &mut App, cmds: &mut Commands) {
     whose_said(app, cmds, outs);
 }
 
-/// The runtime told whose files a question of the tabs named (`news`, the answer of the tabs).
-pub(in crate::core) fn whose_found(app: &mut App, cmds: &mut Commands, news: docs::News) {
+/// The runtime answered a question of the tabs (`news`). True when a tab closed for it
+/// (TABS-29).
+pub(in crate::core) fn whose_found(app: &mut App, cmds: &mut Commands, news: docs::News) -> bool {
     let outs = docs_calls::docs_update(app, cmds, docs::Msg::News(news));
+    let changed = outs.iter().any(|o| matches!(o, docs::Out::TabsChanged));
     whose_said(app, cmds, outs);
+    changed
 }
 
 /// What the docs group tells of a question of the colors or of its answer: the question goes to

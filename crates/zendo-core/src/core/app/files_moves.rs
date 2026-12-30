@@ -3,8 +3,8 @@
 use super::{docs_msg, docs_said};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
-    App, Cmd, Commands, FileOp, Path, PathBuf, SafeCmd, cmd, conflict, events, find, info, library,
-    note_tabs, shown, tree, version,
+    App, Cmd, Commands, FileOp, Path, PathBuf, SafeCmd, cmd, conflict, events, files_apply, find,
+    info, library, note_tabs, shown, tree,
 };
 use crate::core::shared::file_op::Follow;
 use crate::core::{agent, docs};
@@ -133,7 +133,8 @@ fn keys_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
     if app.state.move_note(&ok, &nk) {
         cmd::save_state(app, cmds);
     }
-    version::rename_session_docs(app, old, target);
+    let renamed = docs::Msg::tabs_renamed(old.to_path_buf(), target.to_path_buf());
+    files_apply::docs_msg(app, cmds, renamed);
     tools::moved(app, cmds, old, target);
     find::rename_recent(app, cmds, &ok, &nk);
     undo_moved(app, cmds, old, target);

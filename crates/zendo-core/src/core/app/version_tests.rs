@@ -1,5 +1,5 @@
 //! The document of the session without the runtime.
-use super::{Cmd, Commands, Path, PathBuf, follow_session, holds, rename_session_docs};
+use super::{Cmd, Commands, PathBuf, follow_session};
 use crate::core::app::new::tests;
 use crate::core::app::{files, shown};
 use crate::core::docs;
@@ -111,30 +111,4 @@ fn a_switch_to_the_document_of_the_session_drops_the_open() {
         (Some(&a), None),
         "the document of the session stays"
     );
-}
-
-// TABS-14 (B4B-223): a rename of a folder in zendo changes the tabs of each session under it;
-// the tab of another folder stays.
-#[test]
-fn a_rename_of_a_folder_changes_the_tabs_under_it() {
-    let mut app = tests::app();
-    app.cfg.root = PathBuf::from("/r");
-    shown::docs(&mut app, docs::Msg::tab_open(0, "docs/f/a.md".into()));
-    shown::docs(&mut app, docs::Msg::tab_open(1, "docs/fx/a.md".into()));
-    rename_session_docs(&mut app, Path::new("/r/docs/f"), Path::new("/r/docs/g"));
-    let tab = |n: usize| app.docs.active_tab(n).map(|d| d.path.clone());
-    assert_eq!(
-        (tab(0).as_deref(), tab(1).as_deref()),
-        (Some("docs/g/a.md"), Some("docs/fx/a.md"))
-    );
-}
-
-// TABS-14, B4A-1: the checkout of a session holds a file also when its path goes through `.` or
-// `..`: the path names the file.
-#[test]
-fn a_checkout_holds_a_path_through_dot_dot() {
-    let mut app = tests::app();
-    app.cfg.root = PathBuf::from("/r");
-    assert!(holds(&app, 0, Path::new("/r/docs/../docs/a.md")));
-    assert!(holds(&app, 0, Path::new("/r/docs/./a.md")));
 }

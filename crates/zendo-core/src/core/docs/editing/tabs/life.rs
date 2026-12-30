@@ -1,16 +1,18 @@
 //! How a tab of a session closes: the limit of 12, the close of the active tab or of another, a
 //! delete in zendo, and a second path of one file (docs/zendo/panes/tab-lifecycle.md, TABS-9,
 //! TABS-17, TABS-20, TABS-29, TABS-33).
-use super::{LastDoc, Tabs};
+use super::{Cmd, LastDoc, Out, Tabs};
 use crate::core::shared::renamed;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 impl Tabs {
     /// Close the tab that was active the longest time ago, never the active one and never one whose
     /// text is not saved (TABS-17). With no such tab, none closes.
-    pub(super) fn evict(&mut self) {
+    pub(super) fn evict(&mut self, unsaved: &BTreeSet<String>) {
         let active = self.index();
         let Some(i) = (0..self.docs.len())
-            .filter(|i| *i != active && !self.unsaved.contains(&self.docs[*i].path))
+            .filter(|i| *i != active && !unsaved.contains(&self.docs[*i].path))
             .min_by_key(|i| self.used[*i])
         else {
             return;
@@ -54,30 +56,55 @@ impl Tabs {
         true
     }
 
-    /// The tab `key` holds the file `file`. Where another tab holds that file, the tab `key` closes
-    /// and that tab is active in its place when `key` was (TABS-29). True when a tab closed.
-    pub(super) fn file(&mut self, key: String, file: Option<String>) -> bool {
-        let Some(file) = file else {
-            self.files.remove(&key);
-            return false;
-        };
-        let held = |p: &String| self.files.get(p) == Some(&file);
-        let other = self
-            .docs
-            .iter()
-            .position(|d| d.path != key && held(&d.path));
-        let at = self.docs.iter().position(|d| d.path == key);
-        let (Some(other), Some(at)) = (other, at) else {
-            self.files.insert(key, file);
-            return false;
-        };
-        let active = self.index() == at;
-        self.close_at(at);
-        if active {
-            self.active = if other > at { other - 1 } else { other };
-            self.touch();
+    /// The document `path` opens in the note pane: its tab becomes active and tells its place, else
+    /// a new tab holds it. With no tab, the document gets the first one when it shows; the active
+    /// tab stays as it is (TABS-1, TABS-2).
+    pub(super) fn of_open(&mut self, path: &str, unsaved: &BTreeSet<String>) -> Out {
+        if self.active().is_none_or(|d| d.path == path) {
+            return Out::Same;
         }
-        true
+        if self.open(path, unsaved) {
+            return Out::Changed;
+        }
+        self.active().cloned().map_or(Out::Same, Out::Shown)
+    }
+
+    /// The question which file each of `tabs` holds (TABS-29). An older question that waits is
+    /// old, and its answer changes nothing (TICKET-1); it gets no cancel, as the look at a few
+    /// files ends before one comes.
+    pub(super) fn ask_files(&mut self, tabs: Vec<(String, PathBuf)>) -> Out {
+        let (ticket, _) = self.same.start();
+        let ask = Cmd::Files { ticket, tabs };
+        Out::Ask {
+            ask,
+            replaced: None,
+        }
+    }
+
+    /// The tabs hold the files `files`, all of one look: of two tabs of one file one closes, the
+    /// active one, which opened last, else the right one; the other is active in its place when it
+    /// was (TABS-29). True when a tab closed.
+    pub(super) fn merge(&mut self, files: &[(String, Option<String>)]) -> bool {
+        let file = |d: &LastDoc| {
+            let found = files.iter().find(|(path, _)| *path == d.path);
+            found.and_then(|(_, file)| file.clone())
+        };
+        let mut changed = false;
+        while let Some((left, right)) = pair(&self.docs.iter().map(file).collect::<Vec<_>>()) {
+            let active = self.index();
+            let (stays, goes) = if left == active {
+                (right, left)
+            } else {
+                (left, right)
+            };
+            self.close_at(goes);
+            if goes == active {
+                self.active = if goes < stays { stays - 1 } else { stays };
+                self.touch();
+            }
+            changed = true;
+        }
+        changed
     }
 
     /// A delete in zendo of the file or the folder `key`: the tabs of its files close, the active
@@ -125,4 +152,15 @@ impl Tabs {
         self.used.retain(|_| *k.next().unwrap_or(&true));
         self.active = at.unwrap_or(0);
     }
+}
+
+/// The first two of `files` that are one file, the left one first; a file that is not there is
+/// no other file (TABS-29).
+fn pair(files: &[Option<String>]) -> Option<(usize, usize)> {
+    files.iter().enumerate().find_map(|(right, file)| {
+        let left = files[..right]
+            .iter()
+            .position(|f| f.is_some() && f == file)?;
+        Some((left, right))
+    })
 }

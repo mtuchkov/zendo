@@ -210,7 +210,7 @@ fn on_focus(app: &mut App, cmds: &mut Commands, focused: bool) {
 fn docs_news(app: &mut App, cmds: &mut Commands, news: docs::News) {
     match news {
         news @ docs::News::Large(_) => write_large::answer(app, cmds, news),
-        news @ docs::News::Tabs(_) => colors::whose_found(app, cmds, news),
+        news @ docs::News::Tabs(_) => note_tabs::tabs_news(app, cmds, news),
         news @ docs::News::Writes(_) => files::writes_news(app, cmds, news),
         docs::News::Library(news) => files::library_news(app, cmds, news),
         news @ docs::News::Link(_) => app_link_open::link_news(app, cmds, news),
@@ -229,7 +229,6 @@ fn was_read(app: &mut App, cmds: &mut Commands, why: Why, text: Option<String>) 
     match why {
         Why::Peek(other, ticket) => version::peeked(app, cmds, other, ticket, text),
         Why::Tab(path) => note_tabs::tab_read(app, cmds, &path, text.is_some()),
-        Why::TabFile { session, key } => note_tabs::tab_file(app, cmds, (session, key), text),
         Why::Step {
             place,
             line,

@@ -14,6 +14,7 @@ pub(super) mod perform_view;
 pub(in crate::runtime) mod placed;
 pub mod range_read;
 pub mod range_scan;
+pub(super) mod tab_files;
 pub(super) mod tab_whose;
 pub mod tree_git;
 pub mod tree_git_base;

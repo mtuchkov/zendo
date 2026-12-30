@@ -84,10 +84,6 @@ pub enum Source {
     File(PathBuf),
     /// Whether the path is a file: an empty text when it is, with no read of its content.
     IsFile(PathBuf),
-    /// Which file the path names, through symbolic links and the case of its letters: a text that
-    /// two paths of one file share, with no read of its content; none when it is not there
-    /// (TABS-29).
-    Identity(PathBuf),
     /// The file `rel`, from the root, in the last commit of its checkout: of its worktree when
     /// it is in one (FILES-34).
     Head {

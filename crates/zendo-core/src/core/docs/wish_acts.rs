@@ -41,6 +41,7 @@ impl Docs {
                 let title = title.map_or(rel, |(_, title)| title);
                 vec![Out::Flash(format!("recap ready: {title}"))]
             }
+            Wish::Tabs(act) => self.tabs_act(act, at),
             Wish::TabThere(path) if self.is_there(&path) => Vec::new(),
             Wish::TabThere(_) => self.route(Msg::library_reload(), at),
             _ => Vec::new(),
