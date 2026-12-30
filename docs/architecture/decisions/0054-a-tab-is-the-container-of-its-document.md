@@ -21,12 +21,10 @@ sources:
 
 Since ADR 0031 the note pane has one open document and one editor, with its cursor, selection and
 mode, shared by all tabs and workspaces. After each key and tick the app copies the open document
-into the active tab. The copy has gates (a document that still opens, a float, a workspace switch, a
-document with no text in memory), and each can leave the tab on the old name. Three tests fail on
-`main`: a large file and an unreadable file keep the name of the file before them; a file opened
-during a workspace switch is lost. A fallback to the newest note, a rename in two messages and a
-second record of the last document (FILES-50) change the pane too. The tab follows the screen, and
-the state of the view lives beside the tab.
+into the active tab. The copy has gates, such as a float or a document that still opens, and each can
+leave the tab on the old name: a large file and an unreadable file keep the name of the file before
+them, and a file opened during a workspace switch is lost. The tab follows the screen, and the state
+of the view lives beside the tab.
 
 ## Options
 
@@ -51,13 +49,13 @@ Option D.
   as it goes through all documents; no workspace shares it (HIST-1). Undo belongs to the workspace
   and the file: each workspace keeps one undo list for each file and one for its file tree. A list
   outlives the tab, its close and a restart (UNDO-4, UNDO-11). An edit that another workspace saves
-  into the same file is a change from outside for this list, and zendo asks before it undoes over it
+  into the same file is a change from outside for this list, and zendo asks before it undoes it
   (UNDO-6, UNDO-12). A hover and a waiting request end with the tab (NAV-7, NAV-14).
 - **One label, one container, one file.** In a workspace a file has at most one tab (TABS-29). The
   key of a tab is the path in the checkout of the workspace, or the absolute path outside it, with
-  `.` and `..` resolved in the core with no IO (CORE-1). A key that no tab holds waits for the read
-  of its file: the runtime gives with it the identity of the file, which a symbolic link and another
-  case on a disk that ignores case share, and the tabs decide then.
+  `.` and `..` resolved in the core with no IO (CORE-1). After a new tab opens, the runtime tells
+  which file each tab of the workspace holds, all of one look, and the tabs close a second tab of a
+  file. They keep no answer: a disk can give the inode of a gone file to a new one.
 - **One open, one direction.** Every opener sends one message: open this path, at this line if it
   has one. The tabs of the workspace decide (TABS-1, TABS-2, TABS-17); no opener writes into a tab.
   The open document of the library is the path of the active tab, given in the messages of the docs
@@ -72,8 +70,8 @@ Option D.
 - **One record of the last document:** the active tab of the workspace, in its state, also in write
   mode (FILES-54, FILES-55).
 
-This replaces the sentence of ADR 0031 "A tab is a container: each tick writes the document of the
-note pane into the active tab ... (TABS-4)". The rest of ADR 0031 stays.
+This replaces the sentence of ADR 0031 that each tick writes the document of the note pane into the
+active tab (TABS-4).
 
 ## The tabs of a workspace as one part
 
@@ -81,8 +79,7 @@ Each workspace is a drawer of its own. Its tabs are one component with its own m
 `update` (COMP-1): the order, the map from key to tab, and the containers. It reads no state of
 another workspace or of the library, gets each input as its own message, and gives each effect as an
 out-message or a command. The docs group holds one part for each workspace and routes by workspace.
-When #462 gives each workspace all its state, the workspace takes over this part as a child with no
-change of its model or messages; only the routing parent changes.
+With #462 the workspace takes over this part as a child; only the routing parent changes.
 
 ## Consequences
 
@@ -95,8 +92,7 @@ change of its model or messages; only the routing parent changes.
 
 ## Order of work
 
-All in pull request #452, which closes #85, a commit for each step with green tests: the name gate
-for large and unreadable files; these documents; the tabs of a workspace as one component with one
-open message and one tab for each file; the state of the view in the container, with the editor as
-its cache; rename and delete as messages to each workspace; the last document merged into the tabs.
+All in pull request #452, which closes #85, with green tests at each step: the name of large and
+unreadable files; these documents; the tabs as one component; the state of the view in the
+container; rename and delete as messages to each workspace; the last document in the tabs.
 Verification: the acceptance tests of `tabs.md`, `tab-lifecycle.md` and `files-session-doc.md`.

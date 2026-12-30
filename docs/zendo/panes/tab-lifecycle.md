@@ -41,7 +41,7 @@ the old path, which says that the file is not there (TABS-26).
 | TABS-30 | Event     | When a tab in write mode becomes active, the system shall look at its file for a change from outside (UNDO-15) before it takes a key of the user. | Design; UNDO-13 |
 | TABS-31 | Event     | When a tab in write mode closes, the system shall leave write mode as `esc` does: save the text, and add a missing title or front matter (NOTE-22, NOTE-23). | Design |
 | TABS-32 | Unwanted  | If a rename or move in zendo gives a file the path of a tab that says that its file is not there, then the system shall close that tab and keep the tab of the moved file; if that tab has text that is not saved, then the system shall refuse the move and say why. | Design; TABS-29 |
-| TABS-33 | Event     | When the user deletes a file or a folder in zendo, the system shall close the tab of each deleted file in each workspace; where that tab is the last tab of a workspace, the tab shall stay and say that the file is not there. | User, 2026-12-27; Design (the last tab, TABS-9) |
+| TABS-33 | Event     | When the user deletes a file or a folder in zendo, the system shall close the tab of each deleted file in each workspace; where that tab is the last tab of a workspace, the system shall keep the tab and show that the file is not there. | User, 2026-12-27; Design (the last tab, TABS-9) |
 
 Tests that verify these requirements are in `tests/tree_worktrees/doc_tabs.rs`,
 `tests/ui_panes/tab_waits.rs`, `tests/editor/agent_work.rs`,
