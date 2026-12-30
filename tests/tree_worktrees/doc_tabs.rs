@@ -868,8 +868,10 @@ async fn a_tab_in_write_mode_sees_a_change_from_outside() {
     a.open_in_tab(root.join("docs/b.md"), None);
     a.tick();
     let saved = fs::read_to_string(root.join("docs/a.md")).unwrap();
+    // The hard wrap of write mode can move the typed word to a row of its own: the link line of
+    // `scratch` is long, so the test looks for the word, not for its space.
     assert!(
-        saved.contains(" mine"),
+        saved.contains("mine"),
         "the change of the tab saves: {saved}"
     );
     fs::write(root.join("docs/a.md"), format!("{saved}outside\n")).unwrap();
@@ -878,7 +880,10 @@ async fn a_tab_in_write_mode_sees_a_change_from_outside() {
     a.tick();
     assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode");
     let text = query::docs(&a).edit_text();
-    assert!(text.contains(" mine") && text.contains("outside"), "{text}");
+    assert!(
+        text.contains("mine") && text.lines().any(|l| l == "outside"),
+        "{text}"
+    );
     let _ = fs::remove_dir_all(&d);
 }
 
