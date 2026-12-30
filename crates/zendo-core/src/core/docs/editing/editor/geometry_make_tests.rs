@@ -233,7 +233,7 @@ fn is_whole(
 ) -> Result<(), TestCaseError> {
     let g = doc.geometry();
     let heads: Vec<String> = (0..head).map(|i| format!("head {i}")).collect();
-    let (text, rows, code, note) = whole(doc.kept(), &heads);
+    let (text, rows, code, note, cont) = whole(doc.kept(), &heads);
     prop_assert_eq!(
         &g.text,
         &text,
@@ -259,6 +259,13 @@ fn is_whole(
         &g.note,
         &note,
         "the rows of annotations after {:?} up to {:?}",
+        step,
+        limit
+    );
+    prop_assert_eq!(
+        &g.cont,
+        &cont,
+        "the continued rows (PANES-70) after {:?} up to {:?}",
         step,
         limit
     );
@@ -374,7 +381,7 @@ fn the_rows_of_an_older_update_are_made_again() {
     k.extend(0..10);
     let g = geometry(Some(before), &k, &head, 2, None);
     assert_eq!(
-        (g.text, g.rows, g.code, g.note),
+        (g.text, g.rows, g.code, g.note, g.cont),
         whole(&k, &head),
         "the rows of the whole document"
     );

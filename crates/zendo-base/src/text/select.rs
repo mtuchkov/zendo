@@ -188,28 +188,32 @@ impl Selection {
             }
             rows.push(row.trim_end().to_string());
         }
-        // Drop the common left margin, so indented panels copy cleanly.
-        let margin = rows
-            .iter()
-            .skip(1)
-            .filter(|r| !r.is_empty())
-            .map(|r| r.len() - r.trim_start().len())
-            .min()
-            .unwrap_or(0);
-        let mut out = String::new();
-        for (i, r) in rows.iter().enumerate() {
-            if i > 0 {
-                out.push('\n');
-                out.push_str(
-                    r.get(margin.min(r.len() - r.trim_start().len())..)
-                        .unwrap_or(r),
-                );
-            } else {
-                out.push_str(r);
-            }
-        }
-        out.trim_end().to_string()
+        without_margin(&rows)
     }
+}
+
+/// The lines `rows` of a selection with no common left margin of the lines after the first, so
+/// that indented panels copy cleanly; the first line starts where the selection starts.
+pub fn without_margin<S: AsRef<str>>(rows: &[S]) -> String {
+    let lead = |r: &str| r.len() - r.trim_start().len();
+    let margin = rows
+        .iter()
+        .skip(1)
+        .map(AsRef::as_ref)
+        .filter(|r| !r.is_empty())
+        .map(lead)
+        .min()
+        .unwrap_or(0);
+    let mut out = String::new();
+    for (i, r) in rows.iter().map(AsRef::as_ref).enumerate() {
+        if i > 0 {
+            out.push('\n');
+            out.push_str(r.get(margin.min(lead(r))..).unwrap_or(r));
+        } else {
+            out.push_str(r);
+        }
+    }
+    out.trim_end().to_string()
 }
 
 /// Row `y` of `rect`, one char for each cell: a wide char and the cell that it covers are one char.

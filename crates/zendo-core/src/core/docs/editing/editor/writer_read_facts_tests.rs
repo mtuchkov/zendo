@@ -66,3 +66,23 @@ fn the_editor_tells_the_rows_of_its_read_view() {
         (None, None)
     );
 }
+
+// PANES-70, FIND-19: a path that the wrap cut joins whole in the text of the selection, and the
+// query of the find panel keeps FIND-19: a space before each row that only wraps the line.
+#[test]
+fn the_text_joins_a_cut_path_and_the_query_keeps_its_space() {
+    let path = format!("/{}/file.md", "a-folder".repeat(8));
+    let mut w = writer_of(&[&format!("see {path} end")]);
+    let now = times::now().instant;
+    update(&mut w, Msg::Place { row: 0, col: 0 }, now);
+    update(&mut w, Msg::Select, now);
+    update(&mut w, Msg::MoveRows { by: 2 }, now);
+    let key = Some(1);
+    let row = |r: usize| w.read_row_text(key, r).unwrap_or_default().to_string();
+    assert_eq!(row(0).trim_end(), "see", "the path starts on the next row");
+    let (cut, next) = (row(1), row(2));
+    assert!(path.starts_with(&cut) && !cut.is_empty(), "{cut:?}");
+    let first = next.chars().next().unwrap_or_default();
+    assert_eq!(w.read_selection_text(key), format!("see {cut}{first}"));
+    assert_eq!(w.read_seed(key), format!("see {cut} {first}"));
+}
