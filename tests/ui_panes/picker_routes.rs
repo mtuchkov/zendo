@@ -159,7 +159,7 @@ fn a_ctrl_key_with_an_action_of_the_theme_list_goes_to_the_list() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// PANES-15, TABS-4: a click on a tab of the note pane works while the picker is open: the picker
+// PANES-15, TABS-8: a click on a tab of the note pane works while the picker is open: the picker
 // leaves it to the tabs.
 #[test]
 fn a_click_on_a_tab_works_while_the_picker_is_open() {

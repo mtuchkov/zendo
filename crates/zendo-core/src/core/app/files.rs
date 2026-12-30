@@ -183,7 +183,7 @@ pub(in crate::core) fn change_doc(app: &mut App, cmds: &mut Commands, path: Path
 }
 
 /// A place opens, or the tab changes: the editor in front ends its write mode as `done` ends it
-/// (`finish_write`, NAV-2, TABS-16).
+/// (`finish_write`, NAV-2, TABS-11).
 pub(in crate::core) fn finish_writing(app: &mut App, cmds: &mut Commands) {
     files_apply::docs_msg(app, cmds, docs::Msg::editor_finish());
 }

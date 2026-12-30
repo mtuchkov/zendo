@@ -572,7 +572,7 @@ async fn the_active_tab_holds_what_the_note_pane_shows() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-3, TABS-4: back in a session, the note pane shows its active tab, also one that the tree
+// TABS-3, TABS-24: back in a session, the note pane shows its active tab, also one that the tree
 // filled while it had the focus.
 #[tokio::test]
 async fn a_session_comes_back_to_its_active_tab() {
@@ -661,6 +661,7 @@ async fn at_most_twelve_tabs_open() {
 
 // TABS-17, FAIL-1: the opens of the tree close the tab unused the longest, but never a tab whose
 // text is not saved: the save of `a.md` failed when the user left it.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_tab_with_unsaved_text_stays_over_twelve_tabs() {
     use std::os::unix::fs::PermissionsExt;
@@ -931,7 +932,7 @@ async fn a_delete_in_zendo_closes_the_tab_in_each_workspace() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-4, TABS-16: the tree opens a document that another tab holds: that tab is active, at its
+// TABS-2, TABS-25: the tree opens a document that another tab holds: that tab is active, at its
 // place.
 #[tokio::test]
 async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
@@ -965,7 +966,7 @@ async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-4, FIND-11: find opens a line of a document that another tab holds: the tab is active, and
+// TABS-2, FIND-11: find opens a line of a document that another tab holds: the tab is active, and
 // the cursor stays on the line of find.
 #[tokio::test]
 async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
@@ -1077,7 +1078,7 @@ async fn an_active_index_past_the_end_lets_the_cursor_move() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-4, TABS-16: `]` steps to a note that another tab holds: that tab is active, at its place.
+// TABS-2, TABS-25: `]` steps to a note that another tab holds: that tab is active, at its place.
 #[tokio::test]
 async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
     let d = scratch("next-note");
@@ -1335,6 +1336,7 @@ async fn a_move_onto_a_gone_file_keeps_one_tab() {
 
 // TABS-32, FAIL-1: a rename in zendo onto the path of a tab whose text is not saved, as its save
 // failed, is refused and says why; the file keeps its name.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_move_onto_a_tab_with_unsaved_text_is_refused() {
     use std::os::unix::fs::PermissionsExt;

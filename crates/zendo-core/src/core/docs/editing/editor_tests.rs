@@ -569,7 +569,7 @@ fn the_chat_beside_keeps_the_mode_and_the_float_keeps_the_keys() {
     assert!(w.float().is_some(), "the float stays");
 }
 
-// NAV-2, TABS-16, seam 4: a place that opens ends write mode as `done` does; in read mode it asks
+// NAV-2, TABS-11, seam 4: a place that opens ends write mode as `done` does; in read mode it asks
 // for nothing.
 #[test]
 fn a_place_that_opens_ends_write_mode() {

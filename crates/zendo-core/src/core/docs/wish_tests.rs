@@ -258,7 +258,7 @@ fn a_tab_takes_the_shown_document_unless_the_screen_follows_a_session() {
     assert_eq!(active(&d).as_deref(), Some("docs/a.md"));
 }
 
-// TABS-4: the file of the chosen tab is there: a file that the last look found missing is read
+// TABS-26: the file of the chosen tab is there: a file that the last look found missing is read
 // again; a file that no look missed asks for nothing.
 #[test]
 fn a_tab_whose_file_the_look_missed_reads_again() {

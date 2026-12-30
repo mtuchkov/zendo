@@ -105,7 +105,7 @@ pub enum Wish {
     /// goes on in the folder of the tree (FILES-37).
     Confirm(bool),
     /// The runtime found the file `0` of the tab that the user chose: a file that the last look
-    /// found missing is read again (TABS-4).
+    /// found missing is read again (TABS-26).
     TabThere(PathBuf),
     /// An event of the tabs, which needs the checkouts and the writes (TABS-14, TABS-17, TABS-29,
     /// TABS-33).

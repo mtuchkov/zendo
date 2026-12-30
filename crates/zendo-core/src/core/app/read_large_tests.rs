@@ -781,7 +781,7 @@ fn shown_tab_name(app: &App) -> Option<String> {
     paths.get(active).cloned()
 }
 
-// TABS-5 (acceptance finding AT8, issue #85): a large file that opens after a small one shows
+// TABS-5, TABS-24 (acceptance finding AT8, issue #85): a large file that opens after a small one shows
 // its own name in the tab row, not the name of the small one, and its tab holds it.
 #[test]
 fn a_large_file_names_its_tab() {
@@ -802,7 +802,7 @@ fn a_large_file_names_its_tab() {
     );
 }
 
-// TABS-5 (acceptance finding AT8, issue #85): a file that cannot be read as text shows its own
+// TABS-5, TABS-24 (acceptance finding AT8, issue #85): a file that cannot be read as text shows its own
 // name in the tab row, not the name of the document before it.
 #[test]
 fn an_unreadable_file_names_its_tab() {

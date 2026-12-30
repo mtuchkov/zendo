@@ -111,11 +111,11 @@ pub(in crate::core) fn show_tab_of_open(app: &mut App, cmds: &mut Commands) {
     }
 }
 
-/// The key of the document that the note pane shows for the active tab (TABS-4, TABS-5). A
+/// The key of the document that the note pane shows for the active tab (TABS-5, TABS-24). A
 /// document that opens is not on the screen yet: the tab takes it when it shows (DOC-12). The
 /// document is the one that the model holds as open, with its text, or a large file or one that
 /// cannot be read, whose reason shows (S71-21); a document with no file holds no tab. No fact of a
-/// look decides (TABS-4).
+/// look decides (TABS-24).
 pub fn shown_tab(app: &App, pass: Pass) -> Option<String> {
     let files = app.docs.library_view();
     let shows = !app.look.open()
@@ -208,7 +208,7 @@ fn change_tab(app: &mut App, cmds: &mut Commands, change: TabChange) {
 /// The tabs change at once. In write mode the document that the user leaves is saved first, in
 /// the background as each save, and write mode ends as `done` ends it: the tab keeps the place
 /// of the editor cursor, as read mode shows it, and the keys after the change go to the
-/// document of the new tab (TABS-11, TABS-16).
+/// document of the new tab (TABS-11, TABS-25).
 pub(super) fn leave_and_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
     if !matches!(change, TabChange::Jump(_)) {
         files_apply::docs_msg(app, cmds, docs::Msg::tab_leave(app.state.session));
@@ -253,7 +253,7 @@ fn show_active_tab(app: &mut App, cmds: &mut Commands) {
         files::open_file(app, cmds, p.clone());
     }
     // The runtime tells whether the path is a file at this moment, with no read of its content:
-    // the facts of the last look can be old (TABS-4).
+    // the facts of the last look can be old (TABS-26).
     cmds.push(Cmd::Read {
         why: Why::Tab(p.clone()),
         source: Source::IsFile(p),
@@ -275,7 +275,7 @@ pub(super) fn show_state(app: &mut App, cmds: &mut Commands, doc: &LastDoc) {
 
 /// The runtime looked for the file of the tab that the user chose. A file that is not there
 /// says so, while its tab is still the active one. A file that is there, and that the last
-/// look found missing, is read again: the tab shows it as it is now (TABS-4).
+/// look found missing, is read again: the tab shows it as it is now (TABS-26).
 pub(super) fn tab_read(app: &mut App, cmds: &mut Commands, path: &Path, there: bool) {
     let key = version::doc_key(app, path);
     if active_tab(app).is_none_or(|doc| doc.path != key) {

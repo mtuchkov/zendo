@@ -21,7 +21,7 @@ impl Editing {
         probe.update(msg.clone()) == tabs::Out::Changed
     }
 
-    /// The active tab of agent session `session`, when it has tabs (TABS-3, TABS-4).
+    /// The active tab of agent session `session`, when it has tabs (TABS-3, TABS-24).
     pub(in crate::core::docs) fn active_tab(&self, session: usize) -> Option<&LastDoc> {
         self.tabs.get(&session).and_then(tabs::Tabs::active)
     }

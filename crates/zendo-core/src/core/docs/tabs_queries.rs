@@ -19,7 +19,7 @@ impl Docs {
         self.editing.tabs_change(msg)
     }
 
-    /// The active tab of agent session `session`, when it has tabs (TABS-3, TABS-4).
+    /// The active tab of agent session `session`, when it has tabs (TABS-3, TABS-24).
     pub fn active_tab(&self, session: usize) -> Option<&LastDoc> {
         self.editing.active_tab(session)
     }

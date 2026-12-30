@@ -305,7 +305,7 @@ async fn a_ctrl_click_in_write_mode_opens_the_definition() {
     );
 }
 
-// NAV-2, TABS-16, HIST-2, seam 4 (step 13): a definition that opens from write mode ends write
+// NAV-2, TABS-11, HIST-2, seam 4 (step 13): a definition that opens from write mode ends write
 // mode as `done` does: the typed text is saved, the read cursor takes the char of the write cursor
 // on the name, and the way back leads there.
 #[tokio::test]

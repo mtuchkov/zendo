@@ -57,7 +57,7 @@ fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
         return;
     }
     files_apply::docs_msg(app, cmds, docs::Msg::read_to_start());
-    // A note that another tab holds shows in that tab, at its place (TABS-4, TABS-16).
+    // A note that another tab holds shows in that tab, at its place (TABS-2, TABS-25).
     note_tabs::show_tab_of_open(app, cmds);
     events::agent_msg(app, cmds, agent::Msg::view_unpin());
 }

@@ -90,7 +90,7 @@ fn snap(scenario: &str, root: PathBuf, app: &mut App, w: u16, h: u16) {
 }
 
 /// The scenarios of EVID-30, by the name of their snapshot.
-const SCENARIOS: [&str; 20] = [
+const SCENARIOS: [&str; 21] = [
     "note",
     "tree",
     "chat",
@@ -108,6 +108,7 @@ const SCENARIOS: [&str; 20] = [
     "doc-comment",
     "pandoc-table",
     "tab-colors",
+    "tab-file-gone",
     "code-occurrences",
     "fork-blink",
     "fork-question-blink",
@@ -805,6 +806,23 @@ fn tab_colors() {
     let foreign = frame(&mut a, 100, 10);
     let _ = fs::remove_dir_all(&root);
     evidence::check("tab-colors", &[ours, danger, foreign]);
+}
+
+// TABS-26, EVID-27, EVID-28, EVID-30: a file deleted outside zendo keeps its tab, and the note pane
+// says that the file is not there.
+#[test]
+fn tab_file_gone() {
+    let files = [("docs/a.md", "# A\n"), ("docs/b.md", "# B\n")];
+    let (root, mut a) = scene("tab-file-gone", &files, 100, 10);
+    a.open_file(root.join("docs/a.md"));
+    a.tick();
+    a.open_file(root.join("docs/b.md"));
+    a.focus_on(Focus::Note);
+    a.tick();
+    fs::remove_file(root.join("docs/b.md")).unwrap();
+    a.look();
+    a.tick();
+    snap("tab-file-gone", root, &mut a, 100, 10);
 }
 
 // EVID-30: each panel and each main edge case of the milestone has a scenario and a snapshot.
