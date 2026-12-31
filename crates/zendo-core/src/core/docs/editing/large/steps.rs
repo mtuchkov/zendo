@@ -28,6 +28,7 @@ impl LargeDocs {
                 Vec::new()
             }
             Step::Stop | Step::Warn => {
+                owner.resume = owner.resume.filter(|_| step != Step::Stop);
                 owner.writing.iter_mut().for_each(|writing| {
                     if step == Step::Stop {
                         writing.turn_off()

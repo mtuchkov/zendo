@@ -48,6 +48,8 @@ impl Editing {
                 let col = self.large_col(open);
                 (doc.scroll, doc.row, doc.write) = (top, row, col.is_some());
                 (doc.text, doc.anchor) = (Some((row, col.unwrap_or(0))), None);
+            } else {
+                doc.write = self.large_writes(open);
             }
         } else if self.writing() {
             doc.write = true;

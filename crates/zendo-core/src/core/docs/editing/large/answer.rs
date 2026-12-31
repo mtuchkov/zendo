@@ -196,6 +196,7 @@ impl super::Large {
             if self.changes < RETRIES {
                 return self.scan();
             }
+            self.resume = None;
             // The windows of a file that changes show nothing; they stay for the next scan.
             let mut cmds = self.cancel_reads();
             self.stopped = true;
@@ -203,6 +204,8 @@ impl super::Large {
             self.failed = Some(failure.words());
             return cmds;
         }
+        // Write mode that waited does not start at a later time (TABS-25).
+        self.resume = None;
         self.failed = Some(failure.words());
         // The scan of a touch that waited for the reads does not wait for a read that failed.
         if self.pending && self.idle() {

@@ -764,6 +764,29 @@ fn a_large_tab_that_comes_back_does_not_take_the_keys() {
     assert_eq!(app.focus, Focus::Claude);
 }
 
+// TABS-25, DOC-32: a tab of a large document that comes back in write mode is in write mode at once:
+// before the scan ends a letter types nothing, and esc ends write mode for good.
+#[test]
+fn esc_ends_write_mode_of_a_large_tab_that_waits_for_its_scan() {
+    let whole = text(20_000);
+    for esc in [false, true] {
+        let mut app = writing(&whole);
+        let mut back = left_and_back(&mut app, &whole, |app, cmds| {
+            app::note_tabs::tab_action(app, cmds, keys::GlobalAct::PrevTab)
+        });
+        assert!(write_large::writes(&app), "before the scan ends");
+        back.extend(asks(&key(&mut app, KeyCode::Char('j'))));
+        if esc {
+            back.extend(asks(&key(&mut app, KeyCode::Esc)));
+            assert!(!write_large::writes(&app));
+        }
+        answer_all(&mut app, &whole, back);
+        step(&mut app, Msg::Tick);
+        assert_eq!(write_large::writes(&app), !esc);
+        assert_ne!(app.docs.large_edited(), Some(true), "no letter was typed");
+    }
+}
+
 // TABS-2, TABS-25, DOC-32: a link to a line of a large document whose tab was left in write mode
 // shows the line in write mode, also when the user moves the view before the scan ends.
 #[test]
@@ -775,7 +798,7 @@ fn a_large_tab_keeps_write_mode_at_the_line_of_a_link() {
             app::note_tabs::open_in_tab(app, cmds, PathBuf::from("/r/big.log"), Some(40))
         });
         if moves {
-            back.extend(asks(&key(&mut app, KeyCode::End)));
+            back.extend(asks(&key(&mut app, KeyCode::PageDown)));
         }
         answer_all(&mut app, &whole, back);
         step(&mut app, Msg::Tick);

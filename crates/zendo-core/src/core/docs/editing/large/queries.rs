@@ -22,9 +22,11 @@ impl LargeDocs {
         self.shown_owner()?.counted()
     }
 
-    /// Write mode is on in the document of the view.
+    /// Write mode is on in the document of the view, also while it waits for the scan: then esc ends
+    /// it, and a letter types nothing (TABS-25).
     pub fn writes(&self) -> bool {
-        self.writing().is_some_and(Writing::on)
+        let waits = self.shown_owner().is_some_and(|o| o.resume.is_some());
+        waits || self.writing().is_some_and(Writing::on)
     }
 
     /// A save of a large document runs, or waits for a scan that runs: the exit waits for it
