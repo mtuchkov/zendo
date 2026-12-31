@@ -1,0 +1,343 @@
+pr = 452
+reviewed = "156c0de9007142c1d22aef1e84d66c086468d944"
+date = "2026-12-30"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[performance]
+compared = "origin/main 3eb8baae3 -> HEAD 156c0de90"
+table = """
+| test | step | reference | gate | origin/main | HEAD | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.899 ms | 1.166 ms | +29.7 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.652 ms | 0.858 ms | +31.6 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.922 ms | 0.718 ms | -22.1 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.666 ms | 0.816 ms | +22.5 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.469 ms | 0.522 ms | +11.3 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.633 ms | 0.633 ms | +0.0 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.853 ms | 0.928 ms | +8.8 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.471 ms | 0.536 ms | +13.8 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.473 ms | 0.556 ms | +17.5 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.571 ms | 0.700 ms | +22.6 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.837 ms | 1.042 ms | +24.5 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.545 ms | 0.615 ms | +12.8 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.653 ms | 0.899 ms | +37.7 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.633 ms | 0.700 ms | +10.6 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.481 ms | 0.529 ms | +10.0 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.524 ms | 0.721 ms | +37.6 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.875 ms | 0.920 ms | +5.1 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.467 ms | 0.523 ms | +12.0 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.470 ms | 0.531 ms | +13.0 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.561 ms | 0.627 ms | +11.8 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.362 ms | 8.398 ms | +0.4 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 4.058 ms | 4.206 ms | +3.6 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.911 ms | 3.906 ms | -0.1 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.123 ms | 4.280 ms | +3.8 % | within |
+| perf-transcript | transcript_on | 4.000 ms | 4.800 ms | 4.200 ms | 4.134 ms | -1.6 % | within |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.818 ms | 4.821 ms | +0.1 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.499 ms | 3.304 ms | -5.6 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.357 ms | 6.975 ms | +9.7 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.697 ms | 0.665 ms | -4.6 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.733 ms | 0.650 ms | -11.3 % | within |
+| perf-tree | tree_expand | 12.000 ms | 14.400 ms | 10.466 ms | 10.255 ms | -2.0 % | lower the reference |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.593 ms | 0.628 ms | +5.9 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.758 ms | 0.654 ms | -13.7 % | within |
+"""
+
+[[finding]]
+id = "B-1"
+part = "tea"
+severity = "high"
+rule = "AGENTS.md: Architecture, Process"
+where = "PR #452, ## Architecture"
+summary = "The architecture note did not follow the template and missed rows."
+fix = "Write it from the template."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "tea"
+severity = "medium"
+rule = "ADR 0048, rule 2"
+where = "crates/zendo-core/src/core/docs/editing/tabs_feed.rs:57"
+summary = "The editing group decided for the tabs between a show and an open."
+fix = "Decide it in the tabs."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "tea"
+severity = "medium"
+rule = "COMP-7"
+where = "crates/zendo-core/src/core/app/note_tabs_files.rs:60"
+summary = "The root copied the unsaved texts of the docs group back into the tabs."
+fix = "The docs group gives them with each open."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "tea"
+severity = "medium"
+rule = "ADR 0048, rule 2"
+where = "crates/zendo-core/src/core/app/note_tabs_files.rs:70"
+summary = "The root decided whether an unsaved tab holds a move."
+fix = "Decide it in the docs group."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "tea"
+severity = "medium"
+rule = "TICKET-1"
+where = "crates/zendo-core/src/core/docs/editing/tabs/life.rs:59"
+summary = "The tabs kept old identities of files: a new file with the inode of a gone file lost its tab."
+fix = "Ask for all tabs at once, with a ticket, and keep no answer."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "tea"
+severity = "medium"
+rule = "COMP-7"
+where = "crates/zendo-core/src/core/docs/moves.rs:125"
+summary = "A rename from outside and the write mode of a left tab went through the root."
+fix = "Keep them in the docs group."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "tea"
+severity = "low"
+rule = "AGENTS.md: Architecture"
+where = "crates/zendo-runtime/src/docs/disk.rs:83"
+summary = "New IO in the folder of the older code."
+fix = "Move it to runtime/docs/tab_files.rs."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "tea"
+severity = "low"
+rule = "ADR 0050"
+where = "crates/zendo-core/src/core/app/version.rs:78"
+summary = "doc_gone was a wide pub fn of the root."
+fix = "Restrict its visibility."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "tea"
+severity = "low"
+rule = "ADR 0048, rule 2"
+where = "crates/zendo-core/src/core/app/note_tabs.rs:60"
+summary = "The root made the first tab of an old state file."
+fix = "Give the last documents to the tabs."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Tests"
+where = "crates/zendo-core/src/core/app/note_tabs.rs:137"
+summary = "Code and tests named the retired TABS-4 and TABS-16."
+fix = "Name the requirements that replaced them."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Tests"
+where = "crates/zendo-core/src/core/app/read_large_tests.rs:784"
+summary = "Two tests named TABS-5 and not TABS-24."
+fix = "Name TABS-24."
+outcome = "fixed"
+
+[[finding]]
+id = "B-12"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Tests"
+where = "tests/tree_worktrees/doc_tabs.rs:664"
+summary = "Two tests of unix permissions had no unix gate."
+fix = "Add cfg(unix)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-13"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Documentation"
+where = "docs/architecture/decisions/0054-a-tab-is-the-container-of-its-document.md"
+summary = "ADR 0054 is a little longer than about 1,000 words."
+fix = "None: the user kept the approved text."
+outcome = "no change needed"
+
+[[finding]]
+id = "B-14"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Documentation"
+where = "docs/zendo/panes/tab-lifecycle.md:44"
+summary = "A clause of TABS-33 did not have the system as its subject."
+fix = "Name the system."
+outcome = "fixed"
+
+[[finding]]
+id = "B-15"
+part = "requirements"
+severity = "low"
+rule = "EVID-30"
+where = "tests/evidence/snapshots.rs"
+summary = "No snapshot showed a tab whose file is gone."
+fix = "Add the scenario tab-file-gone."
+outcome = "fixed"
+
+[[finding]]
+id = "B-16"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Documentation"
+where = "docs/zendo/panes/tabs.md:9"
+summary = "The approval of TABS-24 to TABS-33 was a relayed message."
+fix = "None: the user confirmed it."
+outcome = "no change needed"
+
+[[finding]]
+id = "B-17"
+part = "tea"
+severity = "medium"
+rule = "NAV-23, TABS-11"
+where = "crates/zendo-core/src/core/app/code_nav.rs:180"
+summary = "A tab left in write mode by a definition came back in read mode."
+fix = "Tell the tab before write mode ends."
+outcome = "fixed"
+
+[[finding]]
+id = "B-18"
+part = "tea"
+severity = "medium"
+rule = "TABS-25"
+where = "crates/zendo-core/src/core/app/files.rs:250"
+summary = "A tab in write mode lost its cursor when the tree, find or a session switch left it."
+fix = "Keep the cursor of the editor as the place."
+outcome = "fixed"
+
+[[finding]]
+id = "B-19"
+part = "tea"
+severity = "medium"
+rule = "TABS-2"
+where = "crates/zendo-core/src/core/app/note_tabs_files.rs:22"
+summary = "A second path of a file lost the line of its open, also line 1."
+fix = "Give a named place to the tab that stays."
+outcome = "fixed"
+
+[[finding]]
+id = "B-20"
+part = "tea"
+severity = "low"
+rule = "TICKET-6, TICKET-1, TABS-29"
+where = "crates/zendo-core/src/core/docs/editing/tabs/life.rs"
+summary = "The question of the files gave no cancel, went out at the load, and could close the older tab."
+fix = "Give it a task, do not ask at the load, and close the newer tab."
+outcome = "fixed"
+
+[[finding]]
+id = "B-21"
+part = "tea"
+severity = "low"
+rule = "TABS-32"
+where = "crates/zendo-core/src/core/docs/session_tabs.rs"
+summary = "A move of a folder did not wait for unsaved tabs under its target."
+fix = "Check each tab under the target."
+outcome = "fixed"
+
+[[finding]]
+id = "B-22"
+part = "requirements"
+severity = "low"
+rule = "ADR 0054"
+where = "docs/architecture/decisions/0054-a-tab-is-the-container-of-its-document.md"
+summary = "The record gave the tab the text whose save waits and the fact whether the file is there; the code does not."
+fix = "Correct the text. The user approved it on 2026-12-30 and asked for no further check of it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-23"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Tests"
+where = "crates/zendo-core/src/core/docs/session_tabs_tests.rs"
+summary = "No test of the cancel of an older question of the files."
+fix = "Add it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-24"
+part = "tea"
+severity = "medium"
+rule = "TABS-25, DOC-32"
+where = "crates/zendo-core/src/core/docs/editing/tabs_feed.rs:36"
+summary = "The tab of a large document kept neither its place nor its mode."
+fix = "Read the view of the large document."
+outcome = "fixed"
+
+[[finding]]
+id = "B-25"
+part = "tea"
+severity = "low"
+rule = "ADR 0048, rule 2"
+where = "crates/zendo-core/src/core/app/files.rs:264"
+summary = "The root decided whether a left tab takes its place."
+fix = "Decide it in the docs group."
+outcome = "fixed"
+
+[[finding]]
+id = "B-26"
+part = "tea"
+severity = "high"
+rule = "TABS-3, TABS-25"
+where = "crates/zendo-core/src/core/app/files.rs"
+summary = "A tab that came back in write mode took the keys from the chat: a message could go into the file."
+fix = "Leave the focus where it is."
+outcome = "fixed"
+
+[[finding]]
+id = "B-27"
+part = "tea"
+severity = "low"
+rule = "TABS-25"
+where = "crates/zendo-core/src/core/app/files_open.rs"
+summary = "A large tab lost write mode after a link to a line."
+fix = "The owner of the document starts it after the scan."
+outcome = "fixed"
+
+[[finding]]
+id = "B-28"
+part = "tea"
+severity = "low"
+rule = "TABS-25, DOC-32"
+where = "crates/zendo-core/src/core/docs/editing/large/answer.rs"
+summary = "Esc and a failed scan did not end write mode that waits for a scan."
+fix = "End it, also in the tab."
+outcome = "fixed"
+
+[[finding]]
+id = "B-29"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Tests"
+where = "crates/zendo-core/src/core/docs/editing/large/answer.rs"
+summary = "No test of a failed scan while write mode waits."
+fix = "Add it."
+outcome = "fixed"
