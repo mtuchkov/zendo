@@ -2,7 +2,7 @@
 status: "approved"
 date: "2026-12-27"
 approved: "2026-12-27"
-note: "From issue #85 and the investigation of 2026-12-27 on origin/main 31d3ae727: the tab row named one file while the note pane showed another. The user approved the behavior of the tabs on 2026-12-27 and decided the same day: the container of a document holds all the state of its view, the tab is only its label; the tab keeps write mode; a file has one container and one tab in a workspace; each workspace is a drawer of its own, and a delete in zendo closes the tab of the file in each workspace. Workspaces are issue #462. This record replaces the part of ADR 0031 that says that each tick writes the document of the note pane into the active tab; the rest of ADR 0031 stays. The numbers 0052 and 0053 are taken by pull requests #126 and #453. On 2026-12-27 the user decided that undo is kept for each workspace and file (relayed: \"85 - per file/tree / per workspace\"), and accepted this record with the requirements of step 2 (relayed: \"85 ok\"). The undo lists of each workspace come with the pull request of the undo of #80, which changes UNDO-4. The user confirmed the approval on 2026-12-30. The same day the user approved one change of the Decision: the tabs ask for the files of all tabs of a workspace after a new tab opens, and keep no answer."
+note: "From issue #85 and the investigation of 2026-12-27 on origin/main 31d3ae727: the tab row named one file while the note pane showed another. The user approved the behavior of the tabs on 2026-12-27 and decided the same day: the container of a document holds all the state of its view, the tab is only its label; the tab keeps write mode; a file has one container and one tab in a workspace; each workspace is a drawer of its own, and a delete in zendo closes the tab of the file in each workspace. Workspaces are issue #462. This record replaces the part of ADR 0031 that says that each tick writes the document of the note pane into the active tab; the rest of ADR 0031 stays. The numbers 0052 and 0053 are taken by pull requests #126 and #453. On 2026-12-27 the user decided that undo is kept for each workspace and file (relayed: \"85 - per file/tree / per workspace\"), and accepted this record with the requirements of step 2 (relayed: \"85 ok\"). The undo lists of each workspace come with the pull request of the undo of #80, which changes UNDO-4. The user confirmed the approval on 2026-12-30. The same day the user approved one change of the Decision: the tabs ask for the files of all tabs of a workspace after a new tab opens, and keep no answer; and that the text follows the code on who owns the text whose save waits and the fact whether the file is there."
 sources:
   - "The user, 2026-12-27: each tab has its own file, cursor, place and selection; the screen shows the active tab; a rename in zendo changes the path in one step; a new file from anywhere opens in a new tab; moving the cursor in the tree makes no tabs; a file that is already open: go to its tab; more than 12 tabs in a workspace: the one unused the longest closes, not the active one and not an unsaved one; a file renamed or deleted outside zendo: the tab stays on the old path and says that the file is not there."
   - "The user, 2026-12-27: the pane where the document is open is the container, as a folder in a filing drawer; the tab is the label that sticks out of the folder; everything in the folder is in that one folder; keep the edit mode in the tab; one folder cannot have two labels; each workspace is its own drawer; a delete is a message to each workspace, which decides for its own tabs.; the back and forward history belongs to the workspace."
@@ -44,10 +44,11 @@ Option D.
 
 - **The container holds the view.** A tab is one record: the container of one document and its label
   in the tab row. The container holds all the *state* of the view: the path, the place, the cursor,
-  the selection, read or write mode, the text whose save waits, and whether the file is there
-  (TABS-24, TABS-25). A later state of the view, such as a find inside the document, goes there too.
-  A *cache*, rebuilt from the state and the file (layout, text read from the file, windows of a
-  large file), is no state.
+  the selection, and read or write mode (TABS-24, TABS-25). The writes own the text whose save
+  waits, and the library knows whether the file is there: the docs group gives the tabs these facts.
+  A later state of the view, such as a find inside the document, goes there too. A *cache*, rebuilt
+  from the state and the file (layout, text read from the file, windows of a large file), is no
+  state.
 - **An exception names its owner and its reason.** The navigation history belongs to the workspace,
   as it goes through all documents; no workspace shares it (HIST-1). Undo belongs to the workspace
   and the file: each workspace keeps one undo list for each file and one for its file tree. A list
@@ -80,11 +81,11 @@ note pane into the active tab ... (TABS-4)". The rest of ADR 0031 stays.
 ## The tabs of a workspace as one part
 
 Each workspace is a drawer of its own. Its tabs are one component with its own model, messages and
-`update` (COMP-1): the order, the map from key to tab, and the containers. It reads no state of
-another workspace or of the library, gets each input as its own message, and gives each effect as an
-out-message or a command. The docs group holds one part for each workspace and routes by workspace.
-When #462 gives each workspace all its state, the workspace takes over this part as a child with no
-change of its model or messages; only the routing parent changes.
+`update` (COMP-1): the order and the containers. It reads no state of another workspace or of the
+library, gets each input as its own message, and gives each effect as an out-message or a command.
+The docs group holds one part for each workspace and routes by workspace. When #462 gives each
+workspace all its state, the workspace takes over this part as a child with no change of its model
+or messages; only the routing parent changes.
 
 ## Consequences
 
