@@ -38,9 +38,10 @@ pub struct Tabs {
     /// answer stays, as the disk can give the inode of a gone file to a new one (TABS-29,
     /// TICKET-1); not saved.
     same: Latest<()>,
-    /// The paths that opened a new tab since the last answer to that question: such a tab closes
-    /// before one that was there (TABS-29); not saved.
-    fresh: BTreeSet<String>,
+    /// The paths that opened a new tab since the last answer to that question, and whether the open
+    /// named a place: such a tab closes before one that was there, and gives it the place (TABS-2,
+    /// TABS-29); not saved.
+    fresh: BTreeMap<String, bool>,
     /// The user leaves the active tab in write mode, until a tab opens, closes or shows: its place
     /// keeps write mode (TABS-11, TABS-25); not saved.
     leaving: bool,
@@ -89,6 +90,8 @@ pub enum SessionMsg {
     /// The user leaves the active tab in write mode: it comes back in write mode (TABS-11,
     /// TABS-25).
     Leave,
+    /// The open of the active tab named a place, such as the line of a link (TABS-2).
+    Named,
     /// Ask which file each tab holds, by its path and its file (TABS-29).
     AskFiles(Vec<(String, PathBuf)>),
     /// The answer to the question `ticket`: the file of each tab; none: it is not there. Two tabs
@@ -148,6 +151,12 @@ impl Tabs {
             SessionMsg::Place(doc) => self.place(doc),
             SessionMsg::Leave => {
                 self.leaving = true;
+                false
+            }
+            SessionMsg::Named => {
+                let active = self.active().map(|d| d.path.clone());
+                let named = active.and_then(|path| self.fresh.get_mut(&path));
+                named.into_iter().for_each(|named| *named = true);
                 false
             }
             SessionMsg::AskFiles(tabs) => return self.ask_files(tabs),
@@ -313,7 +322,7 @@ impl Tabs {
             },
         );
         self.used.insert(at, 0);
-        self.fresh.insert(path.to_string());
+        self.fresh.insert(path.to_string(), false);
         self.active = at;
         self.touch();
         // A state file of an older zendo can hold more tabs; tabs with unsaved text stay.

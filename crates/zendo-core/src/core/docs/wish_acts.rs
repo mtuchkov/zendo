@@ -11,8 +11,11 @@ impl Docs {
     pub(super) fn act(&mut self, wish: Wish, at: At) -> Vec<Out> {
         match wish {
             Wish::Fit(fit) => self.fit(fit, at),
-            Wish::TabShown { .. } if self.follows() => Vec::new(),
+            Wish::TabShown { .. } if self.follows() || self.large_place_waits() => Vec::new(),
             Wish::TabShown { session, path } => self.route(Msg::tab_shown(session, path), at),
+            Wish::TabLeft { session, path } if self.tab_writes(session) => {
+                self.act(Wish::TabShown { session, path }, at)
+            }
             Wish::ScanTree {
                 root,
                 notes,

@@ -57,6 +57,23 @@ impl Editing {
         self.large.autosave_waits()
     }
 
+    /// The read view of the large document `open`, while the note pane shows it.
+    fn large_view_of(&self, open: Option<&Path>) -> Option<&super::large::View> {
+        self.large.shown().filter(|view| open == Some(view.path()))
+    }
+
+    /// The first line of the view of the large document `open`, and the line of its cursor.
+    pub(in crate::core::docs) fn large_place(&self, open: Option<&Path>) -> Option<(usize, usize)> {
+        self.large_view_of(open)
+            .map(|view| (view.top(), view.row()))
+    }
+
+    /// The char of the cursor of write mode in the large document `open`.
+    pub(in crate::core::docs) fn large_col(&self, open: Option<&Path>) -> Option<usize> {
+        let writing = self.large.writing().filter(|_| self.large_writes(open));
+        writing.map(|writing| writing.col())
+    }
+
     /// What the screen draws of the large document `open` that the note pane shows, in `height`
     /// lines `width` columns wide.
     pub(in crate::core::docs) fn large_draw(
@@ -74,20 +91,9 @@ impl Editing {
 /// docs group gives the document that the library has open (`open`).
 #[cfg(test)]
 impl Editing {
-    /// The read view of the large document `open`, while the note pane shows it.
-    fn large_view_of(&self, open: Option<&Path>) -> Option<&super::large::View> {
-        self.large.shown().filter(|view| open == Some(view.path()))
-    }
-
     /// The number of the large document `open` that the note pane shows.
     pub(in crate::core::docs) fn large_doc(&self, open: Option<&Path>) -> Option<u64> {
         self.large_view_of(open).map(|view| view.doc())
-    }
-
-    /// The first line of the view of the large document `open`, and the line of its cursor.
-    pub(in crate::core::docs) fn large_place(&self, open: Option<&Path>) -> Option<(usize, usize)> {
-        self.large_view_of(open)
-            .map(|view| (view.top(), view.row()))
     }
 
     /// The lines of the view of the large document `open`.

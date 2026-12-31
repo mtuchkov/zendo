@@ -79,8 +79,7 @@ impl Tabs {
 
     /// The tabs hold the files `files`, all of one look: of two tabs of one file the one that opened
     /// since the last answer closes, else the right one; the other is active in its place when it
-    /// was (TABS-29). A tab that closes with its cursor past the start, as an open at a line puts
-    /// it, gives its place to the one that stays (TABS-2). True when a tab closed.
+    /// was (TABS-29). True when a tab closed.
     pub(super) fn merge(&mut self, files: &[(String, Option<String>)]) -> bool {
         let file = |d: &LastDoc| {
             let found = files.iter().find(|(path, _)| *path == d.path);
@@ -88,7 +87,7 @@ impl Tabs {
         };
         let mut changed = false;
         while let Some((left, right)) = pair(&self.docs.iter().map(file).collect::<Vec<_>>()) {
-            let new = |i: usize| self.fresh.contains(&self.docs[i].path);
+            let new = |i: usize| self.fresh.contains_key(&self.docs[i].path);
             let (stays, goes) = if new(left) && !new(right) {
                 (right, left)
             } else {
@@ -101,12 +100,14 @@ impl Tabs {
         changed
     }
 
-    /// The tab `goes` closes, and the tab `stays` of the same file takes its part.
+    /// The tab `goes` closes, and the tab `stays` of the same file takes its part: also its place,
+    /// when the open named one or the user writes there already (TABS-2, TABS-25).
     fn replace(&mut self, goes: usize, stays: usize) {
         let active = goes == self.index();
         let at = self.docs[goes].clone();
-        if active && (at.row, at.col) != (0, 0) {
+        if active && (at.write || self.fresh.get(&at.path) == Some(&true)) {
             let doc = &mut self.docs[stays];
+            doc.write |= at.write;
             (doc.scroll, doc.row, doc.col) = (at.scroll, at.row, at.col);
             (doc.text, doc.anchor) = (at.text, at.anchor);
         }

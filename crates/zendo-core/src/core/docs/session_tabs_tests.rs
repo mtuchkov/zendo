@@ -1,7 +1,7 @@
 //! What the docs group decides of the tabs with its library and its writes, alone (COMP-4).
 use crate::core::docs::{Cmd, Docs, Msg, Out};
 use crate::core::shared::disk::Seen;
-use crate::core::shared::tabs_io;
+use crate::core::shared::{Task, Ticket, tabs_io};
 use crate::core::times;
 use std::path::{Path, PathBuf};
 
@@ -158,4 +158,50 @@ fn a_new_tab_asks_for_the_file_of_each_tab() {
     ];
     assert_eq!(asked(open(&mut d, 1, "/x/b.md")), Some(want));
     assert_eq!(asked(open(&mut d, 1, "a.md")), None, "its tab is there");
+}
+
+/// The questions which file each tab holds, and their cancels, in the order of `outs`.
+fn questions(outs: Vec<Out>) -> Vec<(bool, Ticket)> {
+    let question = |out| match out {
+        Out::Do(cmd) => match cmd.task() {
+            Some((Task::TabsFiles(1), ticket)) => Some((true, ticket)),
+            _ => None,
+        },
+        Out::TabsCancel {
+            task: Task::TabsFiles(1),
+            ticket,
+        } => Some((false, ticket)),
+        _ => None,
+    };
+    outs.into_iter().filter_map(question).collect()
+}
+
+// TICKET-6, TABS-29: a newer question which file each tab holds cancels the older one first.
+#[test]
+fn a_newer_question_of_the_files_cancels_the_older_one() {
+    let mut d = docs();
+    open(&mut d, 1, "a.md");
+    let first = questions(open(&mut d, 1, "b.md"));
+    let [(true, old)] = first[..] else {
+        panic!("one question: {first:?}");
+    };
+    let second = questions(open(&mut d, 1, "c.md"));
+    assert!(
+        matches!(second[..], [(false, gone), (true, new)] if gone == old && new != old),
+        "{second:?}"
+    );
+}
+
+// TABS-13, TABS-29: the load of the saved tabs asks for no file: the start does not know the
+// checkouts of the sessions yet.
+#[test]
+fn the_load_of_the_tabs_asks_for_no_file() {
+    let mut d = docs();
+    open(&mut d, 1, "a.md");
+    open(&mut d, 1, "b.md");
+    let saved = d.tabs_saved();
+    let mut d = docs();
+    let outs = send(&mut d, Msg::tabs_loaded(saved, Default::default()));
+    assert_eq!(paths(&d, 1), ["a.md", "b.md"]);
+    assert_eq!(questions(outs), []);
 }

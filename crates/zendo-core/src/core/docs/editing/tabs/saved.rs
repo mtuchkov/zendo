@@ -6,7 +6,7 @@ use super::history::History as HistoryModel;
 use super::{Tabs, whose};
 use crate::core::shared::Latest;
 pub use crate::core::shared::saved_tabs::{History, Saved, Visit};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 impl From<&Saved> for Tabs {
     fn from(saved: &Saved) -> Tabs {
@@ -18,7 +18,7 @@ impl From<&Saved> for Tabs {
             history: HistoryModel::from(&saved.history),
             whose: whose::Classes::default(),
             same: Latest::default(),
-            fresh: BTreeSet::new(),
+            fresh: BTreeMap::new(),
             leaving: false,
         };
         // The paths of an older state file that name one file are one tab (TABS-2).

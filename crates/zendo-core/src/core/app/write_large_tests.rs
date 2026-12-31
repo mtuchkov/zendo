@@ -15,7 +15,8 @@ use crate::core::shared::large_read::{Failure, Scan, Stamp};
 use crate::core::shared::library_io;
 use crate::core::shared::read_place;
 use crate::core::times;
-use crate::core::{docs, ui};
+use crate::core::{app, docs, ui};
+use crate::keys;
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::text::decor::Decor;
 use crate::text::windows::LineIndex;
@@ -625,9 +626,14 @@ fn the_autosave_saves_the_edits_after_a_pause() {
 
 /// The commands of the open of the large document `/r/other.log` in the note pane.
 fn open_other(app: &mut App) -> Vec<Cmd> {
-    let mut cmds = run(app, |app, cmds| {
+    opens(app, "/r/other.log", |app, cmds| {
         files::open_file(app, cmds, PathBuf::from("/r/other.log"))
-    });
+    })
+}
+
+/// The act `act` opens the large document `path`, and the runtime answers its open.
+fn opens(app: &mut App, path: &str, act: impl FnOnce(&mut App, &mut Commands)) -> Vec<Cmd> {
+    let mut cmds = run(app, act);
     let (ticket, height) = cmds
         .iter()
         .find_map(|cmd| {
@@ -647,12 +653,53 @@ fn open_other(app: &mut App) -> Vec<Cmd> {
         app,
         Msg::docs(library_io::News::LargeOpened {
             ticket,
-            path: PathBuf::from("/r/other.log"),
+            path: PathBuf::from(path),
             budget: BUDGET,
             height,
         }),
     ));
     cmds
+}
+
+// TABS-11, TABS-25, DOC-32: the tab of a large document comes back at its line, in read mode or in
+// write mode as the user left it, with its first line on the screen where it was.
+#[test]
+fn a_tab_of_a_large_document_keeps_its_place_and_its_mode() {
+    let whole = text(20_000);
+    for writes in [false, true] {
+        let mut app = writing(&whole);
+        if !writes {
+            key(&mut app, KeyCode::Esc);
+        }
+        assert_eq!(write_large::writes(&app), writes);
+        for _ in 0..5 {
+            let more = asks(&key(&mut app, KeyCode::PageDown));
+            answer_all(&mut app, &whole, more);
+        }
+        for _ in 0..3 {
+            key(&mut app, KeyCode::Right);
+        }
+        step(&mut app, Msg::Tick);
+        let left = (app.docs.large_place(), app.docs.large_col());
+        assert!(left.0.is_some_and(|(_, row)| row > 50), "{left:?}");
+        assert_eq!(left.1, writes.then_some(3));
+        let other = asks(&open_other(&mut app));
+        answer_all(&mut app, "x\n", other);
+        step(&mut app, Msg::Tick);
+        assert!(!write_large::writes(&app));
+        let back = asks(&opens(&mut app, "/r/big.log", |app, cmds| {
+            app::note_tabs::tab_action(app, cmds, keys::GlobalAct::PrevTab)
+        }));
+        answer_all(&mut app, &whole, back);
+        step(&mut app, Msg::Tick);
+        assert_eq!(
+            (
+                (app.docs.large_place(), app.docs.large_col()),
+                write_large::writes(&app)
+            ),
+            (left, writes)
+        );
+    }
 }
 
 /// The document of the ask `ask`.

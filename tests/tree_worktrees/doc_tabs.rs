@@ -853,7 +853,8 @@ async fn a_file_has_one_tab_whatever_its_path() {
 }
 
 // TABS-2, TABS-29: a link to a line, through another path of a file that has a tab, shows that tab
-// at the line of the link, not at the place where the user left it.
+// at the line of the link, also at the first line, not at the place where the user left it; a link
+// with no line shows the place.
 #[cfg(unix)]
 #[tokio::test]
 async fn another_path_of_a_file_opens_its_tab_at_the_line() {
@@ -865,13 +866,24 @@ async fn another_path_of_a_file_opens_its_tab_at_the_line() {
     let mut a = on_a(&root);
     a.open_in_tab(root.join("docs/b.md"), None);
     a.tick();
-    a.open_in_tab(root.join("link.md"), Some(30));
+    let line_of = |a: &mut App| {
+        draw(a, 120, 30);
+        cursor_map::read_cursor(a).map(|(line, _)| line)
+    };
+    // The first line, as the path of the tab opens it.
+    a.open_in_tab(root.join("docs/a.md"), Some(1));
     a.tick();
-    a.tick();
-    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 0));
-    draw(&mut a, 120, 30);
-    let line = cursor_map::read_cursor(&a).map(|(line, _)| line);
-    assert_eq!(line, Some(29));
+    let first = line_of(&mut a);
+    assert!(first < Some(10), "{first:?}");
+    alt(&mut a, '.');
+    for (line, want) in [(Some(30), Some(29)), (None, Some(29)), (Some(1), first)] {
+        a.open_in_tab(root.join("link.md"), line);
+        a.tick();
+        a.tick();
+        assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 0));
+        assert_eq!(line_of(&mut a), want, "the link to {line:?}");
+        alt(&mut a, '.');
+    }
     let _ = fs::remove_dir_all(&d);
 }
 

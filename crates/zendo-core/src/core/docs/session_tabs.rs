@@ -106,6 +106,33 @@ impl Docs {
         self.editing_update(editing::Msg::tabs_ask_files(session, tabs), at)
     }
 
+    /// Write mode is on in the note pane, in a document of the checkout of agent session `session`.
+    pub(super) fn tab_writes(&self, session: usize) -> bool {
+        (self.writing() || self.large_writes())
+            && self.open().is_some_and(|p| self.holds(session, p))
+    }
+
+    /// The note pane shows a large document whose place of the open waits for its scan: until then
+    /// its view is not where the tab was left (A6W-92).
+    pub(super) fn large_place_waits(&self) -> bool {
+        self.large_shows() && self.library_view().place.is_some()
+    }
+
+    /// The active tab of agent session `session` was left in write mode in the large document that
+    /// shows, and write mode did not start again yet (TABS-25).
+    pub(in crate::core) fn large_tab_writes(&self, session: usize) -> bool {
+        self.large_shows() && !self.large_writes() && self.large_col_of_tab(session).is_some()
+    }
+
+    /// The char where the user left write mode of the open document in the active tab of agent
+    /// session `session`; none when the tab was left in read mode.
+    pub(super) fn large_col_of_tab(&self, session: usize) -> Option<usize> {
+        let key = self.open().map(|p| self.tab_key(p))?;
+        let tab = self.active_tab(session)?;
+        let (_, col) = tab.text.filter(|_| tab.write && tab.path == key)?;
+        Some(col)
+    }
+
     /// The files whose text is not saved: their write runs or failed (WRITE-7).
     fn unsaved(&self) -> impl Iterator<Item = PathBuf> {
         let running = self.storage.writes_running().into_iter();

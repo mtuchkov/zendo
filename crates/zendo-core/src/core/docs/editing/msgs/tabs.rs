@@ -36,6 +36,11 @@ impl Msg {
         of(session, SessionMsg::AskFiles(tabs))
     }
 
+    /// The open of the active tab of agent session `session` named a place (TABS-2).
+    pub(in crate::core::docs) fn tab_named(session: usize) -> Msg {
+        of(session, SessionMsg::Named)
+    }
+
     /// The user leaves the active tab of agent session `session` (TABS-11, TABS-25).
     pub(in crate::core::docs) fn tab_leave(session: usize) -> Msg {
         Msg::Tabs(tabs::Msg::Leave { session })

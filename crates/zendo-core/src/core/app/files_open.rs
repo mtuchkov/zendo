@@ -3,10 +3,11 @@
 use super::{App, CHAT_MARK, Cmd, Commands, Pass, Path, PathBuf, Place, StepOutput};
 use crate::core::app::read::large;
 use crate::core::app::{
-    Visible, delta, events, files, files_apply, fit, info, library, side_info, tree,
+    Visible, delta, events, files, files_apply, fit, info, library, side_info, tree, write_large,
 };
 use crate::core::shared::JUMP_LEAD;
 use crate::core::shared::read_place::TextPlace;
+use crate::core::shared::state::LastDoc;
 use crate::core::{agent, app, docs, shared, ui};
 
 /// Ask for the open `ticket` of `path`, at the width of the read view of the note pane, with the
@@ -27,6 +28,9 @@ pub(in crate::core) fn open_document(
 /// The reader goes to `place` when the document that opens comes: its open renders the screen
 /// there, also when it was asked for already (DOC-9).
 pub(in crate::core) fn when_open(app: &mut App, cmds: &mut Commands, place: shared::Place) {
+    if place != LastDoc::default().place() {
+        files_apply::docs_msg(app, cmds, docs::Msg::tab_named(app.state.session));
+    }
     library::when_open(app, cmds, place);
     let (now, opening) = (visible_of(app), app.docs.library_view().opening.cloned());
     for cmd in &mut cmds.files {
@@ -158,7 +162,10 @@ pub(in crate::core) fn place_when_open(app: &mut App, cmds: &mut Commands) {
         Some(Place::At {
             scroll, row, text, ..
         }) if large.is_some() => {
-            large::to(app, cmds, Some(scroll), text.map_or(row, |(line, _)| line))
+            large::to(app, cmds, Some(scroll), text.map_or(row, |(line, _)| line));
+            if app.docs.large_tab_writes(app.state.session) {
+                write_large::start(app, cmds);
+            }
         }
         Some(Place::Name { line, .. }) if large.is_some() => large::to(app, cmds, None, line),
         Some(Place::Name { line, column }) => to_name(app, cmds, line, column),

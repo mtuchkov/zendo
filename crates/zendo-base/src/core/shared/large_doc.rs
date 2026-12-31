@@ -45,6 +45,8 @@ pub enum Edit {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     Start,
+    /// The cursor goes to the char `0` of its line, as the tab that comes back kept it (TABS-25).
+    Col(usize),
     /// Write mode ends; the edits stay until their save ends.
     Stop,
     Edit(Edit),

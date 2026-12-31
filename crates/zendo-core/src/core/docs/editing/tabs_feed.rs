@@ -16,7 +16,7 @@ impl Editing {
     pub(super) fn tabs_update(&mut self, msg: tabs::Msg, open: Option<&Path>) -> Vec<Out> {
         let msg = match msg {
             tabs::Msg::Shown { session, path } => return self.tab_shown(session, path, open),
-            tabs::Msg::Leave { session } => return self.tab_left(session),
+            tabs::Msg::Leave { session } => return self.tab_left(session, open),
             msg => msg,
         };
         // The tabs of the saved state replace the tabs of each session, and their questions
@@ -32,7 +32,8 @@ impl Editing {
 
     /// The note pane shows the document `path`: the active tab takes its place in read mode, with
     /// its place in the text and the other end of its selection, when it is the document of that
-    /// tab; in write mode its place is the cursor of the editor (TABS-24, TABS-25, DOC-4).
+    /// tab; in write mode its place is the cursor of the editor. A large document has a view and a
+    /// write mode of its own (TABS-24, TABS-25, DOC-4, DOC-32).
     fn tab_shown(&mut self, session: usize, path: String, open: Option<&Path>) -> Vec<Out> {
         let kept = self.tabs.get(&session).and_then(Tabs::active);
         let kept = kept.filter(|d| d.path == path).cloned();
@@ -40,8 +41,16 @@ impl Editing {
             path,
             ..LastDoc::default()
         });
-        doc.write = self.writing();
-        if doc.write {
+        if self.large_shows(open) {
+            // Until the scan counted the lines, the place of the open waits: the tab keeps it.
+            let place = self.large_lines(open).and_then(|_| self.large_place(open));
+            if let Some((top, row)) = place {
+                let col = self.large_col(open);
+                (doc.scroll, doc.row, doc.write) = (top, row, col.is_some());
+                (doc.text, doc.anchor) = (Some((row, col.unwrap_or(0))), None);
+            }
+        } else if self.writing() {
+            doc.write = true;
             (doc.text, doc.anchor) = (Some(self.edit_cursor()), None);
         } else {
             doc = LastDoc {
@@ -55,8 +64,8 @@ impl Editing {
 
     /// The user leaves the active tab: it comes back in write mode when the editor in front writes
     /// now, before write mode ends (TABS-11, TABS-25).
-    fn tab_left(&mut self, session: usize) -> Vec<Out> {
-        if !self.writing() {
+    fn tab_left(&mut self, session: usize, open: Option<&Path>) -> Vec<Out> {
+        if !self.writing() && !self.large_writes(open) {
             return Vec::new();
         }
         let msg = SessionMsg::Leave;

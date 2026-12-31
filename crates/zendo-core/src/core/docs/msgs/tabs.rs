@@ -83,6 +83,13 @@ impl Msg {
         TabsAct::Deleted(path).into()
     }
 
+    /// The open of the active tab of agent session `session` named a place, such as the line of a
+    /// link: when another tab of the same file takes its part, it takes the place too (TABS-2,
+    /// TABS-29).
+    pub fn tab_named(session: usize) -> Msg {
+        Msg::Editing(editing::Msg::tab_named(session))
+    }
+
     /// The user leaves the active tab of agent session `session`: it comes back in write mode when
     /// the editor writes now (TABS-11, TABS-25).
     pub fn tab_leave(session: usize) -> Msg {

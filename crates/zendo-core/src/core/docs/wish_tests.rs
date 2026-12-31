@@ -134,7 +134,16 @@ fn write_mode_stays_when_the_chat_takes_the_screen() {
 #[test]
 fn no_large_document_takes_the_start_of_write_mode() {
     let mut d = group();
-    assert!(wish(&mut d, Wish::LargeStart { height: 20 }).is_empty());
+    assert!(
+        wish(
+            &mut d,
+            Wish::LargeStart {
+                height: 20,
+                session: 0
+            }
+        )
+        .is_empty()
+    );
 }
 
 // ASYNC-4, VIEW-4: the delta wants the diff of the document of the note pane; with none, of no
@@ -344,10 +353,19 @@ fn large_shown() -> Docs {
 fn write_mode_starts_on_the_large_document_that_shows() {
     let mut d = large_shown();
     let writes = |outs: &[Out]| outs.iter().any(|o| matches!(o, Out::LargeWrites));
-    assert!(writes(&wish(&mut d, Wish::LargeStart { height: 10 })));
+    assert!(writes(&wish(
+        &mut d,
+        Wish::LargeStart {
+            height: 10,
+            session: 0
+        }
+    )));
     assert!(!writes(&wish(
         &mut group(),
-        Wish::LargeStart { height: 10 }
+        Wish::LargeStart {
+            height: 10,
+            session: 0
+        }
     )));
 }
 
@@ -398,7 +416,13 @@ fn write_mode_waits_while_a_key_shows_another_version() {
         d.library_view().peek.is_some(),
         "a key holds the other version"
     );
-    let outs = wish(&mut d, Wish::LargeStart { height: 10 });
+    let outs = wish(
+        &mut d,
+        Wish::LargeStart {
+            height: 10,
+            session: 0,
+        },
+    );
     assert!(
         !outs.iter().any(|o| matches!(o, Out::LargeWrites)),
         "{outs:?}"

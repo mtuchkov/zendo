@@ -203,8 +203,7 @@ impl LargeDocs {
         }
     }
 
-    /// The read view of the large document that the note pane shows: the unit tests read it.
-    #[cfg(test)]
+    /// The read view of the large document that the note pane shows.
     pub(in crate::core) fn shown(&self) -> Option<&View> {
         self.view.as_ref()
     }

@@ -85,6 +85,16 @@ pub(in crate::core) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
     }
 }
 
+/// Another document opens: the docs group gives the active tab its place in write mode (TABS-25).
+pub(in crate::core) fn left_by_open(app: &mut App, cmds: &mut Commands) {
+    if let Some(path) = shown_tab(app, Pass::Front) {
+        let session = app.state.session;
+        let left = docs::Wish::TabLeft { session, path };
+        files_apply::docs_msg(app, cmds, docs::Msg::Wish(left));
+        keep_tabs(app);
+    }
+}
+
 /// The user opens a document: the tab that holds it becomes active, at its place, else a new tab
 /// right of the active one holds it. The opener moves the cursor to its line after this, as find
 /// and the file of a step do (TABS-1, TABS-2).

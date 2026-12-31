@@ -76,6 +76,11 @@ impl Docs {
         self.editing.large_place(self.open())
     }
 
+    /// The char of the cursor of write mode in the large document that the note pane shows.
+    pub(in crate::core) fn large_col(&self) -> Option<usize> {
+        self.editing.large_col(self.open())
+    }
+
     /// The lines of the view of the large document that the note pane shows.
     pub(in crate::core) fn large_window(&self) -> Option<Range<usize>> {
         self.editing.large_window(self.open())

@@ -21,9 +21,9 @@ pub(in crate::core) fn delete_tabs(app: &mut App, cmds: &mut Commands, path: &Pa
 /// stay, and the screen shows the active tab when another path of its file took its place
 /// (TABS-29).
 pub(in crate::core) fn tabs_news(app: &mut App, cmds: &mut Commands, news: docs::News) {
-    // The place of the open that waits, or of the document that shows, goes with the tab (TABS-2).
-    let files = app.docs.library_view();
-    let waits = files.place.cloned().filter(|_| files.opening.is_some());
+    // The place of the open that waits, also for the scan of a large document, goes with the tab, or
+    // the place of the document that shows (TABS-2).
+    let waits = app.docs.library_view().place.cloned();
     sync_active_tab(app, cmds);
     let before = active_tab(app).map(|d| d.path.clone());
     if !colors::whose_found(app, cmds, news) {
