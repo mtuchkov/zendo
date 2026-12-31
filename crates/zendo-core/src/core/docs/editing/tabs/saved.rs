@@ -18,6 +18,7 @@ impl From<&Saved> for Tabs {
             history: HistoryModel::from(&saved.history),
             whose: whose::Classes::default(),
             same: Latest::default(),
+            fresh: BTreeSet::new(),
             leaving: false,
         };
         // The paths of an older state file that name one file are one tab (TABS-2).

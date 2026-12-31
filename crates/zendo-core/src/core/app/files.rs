@@ -1,5 +1,5 @@
 //! Files: open, reload, write mode, save, and changes on disk.
-use super::{App, Commands, Focus, Mode, PathBuf, Place, SESSIONS};
+use super::{App, Commands, Focus, Mode, PathBuf, Place, SESSIONS, fit};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::shown;
@@ -65,6 +65,11 @@ pub(in crate::core) fn start_write(app: &mut App, cmds: &mut Commands, new: bool
     app_library::drop_open(app, cmds);
     steps::drop_step_read(app, cmds);
     events::agent_msg(app, cmds, agent::Msg::view_unpin());
+    if !new {
+        // The rows put the read cursor on the place in the text of the tab that comes back, before
+        // the editor takes it (TABS-25, DOC-4).
+        fit::read_placed(app, cmds);
+    }
     if new {
         files_apply::docs_msg(app, cmds, docs::Msg::editor_start_new());
     } else if let Some(n) = info::note_facts(app) {
@@ -256,6 +261,12 @@ pub(in crate::core) fn leave_write(app: &mut App, cmds: &mut Commands) {
 /// Open any file of the repo, in the version of the active agent session (FILES-42).
 pub(in crate::core) fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     steps::drop_step_read(app, cmds);
+    // A tab left in write mode takes the cursor as the last key left it (TABS-25). After a
+    // change of the agent session the screen still shows a document of the other checkout.
+    let current = app.docs.library_view().current;
+    if app.docs.writing() && current.is_some_and(|p| app.docs.holds(app.state.session, p)) {
+        note_tabs::sync_active_tab(app, cmds);
+    }
     // The editor in front ends its write mode, after a save (`leave_write`).
     files_apply::docs_msg(app, cmds, docs::Msg::editor_leave());
     // A file that opens closes the theme picker; the theme that shows stays, not saved. It closes

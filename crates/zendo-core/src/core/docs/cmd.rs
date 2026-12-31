@@ -116,12 +116,11 @@ impl Cmd {
             Cmd::Link(
                 link_open::Cmd::Find { ticket, .. } | link_open::Cmd::Comments { ticket, .. },
             ) => Some((Task::Link, *ticket)),
-            // A look at a few files ends before a cancel comes (TABS-29).
             Cmd::Tabs {
-                ask: tabs::Cmd::Files { .. },
-                ..
-            }
-            | Cmd::Find(_)
+                session,
+                ask: tabs::Cmd::Files { ticket, .. },
+            } => Some((Task::TabsFiles(*session), *ticket)),
+            Cmd::Find(_)
             | Cmd::Base(_)
             | Cmd::Link(link_open::Cmd::Open(_))
             | Cmd::Work(_)

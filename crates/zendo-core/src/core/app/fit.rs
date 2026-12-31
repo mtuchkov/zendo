@@ -177,6 +177,14 @@ pub(in crate::core) fn read_model(app: &mut App, cmds: &mut Commands) -> Option<
         .or_else(|| shown_key(app, Pass::Front))
 }
 
+/// The rows of the read view, with the read cursor on its place in the text, also when the place
+/// came before the rows (DOC-4).
+pub(in crate::core) fn read_placed(app: &mut App, cmds: &mut Commands) {
+    if read_model(app, cmds).is_some() {
+        keep_text_place(app, cmds, Pass::Front);
+    }
+}
+
 /// The key of the rows of the read view of the open document as the screen has it now: the rows
 /// of the note pane, or of the main area while the note pane does not show. The editor answers for
 /// the keys and the mouse from the rows of this key; before the model has them, from none.

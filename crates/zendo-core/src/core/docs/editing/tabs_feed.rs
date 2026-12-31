@@ -21,9 +21,9 @@ impl Editing {
         };
         // The tabs of the saved state replace the tabs of each session, and their questions
         // (TICKET-7).
-        let gone = matches!(msg, tabs::Msg::Loaded { .. }).then(|| self.tabs_waiting());
+        let gone = matches!(msg, tabs::Msg::Loaded { .. }).then(|| self.tabs_asked());
         let gone = gone.into_iter().flatten();
-        let gone = gone.map(|(session, ticket)| Out::TabsGone { session, ticket });
+        let gone = gone.map(|(task, ticket)| Out::TabsGone { task, ticket });
         let gone: Vec<Out> = gone.collect();
         let said = route(&mut self.tabs, msg).into_iter();
         let said = said.map(|(session, out)| Out::Tabs { session, out });
@@ -32,7 +32,7 @@ impl Editing {
 
     /// The note pane shows the document `path`: the active tab takes its place in read mode, with
     /// its place in the text and the other end of its selection, when it is the document of that
-    /// tab; in write mode the place stays, and the tab is in write mode (TABS-24, TABS-25, DOC-4).
+    /// tab; in write mode its place is the cursor of the editor (TABS-24, TABS-25, DOC-4).
     fn tab_shown(&mut self, session: usize, path: String, open: Option<&Path>) -> Vec<Out> {
         let kept = self.tabs.get(&session).and_then(Tabs::active);
         let kept = kept.filter(|d| d.path == path).cloned();
@@ -41,7 +41,9 @@ impl Editing {
             ..LastDoc::default()
         });
         doc.write = self.writing();
-        if !doc.write {
+        if doc.write {
+            (doc.text, doc.anchor) = (Some(self.edit_cursor()), None);
+        } else {
             doc = LastDoc {
                 anchor: self.read_anchor(),
                 ..self.read_place(doc.path, open)
@@ -54,11 +56,10 @@ impl Editing {
     /// The user leaves the active tab: it comes back in write mode when the editor in front writes
     /// now, before write mode ends (TABS-11, TABS-25).
     fn tab_left(&mut self, session: usize) -> Vec<Out> {
-        let writing = self.writing();
-        if !writing && !self.tabs.contains_key(&session) {
+        if !self.writing() {
             return Vec::new();
         }
-        let msg = SessionMsg::Leave { writing };
+        let msg = SessionMsg::Leave;
         self.tabs_update(tabs::Msg::Of { session, msg }, None)
     }
 }

@@ -38,6 +38,9 @@ pub struct Tabs {
     /// answer stays, as the disk can give the inode of a gone file to a new one (TABS-29,
     /// TICKET-1); not saved.
     same: Latest<()>,
+    /// The paths that opened a new tab since the last answer to that question: such a tab closes
+    /// before one that was there (TABS-29); not saved.
+    fresh: BTreeSet<String>,
     /// The user leaves the active tab in write mode, until a tab opens, closes or shows: its place
     /// keeps write mode (TABS-11, TABS-25); not saved.
     leaving: bool,
@@ -83,11 +86,9 @@ pub enum SessionMsg {
     /// The place of the document on the screen: the active tab takes it when the document is its
     /// own; with no tab, the document is the first tab (TABS-1, TABS-24, TABS-25).
     Place(LastDoc),
-    /// The user leaves the active tab, in write mode or not: a tab left in write mode comes back
-    /// in write mode (TABS-11, TABS-25).
-    Leave {
-        writing: bool,
-    },
+    /// The user leaves the active tab in write mode: it comes back in write mode (TABS-11,
+    /// TABS-25).
+    Leave,
     /// Ask which file each tab holds, by its path and its file (TABS-29).
     AskFiles(Vec<(String, PathBuf)>),
     /// The answer to the question `ticket`: the file of each tab; none: it is not there. Two tabs
@@ -145,8 +146,8 @@ impl Tabs {
     pub fn update(&mut self, msg: SessionMsg) -> Out {
         let changed = match msg {
             SessionMsg::Place(doc) => self.place(doc),
-            SessionMsg::Leave { writing } => {
-                self.leaving = writing;
+            SessionMsg::Leave => {
+                self.leaving = true;
                 false
             }
             SessionMsg::AskFiles(tabs) => return self.ask_files(tabs),
@@ -207,6 +208,11 @@ impl Tabs {
     /// Whose file each tab shows, as far as the runtime told it (TABS-21, TABS-22).
     pub fn whose(&self) -> &whose::Classes {
         &self.whose
+    }
+
+    /// The ticket of the question which file each tab holds, while it waits (TABS-29).
+    pub fn files_asked(&self) -> Option<Ticket> {
+        self.same.waiting()
     }
 
     /// The documents of the tabs, with their places.
@@ -307,6 +313,7 @@ impl Tabs {
             },
         );
         self.used.insert(at, 0);
+        self.fresh.insert(path.to_string());
         self.active = at;
         self.touch();
         // A state file of an older zendo can hold more tabs; tabs with unsaved text stay.

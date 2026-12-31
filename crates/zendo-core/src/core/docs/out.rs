@@ -154,10 +154,10 @@ pub enum Out {
     /// may send one with its own commands, as `colors::whose_said` sends the question of the tabs
     /// right after the cancel of the old one.
     Do(Cmd),
-    /// Cancel the question `ticket` of the tabs of agent session `session`, which a newer one
-    /// makes old (TICKET-6).
+    /// Cancel the question `task` of the tabs with the ticket `ticket`, which a newer one makes old
+    /// (TICKET-6).
     TabsCancel {
-        session: usize,
+        task: Task,
         ticket: core_shared::Ticket,
     },
     /// Cancel the request `ticket` of the library, the task `task`, which a newer one makes old or

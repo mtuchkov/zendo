@@ -438,6 +438,28 @@ fn two_tabs_of_one_file_beside_the_active_one_keep_the_left_one() {
 }
 
 #[test]
+fn a_tab_that_was_there_stays_when_another_one_opened_since() {
+    // TABS-29, TABS-25: the user opens `link`, a second path of `a`, and then `c` before the
+    // answer: `a` was there with its place, so `link` closes.
+    let mut t = tabs(&["x", "a"], 0);
+    let ticket = ask_files(&mut t);
+    did(&mut t, told(ticket, &[]));
+    did(&mut t, open("link"));
+    ask_files(&mut t);
+    did(&mut t, open("c"));
+    let ticket = ask_files(&mut t);
+    assert_eq!(paths(&t), vec!["x", "link", "c", "a"]);
+    assert!(did(
+        &mut t,
+        told(ticket, &[("a", Some("1:7")), ("link", Some("1:7"))])
+    ));
+    assert_eq!(
+        (paths(&t), t.active().map(|d| d.path.as_str())),
+        (vec!["x", "c", "a"], Some("c"))
+    );
+}
+
+#[test]
 fn an_old_answer_of_the_files_changes_no_tab() {
     // TABS-29, TICKET-1: a newer question makes the older one old, and an answer counts once.
     let mut t = tabs(&["a", "b"], 1);
@@ -473,7 +495,7 @@ fn a_tab_left_in_write_mode_keeps_it_through_its_place() {
     // TABS-11, TABS-25: write mode ends when the user leaves the tab, and the place of read mode
     // goes into it: the tab comes back in write mode. The next tab does not.
     let mut t = tabs(&["a", "b"], 0);
-    did(&mut t, Msg::Leave { writing: true });
+    did(&mut t, Msg::Leave);
     did(&mut t, Msg::Place(doc("a")));
     did(&mut t, Msg::Show(1));
     did(&mut t, Msg::Place(doc("b")));

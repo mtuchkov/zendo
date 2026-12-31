@@ -41,11 +41,10 @@ impl Docs {
                 let msg = editing::Msg::tab_of_open(session, key, self.unsaved_keys());
                 self.tab_opens(session, msg, at)
             }
+            // No question which file each tab holds: the start does not know the checkouts yet, and
+            // the next new tab asks for all of them (TABS-29).
             TabsAct::Loaded { saved, last } => {
-                let mut outs = self.editing_update(editing::Msg::tabs_loaded(saved, last), at);
-                let sessions: Vec<usize> = self.tab_sessions().collect();
-                outs.extend(sessions.into_iter().flat_map(|n| self.ask_files(n, at)));
-                outs
+                self.editing_update(editing::Msg::tabs_loaded(saved, last), at)
             }
             TabsAct::Renamed { old, new } => {
                 let sessions = self.holders(&old);
@@ -62,16 +61,21 @@ impl Docs {
         }
     }
 
-    /// A move in zendo onto `target` waits while a tab of `target` has text that is not saved: why,
-    /// to say; none when the move can go (TABS-32).
+    /// A move in zendo onto `target`, a file or a folder, waits while a tab at `target` or under it
+    /// has text that is not saved: why, to say; none when the move can go (TABS-32).
     pub(in crate::core) fn move_blocked(&self, target: &Path) -> Option<String> {
-        let key = self.tab_key(target);
-        let has_tab = |n: &usize| self.tabs_view(*n).is_some_and(|t| t.paths.contains(&key));
-        let blocked =
-            self.unsaved().any(|p| p == target) && self.holders(target).iter().any(has_tab);
-        blocked.then(|| {
-            format!("{key} has a tab with text that is not saved: save it or close it first")
-        })
+        let has_tab = |path: &PathBuf| {
+            let key = self.tab_key(path);
+            let holds = |n: &usize| self.tabs_view(*n).is_some_and(|t| t.paths.contains(&key));
+            self.holders(path).iter().any(holds)
+        };
+        let path = self
+            .unsaved()
+            .find(|p| p.starts_with(target) && has_tab(p))?;
+        let key = self.tab_key(&path);
+        Some(format!(
+            "{key} has a tab with text that is not saved: save it or close it first"
+        ))
     }
 
     /// The tabs open a document; when a new tab holds it, the runtime tells which file each tab

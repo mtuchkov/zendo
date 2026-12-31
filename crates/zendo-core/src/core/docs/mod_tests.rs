@@ -1638,7 +1638,7 @@ fn the_tabs_ask_through_the_group() {
     let outs = d.update(follow("b.md"), times::now());
     let asked = |named: &whose::Files| *named == files("b.md");
     assert!(
-        matches!(&outs[..], [Out::TabsCancel { session: 2, ticket }, Out::Do(super::Cmd::Tabs { session: 2, ask: TabsCmd::Whose { files, .. } })] if *ticket == first && asked(files)),
+        matches!(&outs[..], [Out::TabsCancel { task: core_shared::Task::TabsWhose(2), ticket }, Out::Do(super::Cmd::Tabs { session: 2, ask: TabsCmd::Whose { files, .. } })] if *ticket == first && asked(files)),
         "{outs:?}"
     );
 }

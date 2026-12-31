@@ -2,10 +2,10 @@
 //! (COMP-4): the root reads plain values and sends messages; it holds no model of the tabs.
 use super::super::{Docs, Msg, Out};
 use crate::core::docs;
-use crate::core::shared::Ticket;
 use crate::core::shared::state::LastDoc;
 use crate::core::shared::tab_row::{Facts, Files, TabsView, Whose};
 use crate::core::shared::tabs_io::{Cmd as TabsCmd, News};
+use crate::core::shared::{Task, Ticket};
 use crate::core::times;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -203,7 +203,7 @@ fn the_colors_of_the_tabs_are_facts_of_the_group() {
 }
 
 // TICKET-7, TABS-13: the tabs of the saved state replace the tabs of each session, and the
-// question of the colors that waits ends with them: the group tells its cancel first.
+// questions of the colors and of the files that wait end with them: the group cancels both.
 #[test]
 fn the_saved_tabs_end_the_question_that_waits() {
     let mut d = two_tabs();
@@ -221,7 +221,13 @@ fn the_saved_tabs_end_the_question_that_waits() {
         Msg::tabs_loaded(Default::default(), Default::default()),
     );
     assert!(
-        matches!(&outs[..], [Out::TabsCancel { session: 1, ticket: t }] if *t == ticket),
+        matches!(
+            &outs[..],
+            [
+                Out::TabsCancel { task: Task::TabsWhose(1), ticket: t },
+                Out::TabsCancel { task: Task::TabsFiles(1), .. },
+            ] if *t == ticket
+        ),
         "{outs:?}"
     );
     assert!(d.tabs_waiting().is_empty());

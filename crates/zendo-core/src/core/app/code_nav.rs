@@ -174,12 +174,17 @@ pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
 
 /// A place opens: in the open document it is a jump; another document opens in its tab, with the
 /// cursor on the name; the way back leads to the place of the cursor now (NAV-2, NAV-3). Write
-/// mode ends first, as for a link (TABS-11).
+/// mode ends first, as for a link; the tab that the user leaves keeps it (NAV-23, TABS-11).
 pub(in crate::core) fn open(app: &mut App, cmds: &mut Commands, place: Found) {
     code_msg(app, cmds, Msg::unland());
-    files::finish_writing(app, cmds);
     let (line, column) = (place.line, place.column);
-    if jumps::shows(app, &place.path) {
+    let here = jumps::shows(app, &place.path);
+    if !here {
+        // Before write mode ends: the tab that the user leaves comes back in it (NAV-23).
+        files_apply::docs_msg(app, cmds, docs::Msg::tab_leave(app.state.session));
+    }
+    files::finish_writing(app, cmds);
+    if here {
         return jumps::jump_to(
             app,
             cmds,

@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{fs, process};
 use zendo::core::app as core_app;
+use zendo::core::app::cursor_map;
 use zendo::core::app::note_tabs::colors;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, note_tabs, overlays};
@@ -521,6 +522,39 @@ async fn each_tab_keeps_the_state_of_its_view() {
     let _ = fs::remove_dir_all(&d);
 }
 
+// TABS-11, TABS-25, FILES-54: a tab in write mode comes back at the cursor of the editor, also when
+// the user leaves it for a document of the tree or for another agent session.
+#[tokio::test]
+async fn a_tab_in_write_mode_keeps_its_cursor_on_each_way_out() {
+    let d = scratch("write-cursor");
+    let root = d.join("repo");
+    fs::write(root.join("docs/a.md"), format!("# A\n\n{}", long("ant"))).unwrap();
+    let mut a = on_a(&root);
+    key(&mut a, KeyCode::Char('i'));
+    for _ in 0..20 {
+        key(&mut a, KeyCode::Down);
+    }
+    let edit = query::docs(&a).edit_cursor();
+    assert!(edit.0 >= 20, "{edit:?}");
+    a.open_file(root.join("docs/b.md"));
+    a.tick();
+    alt(&mut a, ',');
+    a.tick();
+    let now = |a: &App| (docs_mode(query::docs(a)), query::docs(a).edit_cursor());
+    assert_eq!(now(&a), (Mode::Write, edit), "back from the tree");
+    session_key(&mut a, 2);
+    a.look();
+    a.tick();
+    a.open_file(root.join("docs/b.md"));
+    a.tick();
+    session_key(&mut a, 0);
+    a.look();
+    a.tick();
+    assert!(current(&a).ends_with("docs/a.md"));
+    assert_eq!(now(&a), (Mode::Write, edit), "back from a session");
+    let _ = fs::remove_dir_all(&d);
+}
+
 // TABS-8, TABS-11: a tab key that changes no tab keeps write mode.
 #[tokio::test]
 async fn a_tab_key_with_one_tab_keeps_write_mode() {
@@ -815,6 +849,29 @@ async fn a_file_has_one_tab_whatever_its_path() {
     a.tick();
     a.tick();
     assert_eq!(tabs(&a), (names, 0), "the symbolic link");
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-2, TABS-29: a link to a line, through another path of a file that has a tab, shows that tab
+// at the line of the link, not at the place where the user left it.
+#[cfg(unix)]
+#[tokio::test]
+async fn another_path_of_a_file_opens_its_tab_at_the_line() {
+    use std::os::unix::fs::symlink;
+    let d = scratch("one-tab-line");
+    let root = d.join("repo");
+    fs::write(root.join("docs/a.md"), format!("# A\n\n{}", long("ant"))).unwrap();
+    symlink(root.join("docs/a.md"), root.join("link.md")).unwrap();
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.tick();
+    a.open_in_tab(root.join("link.md"), Some(30));
+    a.tick();
+    a.tick();
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 0));
+    draw(&mut a, 120, 30);
+    let line = cursor_map::read_cursor(&a).map(|(line, _)| line);
+    assert_eq!(line, Some(29));
     let _ = fs::remove_dir_all(&d);
 }
 

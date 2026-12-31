@@ -33,7 +33,7 @@ impl Docs {
             }
             editing::Out::Tabs { session, out } => tabs_said(session, out),
             editing::Out::Large(out) => backups::large_said(self, out, at),
-            editing::Out::TabsGone { session, ticket } => vec![Out::TabsCancel { session, ticket }],
+            editing::Out::TabsGone { task, ticket } => vec![Out::TabsCancel { task, ticket }],
         }
     }
 
@@ -51,11 +51,12 @@ impl Docs {
 /// after the cancel of the question that it makes old (TABS-21, TICKET-6).
 fn tabs_said(session: usize, out: TabsOut) -> Vec<Out> {
     match out {
-        TabsOut::Ask { ask, replaced } => replaced
-            .map(|ticket| Out::TabsCancel { session, ticket })
-            .into_iter()
-            .chain([Out::Do(Cmd::Tabs { session, ask })])
-            .collect(),
+        TabsOut::Ask { ask, replaced } => {
+            let ask = Cmd::Tabs { session, ask };
+            let cancel = ask.task().zip(replaced);
+            let cancel = cancel.map(|((task, _), ticket)| Out::TabsCancel { task, ticket });
+            cancel.into_iter().chain([Out::Do(ask)]).collect()
+        }
         TabsOut::Same => Vec::new(),
         TabsOut::Changed => vec![Out::TabsChanged],
         TabsOut::Shown(doc) => vec![Out::TabsChanged, Out::TabAt(doc)],

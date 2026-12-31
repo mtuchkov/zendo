@@ -126,6 +126,17 @@ fn a_tab_with_unsaved_text_holds_a_move_onto_it() {
     assert_eq!(d.move_blocked(Path::new("/r/.worktrees/1/a.md")), None);
 }
 
+// TABS-32: a move of a folder onto the path of tabs waits for each of them that is not saved.
+#[test]
+fn a_tab_with_unsaved_text_holds_a_move_of_a_folder_onto_it() {
+    let mut d = docs();
+    open(&mut d, 0, "g/a.md");
+    unsaved(&mut d, "/r/g/a.md");
+    let why = d.move_blocked(Path::new("/r/g")).unwrap_or_default();
+    assert!(why.contains("g/a.md"), "{why}");
+    assert_eq!(d.move_blocked(Path::new("/r/ga")), None);
+}
+
 // TABS-29: a new tab asks which file each tab of its session holds, in the checkout of the
 // session; the first tab and a tab that is there ask nothing.
 #[test]

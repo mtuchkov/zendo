@@ -28,4 +28,6 @@ pub enum Task {
     Large(u64, Part),
     /// Whose files the tabs of an agent session show: each session has its own tickets.
     TabsWhose(usize),
+    /// Which file each tab of an agent session holds (TABS-29): each session has its own tickets.
+    TabsFiles(usize),
 }

@@ -261,8 +261,8 @@ async fn a_link_under_the_pointer_wins_over_the_server() {
     );
 }
 
-// NAV-1, NAV-10: in write mode a name shows as its source, with no added char, and a ctrl-click on
-// it opens its definition; the way back leads to the name.
+// NAV-1, NAV-10, NAV-23: in write mode a name shows as its source, with no added char, and a
+// ctrl-click on it opens its definition; the way back leads to the name, in write mode again.
 #[tokio::test]
 async fn a_ctrl_click_in_write_mode_opens_the_definition() {
     let p = mock("write", |root| {
@@ -299,15 +299,15 @@ async fn a_ctrl_click_in_write_mode_opens_the_definition() {
     press(&mut a, KeyCode::Left, KeyModifiers::ALT);
     shows(&mut a, &p.root, "src/main.rs").await;
     assert_eq!(
-        read_cursor(&mut a),
-        (4, 14),
-        "back at the name that the click put the cursor on"
+        (docs_mode(query::docs(&a)), query::docs(&a).edit_cursor()),
+        (Mode::Write, (4, 14)),
+        "back in write mode at the name that the click put the cursor on"
     );
 }
 
-// NAV-2, TABS-11, HIST-2, seam 4 (step 13): a definition that opens from write mode ends write
+// NAV-2, NAV-23, TABS-11, HIST-2, seam 4 (step 13): a definition that opens from write mode ends write
 // mode as `done` does: the typed text is saved, the read cursor takes the char of the write cursor
-// on the name, and the way back leads there.
+// on the name, and the way back leads there, in write mode again.
 #[tokio::test]
 async fn a_definition_from_write_mode_saves_the_typed_text() {
     let p = mock("write-saves", |root| {
@@ -333,9 +333,9 @@ async fn a_definition_from_write_mode_saves_the_typed_text() {
     press(&mut a, KeyCode::Left, KeyModifiers::ALT);
     shows(&mut a, &p.root, "src/main.rs").await;
     assert_eq!(
-        read_cursor(&mut a),
-        (4, 14),
-        "back at the name of the write cursor"
+        (docs_mode(query::docs(&a)), query::docs(&a).edit_cursor()),
+        (Mode::Write, (4, 14)),
+        "back in write mode at the name of the write cursor"
     );
 }
 

@@ -2,7 +2,7 @@
 //! (COMP-5), and what the child told, as plain data of base (COMP-3).
 use super::plain::Plain;
 use super::{editor, large, tabs, work};
-use crate::core::shared::Ticket;
+use crate::core::shared::{Task, Ticket};
 use crate::core::shared::{editor_io, large_read, tabs_io, work_io};
 
 /// A message of the editing group: the message of one child (COMP-5).
@@ -33,7 +33,7 @@ pub enum Out {
     Tabs { session: usize, out: tabs_io::Out },
     /// What the large documents tell.
     Large(large_read::Out),
-    /// The question of the colors of the tabs of agent session `session` with the ticket `ticket`
-    /// goes with the tabs that the saved state replaces (TICKET-7).
-    TabsGone { session: usize, ticket: Ticket },
+    /// The question `task` of tabs with the ticket `ticket` goes with the tabs that the saved state
+    /// replaces (TICKET-7).
+    TabsGone { task: Task, ticket: Ticket },
 }

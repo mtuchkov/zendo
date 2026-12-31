@@ -69,21 +69,18 @@ impl Tabs {
         self.active().cloned().map_or(Out::Same, Out::Shown)
     }
 
-    /// The question which file each of `tabs` holds (TABS-29). An older question that waits is
-    /// old, and its answer changes nothing (TICKET-1); it gets no cancel, as the look at a few
-    /// files ends before one comes.
+    /// The question which file each of `tabs` holds, with the ticket of the question that it makes
+    /// old (TABS-29, TICKET-6).
     pub(super) fn ask_files(&mut self, tabs: Vec<(String, PathBuf)>) -> Out {
-        let (ticket, _) = self.same.start();
+        let (ticket, replaced) = self.same.start();
         let ask = Cmd::Files { ticket, tabs };
-        Out::Ask {
-            ask,
-            replaced: None,
-        }
+        Out::Ask { ask, replaced }
     }
 
-    /// The tabs hold the files `files`, all of one look: of two tabs of one file one closes, the
-    /// active one, which opened last, else the right one; the other is active in its place when it
-    /// was (TABS-29). True when a tab closed.
+    /// The tabs hold the files `files`, all of one look: of two tabs of one file the one that opened
+    /// since the last answer closes, else the right one; the other is active in its place when it
+    /// was (TABS-29). A tab that closes with its cursor past the start, as an open at a line puts
+    /// it, gives its place to the one that stays (TABS-2). True when a tab closed.
     pub(super) fn merge(&mut self, files: &[(String, Option<String>)]) -> bool {
         let file = |d: &LastDoc| {
             let found = files.iter().find(|(path, _)| *path == d.path);
@@ -91,20 +88,33 @@ impl Tabs {
         };
         let mut changed = false;
         while let Some((left, right)) = pair(&self.docs.iter().map(file).collect::<Vec<_>>()) {
-            let active = self.index();
-            let (stays, goes) = if left == active {
+            let new = |i: usize| self.fresh.contains(&self.docs[i].path);
+            let (stays, goes) = if new(left) && !new(right) {
                 (right, left)
             } else {
                 (left, right)
             };
-            self.close_at(goes);
-            if goes == active {
-                self.active = if goes < stays { stays - 1 } else { stays };
-                self.touch();
-            }
+            self.replace(goes, stays);
             changed = true;
         }
+        self.fresh.clear();
         changed
+    }
+
+    /// The tab `goes` closes, and the tab `stays` of the same file takes its part.
+    fn replace(&mut self, goes: usize, stays: usize) {
+        let active = goes == self.index();
+        let at = self.docs[goes].clone();
+        if active && (at.row, at.col) != (0, 0) {
+            let doc = &mut self.docs[stays];
+            (doc.scroll, doc.row, doc.col) = (at.scroll, at.row, at.col);
+            (doc.text, doc.anchor) = (at.text, at.anchor);
+        }
+        self.close_at(goes);
+        if active {
+            self.active = if goes < stays { stays - 1 } else { stays };
+            self.touch();
+        }
     }
 
     /// A delete in zendo of the file or the folder `key`: the tabs of its files close, the active
