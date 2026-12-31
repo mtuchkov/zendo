@@ -118,12 +118,6 @@ impl Docs {
         self.large_shows() && self.library_view().place.is_some()
     }
 
-    /// The active tab of agent session `session` was left in write mode in the large document that
-    /// shows, and write mode did not start again yet (TABS-25).
-    pub(in crate::core) fn large_tab_writes(&self, session: usize) -> bool {
-        self.large_shows() && !self.large_writes() && self.large_col_of_tab(session).is_some()
-    }
-
     /// The char where the user left write mode of the open document in the active tab of agent
     /// session `session`; none when the tab was left in read mode.
     pub(super) fn large_col_of_tab(&self, session: usize) -> Option<usize> {

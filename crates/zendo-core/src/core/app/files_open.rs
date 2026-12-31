@@ -3,7 +3,7 @@
 use super::{App, CHAT_MARK, Cmd, Commands, Pass, Path, PathBuf, Place, StepOutput};
 use crate::core::app::read::large;
 use crate::core::app::{
-    Visible, delta, events, files, files_apply, fit, info, library, side_info, tree, write_large,
+    Visible, delta, events, files, files_apply, fit, info, library, side_info, tree,
 };
 use crate::core::shared::JUMP_LEAD;
 use crate::core::shared::read_place::TextPlace;
@@ -111,7 +111,7 @@ pub(in crate::core) fn shown(app: &mut App, cmds: &mut Commands, write: bool) {
     fit::read_model(app, cmds);
     after_open(app, cmds);
     if write {
-        files::start_write(app, cmds, false);
+        files::write_opened(app, cmds);
     }
 }
 
@@ -163,9 +163,6 @@ pub(in crate::core) fn place_when_open(app: &mut App, cmds: &mut Commands) {
             scroll, row, text, ..
         }) if large.is_some() => {
             large::to(app, cmds, Some(scroll), text.map_or(row, |(line, _)| line));
-            if app.docs.large_tab_writes(app.state.session) {
-                write_large::start(app, cmds);
-            }
         }
         Some(Place::Name { line, .. }) if large.is_some() => large::to(app, cmds, None, line),
         Some(Place::Name { line, column }) => to_name(app, cmds, line, column),

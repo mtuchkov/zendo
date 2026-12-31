@@ -69,6 +69,9 @@ pub struct Large {
     /// the reads of the head, the tail and the view end, so that a file that the watch tells of
     /// faster than a scan ends still shows its lines between two scans (A6W-51).
     pub(super) pending: bool,
+    /// The char of the cursor of write mode that starts once a scan ends: the tab of the document
+    /// came back in write mode (TABS-25).
+    pub(super) resume: Option<usize>,
     /// Write mode, and the edits that are not saved yet (DOC-32).
     pub(super) writing: Option<super::write::Writing>,
     /// The scans started, the number of the last scan that ended well, and the number of the scan
@@ -103,6 +106,7 @@ impl Large {
             stopped: false,
             extended: false,
             pending: false,
+            resume: None,
             writing: None,
             scans: 0,
             ended: 0,

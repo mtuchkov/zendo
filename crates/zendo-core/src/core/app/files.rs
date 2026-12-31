@@ -53,6 +53,18 @@ pub(in crate::core) fn when_open(app: &mut App, cmds: &mut Commands, place: Plac
     files_open::place_when_open(app, cmds);
 }
 
+/// Write mode starts on the document that opened: a new file takes the keys (FILES-19); a tab that
+/// comes back in write mode leaves them where they are, as the user can write in the chat by now
+/// (TABS-25).
+pub(in crate::core) fn write_opened(app: &mut App, cmds: &mut Commands) {
+    let comes_back = note_tabs::active_tab(app).is_some_and(|tab| tab.write);
+    let focus = app.focus;
+    start_write(app, cmds, false);
+    if comes_back {
+        app.focus = focus;
+    }
+}
+
 pub(in crate::core) fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     if !new && write_large::start(app, cmds) {
         return;

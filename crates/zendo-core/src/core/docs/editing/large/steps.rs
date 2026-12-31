@@ -23,11 +23,8 @@ impl LargeDocs {
                 .err()
                 .map(|why| vec![Out::Flash(why.into())])
                 .unwrap_or_default(),
-            Step::Col(col) => {
-                owner
-                    .writing
-                    .iter_mut()
-                    .for_each(|writing| writing.place(col));
+            Step::Resume(col) => {
+                owner.resume_write(col);
                 Vec::new()
             }
             Step::Stop | Step::Warn => {

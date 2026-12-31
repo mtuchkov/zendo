@@ -105,6 +105,9 @@ impl super::Large {
             stamp: scan.stamp,
         });
         (self.failed, self.doubt, self.ended) = (None, None, self.scans);
+        if let Some(col) = self.resume.take() {
+            self.resume_write(col);
+        }
         if again {
             return self.touched();
         }

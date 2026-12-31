@@ -42,6 +42,17 @@ impl super::Large {
         Ok(())
     }
 
+    /// Write mode of a tab that comes back starts with the cursor at the char `col`, or waits for
+    /// the scan (TABS-25).
+    pub(super) fn resume_write(&mut self, col: usize) {
+        self.resume = self.start_write().err().map(|_| col);
+        if self.resume.is_none() {
+            self.writing
+                .iter_mut()
+                .for_each(|writing| writing.place(col));
+        }
+    }
+
     /// The edits go, and the draft starts over the file as the last scan saw it.
     pub(super) fn drop_edits(&mut self) {
         if let (Some(scan), Some(writing)) = (self.scan_now(), self.writing.as_mut()) {

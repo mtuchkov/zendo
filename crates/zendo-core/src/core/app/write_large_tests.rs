@@ -15,7 +15,7 @@ use crate::core::shared::large_read::{Failure, Scan, Stamp};
 use crate::core::shared::library_io;
 use crate::core::shared::read_place;
 use crate::core::times;
-use crate::core::{app, docs, ui};
+use crate::core::{agent, app, docs, ui};
 use crate::keys;
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::text::decor::Decor;
@@ -727,6 +727,62 @@ fn answer_doc(app: &mut App, doc: u64, text: &str, asks_now: Vec<large_read::Cmd
         }
     }
     saves
+}
+
+/// The large document `/r/big.log` left in write mode for another one, and then opened again by
+/// `act`: the scans and the reads that wait.
+fn left_and_back(
+    app: &mut App,
+    whole: &str,
+    act: impl FnOnce(&mut App, &mut Commands),
+) -> Vec<large_read::Cmd> {
+    let other = asks(&open_other(app));
+    answer_all(app, "x\n", other);
+    step(app, Msg::Tick);
+    assert!(!write_large::writes(app));
+    let back = asks(&opens(app, "/r/big.log", act));
+    assert!(!back.is_empty(), "the scan waits: {}", whole.len());
+    back
+}
+
+// TABS-25, DOC-32: the scan of a large document that comes back in write mode ends after the user
+// went to the chat: write mode starts, and the keys stay in the chat.
+#[test]
+fn a_large_tab_that_comes_back_does_not_take_the_keys() {
+    let whole = text(20_000);
+    let mut app = writing(&whole);
+    let back = left_and_back(&mut app, &whole, |app, cmds| {
+        app::note_tabs::tab_action(app, cmds, keys::GlobalAct::PrevTab)
+    });
+    run(&mut app, |app, cmds| {
+        app::events::agent_msg(app, cmds, agent::Msg::view_show())
+    });
+    app.focus = Focus::Claude;
+    answer_all(&mut app, &whole, back);
+    step(&mut app, Msg::Tick);
+    assert!(write_large::writes(&app));
+    assert_eq!(app.focus, Focus::Claude);
+}
+
+// TABS-2, TABS-25, DOC-32: a link to a line of a large document whose tab was left in write mode
+// shows the line in write mode, also when the user moves the view before the scan ends.
+#[test]
+fn a_large_tab_keeps_write_mode_at_the_line_of_a_link() {
+    let whole = text(20_000);
+    for moves in [false, true] {
+        let mut app = writing(&whole);
+        let mut back = left_and_back(&mut app, &whole, |app, cmds| {
+            app::note_tabs::open_in_tab(app, cmds, PathBuf::from("/r/big.log"), Some(40))
+        });
+        if moves {
+            back.extend(asks(&key(&mut app, KeyCode::End)));
+        }
+        answer_all(&mut app, &whole, back);
+        step(&mut app, Msg::Tick);
+        assert!(write_large::writes(&app), "the view moved: {moves}");
+        let row = app.docs.large_place().map(|(_, row)| row);
+        assert!(moves || row == Some(39), "{row:?}");
+    }
 }
 
 // A6W-130, WRITE-18: the open of another large document saves the edits of the one in write mode

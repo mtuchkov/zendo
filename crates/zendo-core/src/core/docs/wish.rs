@@ -237,16 +237,10 @@ impl Docs {
         if !self.large_shows() || self.library_view().peek.is_some() {
             return Vec::new();
         }
+        // A tab that comes back in write mode has its cursor, and waits for the scan (TABS-25).
         let col = self.large_col_of_tab(session);
-        let mut outs = self.route(Msg::large_write(Step::Start, height), at);
-        // Write mode of a tab that comes back before a scan counted the lines starts with the place
-        // of the tab: no words say that it waits (TABS-25, A6W-92).
-        if col.is_some() && !self.large_writes() {
-            return vec![Out::LargeWrites];
-        }
-        if let Some(col) = col {
-            outs.extend(self.route(Msg::large_write(Step::Col(col), height), at));
-        }
+        let step = col.map_or(Step::Start, Step::Resume);
+        let mut outs = self.route(Msg::large_write(step, height), at);
         outs.push(Out::LargeWrites);
         outs
     }
