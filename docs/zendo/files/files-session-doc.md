@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
 revision: "4"
 date: "2026-12-27"
+approved: "2026-12-30"
 parent: "files.md"
 prev: "files-worktree-note.md"
 next: "files-branch.md"
 level: "the last document of each workspace: the document of its active tab, which zendo shows again in the state of the tab when the user goes back to the workspace and at start"
-note: "Draft from the request of the user on 2026-11-17: remember the last opened document of a session and open it when the user switches back. The user approved FILES-50 to FILES-55 on 2026-11-17. Implemented in zendo 0.76.0. Revision 2: the user answered both open points with yes on 2026-11-17: FILES-54 (the place) and FILES-55 (the start), in zendo 0.77.0. Revision 3: the user chose on 2026-12-03 that the last document is the active tab, also when a preview of the tree filled it (TABS-4). Revision 4 (issue #85, ADR 0054; the user, 2026-12-27): the last document is the active tab of the workspace, and the tabs are its one record; the tab keeps its mode, so a return and a start show the state of the tab (FILES-54, FILES-55); FILES-52 and FILES-53 retire (TABS-13, TABS-14). Revision 4 is a draft: The requirement rows are the texts that the user accepted on 2026-12-27 (relayed: \"85 ok\"); the prose around them was shortened to keep the document within two pages and waits for the review of the user."
+note: "Draft from the request of the user on 2026-11-17: remember the last opened document of a session and open it when the user switches back. The user approved FILES-50 to FILES-55 on 2026-11-17. Implemented in zendo 0.76.0. Revision 2: the user answered both open points with yes on 2026-11-17: FILES-54 (the place) and FILES-55 (the start), in zendo 0.77.0. Revision 3: the user chose on 2026-12-03 that the last document is the active tab, also when a preview of the tree filled it (TABS-4). Revision 4 (issue #85, ADR 0054; the user, 2026-12-27): the last document is the active tab of the workspace, and the tabs are its one record; the tab keeps its mode, so a return and a start show the state of the tab (FILES-54, FILES-55); FILES-52 and FILES-53 retire (TABS-13, TABS-14). Revision 4: the requirement rows are the texts that the user accepted on 2026-12-27 (relayed: \"85 ok\"); the prose around them was shortened to keep the document within two pages. The user approved the whole text on 2026-12-30."
 ---
 
 # File tree: the last document of a session

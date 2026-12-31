@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
 revision: "1"
 date: "2026-12-27"
+approved: "2026-12-30"
 parent: "panes.md"
 prev: "tabs.md"
 next: "tab-row.md"
 level: "the life of a tab of the note pane: when it opens and closes, how it keeps write mode, how it follows a rename and a delete in zendo, and what it says when its file is gone"
-note: "Split from tabs.md, revision 4, on 2026-12-27 (issue #85, ADR 0054) to keep each document within two pages. TABS-9 and TABS-20 move here unchanged (approved by the user on 2026-12-03). New and changed rows from the behavior that the user approved for #85 on 2026-12-27: TABS-11, TABS-14, TABS-17, TABS-19 change; TABS-26 to TABS-28 and TABS-30 to TABS-33 are new. Defaults of the design: the last tab of a workspace stays after a delete and says that its file is not there (TABS-33); with 11 other tabs whose text is not saved, a 13th tab opens and the workspace has 13 tabs until a save completes (TABS-17); a file that comes back to the path of its tab shows again (TABS-26). The requirement rows are the texts that the user accepted on 2026-12-27 (relayed: \"85 ok\"); the prose around them was shortened to keep the document within two pages and waits for the review of the user."
+note: "Split from tabs.md, revision 4, on 2026-12-27 (issue #85, ADR 0054) to keep each document within two pages. TABS-9 and TABS-20 move here unchanged (approved by the user on 2026-12-03). New and changed rows from the behavior that the user approved for #85 on 2026-12-27: TABS-11, TABS-14, TABS-17, TABS-19 change; TABS-26 to TABS-28 and TABS-30 to TABS-33 are new. Defaults of the design: the last tab of a workspace stays after a delete and says that its file is not there (TABS-33); with 11 other tabs whose text is not saved, a 13th tab opens and the workspace has 13 tabs until a save completes (TABS-17); a file that comes back to the path of its tab shows again (TABS-26). The requirement rows are the texts that the user accepted on 2026-12-27 (relayed: \"85 ok\"); the prose around them was shortened to keep the document within two pages. The user approved the whole text on 2026-12-30."
 ---
 
 # The life of a tab
