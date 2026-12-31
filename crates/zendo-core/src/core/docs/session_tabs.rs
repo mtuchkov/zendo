@@ -118,6 +118,22 @@ impl Docs {
         self.large_shows() && self.library_view().place.is_some()
     }
 
+    /// While the place of the open waits, the active tab `key` of agent session `session` keeps its
+    /// place; esc ends its write mode already (TABS-25).
+    pub(super) fn tab_mode(&mut self, session: usize, key: &str, at: At) -> Vec<Out> {
+        let ended = self
+            .active_tab(session)
+            .filter(|t| t.path == key && t.write);
+        let Some(tab) = ended.filter(|_| !self.large_writes()).cloned() else {
+            return Vec::new();
+        };
+        let tab = LastDoc {
+            write: false,
+            ..tab
+        };
+        self.editing_update(editing::Msg::tab_place(session, tab), at)
+    }
+
     /// The char where the user left write mode of the open document in the active tab of agent
     /// session `session`; none when the tab was left in read mode.
     pub(super) fn large_col_of_tab(&self, session: usize) -> Option<usize> {

@@ -787,6 +787,48 @@ fn esc_ends_write_mode_of_a_large_tab_that_waits_for_its_scan() {
     }
 }
 
+// TABS-25, DOC-32: esc while the scan runs is the last word on the mode of the tab, also when the
+// user leaves the tab before the scan ends.
+#[test]
+fn a_large_tab_left_after_esc_comes_back_in_read_mode() {
+    let whole = text(20_000);
+    let mut app = writing(&whole);
+    let back = |app: &mut App, cmds: &mut Commands| {
+        app::note_tabs::tab_action(app, cmds, keys::GlobalAct::PrevTab)
+    };
+    left_and_back(&mut app, &whole, back);
+    key(&mut app, KeyCode::Esc);
+    step(&mut app, Msg::Tick);
+    let again = left_and_back(&mut app, &whole, back);
+    assert!(!write_large::writes(&app));
+    answer_all(&mut app, &whole, again);
+    step(&mut app, Msg::Tick);
+    assert!(!write_large::writes(&app));
+}
+
+// TABS-25, DOC-32: a scan that fails, at once or after the retries of a file that changes, ends the
+// write mode that waits for it: a later scan that ends well does not start it.
+#[test]
+fn a_failed_scan_ends_write_mode_of_a_large_tab_for_good() {
+    let whole = text(20_000);
+    for failure in [Failure::Failed("no such disk".into()), Failure::Changed] {
+        let mut app = writing(&whole);
+        let back = left_and_back(&mut app, &whole, |app, cmds| {
+            app::note_tabs::tab_action(app, cmds, keys::GlobalAct::PrevTab)
+        });
+        assert!(write_large::writes(&app), "{failure:?}: before the scan");
+        let doc = app.docs.large_doc().expect("the large document");
+        fail_scans(&mut app, doc, &failure, back);
+        assert!(!write_large::writes(&app), "{failure:?}");
+        let later = asks(&run(&mut app, tests::touched));
+        assert!(!later.is_empty(), "{failure:?}: a later scan");
+        answer_all(&mut app, &whole, later);
+        step(&mut app, Msg::Tick);
+        assert!(app.docs.large_lines().is_some(), "{failure:?}: it ended");
+        assert!(!write_large::writes(&app), "{failure:?}: a later scan");
+    }
+}
+
 // TABS-2, TABS-25, DOC-32: a link to a line of a large document whose tab was left in write mode
 // shows the line in write mode, also when the user moves the view before the scan ends.
 #[test]
