@@ -12,11 +12,13 @@ impl Docs {
         match wish {
             Wish::Fit(fit) => self.fit(fit, at),
             Wish::TabShown { .. } if self.follows() => Vec::new(),
-            Wish::TabShown {
-                session,
-                path,
-                own_tab,
-            } => self.route(Msg::tab_shown(session, path, own_tab), at),
+            Wish::TabShown { session, path } if self.large_place_waits() => {
+                self.tab_mode(session, &path, at)
+            }
+            Wish::TabShown { session, path } => self.route(Msg::tab_shown(session, path), at),
+            Wish::TabLeft { session, path } if self.tab_writes(session) => {
+                self.act(Wish::TabShown { session, path }, at)
+            }
             Wish::ScanTree {
                 root,
                 notes,
@@ -45,6 +47,7 @@ impl Docs {
                 let title = title.map_or(rel, |(_, title)| title);
                 vec![Out::Flash(format!("recap ready: {title}"))]
             }
+            Wish::Tabs(act) => self.tabs_act(act, at),
             Wish::TabThere(path) if self.is_there(&path) => Vec::new(),
             Wish::TabThere(_) => self.route(Msg::library_reload(), at),
             _ => Vec::new(),

@@ -1,15 +1,16 @@
-//! The tabs of the note pane (docs/zendo/panes/tabs.md, ADR 0031): a link opens its document in a
-//! tab, the actions and a click change the active tab. The tabs are in the state of the repo, by
-//! agent session; each step writes the open document into the active tab (TABS-3, TABS-4, TABS-13).
+//! The tabs of the note pane (docs/zendo/panes/tabs.md, ADR 0031, ADR 0054): each open of a
+//! document opens it in its tab or in a new tab, the actions and a click change the active tab. The
+//! tabs are in the state of the repo, by agent session; a tab keeps its path, and each step gives
+//! the active tab the place of its document (TABS-1, TABS-3, TABS-13, TABS-24).
 use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Target, Why};
-use crate::core::app::shown;
-use crate::core::app::{cmd, docs_calls, files, files_apply, find, info, jumps, version};
+use crate::core::app::{cmd, docs_calls, files, files_apply, find, info, jumps, library, version};
 use crate::core::docs;
 use crate::core::shared::disk::Source;
 use crate::core::shared::state;
 use crate::core::shared::state::LastDoc;
 use crate::core::shared::tab_row::TabsView;
 use crate::keys;
+use std::mem;
 
 /// A change of the tabs of the note pane (docs/zendo/panes/tabs.md).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,16 +53,12 @@ pub(super) fn tabs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> Op
 }
 
 /// The tabs of the saved state replace the tabs of each session, and their questions that wait end
-/// (TABS-13, TICKET-7).
+/// (TABS-13, TICKET-7). The tabs take the last documents that a state file of an older zendo keeps
+/// apart: the tabs are the one record (FILES-50, ADR 0054).
 pub(super) fn load_tabs(app: &mut App, cmds: &mut Commands) {
-    let msg = docs::Msg::tabs_loaded(app.state.session_tabs.clone());
+    let last = mem::take(&mut app.state.session_docs);
+    let msg = docs::Msg::tabs_loaded(app.state.session_tabs.clone(), last);
     files_apply::docs_msg(app, cmds, msg);
-}
-
-/// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the
-/// file, follow it, and the state keeps them (TABS-14).
-pub(super) fn rename_tabs(app: &mut App, old: String, new: String, sessions: Vec<usize>) {
-    shown::docs(app, docs::Msg::tabs_renamed(old, new, sessions));
     keep_tabs(app);
 }
 
@@ -70,9 +67,9 @@ pub(super) fn keep_tabs(app: &mut App) {
     app.state.session_tabs = app.docs.tabs_saved();
 }
 
-/// The active tab holds the document that the note pane shows, also a preview of the tree, with
-/// its place in read mode; not the float, a session on the full screen or another version
-/// (TABS-4).
+/// The active tab takes the place of the document that the note pane shows, in read mode, when it
+/// holds that document; not the float, a session on the full screen or another version. No path
+/// of a tab changes (TABS-24, TABS-25).
 pub(in crate::core) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
     // After the key of a session the screen follows at the answer of a look: until then it shows
     // the document of the session that the user left, which is no tab of this one; the docs group
@@ -80,21 +77,27 @@ pub(in crate::core) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
     let Some(path) = shown_tab(app, Pass::Front) else {
         return;
     };
-    // A tab whose document is missing only in the checkout of this session stays: the document
-    // goes into a tab of its own (FILES-51, TABS-19). A deleted document leaves its tab.
-    let own_tab = active_tab(app).is_some_and(|d| d.path != path && missing_here(app, &d.path));
     let session = app.state.session;
-    let shown = docs::Wish::TabShown {
-        session,
-        path,
-        own_tab,
-    };
-    tabs_msg(app, cmds, docs::Msg::Wish(shown));
+    let shown = docs::Wish::TabShown { session, path };
+    // A first tab goes into the state file at once (TABS-13).
+    if tabs_msg(app, cmds, docs::Msg::Wish(shown)).is_some() {
+        cmd::save_state(app, cmds);
+    }
 }
 
-/// A document opens: where another tab holds it, that tab becomes active, at its place. The
-/// opener moves the cursor to its line after this, as find and the file of a step do (TABS-4,
-/// TABS-16).
+/// Another document opens: the docs group gives the active tab its place in write mode (TABS-25).
+pub(in crate::core) fn left_by_open(app: &mut App, cmds: &mut Commands) {
+    if let Some(path) = shown_tab(app, Pass::Front) {
+        let session = app.state.session;
+        let left = docs::Wish::TabLeft { session, path };
+        files_apply::docs_msg(app, cmds, docs::Msg::Wish(left));
+        keep_tabs(app);
+    }
+}
+
+/// The user opens a document: the tab that holds it becomes active, at its place, else a new tab
+/// right of the active one holds it. The opener moves the cursor to its line after this, as find
+/// and the file of a step do (TABS-1, TABS-2).
 pub(in crate::core) fn show_tab_of_open(app: &mut App, cmds: &mut Commands) {
     let files = app.docs.library_view();
     let Some(path) = files
@@ -107,34 +110,22 @@ pub(in crate::core) fn show_tab_of_open(app: &mut App, cmds: &mut Commands) {
     let msg = docs::Msg::tab_of_open(app.state.session, path);
     let outs = docs_calls::docs_update(app, cmds, msg);
     keep_tabs(app);
+    if outs.iter().any(|out| matches!(out, docs::Out::TabsChanged)) {
+        cmd::save_state(app, cmds);
+    }
     for out in outs {
         match out {
-            docs::Out::TabAt(d) => files::when_open(
-                app,
-                cmds,
-                Place::At {
-                    scroll: d.scroll,
-                    row: d.row,
-                    col: d.col,
-                    text: d.text,
-                },
-            ),
+            docs::Out::TabAt(d) => show_state(app, cmds, &d),
             out => files_apply::docs_said(app, cmds, out),
         }
     }
 }
 
-/// The document `path` is missing in the checkout of the session, as the last look found it, but
-/// the main checkout has it.
-fn missing_here(app: &App, path: &str) -> bool {
-    let main = app.cfg.root.join(path);
-    let here = version::session_path(app, &main);
-    here != main && !app.docs.is_there(&here) && app.docs.is_there(&main)
-}
-
-/// The key of the document that the note pane shows for the active tab (TABS-4). A document that
-/// opens is not on the screen yet: the tab takes it when it shows (DOC-12). The document is the
-/// one that the model holds as open, with its text: no fact of a look decides (TABS-4).
+/// The key of the document that the note pane shows for the active tab (TABS-5, TABS-24). A
+/// document that opens is not on the screen yet: the tab takes it when it shows (DOC-12). The
+/// document is the one that the model holds as open, with its text, or a large file or one that
+/// cannot be read, whose reason shows (S71-21); a document with no file holds no tab. No fact of a
+/// look decides (TABS-24).
 pub fn shown_tab(app: &App, pass: Pass) -> Option<String> {
     let files = app.docs.library_view();
     let shows = !app.look.open()
@@ -142,9 +133,8 @@ pub fn shown_tab(app: &App, pass: Pass) -> Option<String> {
         && app.agent.full_screen().is_none()
         && files.peek.is_none()
         && files.opening.is_none();
-    let p = files
-        .current
-        .filter(|p| shows && app.docs.body_of(p).is_some())?;
+    let held = |p: &&PathBuf| app.docs.body_of(p).is_some() || files.refused.is_some();
+    let p = files.current.filter(|p| shows && held(p))?;
     Some(version::doc_key(app, p))
 }
 
@@ -228,8 +218,11 @@ fn change_tab(app: &mut App, cmds: &mut Commands, change: TabChange) {
 /// The tabs change at once. In write mode the document that the user leaves is saved first, in
 /// the background as each save, and write mode ends as `done` ends it: the tab keeps the place
 /// of the editor cursor, as read mode shows it, and the keys after the change go to the
-/// document of the new tab (TABS-11, TABS-16).
+/// document of the new tab (TABS-11, TABS-25).
 pub(super) fn leave_and_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
+    if !matches!(change, TabChange::Jump(_)) {
+        files_apply::docs_msg(app, cmds, docs::Msg::tab_leave(app.state.session));
+    }
     files::finish_writing(app, cmds);
     do_change(app, cmds, change);
 }
@@ -238,7 +231,8 @@ fn do_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
     if let TabChange::Jump(line) = change {
         return jumps::jump_in_doc(app, cmds, line);
     }
-    // The open document and its place go into the active tab before it changes (TABS-4, TABS-16).
+    // The place of the open document goes into the active tab before it changes, with write mode
+    // when the user leaves it so (TABS-11, TABS-25).
     find::track_recent(app, cmds);
     let Some(msg) = msg_of(app, &change) else {
         return;
@@ -269,29 +263,29 @@ fn show_active_tab(app: &mut App, cmds: &mut Commands) {
         files::open_file(app, cmds, p.clone());
     }
     // The runtime tells whether the path is a file at this moment, with no read of its content:
-    // the facts of the last look can be old (TABS-4).
+    // the facts of the last look can be old (TABS-26).
     cmds.push(Cmd::Read {
         why: Why::Tab(p.clone()),
         source: Source::IsFile(p),
     });
     if !app.docs.writing() {
-        files::when_open(
-            app,
-            cmds,
-            Place::At {
-                scroll: doc.scroll,
-                row: doc.row,
-                col: doc.col,
-                text: doc.text,
-            },
-        );
+        show_state(app, cmds, &doc);
     }
     cmd::save_state(app, cmds);
 }
 
+/// The document of a tab shows in the state of the tab: at its place, with its selection, and in
+/// write mode when the user left it so (TABS-25).
+pub(super) fn show_state(app: &mut App, cmds: &mut Commands, doc: &LastDoc) {
+    files::when_open(app, cmds, doc.place());
+    if doc.write {
+        library::write_when_open(app, cmds);
+    }
+}
+
 /// The runtime looked for the file of the tab that the user chose. A file that is not there
 /// says so, while its tab is still the active one. A file that is there, and that the last
-/// look found missing, is read again: the tab shows it as it is now (TABS-4).
+/// look found missing, is read again: the tab shows it as it is now (TABS-26).
 pub(super) fn tab_read(app: &mut App, cmds: &mut Commands, path: &Path, there: bool) {
     let key = version::doc_key(app, path);
     if active_tab(app).is_none_or(|doc| doc.path != key) {
@@ -311,14 +305,13 @@ pub fn tab_outside(app: &App, path: &str) -> bool {
     version::doc_rel(app, &p).is_none() && !p.starts_with(app.docs.library_view().notes_dir)
 }
 
-/// The paths of the tabs of the active session and the active index; the active tab holds the
-/// document on the screen, also before the tick writes it (TABS-4).
+/// The paths of the tabs of the active session and the active index: each tab names its own path
+/// (TABS-24). With no tab yet, the document on the screen is the first tab, as the next step makes
+/// it (TABS-1, TABS-5).
 pub(in crate::core) fn tab_paths(app: &App, pass: Pass) -> (Vec<String>, usize) {
     let TabsView { mut paths, active } = tabs_view(app).unwrap_or_default();
-    match (shown_tab(app, pass), paths.get_mut(active)) {
-        (Some(live), Some(p)) => *p = live,
-        (Some(live), None) => paths.push(live),
-        _ => {}
+    if paths.is_empty() {
+        paths.extend(shown_tab(app, pass));
     }
     (paths, active)
 }
@@ -343,11 +336,18 @@ pub(in crate::core) fn clean_keys(app: &App, state: &mut state::State) {
             .iter_mut()
             .for_each(|v| key(&mut v.place.path));
     }
-    state
-        .session_docs
-        .values_mut()
-        .for_each(|d| key(&mut d.path));
+    // The last documents of an older zendo, which become first tabs (`load_tabs`).
+    let last = state.session_docs.values_mut();
+    last.for_each(|d| key(&mut d.path));
 }
 
 #[path = "tab_colors.rs"]
 pub mod colors;
+
+#[path = "note_tabs_files.rs"]
+mod files_of_tabs;
+pub(in crate::core) use files_of_tabs::{delete_tabs, tabs_news};
+
+#[cfg(test)]
+#[path = "note_tabs_tests.rs"]
+mod tests;

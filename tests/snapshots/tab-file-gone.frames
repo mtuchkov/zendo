@@ -1,0 +1,38 @@
+zendo snapshot 1
+frame 100 10 cursor -
+|  main · docs/notes                                                               [music]  [sound]  |
+| a.md ×   b.md ×                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|            This file is not there.                                                                 |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|────────────────────────────────────────────────────────────────────────────────────────────────────|
+|   READ   alt-? keys   h/j/k/l cursor                   no project-structure.toml · run zendo init  |
+s 0 0 90 #8B8D94 #16171A - Reset
+s 0 91 97 #7FB4CA #16171A - Reset
+s 0 98 99 #8B8D94 #16171A - Reset
+s 1 0 7 #16171A #7FB4CA - Reset
+s 1 8 8 #D6D3CB #16171A - Reset
+s 1 9 16 #16171A #E2B15B BOLD Reset
+s 1 17 99 #D6D3CB #16171A - Reset
+s 2 0 99 #D6D3CB #16171A - Reset
+s 3 0 99 #D6D3CB #16171A - Reset
+s 4 0 11 #D6D3CB #16171A - Reset
+s 4 12 34 #D6D3CB #16171A BOLD Reset
+s 4 35 99 #D6D3CB #16171A - Reset
+s 5 0 99 #D6D3CB #16171A - Reset
+s 6 0 99 #D6D3CB #16171A - Reset
+s 7 0 99 #D6D3CB #16171A - Reset
+s 8 0 99 #2A2D33 #16171A - Reset
+s 9 0 1 #D6D3CB #16171A - Reset
+s 9 2 7 #16171A #E2B15B BOLD Reset
+s 9 8 14 #D6D3CB #16171A - Reset
+s 9 15 22 #8B8D94 #16171A - Reset
+s 9 23 29 #D6D3CB #16171A - Reset
+s 9 30 39 #8B8D94 #16171A - Reset
+s 9 40 55 #D6D3CB #16171A - Reset
+s 9 56 97 #8B8D94 #16171A - Reset
+s 9 98 99 #D6D3CB #16171A - Reset
+end

@@ -179,6 +179,7 @@ fn the_editor_tells_the_place_of_its_read_cursor() {
         row: 2,
         col: 3,
         text: Some((2, 1)),
+        ..LastDoc::default()
     };
     assert_eq!(w.read_place("a.md".into(), a), kept);
     let other = w.read_place("a.md".into(), Some(Path::new("/r/b.md")));

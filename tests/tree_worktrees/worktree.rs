@@ -2,6 +2,7 @@
 //! real git repository with a worktree for agent session 1; agent session 0 works in the main
 //! checkout (SESSIONS-23).
 use crate::common;
+use crate::common::docs_mode;
 use crate::common::file_act;
 use crate::common::session_key;
 use common::waits::tick_until;
@@ -971,13 +972,21 @@ async fn a_session_opens_its_last_document_again() {
     a.settle();
     assert_eq!(
         current(&a, &root),
-        ".worktrees/1/b.md",
-        "the last document is gone: the open document stays"
+        ".worktrees/1/a.md",
+        "the last document is gone: its tab stays (TABS-19)"
+    );
+    a.look();
+    a.tick();
+    assert!(
+        draw(&mut a, 120, 30)
+            .iter()
+            .any(|r| r.contains("does not exist in this session")),
+        "the tab shows the note of FILES-40"
     );
     let _ = fs::remove_dir_all(&root);
 }
 
-// FILES-52
+// TABS-13
 #[tokio::test]
 async fn the_last_document_of_a_session_stays_after_a_restart() {
     let root = two_worktrees("last-doc-restart");
@@ -996,7 +1005,7 @@ async fn the_last_document_of_a_session_stays_after_a_restart() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// FILES-53
+// TABS-14
 #[tokio::test]
 async fn the_last_document_of_a_session_follows_a_rename() {
     let root = two_worktrees("last-doc-rename");
@@ -1078,6 +1087,24 @@ async fn a_session_goes_back_to_the_place_in_its_last_document() {
     a.settle();
     screen(&mut a);
     assert_eq!(seen(&a), left, "back where the user left it");
+    // TABS-11, TABS-25: the user leaves session 1 in write mode, and finds it in write mode.
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
+    a.switch_session(2);
+    a.settle();
+    assert_eq!(
+        docs_mode(query::docs(&a)),
+        Mode::Read,
+        "session 2 reads b.md"
+    );
+    a.switch_session(1);
+    a.settle();
+    assert_eq!(
+        docs_mode(query::docs(&a)),
+        Mode::Write,
+        "back in write mode"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -1117,7 +1144,7 @@ async fn a_session_document_opens_again_with_only_its_place_rendered() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// FILES-52, FILES-55
+// TABS-13, FILES-55
 #[tokio::test]
 async fn zendo_starts_on_the_last_document_of_the_active_session() {
     let root = two_worktrees("last-start");

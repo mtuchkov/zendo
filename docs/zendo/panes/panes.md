@@ -16,6 +16,8 @@ children:
   - "key-hints.md"
   - "side-panels.md"
   - "tabs.md"
+  - "tab-lifecycle.md"
+  - "tab-row.md"
   - "tab-colors.md"
   - "links.md"
   - "jumps.md"
@@ -38,7 +40,7 @@ document for what it shows: [Notes](../notes.md), [File tree](../files/files.md)
 [Work, delta and recaps](../work.md). The topics that hold for all panes are child documents:
 [Text selection](selection.md), [Text that the word wrap broke](wrapped-text.md), [Selection in the transcript](transcript-selection.md), [The transcript follows new output](transcript-follow.md), [Keys, hints and help](keymap.md), [Text input](text-input/text-input.md),
 [Change a key](key-change.md), [Key hints](key-hints.md),
-[Side panels and the width of the screen](side-panels.md), [Tabs of the note pane](tabs.md),
+[Side panels and the width of the screen](side-panels.md), [Tabs of the note pane](tabs.md), [The life of a tab](tab-lifecycle.md), [The tab row](tab-row.md),
 [Links](links.md) and [Jumps inside a document](jumps.md).
 
 The note is the main pane, and the other panes are side panels beside it: the width of the terminal

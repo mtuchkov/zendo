@@ -211,7 +211,10 @@ fn the_answer_returns_the_question() {
         files: named,
         facts,
         rules,
-    } = perform(2, ticket, files.clone(), false);
+    } = perform(2, ticket, files.clone(), false)
+    else {
+        panic!("the facts of the tabs");
+    };
     assert!(
         rules.contains(&d.join(".gitignore")) && rules.contains(&d.join("src/.gitignore")),
         "the rule files: {rules:?}"
@@ -355,7 +358,9 @@ fn an_answer_without_the_global_gitignore_does_not_list_it() {
         app::Latest::<()>::default().start().0,
         files.clone(),
         false,
-    );
+    ) else {
+        panic!("the facts of the tabs");
+    };
     assert_eq!(
         rules,
         [

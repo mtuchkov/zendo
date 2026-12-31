@@ -1,18 +1,22 @@
 //! The tabs of the note pane of one agent session as a component (COMP-1, MODEL-3;
 //! docs/zendo/panes/tabs.md, ADR 0031): the documents with their places, the active one, and the
-//! navigation history of the session (docs/zendo/panes/history.md). The active tab is the last
-//! document of the session (FILES-50): each step writes the open document into it. The saved form
-//! is `saved::Saved`, and the editing group holds the tabs of each session (`editing::tabs_feed`).
-use crate::core::shared::renamed;
+//! navigation history of the session (docs/zendo/panes/history.md). A tab keeps the path that it
+//! opened with; the note pane shows the active tab, and the tab takes only the place of its own
+//! document (TABS-24, ADR 0054). The active tab is the last document of the session (FILES-50).
+//! The saved form is `saved::Saved`, and the editing group holds the tabs of each session
+//! (`editing::tabs_feed`).
 use crate::core::shared::state::LastDoc;
 pub use crate::core::shared::tab_row::TabsView as View;
+use crate::core::shared::{Latest, Ticket, renamed};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
 pub(in crate::core::docs) mod history;
 pub use crate::core::shared::tabs_io::{Cmd, News, Out};
 use history::History;
 mod news;
 pub(in crate::core::docs) use news::for_session;
+mod life;
 pub(in crate::core::docs) mod saved;
 pub(in crate::core::docs) mod whose;
 
@@ -30,6 +34,17 @@ pub struct Tabs {
     history: History,
     /// Whose file each tab shows, as the runtime told it (TABS-21, TABS-22); not saved.
     whose: whose::Classes,
+    /// The question which file each tab holds: only the answer to the latest one counts, and no
+    /// answer stays, as the disk can give the inode of a gone file to a new one (TABS-29,
+    /// TICKET-1); not saved.
+    same: Latest<()>,
+    /// The paths that opened a new tab since the last answer to that question, and whether the open
+    /// named a place: such a tab closes before one that was there, and gives it the place (TABS-2,
+    /// TABS-29); not saved.
+    fresh: BTreeMap<String, bool>,
+    /// The user leaves the active tab in write mode, until a tab opens, closes or shows: its place
+    /// keeps write mode (TABS-11, TABS-25); not saved.
+    leaving: bool,
 }
 
 /// A message of the tabs of the agent sessions, which the editing group routes
@@ -38,8 +53,13 @@ pub struct Tabs {
 pub enum Msg {
     /// A message of the tabs of agent session `session`; a session with no tabs gets them.
     Of { session: usize, msg: SessionMsg },
-    /// The tabs of the saved state replace the tabs of each session, at the start (TABS-13).
-    Loaded(BTreeMap<usize, saved::Saved>),
+    /// The tabs of the saved state replace the tabs of each session, at the start (TABS-13). The
+    /// last document of a session, which the state file of an older zendo keeps apart, is the
+    /// first tab of a session with no tab (FILES-50, ADR 0054).
+    Loaded {
+        saved: BTreeMap<usize, saved::Saved>,
+        last: BTreeMap<usize, LastDoc>,
+    },
     /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the
     /// file, follow it (TABS-14).
     Renamed {
@@ -47,31 +67,52 @@ pub enum Msg {
         new: String,
         sessions: Vec<usize>,
     },
+    /// A delete in zendo of the file or the folder `key`: the tabs of the sessions `sessions`,
+    /// whose checkout holds it, close the tabs of its files (TABS-33).
+    Deleted { key: String, sessions: Vec<usize> },
     /// What the runtime tells the tabs (COMP-6).
     News(News),
-    /// The note pane shows the document `path` of agent session `session`: it goes into the active
-    /// tab, with its place in read mode; `own_tab` while the document of the active tab is
-    /// missing only in the checkout of the session, so the shown one goes into a tab of its own
-    /// (TABS-4, FILES-51, TABS-19). The docs group decides it.
-    Shown {
-        session: usize,
-        path: String,
-        own_tab: bool,
-    },
-    /// The document `path` opens in agent session `session`: where another tab holds it, that
-    /// tab becomes active, at its place (TABS-4, TABS-16). The docs group decides it.
-    OfOpen { session: usize, path: String },
+    /// The note pane shows the document `path` of agent session `session`: the active tab takes
+    /// its place in read mode when it is the document of that tab (TABS-24, TABS-25). The docs
+    /// group decides it.
+    Shown { session: usize, path: String },
+    /// The user leaves the active tab of agent session `session`, in write mode when the editor in
+    /// front writes (TABS-11, TABS-25). The editing group decides it.
+    Leave { session: usize },
 }
 
 /// A message of the tabs of one session.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SessionMsg {
-    /// The open document and its place go into the active tab, or into the tab that holds it
-    /// already (TABS-2, TABS-4).
-    Sync(LastDoc),
-    /// A link opens the document: its tab is active, else a new tab right of the active one
-    /// (TABS-1, TABS-2, TABS-17).
-    Open(String),
+    /// The place of the document on the screen: the active tab takes it when the document is its
+    /// own; with no tab, the document is the first tab (TABS-1, TABS-24, TABS-25).
+    Place(LastDoc),
+    /// The user leaves the active tab in write mode: it comes back in write mode (TABS-11,
+    /// TABS-25).
+    Leave,
+    /// The open of the active tab named a place, such as the line of a link (TABS-2).
+    Named,
+    /// Ask which file each tab holds, by its path and its file (TABS-29).
+    AskFiles(Vec<(String, PathBuf)>),
+    /// The answer to the question `ticket`: the file of each tab; none: it is not there. Two tabs
+    /// of one file become one (TABS-29).
+    Files {
+        ticket: Ticket,
+        files: Vec<(String, Option<String>)>,
+    },
+    /// A link opens the document: its tab is active, else a new tab right of the active one. The
+    /// limit closes no tab of `unsaved`, the paths whose text is not saved (TABS-1, TABS-2,
+    /// TABS-17).
+    Open {
+        path: String,
+        unsaved: BTreeSet<String>,
+    },
+    /// The document opens in the note pane: as `Open`, but a tab that held it tells its place, and
+    /// a session with no tab gets its first tab when the document shows (TABS-1, TABS-2).
+    OfOpen {
+        path: String,
+        unsaved: BTreeSet<String>,
+    },
     /// The tab of this index is active (TABS-8, TABS-18).
     Show(usize),
     /// The next tab for 1, the previous for -1, around the ends (TABS-8).
@@ -97,6 +138,9 @@ pub enum SessionMsg {
         old: String,
         new: String,
     },
+    /// A delete in zendo of the file or the folder `0`: the tabs of its files close, but the last
+    /// tab, which says that its file is not there (TABS-33).
+    Delete(String),
     /// A message of whose files the tabs show (TABS-21, TABS-22).
     Whose(whose::Msg),
 }
@@ -104,11 +148,23 @@ pub enum SessionMsg {
 impl Tabs {
     pub fn update(&mut self, msg: SessionMsg) -> Out {
         let changed = match msg {
-            SessionMsg::Sync(doc) => {
-                self.sync(&doc);
+            SessionMsg::Place(doc) => self.place(doc),
+            SessionMsg::Leave => {
+                self.leaving = true;
                 false
             }
-            SessionMsg::Open(path) => self.open(&path),
+            SessionMsg::Named => {
+                let active = self.active().map(|d| d.path.clone());
+                let named = active.and_then(|path| self.fresh.get_mut(&path));
+                named.into_iter().for_each(|named| *named = true);
+                false
+            }
+            SessionMsg::AskFiles(tabs) => return self.ask_files(tabs),
+            SessionMsg::Files { ticket, files } => {
+                self.same.resolve(ticket, ()) && self.merge(&files)
+            }
+            SessionMsg::Open { path, unsaved } => self.open(&path, &unsaved),
+            SessionMsg::OfOpen { path, unsaved } => return self.of_open(&path, &unsaved),
             SessionMsg::Show(i) => self.show(i),
             SessionMsg::Step(by) => self.docs.len() > 1 && self.step(by),
             SessionMsg::Close => self.close(),
@@ -131,6 +187,7 @@ impl Tabs {
                 self.rename(&old, &new);
                 false
             }
+            SessionMsg::Delete(key) => self.delete(&key),
             SessionMsg::Whose(msg) => {
                 return self
                     .whose
@@ -162,6 +219,11 @@ impl Tabs {
         &self.whose
     }
 
+    /// The ticket of the question which file each tab holds, while it waits (TABS-29).
+    pub fn files_asked(&self) -> Option<Ticket> {
+        self.same.waiting()
+    }
+
     /// The documents of the tabs, with their places.
     pub fn docs(&self) -> &[LastDoc] {
         &self.docs
@@ -177,27 +239,21 @@ impl Tabs {
         self.active.min(self.docs.len().saturating_sub(1))
     }
 
-    /// The open document and its place go into the active tab, or into the tab that holds it
-    /// already: no two tabs hold the same document (TABS-2, TABS-4).
-    fn sync(&mut self, doc: &LastDoc) {
-        self.dedupe();
-        self.active = self.index();
-        if let Some(i) = self
-            .docs
-            .iter()
-            .position(|d| d.path == doc.path)
-            .filter(|i| *i != self.active)
-        {
-            self.active = i;
+    /// The place of the document on the screen goes into the active tab when the tab holds that
+    /// document; the path of no tab changes (TABS-24). With no tab, the document is the first tab
+    /// (TABS-1). True for a new tab.
+    fn place(&mut self, mut doc: LastDoc) -> bool {
+        doc.write |= self.leaving;
+        if self.docs.is_empty() {
+            self.docs.push(doc);
             self.touch();
+            return true;
         }
-        match self.docs.get_mut(self.active) {
-            Some(d) => *d = doc.clone(),
-            None => {
-                self.docs.push(doc.clone());
-                self.touch();
-            }
+        let i = self.index();
+        if let Some(d) = self.docs.get_mut(i).filter(|d| d.path == doc.path) {
+            *d = doc;
         }
+        false
     }
 
     /// One tab for each document: a state file of an older zendo can hold a document twice; the
@@ -225,6 +281,7 @@ impl Tabs {
 
     /// The active tab was made active now (TABS-17). A state file without use times gets them.
     fn touch(&mut self) {
+        self.leaving = false;
         self.used.resize(self.docs.len(), 0);
         self.clock += 1;
         let i = self.index();
@@ -245,7 +302,7 @@ impl Tabs {
 
     /// A link opens `path`: the tab that shows it becomes active (TABS-2), else a new tab right of
     /// the active one (TABS-1). True for a new tab.
-    fn open(&mut self, path: &str) -> bool {
+    fn open(&mut self, path: &str, unsaved: &BTreeSet<String>) -> bool {
         if let Some(i) = self.docs.iter().position(|d| d.path == path) {
             self.active = i;
             self.touch();
@@ -265,29 +322,18 @@ impl Tabs {
             },
         );
         self.used.insert(at, 0);
+        self.fresh.insert(path.to_string(), false);
         self.active = at;
         self.touch();
-        // A state file of an older zendo can hold more tabs.
+        // A state file of an older zendo can hold more tabs; tabs with unsaved text stay.
         while self.docs.len() > MAX_TABS {
-            self.evict();
+            let n = self.docs.len();
+            self.evict(unsaved);
+            if self.docs.len() == n {
+                break;
+            }
         }
         true
-    }
-
-    /// Close the tab that was active the longest time ago, never the active one (TABS-17).
-    fn evict(&mut self) {
-        let active = self.index();
-        let Some(i) = (0..self.docs.len())
-            .filter(|i| *i != active)
-            .min_by_key(|i| self.used[*i])
-        else {
-            return;
-        };
-        self.docs.remove(i);
-        self.used.remove(i);
-        if i < active {
-            self.active = active - 1;
-        }
     }
 
     /// The next tab for `by` 1, the previous for -1, around the ends (TABS-8).
@@ -300,40 +346,10 @@ impl Tabs {
         n > 0
     }
 
-    /// Close the active tab and show its right neighbour, else its left one; the last tab stays
-    /// (TABS-9). True when a tab closed.
-    fn close(&mut self) -> bool {
-        if self.docs.len() < 2 {
-            return false;
-        }
-        let i = self.index();
-        self.used.resize(self.docs.len(), 0);
-        self.docs.remove(i);
-        self.used.remove(i);
-        self.active = i.min(self.docs.len() - 1);
-        self.touch();
-        true
-    }
-
-    /// Close the tab `i`: the active tab as `close` does, another one with the active tab kept; the
-    /// last tab stays (TABS-20). True when a tab closed.
-    fn close_at(&mut self, i: usize) -> bool {
-        let active = self.index();
-        if i == active {
-            return self.close();
-        }
-        if i >= self.docs.len() || self.docs.len() < 2 {
-            return false;
-        }
-        self.used.resize(self.docs.len(), 0);
-        self.docs.remove(i);
-        self.used.remove(i);
-        self.active = if i < active { active - 1 } else { active };
-        true
-    }
-
-    /// A rename or a move in zendo, of a file or of a folder that holds it (TABS-14, B4B-223).
+    /// A rename or a move in zendo, of a file or of a folder that holds it (TABS-14, B4B-223). A
+    /// tab on the new path, whose file was not there, closes (TABS-32).
     fn rename(&mut self, old: &str, new: &str) {
+        self.close_taken(old, new);
         self.docs
             .iter_mut()
             .for_each(|d| d.path = renamed(&d.path, old, new));

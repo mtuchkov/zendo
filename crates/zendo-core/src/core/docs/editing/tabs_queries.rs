@@ -3,10 +3,10 @@
 //! TABS-21, TABS-22): the group holds the tabs and decides on them; the root names no model of the
 //! tabs (PILLAR-4, step S6).
 use super::{Editing, Msg, tabs};
-use crate::core::shared::Ticket;
 use crate::core::shared::saved_tabs::Saved;
 use crate::core::shared::state::LastDoc;
 use crate::core::shared::tab_row::{TabsView, Whose};
+use crate::core::shared::{Task, Ticket};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -21,7 +21,7 @@ impl Editing {
         probe.update(msg.clone()) == tabs::Out::Changed
     }
 
-    /// The active tab of agent session `session`, when it has tabs (TABS-3, TABS-4).
+    /// The active tab of agent session `session`, when it has tabs (TABS-3, TABS-24).
     pub(in crate::core::docs) fn active_tab(&self, session: usize) -> Option<&LastDoc> {
         self.tabs.get(&session).and_then(tabs::Tabs::active)
     }
@@ -98,5 +98,14 @@ impl Editing {
         waiting
             .filter_map(|(n, tabs)| tabs.whose().waiting().map(|ticket| (*n, ticket)))
             .collect()
+    }
+
+    /// Each question of the tabs that waits, with its ticket: the colors and the files (TICKET-7).
+    pub(super) fn tabs_asked(&self) -> Vec<(Task, Ticket)> {
+        let colors = self.tabs_waiting().into_iter();
+        let colors = colors.map(|(n, ticket)| (Task::TabsWhose(n), ticket));
+        let files = self.tabs.iter();
+        let files = files.filter_map(|(n, t)| Some((Task::TabsFiles(*n), t.files_asked()?)));
+        colors.chain(files).collect()
     }
 }

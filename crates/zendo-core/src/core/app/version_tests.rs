@@ -1,7 +1,7 @@
 //! The document of the session without the runtime.
-use super::{Cmd, Commands, LastDoc, Path, PathBuf, follow_session, holds, rename_session_docs};
-use crate::core::app::files;
+use super::{Cmd, Commands, PathBuf, follow_session};
 use crate::core::app::new::tests;
+use crate::core::app::{files, shown};
 use crate::core::docs;
 use crate::core::shared::disk::Seen;
 use crate::core::shared::library_io;
@@ -100,13 +100,7 @@ fn a_switch_to_the_document_of_the_session_drops_the_open() {
     );
     let mut cmds = Commands::default();
     files::open_file(&mut app, &mut cmds, b);
-    app.state.session_docs.insert(
-        2,
-        LastDoc {
-            path: "a.md".into(),
-            ..LastDoc::default()
-        },
-    );
+    shown::docs(&mut app, docs::Msg::tab_open(2, "a.md".into()));
     app.state.session = 2;
     follow_session(&mut app, &mut cmds);
     assert_eq!(
@@ -117,42 +111,4 @@ fn a_switch_to_the_document_of_the_session_drops_the_open() {
         (Some(&a), None),
         "the document of the session stays"
     );
-}
-
-// FILES-53 (B4B-223): a rename of a folder in zendo changes the last document of each session
-// under it; the document of another folder stays.
-#[test]
-fn a_rename_of_a_folder_changes_the_last_documents_under_it() {
-    let mut app = tests::app();
-    app.cfg.root = PathBuf::from("/r");
-    app.state.session_docs.insert(
-        0,
-        LastDoc {
-            path: "docs/f/a.md".into(),
-            ..LastDoc::default()
-        },
-    );
-    app.state.session_docs.insert(
-        1,
-        LastDoc {
-            path: "docs/fx/a.md".into(),
-            ..LastDoc::default()
-        },
-    );
-    rename_session_docs(&mut app, Path::new("/r/docs/f"), Path::new("/r/docs/g"));
-    let last = |n: usize| app.state.session_docs.get(&n).map(|d| d.path.clone());
-    assert_eq!(
-        (last(0).as_deref(), last(1).as_deref()),
-        (Some("docs/g/a.md"), Some("docs/fx/a.md"))
-    );
-}
-
-// TABS-14, B4A-1: the checkout of a session holds a file also when its path goes through `.` or
-// `..`: the path names the file.
-#[test]
-fn a_checkout_holds_a_path_through_dot_dot() {
-    let mut app = tests::app();
-    app.cfg.root = PathBuf::from("/r");
-    assert!(holds(&app, 0, Path::new("/r/docs/../docs/a.md")));
-    assert!(holds(&app, 0, Path::new("/r/docs/./a.md")));
 }

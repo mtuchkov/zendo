@@ -7,6 +7,7 @@ use crate::core::app::{
 };
 use crate::core::shared::JUMP_LEAD;
 use crate::core::shared::read_place::TextPlace;
+use crate::core::shared::state::LastDoc;
 use crate::core::{agent, app, docs, shared, ui};
 
 /// Ask for the open `ticket` of `path`, at the width of the read view of the note pane, with the
@@ -27,6 +28,9 @@ pub(in crate::core) fn open_document(
 /// The reader goes to `place` when the document that opens comes: its open renders the screen
 /// there, also when it was asked for already (DOC-9).
 pub(in crate::core) fn when_open(app: &mut App, cmds: &mut Commands, place: shared::Place) {
+    if place != LastDoc::default().place() {
+        files_apply::docs_msg(app, cmds, docs::Msg::tab_named(app.state.session));
+    }
     library::when_open(app, cmds, place);
     let (now, opening) = (visible_of(app), app.docs.library_view().opening.cloned());
     for cmd in &mut cmds.files {
@@ -107,7 +111,7 @@ pub(in crate::core) fn shown(app: &mut App, cmds: &mut Commands, write: bool) {
     fit::read_model(app, cmds);
     after_open(app, cmds);
     if write {
-        files::start_write(app, cmds, false);
+        files::write_opened(app, cmds);
     }
 }
 
@@ -158,7 +162,7 @@ pub(in crate::core) fn place_when_open(app: &mut App, cmds: &mut Commands) {
         Some(Place::At {
             scroll, row, text, ..
         }) if large.is_some() => {
-            large::to(app, cmds, Some(scroll), text.map_or(row, |(line, _)| line))
+            large::to(app, cmds, Some(scroll), text.map_or(row, |(line, _)| line));
         }
         Some(Place::Name { line, .. }) if large.is_some() => large::to(app, cmds, None, line),
         Some(Place::Name { line, column }) => to_name(app, cmds, line, column),
@@ -187,11 +191,21 @@ pub(in crate::core) fn place_when_open(app: &mut App, cmds: &mut Commands) {
             row,
             col,
             text,
+            anchor,
         }) => {
-            files_apply::docs_msg(app, cmds, docs::Msg::read_set_place(scroll, row, col));
+            // The other end of a selection first: the selection goes from it to the cursor
+            // (TABS-25).
+            let (top, left) = anchor.unwrap_or((row, col));
+            files_apply::docs_msg(app, cmds, docs::Msg::read_set_place(scroll, top, left));
+            if anchor.is_some() {
+                files_apply::docs_msg(app, cmds, docs::Msg::read_select());
+            }
+            files_apply::docs_msg(app, cmds, docs::Msg::read_place(row, col));
             // The key of the rows is a hash, almost never 0: the first rows of a known width put the
             // cursor on its place in the text.
+            // A selection keeps its rows: a place in the text of the cursor alone would end it.
             let place = text
+                .filter(|_| anchor.is_none())
                 .zip(info::note_facts(app))
                 .map(|(cursor, note)| TextPlace::at(note.path.to_path_buf(), 0, cursor));
             place

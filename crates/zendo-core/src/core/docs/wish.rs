@@ -2,6 +2,7 @@
 //! rule 2): the root names the act, and the group chooses what its editors, its library and its
 //! writes do, by write mode, the float, the document of the editor in front and the large document
 //! that shows. Each act tells what the messages of the children that it gives tell.
+use super::session_tabs::TabsAct;
 use super::wish_fit::Fit;
 use super::{Docs, Msg, Out};
 use crate::core::shared::edit_mode::Mode;
@@ -33,7 +34,7 @@ pub enum Wish {
     ChatShows,
     /// `i` or enter on a large document that the note pane shows, with no held key: its write
     /// mode starts in a view of `height` rows, and the group tells `LargeWrites` (DOC-32).
-    LargeStart { height: usize },
+    LargeStart { height: usize, session: usize },
     /// The delta pane wants the diff of the input `key` at `width` for the document of the note
     /// pane (ASYNC-4, VIEW-4).
     WantDiff { key: u64, width: usize },
@@ -68,14 +69,14 @@ pub enum Wish {
     /// A fit of the rows of the note pane or of the float, from the plan of the screen (DOC-10,
     /// DOC-25).
     Fit(Fit),
-    /// The note pane shows the document `path` of agent session `session`: it goes into the
-    /// active tab, with `own_tab` into a tab of its own; not while the screen follows the session
-    /// that the user left (TABS-3, TABS-4, FILES-51).
-    TabShown {
-        session: usize,
-        path: String,
-        own_tab: bool,
-    },
+    /// The note pane shows the document `path` of agent session `session`: the active tab takes
+    /// its place when it holds that document; not while the screen follows the session that the
+    /// user left (TABS-3, TABS-24).
+    TabShown { session: usize, path: String },
+    /// Another document opens over the document `path` of agent session `session`: in write mode
+    /// the active tab takes the cursor as the last key left it, unless the document is of another
+    /// checkout, as after a change of the session (TABS-25).
+    TabLeft { session: usize, path: String },
     /// The rect of the float over the note pane of the screen behind it, which the root gives at
     /// each fit: the float takes it, and the group tells `FloatFits`; with no float, nothing
     /// (FLOAT-8).
@@ -108,8 +109,11 @@ pub enum Wish {
     /// goes on in the folder of the tree (FILES-37).
     Confirm(bool),
     /// The runtime found the file `0` of the tab that the user chose: a file that the last look
-    /// found missing is read again (TABS-4).
+    /// found missing is read again (TABS-26).
     TabThere(PathBuf),
+    /// An event of the tabs, which needs the checkouts and the writes (TABS-14, TABS-17, TABS-29,
+    /// TABS-33).
+    Tabs(TabsAct),
 }
 
 impl Docs {
@@ -128,7 +132,7 @@ impl Docs {
             Wish::Paste(text) => self.paste(text, at),
             Wish::ChatShows if self.writing() => Vec::new(),
             Wish::ChatShows => self.route(Msg::editor_mode(Mode::Read), at),
-            Wish::LargeStart { height } => self.large_start(height, at),
+            Wish::LargeStart { height, session } => self.large_start(height, session, at),
             Wish::WantDiff { key, width } => {
                 let path = self.library_view().current.cloned().unwrap_or_default();
                 self.route(Msg::work_want_diff(path, key, width), at)
@@ -161,12 +165,14 @@ impl Docs {
             // The acts of the fit, the tabs, the asks of the agent and the tree (`wish_acts`).
             wish @ (Wish::Fit(_)
             | Wish::TabShown { .. }
+            | Wish::TabLeft { .. }
             | Wish::TabThere(_)
             | Wish::FloatRect(_)
             | Wish::CloseFloat
             | Wish::AskChanges { .. }
             | Wish::RecapReady(_)
             | Wish::ScanTree { .. }
+            | Wish::Tabs(_)
             | Wish::Confirm(_)) => self.act(wish, at),
             Wish::LargeRefused(act) => {
                 let why = self.library_view().refused.unwrap_or_default().to_string();
@@ -227,11 +233,14 @@ impl Docs {
     }
 
     /// Write mode on the large document that shows, while no key is held over it.
-    fn large_start(&mut self, height: usize, at: At) -> Vec<Out> {
+    fn large_start(&mut self, height: usize, session: usize, at: At) -> Vec<Out> {
         if !self.large_shows() || self.library_view().peek.is_some() {
             return Vec::new();
         }
-        let mut outs = self.route(Msg::large_write(Step::Start, height), at);
+        // A tab that comes back in write mode has its cursor, and waits for the scan (TABS-25).
+        let col = self.large_col_of_tab(session);
+        let step = col.map_or(Step::Start, Step::Resume);
+        let mut outs = self.route(Msg::large_write(step, height), at);
         outs.push(Out::LargeWrites);
         outs
     }

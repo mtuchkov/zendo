@@ -155,7 +155,7 @@ pub enum Msg {
     /// the keys (CLAUDE-26, FLOAT-3, FLOAT-10).
     Behind,
     /// A place opens in the note pane, or its tab changes: the editor in front ends write mode as
-    /// `done` ends it (NAV-2, TABS-11, TABS-16).
+    /// `done` ends it (NAV-2, TABS-11).
     Finish,
     /// The external change stays (UNDO-12).
     KeepExternal,

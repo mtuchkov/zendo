@@ -32,6 +32,10 @@ pub(in crate::runtime) fn docs_group(command: docs::Cmd, context: &Context) -> V
             session,
             ask: tabs_io::Cmd::Whose { ticket, files },
         } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore).into()],
+        docs::Cmd::Tabs {
+            session,
+            ask: tabs_io::Cmd::Files { ticket, tabs },
+        } => vec![super::tab_files::perform(session, ticket, tabs).into()],
         docs::Cmd::Writes(write) => files::write_note(context, write)
             .into_iter()
             .map(docs::News::from)

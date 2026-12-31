@@ -121,8 +121,11 @@ pub enum Out {
         gone: Vec<String>,
     },
     /// The tab that holds the document that opens became active: the note pane goes to its place
-    /// (TABS-4, TABS-16).
+    /// (TABS-2, TABS-25).
     TabAt(LastDoc),
+    /// The tabs followed a rename, in zendo or of the open document from outside: the saved state
+    /// takes their paths (TABS-13, TABS-14, TABS-24).
+    TabsRenamed,
     /// The undo history changed: the history file is written again, with this text.
     Logs(OwnText),
     /// What a key did in a field.
@@ -151,10 +154,10 @@ pub enum Out {
     /// may send one with its own commands, as `colors::whose_said` sends the question of the tabs
     /// right after the cancel of the old one.
     Do(Cmd),
-    /// Cancel the question `ticket` of the tabs of agent session `session`, which a newer one
-    /// makes old (TICKET-6).
+    /// Cancel the question `task` of the tabs with the ticket `ticket`, which a newer one makes old
+    /// (TICKET-6).
     TabsCancel {
-        session: usize,
+        task: Task,
         ticket: core_shared::Ticket,
     },
     /// Cancel the request `ticket` of the library, the task `task`, which a newer one makes old or
@@ -189,7 +192,8 @@ pub enum Out {
     /// Write mode has changes and no edit for the pause of the autosave: the root saves the
     /// document of the editor in front, whose last edit was at this time (NOTE-3).
     Autosave(Option<Instant>),
-    /// Write mode started on the large document that the note pane shows (DOC-32).
+    /// Write mode started on the large document that the note pane shows, or starts once a scan
+    /// counted its lines, as for a tab that comes back (DOC-32, TABS-25).
     LargeWrites,
     /// A backup of the file `0` waits for the choice of the version that stays: the delete or the
     /// move of the file waits, and the root says so (WRITE-23, S73-1).

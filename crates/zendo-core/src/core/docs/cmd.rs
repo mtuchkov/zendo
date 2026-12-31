@@ -116,6 +116,10 @@ impl Cmd {
             Cmd::Link(
                 link_open::Cmd::Find { ticket, .. } | link_open::Cmd::Comments { ticket, .. },
             ) => Some((Task::Link, *ticket)),
+            Cmd::Tabs {
+                session,
+                ask: tabs::Cmd::Files { ticket, .. },
+            } => Some((Task::TabsFiles(*session), *ticket)),
             Cmd::Find(_)
             | Cmd::Base(_)
             | Cmd::Link(link_open::Cmd::Open(_))

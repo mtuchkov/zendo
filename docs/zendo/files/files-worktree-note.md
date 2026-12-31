@@ -1,13 +1,13 @@
 ---
 status: "implemented"
-approved: "2026-11-15"
-revision: "2"
-date: "2026-11-17"
+approved: "2026-12-27"
+revision: "3"
+date: "2026-12-27"
 parent: "files.md"
 prev: "files-worktree-recap.md"
 next: "files-session-doc.md"
 level: "the open document and the agent session: which version of it the note pane shows and the agent gets"
-note: "From the request of the user on 2026-11-14: a question in agent session 2 named a file of .worktrees/1. The user approved the requirements in the chat on 2026-11-15, with `m` and `u` for the other versions. Implemented in zendo 0.71.0. FILES-49 (the user, 2026-11-15) came later. Revision 2 (approved by the user on 2026-11-17): FILES-39 yields to the last document of the session (FILES-50, FILES-51). On 2026-12-01 the user approved the new text of FILES-45, 47 and 48: a requirement names the action of the keymap, not its key."
+note: "From the request of the user on 2026-11-14: a question in agent session 2 named a file of .worktrees/1. The user approved the requirements in the chat on 2026-11-15, with `m` and `u` for the other versions. Implemented in zendo 0.71.0. FILES-49 (the user, 2026-11-15) came later. Revision 2 (approved by the user on 2026-11-17): FILES-39 yields to the last document of the session (FILES-50, FILES-51). On 2026-12-01 the user approved the new text of FILES-45, 47 and 48: a requirement names the action of the keymap, not its key. Revision 3 (issue #85, ADR 0054; the user, 2026-12-27): FILES-39 names the workspace and its tabs, as the last document is the active tab (FILES-51). The user accepted revision 3 on 2026-12-27 (relayed: \"85 ok\")."
 ---
 
 # File tree: the document of the session
@@ -41,7 +41,7 @@ up, such as Terminal.app, the key is up when its auto-repeat stops.
 | ID       | Pattern    | Requirement | Source |
 | -------- | ---------- | ----------- | ------ |
 | FILES-38 | Event      | When a question goes to an agent session, the system shall name and attach only the version of the open document in the checkout of that session: its worktree, or the main checkout while the session has no worktree. | User, 2026-11-14 |
-| FILES-39 | Event      | When the user chooses another agent session that has no last document (FILES-51), the system shall show in the note pane the version of the open document in the checkout of that session. | User, 2026-11-14 |
+| FILES-39 | Event      | When the user chooses another workspace that has no tab (FILES-51), the system shall show in the note pane the version of the open document in the checkout of that workspace. | User, 2026-11-14; User, 2026-12-27 |
 
 ### Acceptance tests
 

@@ -4,6 +4,7 @@
 
 use super::saved_tabs::Saved;
 use crate::core::shared::history::History;
+use crate::core::shared::place::Place;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -53,8 +54,8 @@ pub struct State {
     /// The files that the user opened in the note pane, the most recent first (FIND-2, FIND-4).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub recent: Vec<Opened>,
-    /// The last document that the user opened in each agent session, and the place in it
-    /// (FILES-50, FILES-52, FILES-54).
+    /// The last document of each agent session as an older zendo kept it apart: the start makes it
+    /// the first tab of a session with no tab, and no later write keeps it (FILES-50, ADR 0054).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub session_docs: BTreeMap<usize, LastDoc>,
     /// The moves that zendo made, from the repo root: they pair the two places of a move in the
@@ -110,8 +111,9 @@ pub struct Opened {
     pub at: DateTime<Local>,
 }
 
-/// The last document of an agent session: its path without the worktree, and where the user left
-/// it in read mode: the rendered rows, and the place of the cursor in the text (DOC-4).
+/// A tab of an agent session, and its last document: its path without the worktree, and the state
+/// of its view: the rendered rows, the place of the cursor in the text (DOC-4), the other end of a
+/// selection of read mode, and write mode (TABS-25).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct LastDoc {
     pub path: String,
@@ -125,6 +127,25 @@ pub struct LastDoc {
     /// without it gives the rows above.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<(usize, usize)>,
+    /// The other end of the selection of read mode: a row and a char (TABS-25).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor: Option<(usize, usize)>,
+    /// The tab is in write mode (TABS-25).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub write: bool,
+}
+
+impl LastDoc {
+    /// The place of the screen where the document of the tab shows again (TABS-25, DOC-4).
+    pub fn place(&self) -> Place {
+        Place::At {
+            scroll: self.scroll,
+            row: self.row,
+            col: self.col,
+            text: self.text,
+            anchor: self.anchor,
+        }
+    }
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]

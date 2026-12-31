@@ -24,10 +24,10 @@ fn older(path: &Path) {
         .unwrap();
 }
 
-// FILES-51, FILES-55: the last document of the session is gone at the start: the newest note
-// shows, not a document without a file.
+// FILES-55, TABS-26: the file of the active tab is gone at the start: the tab stays and says that
+// its file is not there, in place of the newest note.
 #[tokio::test]
-async fn the_start_does_not_open_a_last_document_that_is_gone() {
+async fn the_start_keeps_the_tab_of_a_last_document_that_is_gone() {
     let root = repo("start-last-gone", &[(B, "# B\n\nolder\n")]);
     older(&root.join(B));
     fs::write(root.join(A), "# A\n\nnewest\n").unwrap();
@@ -45,28 +45,36 @@ async fn the_start_does_not_open_a_last_document_that_is_gone() {
     assert!(a.settle_quit());
     assert!(
         query::state(&a)
-            .session_docs
+            .session_tabs
             .values()
-            .any(|doc| doc.path == B),
-        "the session keeps its last document"
+            .any(|tabs| tabs.docs.iter().any(|doc| doc.path == B)),
+        "the session keeps its tab"
     );
     drop(a);
     fs::remove_file(root.join(B)).unwrap();
     let mut a = app(&root);
+    for _ in 0..3 {
+        a.look();
+        a.tick();
+    }
     let screen = draw(&mut a, 120, 30).join("\n");
     assert_eq!(
         query::docs(&a).library_view().current,
-        Some(&root.join(A)),
-        "the last document is gone: the newest note\n{screen}"
+        Some(&root.join(B)),
+        "the tab of the gone file is open\n{screen}"
     );
-    assert!(screen.contains("newest"), "{screen}");
+    assert!(
+        screen.contains("This file is not there.") && !screen.contains("newest"),
+        "{screen}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
-// FILES-51, FILES-55: the active session has a worktree, and its last document is not in the
-// worktree: the start does not open a document without a file, in each order of the answers.
+// FILES-55, TABS-19: the active session has a worktree, and the document of its tab, which an
+// older zendo kept as its last document, is not in the worktree: the tab stays and shows the note
+// of FILES-40, in each order of the answers.
 #[tokio::test]
-async fn the_start_in_a_worktree_session_does_not_open_a_last_document_that_is_gone() {
+async fn the_start_in_a_worktree_session_keeps_the_tab_of_a_document_that_is_not_there() {
     let wt_a = format!(".worktrees/1/{A}");
     let root = repo(
         "start-worktree-gone",
@@ -86,13 +94,13 @@ async fn the_start_in_a_worktree_session_does_not_open_a_last_document_that_is_g
         a.tick();
     }
     let screen = draw(&mut a, 120, 30).join("\n");
-    assert_ne!(
+    assert_eq!(
         query::docs(&a).library_view().current,
         Some(&root.join(format!(".worktrees/1/{B}"))),
-        "a document that the worktree does not have is open"
+        "the document of the tab in the worktree"
     );
     assert!(
-        !screen.contains("does not exist in this session"),
+        screen.contains("does not exist in this session"),
         "{screen}"
     );
     let _ = fs::remove_dir_all(&root);

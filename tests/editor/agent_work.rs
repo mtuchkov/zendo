@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode};
 use zendo::core::docs;
-use zendo::keys::KeyCode;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::Driver as App;
 
 const DOC: &str = "docs/design.md";
@@ -85,6 +85,34 @@ async fn the_title_of_the_agent_comes_while_the_user_writes_again() {
             && saved.trim_end().ends_with("The design. First. Second."),
         "the save keeps both: {saved}"
     );
+    a.stop_all();
+    let _ = fs::remove_dir_all(&root);
+}
+
+fn alt(a: &mut App, c: char) {
+    a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT));
+    a.tick();
+}
+
+// TABS-31, NOTE-22, NOTE-23: a tab that closes in write mode leaves write mode as `esc` does: its
+// text is saved, and the agent adds the missing title and front matter to its file.
+#[tokio::test]
+async fn closing_a_tab_in_write_mode_leaves_write_mode() {
+    let (root, go, mut a) = gated("flow-meta-close");
+    fs::write(root.join("docs/other.md"), "# Other\n").unwrap();
+    a.open_in_tab(root.join("docs/other.md"), None);
+    a.tick();
+    alt(&mut a, ',');
+    write_at_end(&mut a);
+    typ(&mut a, " First.");
+    alt(&mut a, 'w');
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Read, "read mode");
+    assert_eq!(disk(&root), "The design. First.\n", "the close saves");
+    fs::write(&go, "").unwrap();
+    until(&mut a, "the title of the agent in the file", |_| {
+        disk(&root).contains("# Mock title of")
+    })
+    .await;
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }

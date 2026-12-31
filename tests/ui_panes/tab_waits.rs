@@ -110,8 +110,8 @@ async fn a_session_key_keeps_the_tabs_of_the_session() {
     a.tick();
     assert_eq!(
         tabs(&a).0,
-        ["docs/c.md"],
-        "session 2 has the document of the tree"
+        ["docs/b.md", "docs/c.md"],
+        "session 2 has the open document in its first tab (FILES-51) and the document of the tree"
     );
     after_a_pause(&mut a, Duration::from_millis(300));
     key(&mut a, KeyCode::F(6));
@@ -254,7 +254,7 @@ async fn a_late_answer_of_no_link_starts_no_write_mode() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// TABS-4: a tab whose file came back a moment ago, after a look found it missing, opens with
+// TABS-26: a tab whose file came back a moment ago, after a look found it missing, opens with
 // no "is not here".
 #[tokio::test]
 async fn a_file_made_a_moment_ago_is_here() {
@@ -522,7 +522,7 @@ fn shows_the_tab_of_a_deleted_file(name: &str, looked: bool) -> (PathBuf, App) {
     (root, a)
 }
 
-// TABS-4, TABS-8: a tab whose file was deleted a moment ago, before any look, says that the file
+// TABS-26, TABS-8: a tab whose file was deleted a moment ago, before any look, says that the file
 // is not here when the user shows it.
 #[tokio::test]
 async fn a_tab_of_a_deleted_file_says_it_is_not_here() {
@@ -532,7 +532,7 @@ async fn a_tab_of_a_deleted_file_says_it_is_not_here() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// TABS-4, TABS-8: a tab whose file a look found missing says that the file is not here when the
+// TABS-26, TABS-8: a tab whose file a look found missing says that the file is not here when the
 // user shows it.
 #[tokio::test]
 async fn a_tab_of_a_file_that_a_look_found_gone_says_it_is_not_here() {
@@ -581,7 +581,7 @@ async fn the_last_document_waits_for_the_screen_to_follow_the_session() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// TABS-4, TABS-8: a tab of a file that is there but is no UTF-8 text never says "is not here";
+// TABS-26, TABS-8: a tab of a file that is there but is no UTF-8 text never says "is not here";
 // the tab key asks the runtime only whether the path is a file, with no read of its content.
 #[tokio::test]
 async fn a_tab_of_a_file_that_is_not_utf8_is_here() {
@@ -620,7 +620,7 @@ async fn a_tab_of_a_file_that_is_not_utf8_is_here() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// TABS-4, TICKET-1 (B4A-4): the answer about the file of a tab counts only while that tab is the
+// TABS-26, TICKET-1 (B4A-4): the answer about the file of a tab counts only while that tab is the
 // active one: the user passed over the tab of a missing file to another tab before the answer
 // came, and no "is not here" shows for a tab that does not show.
 #[tokio::test]

@@ -85,6 +85,7 @@ impl Writer {
             row: reader.row(),
             col: reader.col(),
             text,
+            ..LastDoc::default()
         }
     }
 

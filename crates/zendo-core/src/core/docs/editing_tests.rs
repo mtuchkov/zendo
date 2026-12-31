@@ -34,7 +34,11 @@ fn the_delta_pane_opens_through_the_group() {
 #[test]
 fn a_tab_that_opens_tells_its_session() {
     let mut e = Editing::default();
-    let outs = e.update(Msg::tab_open(3, "docs/a.md".into()), None, times::now());
+    let outs = e.update(
+        Msg::tab_open(3, "docs/a.md".into(), Default::default()),
+        None,
+        times::now(),
+    );
     assert!(
         matches!(
             &outs[..],
@@ -52,14 +56,14 @@ fn a_tab_that_opens_tells_its_session() {
     );
 }
 
-// TABS-4, TABS-16: a document that shows in its own tab gets the tab, with the place of the read
-// view of the open document that the parent gives.
+// TABS-1, TABS-25: with no tab, the document that shows is the first tab, with the place of the
+// read view of the open document that the parent gives.
 #[test]
-fn a_shown_document_gets_its_own_tab() {
+fn a_shown_document_with_no_tab_is_the_first_tab() {
     let mut e = Editing::default();
     let open = Path::new("/r/docs/a.md");
     let outs = e.update(
-        Msg::tab_shown(2, "docs/a.md".into(), true),
+        Msg::tab_shown(2, "docs/a.md".into()),
         Some(open),
         times::now(),
     );

@@ -1,10 +1,19 @@
 use super::SessionMsg as Msg;
 use super::saved::Saved;
-use super::{LastDoc, Out, Tabs, View};
+use super::{Cmd, LastDoc, Out, Tabs, View};
+use crate::core::shared::Ticket;
 
 /// The message changed the tabs.
 fn did(t: &mut Tabs, msg: Msg) -> bool {
     t.update(msg) == Out::Changed
+}
+
+/// A link opens `path`, with each text saved.
+fn open(path: &str) -> Msg {
+    Msg::Open {
+        path: path.into(),
+        unsaved: Default::default(),
+    }
 }
 
 /// The place where back goes from `here`, with no document gone.
@@ -60,27 +69,39 @@ fn tabs(ps: &[&str], active: usize) -> Tabs {
 }
 
 #[test]
-fn the_open_document_is_the_active_tab() {
-    // TABS-4: the tree, find and the notes list change the document of the active tab.
+fn a_tab_keeps_its_path_and_takes_only_its_place() {
+    // TABS-24: the document on the screen changes no path of a tab; the active tab takes the place
+    // of its own document only. TABS-1: with no tab, the document on the screen is the first tab.
     let mut t = Tabs::default();
-    t.update(Msg::Sync(doc("a.md")));
+    t.update(Msg::Place(doc("a.md")));
     assert_eq!((paths(&t), t.active), (vec!["a.md"], 0));
-    t.update(Msg::Sync(LastDoc {
+    t.update(Msg::Place(LastDoc {
         path: "b.md".into(),
+        row: 5,
+        ..LastDoc::default()
+    }));
+    assert_eq!(
+        (paths(&t), t.active().map(|d| d.row)),
+        (vec!["a.md"], Some(0))
+    );
+    t.update(Msg::Place(LastDoc {
+        path: "a.md".into(),
         scroll: 3,
         row: 5,
         col: 1,
         ..LastDoc::default()
     }));
-    assert_eq!(paths(&t), vec!["b.md"]);
-    assert_eq!(t.active().map(|d| d.row), Some(5));
+    assert_eq!(
+        t.active().map(|d| (d.scroll, d.row, d.col)),
+        Some((3, 5, 1))
+    );
 }
 
 #[test]
 fn a_link_opens_a_tab_right_of_the_active_one() {
     // TABS-1
     let mut t = tabs(&["a.md", "c.md"], 0);
-    assert!(did(&mut t, Msg::Open("b.md".into())));
+    assert!(did(&mut t, open("b.md")));
     assert_eq!((paths(&t), t.active), (vec!["a.md", "b.md", "c.md"], 1));
 }
 
@@ -88,7 +109,7 @@ fn a_link_opens_a_tab_right_of_the_active_one() {
 fn a_second_open_shows_the_tab_that_is_open() {
     // TABS-2
     let mut t = tabs(&["a.md", "b.md", "c.md"], 2);
-    assert!(!did(&mut t, Msg::Open("a.md".into())));
+    assert!(!did(&mut t, open("a.md")));
     assert_eq!((paths(&t).len(), t.active), (3, 0));
 }
 
@@ -133,8 +154,8 @@ fn an_active_index_past_the_end_is_the_last_tab() {
     // TABS-13: a state file that an older zendo or a hand edit left.
     let mut t = tabs(&["a", "b"], 7);
     assert_eq!(t.active().map(|d| d.path.as_str()), Some("b"));
-    t.update(Msg::Sync(doc("c")));
-    assert_eq!(paths(&t), vec!["a", "c"]);
+    t.update(Msg::Place(LastDoc { row: 4, ..doc("b") }));
+    assert_eq!(t.active().map(|d| d.row), Some(4));
 }
 
 #[test]
@@ -212,12 +233,12 @@ fn a_thirteenth_tab_closes_the_tab_unused_the_longest() {
     let mut t = Tabs::default();
     let names: Vec<String> = (0..12).map(|i| format!("d{i}")).collect();
     names.iter().for_each(|n| {
-        did(&mut t, Msg::Open(n.clone()));
+        did(&mut t, open(n));
     });
     assert_eq!(t.docs.len(), 12);
     did(&mut t, Msg::Show(0));
     did(&mut t, Msg::Show(11));
-    assert!(did(&mut t, Msg::Open("new".into())));
+    assert!(did(&mut t, open("new")));
     assert_eq!(t.docs.len(), 12);
     assert!(
         !paths(&t).contains(&"d1"),
@@ -235,7 +256,7 @@ fn tabs_of_an_older_state_file_have_no_use_times() {
         serde_json::from_str(r#"{"docs":[{"path":"a"},{"path":"b"}],"active":1}"#).unwrap();
     let mut t = Tabs::from(&saved);
     for i in 0..11 {
-        did(&mut t, Msg::Open(format!("n{i}")));
+        did(&mut t, open(&format!("n{i}")));
     }
     assert_eq!(t.docs.len(), 12);
     assert!(did(&mut t, Msg::Close));
@@ -257,24 +278,23 @@ fn an_old_state_with_more_than_twelve_tabs_gets_twelve() {
     // TABS-17: a state file of an older zendo can hold more tabs.
     let names: Vec<String> = (0..15).map(|i| format!("d{i}")).collect();
     let mut t = tabs(&names.iter().map(String::as_str).collect::<Vec<_>>(), 14);
-    did(&mut t, Msg::Open("new".into()));
+    did(&mut t, open("new"));
     assert_eq!(t.docs.len(), 12);
     assert_eq!(t.active().map(|d| d.path.as_str()), Some("new"));
 }
 
 #[test]
-fn a_document_that_another_tab_holds_makes_that_tab_active() {
-    // TABS-2, TABS-4: no two tabs hold the same document.
+fn a_document_that_another_tab_holds_changes_no_tab() {
+    // TABS-24: the place of a document that another tab holds changes no tab.
     let mut t = tabs(&["a", "b", "c"], 0);
-    t.update(Msg::Sync(doc("c")));
-    assert_eq!((paths(&t), t.active), (vec!["a", "b", "c"], 2));
+    t.update(Msg::Place(doc("c")));
+    assert_eq!((paths(&t), t.active), (vec!["a", "b", "c"], 0));
 }
 
 #[test]
 fn an_old_state_with_two_tabs_of_a_document_keeps_one() {
-    // TABS-2, TABS-4: a state file of an older zendo can hold a document twice.
-    let mut t = tabs(&["a", "b", "a", "c"], 2);
-    t.update(Msg::Sync(doc("a")));
+    // TABS-29: a state file of an older zendo can hold a document twice.
+    let t = Tabs::from(&tabs(&["a", "b", "a", "c"], 2).saved());
     assert_eq!((paths(&t), t.active), (vec!["a", "b", "c"], 0));
 }
 
@@ -345,4 +365,155 @@ fn the_view_gives_the_paths_and_the_active_tab() {
         }
     );
     assert_eq!(Tabs::default().view(), View::default());
+}
+
+#[test]
+fn a_delete_closes_the_tabs_of_its_files_and_keeps_the_last_tab() {
+    // TABS-33: a delete of a folder closes the tabs of its files; the active tab moves to a tab
+    // that stays; a session whose tabs all go keeps its last tab.
+    let mut t = tabs(&["d/a", "x", "d/b", "dd"], 2);
+    assert!(did(&mut t, Msg::Delete("d".into())));
+    assert_eq!(paths(&t), vec!["x", "dd"]);
+    assert_eq!(t.active().map(|d| d.path.as_str()), Some("dd"));
+    let mut t = tabs(&["d/a", "d/b"], 0);
+    did(&mut t, Msg::Delete("d".into()));
+    assert_eq!(paths(&t), vec!["d/a"]);
+}
+
+/// The question which file each tab holds: its ticket.
+fn ask_files(t: &mut Tabs) -> Ticket {
+    match t.update(Msg::AskFiles(Vec::new())) {
+        Out::Ask {
+            ask: Cmd::Files { ticket, .. },
+            ..
+        } => ticket,
+        out => panic!("no question: {out:?}"),
+    }
+}
+
+/// The answer to the question `ticket`: the tabs hold these files.
+fn told(ticket: Ticket, files: &[(&str, Option<&str>)]) -> Msg {
+    let file = |(path, file): &(&str, Option<&str>)| (path.to_string(), file.map(str::to_string));
+    Msg::Files {
+        ticket,
+        files: files.iter().map(file).collect(),
+    }
+}
+
+#[test]
+fn two_paths_of_one_file_are_one_tab() {
+    // TABS-29: the runtime tells that the new tab `link` holds the file of the tab `a`: `link`
+    // closes, and `a` is active in its place; files that are not there merge nothing.
+    let mut t = tabs(&["a", "b", "c"], 1);
+    did(&mut t, open("link"));
+    let ticket = ask_files(&mut t);
+    let files = [
+        ("a", Some("1:7")),
+        ("b", None),
+        ("link", Some("1:7")),
+        ("c", None),
+    ];
+    assert!(did(&mut t, told(ticket, &files)));
+    assert_eq!(
+        (paths(&t), t.active().map(|d| d.path.as_str())),
+        (vec!["a", "b", "c"], Some("a"))
+    );
+}
+
+#[test]
+fn two_tabs_of_one_file_beside_the_active_one_keep_the_left_one() {
+    // TABS-29: tabs of a state file of an older zendo: the active tab stays active.
+    let mut t = tabs(&["a", "b", "link"], 1);
+    let ticket = ask_files(&mut t);
+    let files = [
+        ("a", Some("1:7")),
+        ("b", Some("1:8")),
+        ("link", Some("1:7")),
+    ];
+    assert!(did(&mut t, told(ticket, &files)));
+    assert_eq!(
+        (paths(&t), t.active().map(|d| d.path.as_str())),
+        (vec!["a", "b"], Some("b"))
+    );
+}
+
+#[test]
+fn a_tab_that_was_there_stays_when_another_one_opened_since() {
+    // TABS-29, TABS-25: the user opens `link`, a second path of `a`, and then `c` before the
+    // answer: `a` was there with its place, so `link` closes.
+    let mut t = tabs(&["x", "a"], 0);
+    let ticket = ask_files(&mut t);
+    did(&mut t, told(ticket, &[]));
+    did(&mut t, open("link"));
+    ask_files(&mut t);
+    did(&mut t, open("c"));
+    let ticket = ask_files(&mut t);
+    assert_eq!(paths(&t), vec!["x", "link", "c", "a"]);
+    assert!(did(
+        &mut t,
+        told(ticket, &[("a", Some("1:7")), ("link", Some("1:7"))])
+    ));
+    assert_eq!(
+        (paths(&t), t.active().map(|d| d.path.as_str())),
+        (vec!["x", "c", "a"], Some("c"))
+    );
+}
+
+#[test]
+fn an_old_answer_of_the_files_changes_no_tab() {
+    // TABS-29, TICKET-1: a newer question makes the older one old, and an answer counts once.
+    let mut t = tabs(&["a", "b"], 1);
+    let same = [("a", Some("1:7")), ("b", Some("1:7"))];
+    let two = [("a", Some("1:7")), ("b", Some("1:8"))];
+    let old = ask_files(&mut t);
+    let new = ask_files(&mut t);
+    assert!(!did(&mut t, told(old, &same)), "the older question");
+    assert!(!did(&mut t, told(new, &two)), "two files");
+    assert!(!did(&mut t, told(new, &same)), "a second answer");
+    assert_eq!(paths(&t), vec!["a", "b"]);
+}
+
+#[test]
+fn a_new_file_with_the_inode_of_a_gone_file_keeps_its_tab() {
+    // TABS-29: the disk gives the inode of a deleted file to a new file: they are two files, and
+    // the tab of the new one stays beside the last tab, whose file is gone (TABS-33).
+    let mut t = tabs(&["a"], 0);
+    let ticket = ask_files(&mut t);
+    did(&mut t, told(ticket, &[("a", Some("1:7"))]));
+    did(&mut t, Msg::Delete("a".into()));
+    did(&mut t, open("new"));
+    let ticket = ask_files(&mut t);
+    did(&mut t, told(ticket, &[("a", None), ("new", Some("1:7"))]));
+    assert_eq!(
+        (paths(&t), t.active().map(|d| d.path.as_str())),
+        (vec!["a", "new"], Some("new"))
+    );
+}
+
+#[test]
+fn a_tab_left_in_write_mode_keeps_it_through_its_place() {
+    // TABS-11, TABS-25: write mode ends when the user leaves the tab, and the place of read mode
+    // goes into it: the tab comes back in write mode. The next tab does not.
+    let mut t = tabs(&["a", "b"], 0);
+    did(&mut t, Msg::Leave);
+    did(&mut t, Msg::Place(doc("a")));
+    did(&mut t, Msg::Show(1));
+    did(&mut t, Msg::Place(doc("b")));
+    let write: Vec<bool> = t.docs().iter().map(|d| d.write).collect();
+    assert_eq!(write, [true, false]);
+}
+
+#[test]
+fn a_move_onto_the_path_of_a_tab_closes_that_tab() {
+    // TABS-32: `a` moves to `b`, whose tab says that its file is not there: the tab of `b` closes,
+    // and the moved tab is active where it was.
+    let mut t = tabs(&["a", "b", "c"], 1);
+    t.update(Msg::Rename {
+        old: "a".into(),
+        new: "b".into(),
+    });
+    assert_eq!(
+        (paths(&t), t.active().map(|d| d.path.as_str())),
+        (vec!["b", "c"], Some("b"))
+    );
 }

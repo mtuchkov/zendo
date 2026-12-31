@@ -204,6 +204,7 @@ pub(in crate::core) fn go(app: &mut App, cmds: &mut Commands, forward: bool) -> 
             row: to.row,
             col: to.col,
             text: to.text,
+            anchor: None,
         },
     );
     app.focus = Focus::Note;

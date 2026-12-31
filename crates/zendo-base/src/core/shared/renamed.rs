@@ -1,5 +1,5 @@
-//! A path after a rename or a move in zendo (TABS-14, FILES-53, B4B-223): the tabs and their
-//! history, the last document of each session and the recent files follow it.
+//! A path after a rename or a move in zendo (TABS-14, B4B-223): the tabs and their
+//! history and the recent files follow it.
 
 /// The path `path` after the rename of `old` to `new`, also when `old` is a folder that holds it.
 pub fn renamed(path: &str, old: &str, new: &str) -> String {

@@ -15,68 +15,63 @@ impl Editing {
     /// A message of the tabs of the agent sessions, with what the tabs of each session tell.
     pub(super) fn tabs_update(&mut self, msg: tabs::Msg, open: Option<&Path>) -> Vec<Out> {
         let msg = match msg {
-            tabs::Msg::Shown {
-                session,
-                path,
-                own_tab,
-            } => return self.tab_shown(session, path, own_tab, open),
-            tabs::Msg::OfOpen { session, path } => return self.tab_of_open(session, path),
+            tabs::Msg::Shown { session, path } => return self.tab_shown(session, path, open),
+            tabs::Msg::Leave { session } => return self.tab_left(session, open),
             msg => msg,
         };
         // The tabs of the saved state replace the tabs of each session, and their questions
         // (TICKET-7).
-        let gone = matches!(msg, tabs::Msg::Loaded(_)).then(|| self.tabs_waiting());
+        let gone = matches!(msg, tabs::Msg::Loaded { .. }).then(|| self.tabs_asked());
         let gone = gone.into_iter().flatten();
-        let gone = gone.map(|(session, ticket)| Out::TabsGone { session, ticket });
+        let gone = gone.map(|(task, ticket)| Out::TabsGone { task, ticket });
         let gone: Vec<Out> = gone.collect();
         let said = route(&mut self.tabs, msg).into_iter();
         let said = said.map(|(session, out)| Out::Tabs { session, out });
         gone.into_iter().chain(said).collect()
     }
 
-    /// The note pane shows the document `path`: it goes into the active tab, or into a tab of its
-    /// own with `own_tab`; in read mode with its place in the text, as the last document of a
-    /// session has it (TABS-4, DOC-4, FILES-51, TABS-19).
-    fn tab_shown(
-        &mut self,
-        session: usize,
-        path: String,
-        own_tab: bool,
-        open: Option<&Path>,
-    ) -> Vec<Out> {
-        let own = own_tab.then(|| SessionMsg::Open(path.clone()));
-        let mut outs: Vec<Out> = own
-            .into_iter()
-            .flat_map(|msg| self.tabs_update(tabs::Msg::Of { session, msg }, open))
-            .collect();
+    /// The note pane shows the document `path`: the active tab takes its place in read mode, with
+    /// its place in the text and the other end of its selection, when it is the document of that
+    /// tab; in write mode its place is the cursor of the editor. A large document has a view and a
+    /// write mode of its own (TABS-24, TABS-25, DOC-4, DOC-32).
+    fn tab_shown(&mut self, session: usize, path: String, open: Option<&Path>) -> Vec<Out> {
         let kept = self.tabs.get(&session).and_then(Tabs::active);
         let kept = kept.filter(|d| d.path == path).cloned();
         let mut doc = kept.unwrap_or(LastDoc {
             path,
             ..LastDoc::default()
         });
-        if !self.writing() {
-            doc = self.read_place(doc.path, open);
+        if self.large_shows(open) {
+            // Until the scan counted the lines, the place of the open waits: the tab keeps it.
+            let place = self.large_lines(open).and_then(|_| self.large_place(open));
+            if let Some((top, row)) = place {
+                let col = self.large_col(open);
+                (doc.scroll, doc.row, doc.write) = (top, row, col.is_some());
+                (doc.text, doc.anchor) = (Some((row, col.unwrap_or(0))), None);
+            } else {
+                doc.write = self.large_writes(open);
+            }
+        } else if self.writing() {
+            doc.write = true;
+            (doc.text, doc.anchor) = (Some(self.edit_cursor()), None);
+        } else {
+            doc = LastDoc {
+                anchor: self.read_anchor(),
+                ..self.read_place(doc.path, open)
+            };
         }
-        let msg = SessionMsg::Sync(doc);
-        outs.extend(self.tabs_update(tabs::Msg::Of { session, msg }, open));
-        outs
+        let msg = SessionMsg::Place(doc);
+        self.tabs_update(tabs::Msg::Of { session, msg }, open)
     }
 
-    /// The document `path` opens: where a tab that is not the active one holds it, that tab
-    /// becomes active, and the note pane goes to its place (TABS-4, TABS-16).
-    fn tab_of_open(&mut self, session: usize, path: String) -> Vec<Out> {
-        let Some(tabs) = self.tabs.get(&session) else {
+    /// The user leaves the active tab: it comes back in write mode when the editor in front writes
+    /// now, before write mode ends (TABS-11, TABS-25).
+    fn tab_left(&mut self, session: usize, open: Option<&Path>) -> Vec<Out> {
+        if !self.writing() && !self.large_writes(open) {
             return Vec::new();
-        };
-        let other = tabs.active().is_none_or(|d| d.path != path);
-        let held = tabs.docs().iter().enumerate().find(|(_, d)| d.path == path);
-        let Some((i, doc)) = held.filter(|_| other).map(|(i, d)| (i, d.clone())) else {
-            return Vec::new();
-        };
-        let msg = SessionMsg::Show(i);
-        let outs = self.tabs_update(tabs::Msg::Of { session, msg }, None);
-        outs.into_iter().chain([Out::TabAt(doc)]).collect()
+        }
+        let msg = SessionMsg::Leave;
+        self.tabs_update(tabs::Msg::Of { session, msg }, None)
     }
 }
 
@@ -92,7 +87,13 @@ fn route(sessions: &mut BTreeMap<usize, Tabs>, msg: tabs::Msg) -> Vec<(usize, ta
         tabs::Msg::Of { session, msg } => {
             vec![(session, sessions.entry(session).or_default().update(msg))]
         }
-        tabs::Msg::Loaded(saved) => {
+        tabs::Msg::Loaded { mut saved, last } => {
+            for (session, doc) in last {
+                let tabs = saved.entry(session).or_default();
+                if tabs.docs.is_empty() {
+                    tabs.docs.push(doc);
+                }
+            }
             *sessions = saved
                 .iter()
                 .map(|(session, tabs)| (*session, tabs.into()))
@@ -114,7 +115,15 @@ fn route(sessions: &mut BTreeMap<usize, Tabs>, msg: tabs::Msg) -> Vec<(usize, ta
                 .for_each(|(_, tabs)| drop(tabs.update(rename())));
             Vec::new()
         }
-        tabs::Msg::Shown { .. } | tabs::Msg::OfOpen { .. } => Vec::new(),
+        tabs::Msg::Deleted {
+            key,
+            sessions: named,
+        } => sessions
+            .iter_mut()
+            .filter(|(session, _)| named.contains(session))
+            .map(|(session, tabs)| (*session, tabs.update(SessionMsg::Delete(key.clone()))))
+            .collect(),
+        tabs::Msg::Shown { .. } | tabs::Msg::Leave { .. } => Vec::new(),
         tabs::Msg::News(news) => {
             let (session, msg) = tabs::for_session(news);
             sessions

@@ -1,12 +1,11 @@
 //! The document of the session (docs/zendo/files/files-worktree-note.md): the note pane shows, and a
 //! question names, the version of the open document in the checkout of the active agent session;
 //! `m` and `u` held in read mode show the version of `main` and of the main checkout on disk.
-use super::{App, Cmd, Commands, Instant, KeyEvent, Path, PathBuf, Place, Ticket, Why};
+use super::{App, Cmd, Commands, Instant, KeyEvent, Path, PathBuf, Ticket, Why};
 use crate::core::shared::state::LastDoc;
 use crate::text::worktree;
 
-use crate::core::app::{cmd, files, fit, info, library, note_tabs};
-use crate::core::shared;
+use crate::core::app::{files, fit, info, library, note_tabs};
 pub use crate::core::shared::Other;
 use crate::keys::KeyEventKind;
 use crate::keys::ReadAct;
@@ -29,19 +28,6 @@ pub fn session_path(app: &App, p: &Path) -> PathBuf {
         Some(wt) => app.cfg.root.join(wt).join(doc),
         None => app.cfg.root.join(doc),
     }
-}
-
-/// The checkout of agent session `session` holds the file `p`: its worktree, or the main checkout
-/// while it has none; a file outside the repo is in each of them.
-pub(in crate::core) fn holds(app: &App, session: usize, p: &Path) -> bool {
-    let Some(doc) = doc_rel(app, p) else {
-        return true;
-    };
-    let checkout = app
-        .docs
-        .worktree_of(session)
-        .map_or_else(|| app.cfg.root.clone(), |wt| app.cfg.root.join(wt));
-    checkout.join(doc) == lexical(p)
 }
 
 /// The file of a new note: in the notes folder of the checkout of the session; the notes of a
@@ -74,6 +60,12 @@ pub fn doc_missing(app: &App) -> bool {
     app.docs.library_view().peek.is_none() && app.docs.library_view().open_missing
 }
 
+/// The open document is not there in the checkout of an agent session with no worktree of its
+/// own: its file was renamed, moved or deleted outside zendo, and its tab says so (TABS-26).
+pub(in crate::core) fn doc_gone(app: &App) -> bool {
+    doc_missing(app) && app.docs.worktree_of(app.state.session).is_none()
+}
+
 /// After a change of the agent session: the last document of that session, else the open
 /// document, in the version of that session (FILES-39, FILES-41, FILES-50, FILES-51).
 pub(in crate::core) fn follow_session(app: &mut App, cmds: &mut Commands) {
@@ -96,77 +88,18 @@ fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
     let Some((p, last)) = session_doc(app) else {
         return false;
     };
+    // The document of the active tab opens already, at the place of its opener (TABS-1, TABS-2).
+    if app.docs.library_view().opening == Some(&p) {
+        return true;
+    }
     // The open that waits is dropped too: the session shows its own document (DOC-12).
     if !app.docs.shows(&p) {
         files::open_file(app, cmds, p);
     }
     if !app.docs.writing() {
-        files::when_open(
-            app,
-            cmds,
-            Place::At {
-                scroll: last.scroll,
-                row: last.row,
-                col: last.col,
-                text: last.text,
-            },
-        );
+        note_tabs::show_state(app, cmds, &last);
     }
     true
-}
-
-/// A file on the screen is the last document of the active session, and in read mode the place
-/// in it too. The state file changes with a new document; the place goes to it with the next
-/// save (FILES-50, FILES-52, FILES-54).
-pub(in crate::core) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
-    // A document without a file is the last document of no session; the document of the session
-    // that the user left is not the one of this session before the screen follows (TABS-3).
-    if app.docs.body_of(p).is_none() || app.docs.follows() {
-        return;
-    }
-    let (doc, read) = (doc_key(app, p), !app.docs.writing());
-    // The place in the text, when the last rows made it for this document and the cursor is in
-    // the text, not in the head (DOC-4).
-    let place = app.docs.read_place(doc.clone(), Some(p));
-    let last = app.state.session_docs.entry(app.state.session).or_default();
-    let new = last.path != doc;
-    if new {
-        *last = LastDoc {
-            path: doc,
-            ..LastDoc::default()
-        };
-    }
-    if read {
-        *last = place;
-    }
-    if new {
-        cmd::save_state(app, cmds);
-    }
-}
-
-/// A rename or a move in zendo: the sessions whose last document it was keep it (FILES-53), and
-/// their tabs follow it (TABS-14). Only a session whose checkout holds the file had it: the file
-/// of the same name in another checkout did not move (B4A-1).
-pub(in crate::core) fn rename_session_docs(app: &mut App, old: &Path, new: &Path) {
-    let moved = app.cfg.root.join(old);
-    let known = app
-        .state
-        .session_docs
-        .keys()
-        .copied()
-        .chain(app.docs.tab_sessions());
-    let sessions: Vec<usize> = known
-        .filter(|session| holds(app, *session, &moved))
-        .collect();
-    let (old, new) = (doc_key(app, old), doc_key(app, new));
-    // The last document in a renamed folder follows it too (B4B-223).
-    let docs = app
-        .state
-        .session_docs
-        .iter_mut()
-        .filter(|(session, _)| sessions.contains(session));
-    docs.for_each(|(_, d)| d.path = shared::renamed(&d.path, &old, &new));
-    note_tabs::rename_tabs(app, old, new, sessions);
 }
 
 /// `m` or `u` in read mode: show the other version, or note one more auto-repeat of the key. The
@@ -228,13 +161,12 @@ pub(in crate::core) fn peek_tick(app: &mut App, cmds: &mut Commands) {
     library::peek_tick(app, cmds);
 }
 
-/// The last document of the active session in its checkout, while it exists there (FILES-51).
+/// The document of the active tab of the active session in its checkout: the last document of the
+/// session, also when its file is not there, which its tab then says (FILES-50, TABS-19, TABS-26).
 fn session_doc(app: &App) -> Option<(PathBuf, LastDoc)> {
-    // The active tab holds what the note pane showed last (TABS-3, TABS-4).
-    let tab = note_tabs::active_tab(app);
-    let last = tab.or_else(|| app.state.session_docs.get(&app.state.session))?;
+    let last = note_tabs::active_tab(app)?;
     let p = session_path(app, &app.cfg.root.join(&last.path));
-    app.docs.is_there(&p).then(|| (p, last.clone()))
+    Some((p, last.clone()))
 }
 
 /// The key of a document in the state: its path in the repo without the worktree, else its

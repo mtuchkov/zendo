@@ -159,13 +159,14 @@ pub(in crate::core) fn draw_spec_button(
     }
 }
 
-/// The read pane without a note: the open document has no version here (FILES-40, FILES-48), or
-/// there are no notes.
+/// The read pane without a note: the open document has no version here (FILES-40, FILES-48), its
+/// file is not there (TABS-26), or there are no notes.
 fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
     let msg = match query::docs(app).library_view().peek {
         Some(o) => format!("This document does not exist in {}.", o.name()),
         // A file that zendo could not read says why, as long as it shows (S71-24).
         None if let Some(why) = query::docs(app).library_view().refused => why.to_string(),
+        None if version::doc_gone(app) => "This file is not there.".to_string(),
         None if version::doc_missing(app) => {
             "This document does not exist in this session.".to_string()
         }

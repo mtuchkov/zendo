@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{fs, process};
 use zendo::core::app as core_app;
+use zendo::core::app::cursor_map;
 use zendo::core::app::note_tabs::colors;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, note_tabs, overlays};
@@ -219,8 +220,8 @@ async fn each_session_has_its_own_tabs() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-4, TABS-8, TABS-9, TABS-10: the file tree changes the active tab; `alt-.`, `alt-,`, `alt-w`
-// and a click change the tabs; the last tab does not close.
+// TABS-1, TABS-8, TABS-9, TABS-10: the file tree opens a tab; `alt-.`, `alt-,`, `alt-w` and a click
+// change the tabs; the last tab does not close.
 #[tokio::test]
 async fn the_keys_and_a_click_change_the_tabs() {
     let d = scratch("keys");
@@ -231,8 +232,11 @@ async fn the_keys_and_a_click_change_the_tabs() {
     a.tick();
     assert_eq!(
         tabs(&a),
-        (vec!["docs/a.md".into(), "docs/c.md".into()], 1),
-        "the open changes the active tab"
+        (
+            vec!["docs/a.md".into(), "docs/b.md".into(), "docs/c.md".into()],
+            2
+        ),
+        "the open opens a tab"
     );
     alt(&mut a, '.');
     assert!(current(&a).ends_with("docs/a.md"), "around the end");
@@ -253,6 +257,7 @@ async fn the_keys_and_a_click_change_the_tabs() {
         });
     }
     assert!(current(&a).ends_with("docs/c.md"), "the click");
+    alt(&mut a, 'w');
     alt(&mut a, 'w');
     assert_eq!(tabs(&a), (vec!["docs/a.md".into()], 0));
     alt(&mut a, 'w');
@@ -453,10 +458,10 @@ fn at_cursor(a: &mut App) -> (String, usize) {
     )
 }
 
-// TABS-8, TABS-16: each tab keeps its document, its first row on the screen and its cursor, also
-// when the user leaves it in write mode.
+// TABS-8, TABS-25: each tab keeps the state of the view of its document: its first row on the
+// screen, its cursor, its selection, and write mode with the cursor of the editor.
 #[tokio::test]
-async fn each_tab_keeps_its_place() {
+async fn each_tab_keeps_the_state_of_its_view() {
     let d = scratch("places");
     let root = d.join("repo");
     fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
@@ -493,20 +498,60 @@ async fn each_tab_keeps_its_place() {
     assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::Down);
+    let edit = query::docs(&a).edit_cursor();
     alt(&mut a, ',');
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Read, "a is in read mode");
+    a.reader(docs::Msg::read_select());
+    key(&mut a, KeyCode::Char('j'));
+    key(&mut a, KeyCode::Char('j'));
+    let selection = query::docs(&a).read_selection();
+    assert!(selection.is_some(), "a selection in a");
     alt(&mut a, '.');
-    let n: usize = b_place
-        .0
-        .split_whitespace()
-        .nth(2)
-        .unwrap()
-        .parse()
-        .unwrap();
-    let (text, _) = at_cursor(&mut a);
-    assert!(
-        text.starts_with(&format!("bee line {} ", n + 1)),
-        "the place of write mode: {text}"
+    a.tick();
+    assert_eq!(
+        (docs_mode(query::docs(&a)), query::docs(&a).edit_cursor()),
+        (Mode::Write, edit),
+        "b comes back in write mode at the cursor of the editor"
     );
+    alt(&mut a, ',');
+    assert_eq!(
+        (docs_mode(query::docs(&a)), query::docs(&a).read_selection()),
+        (Mode::Read, selection),
+        "a comes back in read mode with its selection"
+    );
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-11, TABS-25, FILES-54: a tab in write mode comes back at the cursor of the editor, also when
+// the user leaves it for a document of the tree or for another agent session.
+#[tokio::test]
+async fn a_tab_in_write_mode_keeps_its_cursor_on_each_way_out() {
+    let d = scratch("write-cursor");
+    let root = d.join("repo");
+    fs::write(root.join("docs/a.md"), format!("# A\n\n{}", long("ant"))).unwrap();
+    let mut a = on_a(&root);
+    key(&mut a, KeyCode::Char('i'));
+    for _ in 0..20 {
+        key(&mut a, KeyCode::Down);
+    }
+    let edit = query::docs(&a).edit_cursor();
+    assert!(edit.0 >= 20, "{edit:?}");
+    a.open_file(root.join("docs/b.md"));
+    a.tick();
+    alt(&mut a, ',');
+    a.tick();
+    let now = |a: &App| (docs_mode(query::docs(a)), query::docs(a).edit_cursor());
+    assert_eq!(now(&a), (Mode::Write, edit), "back from the tree");
+    session_key(&mut a, 2);
+    a.look();
+    a.tick();
+    a.open_file(root.join("docs/b.md"));
+    a.tick();
+    session_key(&mut a, 0);
+    a.look();
+    a.tick();
+    assert!(current(&a).ends_with("docs/a.md"));
+    assert_eq!(now(&a), (Mode::Write, edit), "back from a session");
     let _ = fs::remove_dir_all(&d);
 }
 
@@ -529,8 +574,8 @@ fn mark_at(a: &mut App, mark: char) -> Option<(u16, u16)> {
     Some((rows[1][..x].chars().count() as u16, 1))
 }
 
-// TABS-4, TABS-5: the active tab holds what the note pane shows, also while the tree has the
-// focus; the tab row shows also one tab, with the name of the document on the screen.
+// TABS-5, TABS-24: the tab row shows also one tab; a document that the tree opens while the tree
+// has the focus names its own tab at once, and the tab keeps it.
 #[tokio::test]
 async fn the_active_tab_holds_what_the_note_pane_shows() {
     let d = scratch("container");
@@ -545,7 +590,13 @@ async fn the_active_tab_holds_what_the_note_pane_shows() {
         "the name follows at once"
     );
     a.tick();
-    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/c.md".into()], 1));
+    assert_eq!(
+        tabs(&a),
+        (
+            vec!["docs/a.md".into(), "docs/b.md".into(), "docs/c.md".into()],
+            2
+        )
+    );
     alt(&mut a, ',');
     alt(&mut a, '.');
     assert!(
@@ -555,7 +606,7 @@ async fn the_active_tab_holds_what_the_note_pane_shows() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-3, TABS-4: back in a session, the note pane shows its active tab, also one that the tree
+// TABS-3, TABS-24: back in a session, the note pane shows its active tab, also one that the tree
 // filled while it had the focus.
 #[tokio::test]
 async fn a_session_comes_back_to_its_active_tab() {
@@ -642,6 +693,42 @@ async fn at_most_twelve_tabs_open() {
     let _ = fs::remove_dir_all(&d);
 }
 
+// TABS-17, FAIL-1: the opens of the tree close the tab unused the longest, but never a tab whose
+// text is not saved: the save of `a.md` failed when the user left it.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_tab_with_unsaved_text_stays_over_twelve_tabs() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = scratch("limit-unsaved");
+    let root = d.join("repo");
+    let docs = root.join("docs");
+    for i in 0..13 {
+        fs::write(docs.join(format!("n{i}.md")), "# x\n").unwrap();
+    }
+    let mut a = on_a(&root);
+    key(&mut a, KeyCode::Char('i'));
+    typ(&mut a, "zz");
+    fs::set_permissions(&docs, Permissions::from_mode(0o555)).unwrap();
+    if fs::write(docs.join("probe"), "x").is_ok() {
+        // root writes into a read-only folder: the save cannot fail here.
+        fs::set_permissions(&docs, Permissions::from_mode(0o755)).unwrap();
+        return eprintln!("skipped: a read-only folder does not stop this user");
+    }
+    for i in 0..13 {
+        a.open_file(docs.join(format!("n{i}.md")));
+        a.tick();
+    }
+    fs::set_permissions(&docs, Permissions::from_mode(0o755)).unwrap();
+    let (paths, _) = tabs(&a);
+    assert_eq!(paths.len(), 12, "{paths:?}");
+    assert!(
+        paths.contains(&"docs/a.md".to_string()),
+        "the tab with unsaved text stays: {paths:?}"
+    );
+    assert!(!paths.contains(&"docs/n0.md".to_string()), "{paths:?}");
+    let _ = fs::remove_dir_all(&d);
+}
+
 // TABS-12, TABS-18: a tab wider than the pane leaves room for both marks.
 #[tokio::test]
 async fn a_wide_tab_leaves_room_for_the_marks() {
@@ -712,9 +799,10 @@ async fn a_tab_of_a_document_missing_in_the_session_stays() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-4: the tab of a deleted document takes the next document of the tree.
+// TABS-26: the file of a tab deleted outside zendo keeps its tab, which says that the file is not
+// there; a file from the tree opens a tab of its own.
 #[tokio::test]
-async fn the_tab_of_a_deleted_document_takes_the_next_one() {
+async fn a_file_gone_outside_keeps_its_tab() {
     let d = scratch("deleted");
     let root = d.join("repo");
     let mut a = on_a(&root);
@@ -723,11 +811,197 @@ async fn the_tab_of_a_deleted_document_takes_the_next_one() {
     a.focus_on(Focus::Tree);
     a.open_file(root.join("docs/c.md"));
     a.tick();
-    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/c.md".into()], 1));
+    let names = vec!["docs/a.md".into(), "docs/b.md".into(), "docs/c.md".into()];
+    assert_eq!(tabs(&a), (names.clone(), 2));
+    alt(&mut a, ',');
+    a.tick();
+    assert_eq!(tabs(&a), (names, 1), "the tab of the gone file stays");
+    let rows = draw(&mut a, 120, 30);
+    assert!(
+        rows.iter().any(|r| r.contains("is not there")),
+        "the tab says that its file is not there: {rows:#?}"
+    );
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-4, TABS-16: the tree opens a document that another tab holds: that tab is active, at its
+// TABS-29: a file has one tab in a workspace, whatever path names it: a link through `.` and
+// `..`, and a symbolic link to it, show the tab of the file.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_file_has_one_tab_whatever_its_path() {
+    use std::os::unix::fs::symlink;
+    let d = scratch("one-tab-each-file");
+    let root = d.join("repo");
+    fs::write(
+        root.join("docs/b.md"),
+        "# B\n\nsee ./docs/../docs/a.md here\n",
+    )
+    .unwrap();
+    symlink(root.join("docs/a.md"), root.join("link.md")).unwrap();
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.tick();
+    ctrl_click(&mut a, "./docs/../docs/a.md", 4);
+    let names = vec!["docs/a.md".to_string(), "docs/b.md".to_string()];
+    assert_eq!(tabs(&a), (names.clone(), 0), "the link through `..`");
+    alt(&mut a, '.');
+    a.open_file(root.join("link.md"));
+    a.tick();
+    a.tick();
+    assert_eq!(tabs(&a), (names, 0), "the symbolic link");
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-2, TABS-29: a link to a line, through another path of a file that has a tab, shows that tab
+// at the line of the link, also at the first line, not at the place where the user left it; a link
+// with no line shows the place.
+#[cfg(unix)]
+#[tokio::test]
+async fn another_path_of_a_file_opens_its_tab_at_the_line() {
+    use std::os::unix::fs::symlink;
+    let d = scratch("one-tab-line");
+    let root = d.join("repo");
+    fs::write(root.join("docs/a.md"), format!("# A\n\n{}", long("ant"))).unwrap();
+    symlink(root.join("docs/a.md"), root.join("link.md")).unwrap();
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.tick();
+    let line_of = |a: &mut App| {
+        draw(a, 120, 30);
+        cursor_map::read_cursor(a).map(|(line, _)| line)
+    };
+    // The first line, as the path of the tab opens it.
+    a.open_in_tab(root.join("docs/a.md"), Some(1));
+    a.tick();
+    let first = line_of(&mut a);
+    assert!(first < Some(10), "{first:?}");
+    alt(&mut a, '.');
+    for (line, want) in [(Some(30), Some(29)), (None, Some(29)), (Some(1), first)] {
+        a.open_in_tab(root.join("link.md"), line);
+        a.tick();
+        a.tick();
+        assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 0));
+        assert_eq!(line_of(&mut a), want, "the link to {line:?}");
+        alt(&mut a, '.');
+    }
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-24 (issue #85): the tab row, the saved tabs and the note pane name the same file, also for
+// a large document and for a file that cannot be read.
+#[tokio::test]
+async fn a_tab_names_the_document_on_the_screen() {
+    let d = scratch("names");
+    let root = d.join("repo");
+    let line = "- a line of a long document, long enough for its bytes to count fast\n";
+    let large = line.repeat((10 << 20) / line.len() + 100);
+    fs::write(root.join("docs/large.md"), large).unwrap();
+    fs::write(root.join("docs/data.md"), [0xff, 0xfe, 0x00, 0x41]).unwrap();
+    let mut a = on_a(&root);
+    for (name, file) in [
+        ("docs/large.md", " large.md "),
+        ("docs/data.md", " data.md "),
+    ] {
+        a.open_file(root.join(name));
+        a.tick();
+        let row = draw(&mut a, 120, 30)[1].clone();
+        let (paths, active) = tabs(&a);
+        let saved = query::state(&a)
+            .session_tabs
+            .get(&0)
+            .cloned()
+            .unwrap_or_default();
+        assert_eq!(
+            (
+                paths.get(active).map(String::as_str),
+                saved.docs.get(saved.active).map(|d| d.path.as_str()),
+                current(&a).ends_with(name),
+                row.contains(file)
+            ),
+            (Some(name), Some(name), true, true),
+            "{row}"
+        );
+    }
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-11, TABS-30: a tab left in write mode is saved; another program changes its file while
+// another tab shows; back on the tab, write mode holds the change from outside.
+#[tokio::test]
+async fn a_tab_in_write_mode_sees_a_change_from_outside() {
+    let d = scratch("write-outside");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(docs::Msg::editor_cursor(usize::MAX, usize::MAX));
+    typ(&mut a, " mine");
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.tick();
+    let saved = fs::read_to_string(root.join("docs/a.md")).unwrap();
+    // The hard wrap of write mode can move the typed word to a row of its own: the link line of
+    // `scratch` is long, so the test looks for the word, not for its space.
+    assert!(
+        saved.contains("mine"),
+        "the change of the tab saves: {saved}"
+    );
+    fs::write(root.join("docs/a.md"), format!("{saved}outside\n")).unwrap();
+    a.look();
+    alt(&mut a, ',');
+    a.tick();
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode");
+    let text = query::docs(&a).edit_text();
+    assert!(
+        text.contains("mine") && text.lines().any(|l| l == "outside"),
+        "{text}"
+    );
+    let _ = fs::remove_dir_all(&d);
+}
+
+/// The paths of the tabs of agent session `n`.
+fn tabs_of(a: &App, n: usize) -> Vec<String> {
+    query::docs(a)
+        .tabs_view(n)
+        .map(|t| t.paths)
+        .unwrap_or_default()
+}
+
+// TABS-33: a delete in zendo closes the tab of the file in each workspace whose checkout holds it;
+// a workspace whose last tab holds the file keeps that tab, which says that the file is not there.
+#[tokio::test]
+async fn a_delete_in_zendo_closes_the_tab_in_each_workspace() {
+    let d = scratch("delete-each");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    session_key(&mut a, 1);
+    a.tick();
+    a.open_in_tab(root.join("docs/a.md"), None);
+    assert_eq!(tabs_of(&a, 1), ["docs/b.md", "docs/a.md"]);
+    session_key(&mut a, 2);
+    a.tick();
+    a.open_in_tab(root.join("docs/c.md"), None);
+    alt(&mut a, ',');
+    alt(&mut a, 'w');
+    assert_eq!(tabs_of(&a, 2), ["docs/c.md"]);
+    session_key(&mut a, 0);
+    a.tick();
+    file_act(&mut a, "docs/b.md", 'd');
+    key(&mut a, KeyCode::Char('y'));
+    assert!(!root.join("docs/b.md").exists(), "the tree deleted b.md");
+    file_act(&mut a, "docs/c.md", 'd');
+    key(&mut a, KeyCode::Char('y'));
+    a.tick();
+    assert_eq!(tabs_of(&a, 0), ["docs/a.md"], "workspace 1");
+    assert_eq!(tabs_of(&a, 1), ["docs/a.md"], "workspace 2");
+    assert_eq!(
+        tabs_of(&a, 2),
+        ["docs/c.md"],
+        "the last tab of workspace 3 stays"
+    );
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-2, TABS-25: the tree opens a document that another tab holds: that tab is active, at its
 // place.
 #[tokio::test]
 async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
@@ -761,7 +1035,7 @@ async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-4, FIND-11: find opens a line of a document that another tab holds: the tab is active, and
+// TABS-2, FIND-11: find opens a line of a document that another tab holds: the tab is active, and
 // the cursor stays on the line of find.
 #[tokio::test]
 async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
@@ -794,6 +1068,59 @@ async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
     let _ = fs::remove_dir_all(&d);
 }
 
+// TABS-1, TABS-28: each open of a document that no tab holds opens a tab right of the active
+// one: from the tree, from find (`alt-/`, its name, `enter`), from the notes list (`o`, `enter`)
+// and by a link; a move of the cursor of the tree opens none and keeps the document.
+#[tokio::test]
+async fn every_open_of_a_new_document_opens_a_tab() {
+    let d = scratch("every-open");
+    let root = d.join("repo");
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    fs::write(root.join("docs/notes/d.md"), "# D\n\nsee docs/e.md\n").unwrap();
+    fs::write(root.join("docs/e.md"), "# E\n").unwrap();
+    let mut a = on_a(&root);
+    a.toggle_tree();
+    a.focus_on(Focus::Tree);
+    key(&mut a, KeyCode::Char('j'));
+    key(&mut a, KeyCode::Char('j'));
+    a.tick();
+    assert_eq!(
+        tabs(&a),
+        (vec!["docs/a.md".into()], 0),
+        "a move of the tree"
+    );
+    assert!(current(&a).ends_with("docs/a.md"), "{}", current(&a));
+    a.open_file(root.join("docs/b.md"));
+    a.tick();
+    alt(&mut a, '/');
+    typ(&mut a, "c.md");
+    a.settle_find();
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    assert!(current(&a).ends_with("docs/c.md"), "find: {}", current(&a));
+    a.focus_on(Focus::Tree);
+    key(&mut a, KeyCode::Char('o'));
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    assert!(
+        current(&a).ends_with("docs/notes/d.md"),
+        "notes: {}",
+        current(&a)
+    );
+    a.focus_on(Focus::Note);
+    ctrl_click(&mut a, "docs/e.md", 2);
+    let names = [
+        "docs/a.md",
+        "docs/b.md",
+        "docs/c.md",
+        "docs/notes/d.md",
+        "docs/e.md",
+    ];
+    assert_eq!(tabs(&a), (names.map(String::from).to_vec(), 4));
+    assert!(current(&a).ends_with("docs/e.md"), "{}", current(&a));
+    let _ = fs::remove_dir_all(&d);
+}
+
 // TABS-13: an active index past the end in the state file does not hold the place still.
 #[tokio::test]
 async fn an_active_index_past_the_end_lets_the_cursor_move() {
@@ -820,7 +1147,7 @@ async fn an_active_index_past_the_end_lets_the_cursor_move() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-4, TABS-16: `]` steps to a note that another tab holds: that tab is active, at its place.
+// TABS-2, TABS-25: `]` steps to a note that another tab holds: that tab is active, at its place.
 #[tokio::test]
 async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
     let d = scratch("next-note");
@@ -973,7 +1300,7 @@ async fn a_click_on_the_float_closes_no_tab() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-14, FILES-53: a rename in zendo changes the path of the tab that had the file; the tab
+// TABS-14: a rename in zendo changes the path of the tab that had the file; the tab
 // stays where it was, and the state file keeps the new path.
 #[tokio::test]
 async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
@@ -1015,7 +1342,103 @@ async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-14, FILES-53 (B4A-1): a rename in the checkout of one session renames the tabs and the last
+/// Rename the file `rel` of the tree to `name` in its folder, as the user does (`r`, the name,
+/// `enter`), with no tick after the key.
+fn rename_to(a: &mut App, rel: &str, name: &str) {
+    file_act(a, rel, 'r');
+    for _ in 0..30 {
+        key(a, KeyCode::Backspace);
+    }
+    typ(a, name);
+    key(a, KeyCode::Enter);
+}
+
+// TABS-14: the tab of a renamed file shows its new name in the same step in which the tree shows
+// it, with the state of the tab: no tick comes between them.
+#[tokio::test]
+async fn a_rename_changes_the_tab_in_one_step() {
+    let d = scratch("rename-one-step");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.tick();
+    rename_to(&mut a, "docs/b.md", "z.md");
+    assert!(
+        root.join("docs/z.md").is_file(),
+        "the file has its new name"
+    );
+    let rows = draw(&mut a, 120, 30);
+    let tree = rows.iter().skip(2).any(|r| r.contains("z.md"));
+    assert_eq!(
+        (rows[1].contains(" z.md "), tree, tabs(&a).0),
+        (
+            true,
+            true,
+            vec!["docs/a.md".to_string(), "docs/z.md".into()]
+        ),
+        "{rows:#?}"
+    );
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-32: a rename in zendo onto the path of a tab whose file is not there closes that tab and
+// keeps the tab of the moved file, active where the closed tab was.
+#[tokio::test]
+async fn a_move_onto_a_gone_file_keeps_one_tab() {
+    let d = scratch("move-onto-gone");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.open_in_tab(root.join("docs/c.md"), None);
+    a.tick();
+    fs::remove_file(root.join("docs/b.md")).unwrap();
+    a.look();
+    rename_to(&mut a, "docs/a.md", "b.md");
+    a.tick();
+    assert!(root.join("docs/b.md").is_file(), "a.md has the name b.md");
+    assert_eq!(
+        tabs(&a),
+        (vec!["docs/b.md".to_string(), "docs/c.md".into()], 1)
+    );
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-32, FAIL-1: a rename in zendo onto the path of a tab whose text is not saved, as its save
+// failed, is refused and says why; the file keeps its name.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_move_onto_a_tab_with_unsaved_text_is_refused() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = scratch("move-onto-unsaved");
+    let root = d.join("repo");
+    let docs = root.join("docs");
+    let mut a = on_a(&root);
+    a.open_in_tab(docs.join("b.md"), None);
+    a.tick();
+    key(&mut a, KeyCode::Char('i'));
+    typ(&mut a, "zz");
+    fs::set_permissions(&docs, Permissions::from_mode(0o555)).unwrap();
+    if fs::write(docs.join("probe"), "x").is_ok() {
+        // root writes into a read-only folder: the save cannot fail here.
+        fs::set_permissions(&docs, Permissions::from_mode(0o755)).unwrap();
+        return eprintln!("skipped: a read-only folder does not stop this user");
+    }
+    alt(&mut a, ',');
+    fs::set_permissions(&docs, Permissions::from_mode(0o755)).unwrap();
+    fs::remove_file(docs.join("b.md")).unwrap();
+    a.look();
+    rename_to(&mut a, "docs/c.md", "b.md");
+    a.tick();
+    assert!(
+        docs.join("c.md").is_file() && !docs.join("b.md").exists(),
+        "the move is refused"
+    );
+    let said = query::status(&a).view().said.unwrap_or_default();
+    assert!(said.contains("not saved"), "{said}");
+    let _ = fs::remove_dir_all(&d);
+}
+
+// TABS-14 (B4A-1): a rename in the checkout of one session renames the tabs and the last
 // document of the sessions whose checkout holds the file, not those of a session whose file of the
 // same name did not move.
 #[tokio::test]
@@ -1066,12 +1489,14 @@ async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
         "session 1 follows its file: {:?}",
         tabs(&a).0
     );
-    // FILES-53 (B4A-11): the last document of session 0 is the file of the main checkout, which
-    // did not move; that of session 1 follows its file.
-    let last = |a: &App, n: usize| query::state(a).session_docs.get(&n).map(|d| d.path.clone());
-    assert_eq!(
-        (last(&a, 0).as_deref(), last(&a, 1).as_deref()),
-        (Some("docs/b.md"), Some("docs/z.md"))
+    // TABS-14 (B4A-11): the tab of session 0 holds the file of the main checkout, which did not
+    // move; the tab of session 1 follows its file.
+    assert!(
+        tabs_of(&a, 0).contains(&"docs/b.md".to_string())
+            && tabs_of(&a, 1).contains(&"docs/z.md".to_string()),
+        "{:?} {:?}",
+        tabs_of(&a, 0),
+        tabs_of(&a, 1)
     );
     session_key(&mut a, 0);
     a.look();
@@ -1358,9 +1783,9 @@ async fn the_class_follows_the_disk() {
     let _ = fs::remove_dir_all(&d);
 }
 
-// TABS-4, TABS-22: while the float is open, the tab row shows the document behind it in its active
-// tab, though no tab holds it yet: that tab has the color of its file too. The screen behind the
-// float is dim, so the test reads the class that the tab row draws.
+// TABS-1, TABS-22: while the float is open, a document that opens behind it opens its tab, and the
+// tab has the color of its file. The screen behind the float is dim, so the test reads the class
+// that the tab row draws.
 #[tokio::test]
 async fn a_tab_behind_the_float_has_the_color_of_its_file() {
     let d = with_others("float");
@@ -1373,10 +1798,13 @@ async fn a_tab_behind_the_float_has_the_color_of_its_file() {
     a.tick();
     assert!(query::docs(&a).float_open(), "the float stays");
     assert!(
-        draw(&mut a, 120, 30)[1].starts_with(" gen.md "),
+        draw(&mut a, 120, 30)[1].contains(" gen.md "),
         "the tab row shows the document behind the float"
     );
-    assert_eq!(tabs(&a).0, ["docs/a.md"], "no tab holds it yet");
+    assert_eq!(
+        tabs(&a),
+        (vec!["docs/a.md".into(), "target/gen.md".into()], 1)
+    );
     let whose = colors::whose(&a, "target/gen.md");
     assert_eq!(whose, Whose::Foreign, "the active tab behind the float");
     let _ = fs::remove_dir_all(&d);
@@ -1440,12 +1868,9 @@ async fn saved_tabs_with_dot_dot_take_the_path_of_their_file() {
         (vec!["docs/a.md".into(), "docs/b.md".into()], 1),
         "one tab of b.md, the active one"
     );
-    assert_eq!(
-        query::state(&a)
-            .session_docs
-            .get(&0)
-            .map(|d| d.path.as_str()),
-        Some("docs/b.md")
+    assert!(
+        query::state(&a).session_docs.is_empty(),
+        "the last document of an older zendo is a tab now (FILES-50)"
     );
     a.open_in_tab(root.join("docs/b.md"), None);
     a.tick();

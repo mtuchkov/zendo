@@ -5,22 +5,30 @@ use super::{Msg, News, SessionMsg, whose};
 use crate::core::shared::tab_row::Files;
 
 /// The agent session that the news is for, and the message that it gives the tabs of that
-/// session (TABS-21, TABS-22).
+/// session (TABS-21, TABS-22, TABS-29).
 pub fn for_session(news: News) -> (usize, SessionMsg) {
-    let News::Whose {
-        session,
-        ticket,
-        files,
-        facts,
-        rules,
-    } = news;
-    let found = whose::Msg::Found {
-        ticket,
-        files,
-        facts,
-        rules,
-    };
-    (session, SessionMsg::Whose(found))
+    match news {
+        News::Whose {
+            session,
+            ticket,
+            files,
+            facts,
+            rules,
+        } => {
+            let found = whose::Msg::Found {
+                ticket,
+                files,
+                facts,
+                rules,
+            };
+            (session, SessionMsg::Whose(found))
+        }
+        News::Files {
+            session,
+            ticket,
+            files,
+        } => (session, SessionMsg::Files { ticket, files }),
+    }
 }
 
 impl Msg {

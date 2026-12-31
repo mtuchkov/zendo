@@ -2,10 +2,10 @@
 //! (COMP-4): the root reads plain values and sends messages; it holds no model of the tabs.
 use super::super::{Docs, Msg, Out};
 use crate::core::docs;
-use crate::core::shared::Ticket;
 use crate::core::shared::state::LastDoc;
 use crate::core::shared::tab_row::{Facts, Files, TabsView, Whose};
 use crate::core::shared::tabs_io::{Cmd as TabsCmd, News};
+use crate::core::shared::{Task, Ticket};
 use crate::core::times;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -49,7 +49,7 @@ fn the_probe_of_a_change_keeps_the_tabs() {
     assert_eq!(d.tabs_view(1), view(&["a.md", "b.md"], 1));
     assert!(!d.tabs_change(&Msg::tab_close(2)), "a session with no tabs");
     assert_eq!(d.tabs_view(2), None);
-    assert!(!d.tabs_change(&Msg::tab_sync(1, doc("a.md"))));
+    assert!(!d.tabs_change(&Msg::tab_place(1, doc("a.md"))));
 }
 
 // TABS-3, TABS-13, HIST-1, HIST-6: the root reads the tabs of each session as plain values: the
@@ -107,22 +107,29 @@ fn back_tells_where_it_went() {
     assert_eq!(to.as_deref(), Some("a.md"));
 }
 
-// TABS-4, FILES-51, TABS-19: the document that the note pane shows goes into the active tab; it
-// goes into a tab of its own while the document of the active tab is missing only in the checkout
-// of the session.
+// TABS-24: the document that the note pane shows changes the path of no tab.
 #[test]
-fn a_shown_document_goes_into_the_active_tab() {
+fn a_shown_document_changes_no_tab() {
     let mut d = Docs::default();
     send(&mut d, Msg::tab_open(1, "a.md".into()));
-    send(&mut d, Msg::tab_shown(1, "b.md".into(), false));
-    assert_eq!(d.tabs_view(1), view(&["b.md"], 0));
-    send(&mut d, Msg::tab_shown(1, "c.md".into(), true));
-    assert_eq!(d.tabs_view(1), view(&["b.md", "c.md"], 1));
-    assert_eq!(d.active_tab(1).map(|t| t.path.as_str()), Some("c.md"));
+    send(&mut d, Msg::tab_shown(1, "b.md".into()));
+    assert_eq!(d.tabs_view(1), view(&["a.md"], 0));
 }
 
-// TABS-4, TABS-16: a document opens that another tab holds: that tab becomes active, and the group
-// tells its place, where the note pane goes; while the active tab holds it, nothing changes.
+// TABS-1: the user opens a document that no tab holds: a new tab right of the active one holds it.
+#[test]
+fn an_open_document_with_no_tab_opens_a_tab() {
+    let mut d = two_tabs();
+    send(&mut d, Msg::tab_of_open(1, "c.md".into()));
+    let view = d.tabs_view(1).expect("tabs");
+    assert_eq!(
+        (view.paths.len(), view.paths.get(view.active)),
+        (3, Some(&"c.md".to_string()))
+    );
+}
+
+// TABS-2: a document opens that another tab holds: that tab becomes active, and the group tells
+// its place, where the note pane goes; while the active tab holds it, nothing changes.
 #[test]
 fn the_tab_of_an_open_document_shows_at_its_place() {
     let mut d = two_tabs();
@@ -131,7 +138,7 @@ fn the_tab_of_an_open_document_shows_at_its_place() {
         text: Some((9, 2)),
         ..doc("b.md")
     };
-    send(&mut d, Msg::tab_sync(1, kept.clone()));
+    send(&mut d, Msg::tab_place(1, kept.clone()));
     send(&mut d, Msg::tab_show(1, 0));
     let outs = send(&mut d, Msg::tab_of_open(1, "b.md".into()));
     let at = outs.iter().find_map(|o| match o {
@@ -161,6 +168,7 @@ fn the_colors_of_the_tabs_are_facts_of_the_group() {
     let ticket: Option<Ticket> = outs.iter().find_map(|o| match o {
         Out::Do(docs::Cmd::Tabs { session: 1, ask }) => match ask {
             TabsCmd::Whose { ticket, .. } => Some(*ticket),
+            TabsCmd::Files { .. } => None,
         },
         _ => None,
     });
@@ -195,7 +203,7 @@ fn the_colors_of_the_tabs_are_facts_of_the_group() {
 }
 
 // TICKET-7, TABS-13: the tabs of the saved state replace the tabs of each session, and the
-// question of the colors that waits ends with them: the group tells its cancel first.
+// questions of the colors and of the files that wait end with them: the group cancels both.
 #[test]
 fn the_saved_tabs_end_the_question_that_waits() {
     let mut d = two_tabs();
@@ -208,12 +216,24 @@ fn the_saved_tabs_end_the_question_that_waits() {
     let [(1, ticket)] = d.tabs_waiting()[..] else {
         panic!("a question waits");
     };
-    let outs = send(&mut d, Msg::tabs_loaded(Default::default()));
+    let outs = send(
+        &mut d,
+        Msg::tabs_loaded(Default::default(), Default::default()),
+    );
     assert!(
-        matches!(&outs[..], [Out::TabsCancel { session: 1, ticket: t }] if *t == ticket),
+        matches!(
+            &outs[..],
+            [
+                Out::TabsCancel { task: Task::TabsWhose(1), ticket: t },
+                Out::TabsCancel { task: Task::TabsFiles(1), .. },
+            ] if *t == ticket
+        ),
         "{outs:?}"
     );
     assert!(d.tabs_waiting().is_empty());
-    let again = send(&mut d, Msg::tabs_loaded(Default::default()));
+    let again = send(
+        &mut d,
+        Msg::tabs_loaded(Default::default(), Default::default()),
+    );
     assert!(again.is_empty(), "nothing waits");
 }

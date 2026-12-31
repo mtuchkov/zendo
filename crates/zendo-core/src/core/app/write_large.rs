@@ -30,7 +30,10 @@ pub(in crate::core) fn writes(app: &App) -> bool {
 /// `i` or enter: write mode on the large document of the note pane, if it shows one; true then.
 pub(in crate::core) fn start(app: &mut App, cmds: &mut Commands) -> bool {
     let height = read_large::height(app);
-    let start = docs::Msg::Wish(docs::Wish::LargeStart { height });
+    let start = docs::Msg::Wish(docs::Wish::LargeStart {
+        height,
+        session: app.state.session,
+    });
     let mut started = false;
     for out in shown::docs(app, start) {
         match out {

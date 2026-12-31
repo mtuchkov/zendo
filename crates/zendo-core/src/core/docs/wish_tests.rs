@@ -134,7 +134,16 @@ fn write_mode_stays_when_the_chat_takes_the_screen() {
 #[test]
 fn no_large_document_takes_the_start_of_write_mode() {
     let mut d = group();
-    assert!(wish(&mut d, Wish::LargeStart { height: 20 }).is_empty());
+    assert!(
+        wish(
+            &mut d,
+            Wish::LargeStart {
+                height: 20,
+                session: 0
+            }
+        )
+        .is_empty()
+    );
 }
 
 // ASYNC-4, VIEW-4: the delta wants the diff of the document of the note pane; with none, of no
@@ -240,15 +249,14 @@ fn active(d: &Docs) -> Option<String> {
     d.active_tab(0).map(|doc| doc.path.clone())
 }
 
-// TABS-3, TABS-4: the document that the note pane shows goes into the active tab; while the screen
-// waits for a look to follow the session that the user chose, it shows the document of the session
-// that the user left, which goes into no tab.
+// TABS-3, TABS-24: with no tab, the document that the note pane shows is the first tab; while the
+// screen waits for a look to follow the session that the user chose, it shows the document of the
+// session that the user left, which goes into no tab.
 #[test]
 fn a_tab_takes_the_shown_document_unless_the_screen_follows_a_session() {
     let shown = || Wish::TabShown {
         session: 0,
         path: "docs/a.md".into(),
-        own_tab: false,
     };
     let mut d = group();
     d.update(Msg::library_follow_at_look(), times::now());
@@ -259,7 +267,7 @@ fn a_tab_takes_the_shown_document_unless_the_screen_follows_a_session() {
     assert_eq!(active(&d).as_deref(), Some("docs/a.md"));
 }
 
-// TABS-4: the file of the chosen tab is there: a file that the last look found missing is read
+// TABS-26: the file of the chosen tab is there: a file that the last look found missing is read
 // again; a file that no look missed asks for nothing.
 #[test]
 fn a_tab_whose_file_the_look_missed_reads_again() {
@@ -345,10 +353,19 @@ fn large_shown() -> Docs {
 fn write_mode_starts_on_the_large_document_that_shows() {
     let mut d = large_shown();
     let writes = |outs: &[Out]| outs.iter().any(|o| matches!(o, Out::LargeWrites));
-    assert!(writes(&wish(&mut d, Wish::LargeStart { height: 10 })));
+    assert!(writes(&wish(
+        &mut d,
+        Wish::LargeStart {
+            height: 10,
+            session: 0
+        }
+    )));
     assert!(!writes(&wish(
         &mut group(),
-        Wish::LargeStart { height: 10 }
+        Wish::LargeStart {
+            height: 10,
+            session: 0
+        }
     )));
 }
 
@@ -399,7 +416,13 @@ fn write_mode_waits_while_a_key_shows_another_version() {
         d.library_view().peek.is_some(),
         "a key holds the other version"
     );
-    let outs = wish(&mut d, Wish::LargeStart { height: 10 });
+    let outs = wish(
+        &mut d,
+        Wish::LargeStart {
+            height: 10,
+            session: 0,
+        },
+    );
     assert!(
         !outs.iter().any(|o| matches!(o, Out::LargeWrites)),
         "{outs:?}"

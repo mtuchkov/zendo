@@ -15,7 +15,8 @@ use crate::core::shared::large_read::{Failure, Scan, Stamp};
 use crate::core::shared::library_io;
 use crate::core::shared::read_place;
 use crate::core::times;
-use crate::core::{docs, ui};
+use crate::core::{agent, app, docs, ui};
+use crate::keys;
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::text::decor::Decor;
 use crate::text::windows::LineIndex;
@@ -625,9 +626,14 @@ fn the_autosave_saves_the_edits_after_a_pause() {
 
 /// The commands of the open of the large document `/r/other.log` in the note pane.
 fn open_other(app: &mut App) -> Vec<Cmd> {
-    let mut cmds = run(app, |app, cmds| {
+    opens(app, "/r/other.log", |app, cmds| {
         files::open_file(app, cmds, PathBuf::from("/r/other.log"))
-    });
+    })
+}
+
+/// The act `act` opens the large document `path`, and the runtime answers its open.
+fn opens(app: &mut App, path: &str, act: impl FnOnce(&mut App, &mut Commands)) -> Vec<Cmd> {
+    let mut cmds = run(app, act);
     let (ticket, height) = cmds
         .iter()
         .find_map(|cmd| {
@@ -647,12 +653,53 @@ fn open_other(app: &mut App) -> Vec<Cmd> {
         app,
         Msg::docs(library_io::News::LargeOpened {
             ticket,
-            path: PathBuf::from("/r/other.log"),
+            path: PathBuf::from(path),
             budget: BUDGET,
             height,
         }),
     ));
     cmds
+}
+
+// TABS-11, TABS-25, DOC-32: the tab of a large document comes back at its line, in read mode or in
+// write mode as the user left it, with its first line on the screen where it was.
+#[test]
+fn a_tab_of_a_large_document_keeps_its_place_and_its_mode() {
+    let whole = text(20_000);
+    for writes in [false, true] {
+        let mut app = writing(&whole);
+        if !writes {
+            key(&mut app, KeyCode::Esc);
+        }
+        assert_eq!(write_large::writes(&app), writes);
+        for _ in 0..5 {
+            let more = asks(&key(&mut app, KeyCode::PageDown));
+            answer_all(&mut app, &whole, more);
+        }
+        for _ in 0..3 {
+            key(&mut app, KeyCode::Right);
+        }
+        step(&mut app, Msg::Tick);
+        let left = (app.docs.large_place(), app.docs.large_col());
+        assert!(left.0.is_some_and(|(_, row)| row > 50), "{left:?}");
+        assert_eq!(left.1, writes.then_some(3));
+        let other = asks(&open_other(&mut app));
+        answer_all(&mut app, "x\n", other);
+        step(&mut app, Msg::Tick);
+        assert!(!write_large::writes(&app));
+        let back = asks(&opens(&mut app, "/r/big.log", |app, cmds| {
+            app::note_tabs::tab_action(app, cmds, keys::GlobalAct::PrevTab)
+        }));
+        answer_all(&mut app, &whole, back);
+        step(&mut app, Msg::Tick);
+        assert_eq!(
+            (
+                (app.docs.large_place(), app.docs.large_col()),
+                write_large::writes(&app)
+            ),
+            (left, writes)
+        );
+    }
 }
 
 /// The document of the ask `ask`.
@@ -680,6 +727,127 @@ fn answer_doc(app: &mut App, doc: u64, text: &str, asks_now: Vec<large_read::Cmd
         }
     }
     saves
+}
+
+/// The large document `/r/big.log` left in write mode for another one, and then opened again by
+/// `act`: the scans and the reads that wait.
+fn left_and_back(
+    app: &mut App,
+    whole: &str,
+    act: impl FnOnce(&mut App, &mut Commands),
+) -> Vec<large_read::Cmd> {
+    let other = asks(&open_other(app));
+    answer_all(app, "x\n", other);
+    step(app, Msg::Tick);
+    assert!(!write_large::writes(app));
+    let back = asks(&opens(app, "/r/big.log", act));
+    assert!(!back.is_empty(), "the scan waits: {}", whole.len());
+    back
+}
+
+// TABS-25, DOC-32: the scan of a large document that comes back in write mode ends after the user
+// went to the chat: write mode starts, and the keys stay in the chat.
+#[test]
+fn a_large_tab_that_comes_back_does_not_take_the_keys() {
+    let whole = text(20_000);
+    let mut app = writing(&whole);
+    let back = left_and_back(&mut app, &whole, |app, cmds| {
+        app::note_tabs::tab_action(app, cmds, keys::GlobalAct::PrevTab)
+    });
+    run(&mut app, |app, cmds| {
+        app::events::agent_msg(app, cmds, agent::Msg::view_show())
+    });
+    app.focus = Focus::Claude;
+    answer_all(&mut app, &whole, back);
+    step(&mut app, Msg::Tick);
+    assert!(write_large::writes(&app));
+    assert_eq!(app.focus, Focus::Claude);
+}
+
+// TABS-25, DOC-32: a tab of a large document that comes back in write mode is in write mode at once:
+// before the scan ends a letter types nothing, and esc ends write mode for good.
+#[test]
+fn esc_ends_write_mode_of_a_large_tab_that_waits_for_its_scan() {
+    let whole = text(20_000);
+    for esc in [false, true] {
+        let mut app = writing(&whole);
+        let mut back = left_and_back(&mut app, &whole, |app, cmds| {
+            app::note_tabs::tab_action(app, cmds, keys::GlobalAct::PrevTab)
+        });
+        assert!(write_large::writes(&app), "before the scan ends");
+        back.extend(asks(&key(&mut app, KeyCode::Char('j'))));
+        if esc {
+            back.extend(asks(&key(&mut app, KeyCode::Esc)));
+            assert!(!write_large::writes(&app));
+        }
+        answer_all(&mut app, &whole, back);
+        step(&mut app, Msg::Tick);
+        assert_eq!(write_large::writes(&app), !esc);
+        assert_ne!(app.docs.large_edited(), Some(true), "no letter was typed");
+    }
+}
+
+// TABS-25, DOC-32: esc while the scan runs is the last word on the mode of the tab, also when the
+// user leaves the tab before the scan ends.
+#[test]
+fn a_large_tab_left_after_esc_comes_back_in_read_mode() {
+    let whole = text(20_000);
+    let mut app = writing(&whole);
+    let back = |app: &mut App, cmds: &mut Commands| {
+        app::note_tabs::tab_action(app, cmds, keys::GlobalAct::PrevTab)
+    };
+    left_and_back(&mut app, &whole, back);
+    key(&mut app, KeyCode::Esc);
+    step(&mut app, Msg::Tick);
+    let again = left_and_back(&mut app, &whole, back);
+    assert!(!write_large::writes(&app));
+    answer_all(&mut app, &whole, again);
+    step(&mut app, Msg::Tick);
+    assert!(!write_large::writes(&app));
+}
+
+// TABS-25, DOC-32: a scan that fails, at once or after the retries of a file that changes, ends the
+// write mode that waits for it: a later scan that ends well does not start it.
+#[test]
+fn a_failed_scan_ends_write_mode_of_a_large_tab_for_good() {
+    let whole = text(20_000);
+    for failure in [Failure::Failed("no such disk".into()), Failure::Changed] {
+        let mut app = writing(&whole);
+        let back = left_and_back(&mut app, &whole, |app, cmds| {
+            app::note_tabs::tab_action(app, cmds, keys::GlobalAct::PrevTab)
+        });
+        assert!(write_large::writes(&app), "{failure:?}: before the scan");
+        let doc = app.docs.large_doc().expect("the large document");
+        fail_scans(&mut app, doc, &failure, back);
+        assert!(!write_large::writes(&app), "{failure:?}");
+        let later = asks(&run(&mut app, tests::touched));
+        assert!(!later.is_empty(), "{failure:?}: a later scan");
+        answer_all(&mut app, &whole, later);
+        step(&mut app, Msg::Tick);
+        assert!(app.docs.large_lines().is_some(), "{failure:?}: it ended");
+        assert!(!write_large::writes(&app), "{failure:?}: a later scan");
+    }
+}
+
+// TABS-2, TABS-25, DOC-32: a link to a line of a large document whose tab was left in write mode
+// shows the line in write mode, also when the user moves the view before the scan ends.
+#[test]
+fn a_large_tab_keeps_write_mode_at_the_line_of_a_link() {
+    let whole = text(20_000);
+    for moves in [false, true] {
+        let mut app = writing(&whole);
+        let mut back = left_and_back(&mut app, &whole, |app, cmds| {
+            app::note_tabs::open_in_tab(app, cmds, PathBuf::from("/r/big.log"), Some(40))
+        });
+        if moves {
+            back.extend(asks(&key(&mut app, KeyCode::PageDown)));
+        }
+        answer_all(&mut app, &whole, back);
+        step(&mut app, Msg::Tick);
+        assert!(write_large::writes(&app), "the view moved: {moves}");
+        let row = app.docs.large_place().map(|(_, row)| row);
+        assert!(moves || row == Some(39), "{row:?}");
+    }
 }
 
 // A6W-130, WRITE-18: the open of another large document saves the edits of the one in write mode

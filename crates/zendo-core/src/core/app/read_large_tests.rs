@@ -13,6 +13,7 @@ use crate::core::shared::large_doc;
 use crate::core::shared::large_read;
 use crate::core::shared::large_read::{Scan, Stamp};
 use crate::core::shared::library_io;
+use crate::core::shared::note::Note;
 use crate::core::shared::read_place;
 use crate::core::times;
 use crate::core::{docs, shared, ui};
@@ -22,7 +23,8 @@ use crate::text::select::{Region, Selection};
 use crate::text::windows;
 use crate::text::windows::LineIndex;
 use ratatui::layout::Rect;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use zendo_test_support::testing;
 use zendo_test_support::testing::screen::test_terminal;
 
 /// The budget of the windows in these tests: a head and a tail of 8 KiB, a ring of 48 KiB.
@@ -496,6 +498,7 @@ fn a_large_document_opens_at_the_place_of_the_open() {
         row: 3,
         col: 0,
         text: Some((10_000, 0)),
+        anchor: None,
     };
     shows_at(
         read_by(&text, at(session)),
@@ -724,4 +727,104 @@ fn a_drag_in_a_large_document_reads_the_cells_of_the_screen() {
             .any(|c| matches!(c, Cmd::Pointer(pointer::Cmd::ReadScreen(s)) if *s == start)),
         "{cmds:?}"
     );
+}
+
+/// The app on a screen of 100 by 30 with the small document `/r/small.md` open in the note pane:
+/// its tab names it (TABS-5).
+fn on_small(app: &mut App) {
+    app.cfg.root = PathBuf::from("/r");
+    step(
+        app,
+        Msg::Resize {
+            width: 100,
+            height: 30,
+        },
+    );
+    let small = PathBuf::from("/r/small.md");
+    let ticket = open_ticket(app, &small);
+    app.focus = Focus::Note;
+    let note = Note::of(&small, "# small\n\ntext\n".to_string(), testing::clock().1);
+    step(
+        app,
+        Msg::docs(library_io::News::Opened {
+            ticket,
+            path: small,
+            read: Some(Box::new(note)),
+            kept: None,
+            refused: None,
+        }),
+    );
+    step(app, Msg::Tick);
+    assert_eq!(shown_tab_name(app), Some("small.md".to_string()));
+}
+
+/// The ticket of the open of `path`, as the user opens it.
+fn open_ticket(app: &mut App, path: &Path) -> u64 {
+    let mut cmds = Commands::default();
+    files::open_file(app, &mut cmds, path.to_path_buf());
+    app_step::finish(app, cmds)
+        .iter()
+        .find_map(|cmd| {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument { ticket, .. })) = cmd
+            {
+                Some(*ticket)
+            } else {
+                None
+            }
+        })
+        .unwrap_or_else(|| panic!("the open of {}", path.display()))
+}
+
+/// The name of the active tab in the tab row of the screen.
+fn shown_tab_name(app: &App) -> Option<String> {
+    let (paths, active) = note_tabs::tab_paths(app, read_place::Pass::Front);
+    paths.get(active).cloned()
+}
+
+// TABS-5, TABS-24 (acceptance finding AT8, issue #85): a large file that opens after a small one shows
+// its own name in the tab row, not the name of the small one, and its tab holds it.
+#[test]
+fn a_large_file_names_its_tab() {
+    let mut app = tests::app();
+    on_small(&mut app);
+    let scan = asks(&opened(&mut app));
+    answer_all(&mut app, &text(20_000), scan);
+    step(&mut app, Msg::Tick);
+    assert_eq!(
+        app.docs.library_view().current,
+        Some(&PathBuf::from("/r/big.log")),
+        "the note pane shows big.log"
+    );
+    let held = note_tabs::active_tab(&app).map(|d| d.path.clone());
+    assert_eq!(
+        (shown_tab_name(&app), held),
+        (Some("big.log".to_string()), Some("big.log".to_string()))
+    );
+}
+
+// TABS-5, TABS-24 (acceptance finding AT8, issue #85): a file that cannot be read as text shows its own
+// name in the tab row, not the name of the document before it.
+#[test]
+fn an_unreadable_file_names_its_tab() {
+    let mut app = tests::app();
+    on_small(&mut app);
+    let bin = PathBuf::from("/r/data.bin");
+    let ticket = open_ticket(&mut app, &bin);
+    step(
+        &mut app,
+        Msg::docs(library_io::News::Opened {
+            ticket,
+            path: bin.clone(),
+            read: None,
+            kept: None,
+            refused: Some("stream did not contain valid UTF-8".to_string()),
+        }),
+    );
+    step(&mut app, Msg::Tick);
+    assert_eq!(
+        app.docs.library_view().current,
+        Some(&bin),
+        "the note pane shows data.bin"
+    );
+    assert_eq!(shown_tab_name(&app), Some("data.bin".to_string()));
 }

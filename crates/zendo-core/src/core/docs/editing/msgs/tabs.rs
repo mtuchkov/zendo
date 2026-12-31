@@ -8,6 +8,7 @@ use crate::core::docs::editing::tabs::saved;
 use crate::core::shared::state::LastDoc;
 use crate::core::shared::tab_row::Files;
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
 /// A message of the tabs of agent session `session`; a session with no tabs gets them.
 fn of(session: usize, msg: SessionMsg) -> Msg {
@@ -15,16 +16,45 @@ fn of(session: usize, msg: SessionMsg) -> Msg {
 }
 
 impl Msg {
-    /// The open document `doc` and its place go into the active tab of agent session `session`,
-    /// or into the tab that holds it already (TABS-2, TABS-4).
-    pub(in crate::core::docs) fn tab_sync(session: usize, doc: LastDoc) -> Msg {
-        of(session, SessionMsg::Sync(doc))
+    /// The place `doc` of the document on the screen goes into the active tab of agent session
+    /// `session` when that tab holds the document (TABS-24, TABS-25).
+    pub(in crate::core::docs) fn tab_place(session: usize, doc: LastDoc) -> Msg {
+        of(session, SessionMsg::Place(doc))
+    }
+
+    /// A delete in zendo of the file or the folder `key`: the tabs of the sessions `sessions` close
+    /// its tabs (TABS-33).
+    pub(in crate::core::docs) fn tabs_deleted(key: String, sessions: Vec<usize>) -> Msg {
+        Msg::Tabs(tabs::Msg::Deleted { key, sessions })
+    }
+
+    /// Ask which file each of `tabs` of agent session `session` holds (TABS-29).
+    pub(in crate::core::docs) fn tabs_ask_files(
+        session: usize,
+        tabs: Vec<(String, PathBuf)>,
+    ) -> Msg {
+        of(session, SessionMsg::AskFiles(tabs))
+    }
+
+    /// The open of the active tab of agent session `session` named a place (TABS-2).
+    pub(in crate::core::docs) fn tab_named(session: usize) -> Msg {
+        of(session, SessionMsg::Named)
+    }
+
+    /// The user leaves the active tab of agent session `session` (TABS-11, TABS-25).
+    pub(in crate::core::docs) fn tab_leave(session: usize) -> Msg {
+        Msg::Tabs(tabs::Msg::Leave { session })
     }
 
     /// A link opens the document `key` in agent session `session`: its tab is active, else a new
-    /// tab right of the active one (TABS-1, TABS-2, TABS-17).
-    pub(in crate::core::docs) fn tab_open(session: usize, key: String) -> Msg {
-        of(session, SessionMsg::Open(key))
+    /// tab right of the active one; the limit closes no tab of `unsaved` (TABS-1, TABS-2,
+    /// TABS-17).
+    pub(in crate::core::docs) fn tab_open(
+        session: usize,
+        path: String,
+        unsaved: BTreeSet<String>,
+    ) -> Msg {
+        of(session, SessionMsg::Open { path, unsaved })
     }
 
     /// The tab `i` of agent session `session` is active (TABS-8, TABS-18).
@@ -83,26 +113,29 @@ impl Msg {
         Msg::Tabs(tabs::Msg::follow(session, files))
     }
 
-    /// The note pane shows the document `path` of agent session `session`; `own_tab` while the
-    /// document of the active tab is missing only in the checkout of the session (TABS-4,
-    /// FILES-51, TABS-19).
-    pub(in crate::core::docs) fn tab_shown(session: usize, path: String, own_tab: bool) -> Msg {
-        Msg::Tabs(tabs::Msg::Shown {
-            session,
-            path,
-            own_tab,
-        })
+    /// The note pane shows the document `path` of agent session `session`: the active tab takes
+    /// its place when it holds that document (TABS-24, TABS-25).
+    pub(in crate::core::docs) fn tab_shown(session: usize, path: String) -> Msg {
+        Msg::Tabs(tabs::Msg::Shown { session, path })
     }
 
-    /// The document `path` opens in agent session `session`: where another tab holds it, that tab
-    /// becomes active, at its place (TABS-4, TABS-16).
-    pub(in crate::core::docs) fn tab_of_open(session: usize, path: String) -> Msg {
-        Msg::Tabs(tabs::Msg::OfOpen { session, path })
+    /// The user opens the document `path` in agent session `session`: its tab, else a new tab
+    /// (TABS-1, TABS-2).
+    pub(in crate::core::docs) fn tab_of_open(
+        session: usize,
+        path: String,
+        unsaved: BTreeSet<String>,
+    ) -> Msg {
+        of(session, SessionMsg::OfOpen { path, unsaved })
     }
 
-    /// The tabs of the saved state replace the tabs of each session, at the start (TABS-13).
-    pub(in crate::core::docs) fn tabs_loaded(saved: BTreeMap<usize, saved::Saved>) -> Msg {
-        Msg::Tabs(tabs::Msg::Loaded(saved))
+    /// The tabs of the saved state replace the tabs of each session, at the start; `last` has the
+    /// last documents that the state file of an older zendo keeps apart (TABS-13, FILES-50).
+    pub(in crate::core::docs) fn tabs_loaded(
+        saved: BTreeMap<usize, saved::Saved>,
+        last: BTreeMap<usize, LastDoc>,
+    ) -> Msg {
+        Msg::Tabs(tabs::Msg::Loaded { saved, last })
     }
 
     /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the

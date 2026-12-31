@@ -6,7 +6,7 @@ use crate::core::app::find::find_said;
 use crate::core::app::shown;
 use crate::core::app::work::work_said;
 use crate::core::app::{
-    Task, cmd, field_keys, files, files_open, info, library, library_said, new, work,
+    cmd, field_keys, files, files_open, info, library, library_said, new, note_tabs, work,
 };
 use crate::core::docs;
 use crate::core::shared::editor_io;
@@ -73,9 +73,10 @@ pub(in crate::core::app) fn docs_said(app: &mut App, cmds: &mut Commands, out: d
         // The sender of `docs::Msg::tab_of_open` reads the place of the tab
         // (`note_tabs::show_tab_of_open`).
         docs::Out::TabsChanged | docs::Out::Went { .. } | docs::Out::TabAt(_) => {}
+        docs::Out::TabsRenamed => note_tabs::keep_tabs(app),
         docs::Out::BackupFailed(_) => super::conflict::backup_failed(app),
-        docs::Out::TabsCancel { session, ticket } => {
-            cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(session), ticket)))
+        docs::Out::TabsCancel { task, ticket } => {
+            cmds.push(Cmd::Safe(SafeCmd::Cancel(task, ticket)))
         }
         docs::Out::Write(write) => cmds.push(Cmd::Docs(write)),
         // A held write and a move that waited go after the commands of the root, in the part of
@@ -296,7 +297,14 @@ pub(in crate::core) fn prompt_waits(app: &App) -> Option<String> {
 /// A file operation that the library asks for goes to the runtime, unless a waiting move or a
 /// conflict holds it.
 pub(in crate::core) fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
-    if let Some(path) = waits_for_a_move(app, &op) {
+    // A tab of the target with text that is not saved holds the move (TABS-32).
+    let blocked = match &op {
+        FileOp::Move { target, .. } => app.docs.move_blocked(target),
+        _ => None,
+    };
+    if let Some(why) = blocked {
+        info::flash(app, why);
+    } else if let Some(path) = waits_for_a_move(app, &op) {
         info::flash(
             app,
             format!(

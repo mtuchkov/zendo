@@ -23,7 +23,12 @@ impl LargeDocs {
                 .err()
                 .map(|why| vec![Out::Flash(why.into())])
                 .unwrap_or_default(),
+            Step::Resume(col) => {
+                owner.resume_write(col);
+                Vec::new()
+            }
             Step::Stop | Step::Warn => {
+                owner.resume = owner.resume.filter(|_| step != Step::Stop);
                 owner.writing.iter_mut().for_each(|writing| {
                     if step == Step::Stop {
                         writing.turn_off()

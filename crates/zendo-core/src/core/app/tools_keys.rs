@@ -111,7 +111,7 @@ fn holding(app: &App, at: &Path) -> Vec<usize> {
             .map(|side| side.input)
             .collect::<Vec<_>>()
     };
-    let sessions = (0..SESSIONS).filter(|s| version::holds(app, *s, at));
+    let sessions = (0..SESSIONS).filter(|s| app.docs.holds(*s, at));
     sessions
         .flat_map(|s| iter::once(s).chain(tabs(s)))
         .collect()

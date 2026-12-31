@@ -157,6 +157,7 @@ pub use say::SayStart;
 pub use say_text::SAY_HERE;
 mod plain;
 mod quit;
+mod session_tabs;
 mod storage_feed;
 mod tabs_queries;
 mod views;

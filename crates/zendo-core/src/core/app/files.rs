@@ -1,5 +1,5 @@
 //! Files: open, reload, write mode, save, and changes on disk.
-use super::{App, Commands, Focus, Mode, PathBuf, Place, SESSIONS};
+use super::{App, Commands, Focus, Mode, PathBuf, Place, SESSIONS, fit};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::shown;
@@ -53,6 +53,18 @@ pub(in crate::core) fn when_open(app: &mut App, cmds: &mut Commands, place: Plac
     files_open::place_when_open(app, cmds);
 }
 
+/// Write mode starts on the document that opened: a new file takes the keys (FILES-19); a tab that
+/// comes back in write mode leaves them where they are, as the user can write in the chat by now
+/// (TABS-25).
+pub(in crate::core) fn write_opened(app: &mut App, cmds: &mut Commands) {
+    let comes_back = note_tabs::active_tab(app).is_some_and(|tab| tab.write);
+    let focus = app.focus;
+    start_write(app, cmds, false);
+    if comes_back {
+        app.focus = focus;
+    }
+}
+
 pub(in crate::core) fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     if !new && write_large::start(app, cmds) {
         return;
@@ -65,6 +77,11 @@ pub(in crate::core) fn start_write(app: &mut App, cmds: &mut Commands, new: bool
     app_library::drop_open(app, cmds);
     steps::drop_step_read(app, cmds);
     events::agent_msg(app, cmds, agent::Msg::view_unpin());
+    if !new {
+        // The rows put the read cursor on the place in the text of the tab that comes back, before
+        // the editor takes it (TABS-25, DOC-4).
+        fit::read_placed(app, cmds);
+    }
     if new {
         files_apply::docs_msg(app, cmds, docs::Msg::editor_start_new());
     } else if let Some(n) = info::note_facts(app) {
@@ -183,7 +200,7 @@ pub(in crate::core) fn change_doc(app: &mut App, cmds: &mut Commands, path: Path
 }
 
 /// A place opens, or the tab changes: the editor in front ends its write mode as `done` ends it
-/// (`finish_write`, NAV-2, TABS-16).
+/// (`finish_write`, NAV-2, TABS-11).
 pub(in crate::core) fn finish_writing(app: &mut App, cmds: &mut Commands) {
     files_apply::docs_msg(app, cmds, docs::Msg::editor_finish());
 }
@@ -256,6 +273,8 @@ pub(in crate::core) fn leave_write(app: &mut App, cmds: &mut Commands) {
 /// Open any file of the repo, in the version of the active agent session (FILES-42).
 pub(in crate::core) fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     steps::drop_step_read(app, cmds);
+    // Before write mode ends.
+    note_tabs::left_by_open(app, cmds);
     // The editor in front ends its write mode, after a save (`leave_write`).
     files_apply::docs_msg(app, cmds, docs::Msg::editor_leave());
     // A file that opens closes the theme picker; the theme that shows stays, not saved. It closes

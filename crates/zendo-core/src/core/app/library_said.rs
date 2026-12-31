@@ -35,7 +35,7 @@ pub(in crate::core) fn library_said(app: &mut App, cmds: &mut Commands, out: Out
         // The open document shows again at its top (DOC-9).
         Out::Again => files_open::after_open(app, cmds),
         // A new file that shows already takes write mode now (FILES-19).
-        Out::WriteNow => files::start_write(app, cmds, false),
+        Out::WriteNow => files::write_opened(app, cmds),
         // A file that could not be read shows why, and `i` starts no new note over it (FAIL-6,
         // S71-21).
         Out::Unreadable { path, why } => {

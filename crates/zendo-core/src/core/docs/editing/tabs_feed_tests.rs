@@ -18,7 +18,10 @@ fn open(sessions: &mut Sessions, session: usize, path: &str) -> Vec<(usize, Out)
         sessions,
         Msg::Of {
             session,
-            msg: SessionMsg::Open(path.into()),
+            msg: SessionMsg::Open {
+                path: path.into(),
+                unsaved: Default::default(),
+            },
         },
     )
 }
@@ -58,7 +61,11 @@ fn the_saved_tabs_replace_the_tabs() {
     let mut sessions = Sessions::default();
     open(&mut sessions, 1, "a.md");
     let state = BTreeMap::from([(2, saved(&["b.md", "c.md"]))]);
-    assert!(route(&mut sessions, Msg::Loaded(state)).is_empty());
+    let loaded = Msg::Loaded {
+        saved: state,
+        last: BTreeMap::new(),
+    };
+    assert!(route(&mut sessions, loaded).is_empty());
     assert_eq!(
         paths(&sessions, 1),
         None,
@@ -68,6 +75,24 @@ fn the_saved_tabs_replace_the_tabs() {
         paths(&sessions, 2),
         Some(vec!["b.md".to_string(), "c.md".to_string()])
     );
+}
+
+// FILES-50 (ADR 0054): the last document that an older zendo kept apart is the first tab of a
+// session with no tab; a session with tabs keeps them as they are.
+#[test]
+fn the_last_document_of_an_older_zendo_is_the_first_tab() {
+    let mut sessions = Sessions::default();
+    let doc = |path: &str| LastDoc {
+        path: path.into(),
+        ..Default::default()
+    };
+    let loaded = Msg::Loaded {
+        saved: BTreeMap::from([(2, saved(&["b.md"]))]),
+        last: BTreeMap::from([(1, doc("a.md")), (2, doc("c.md"))]),
+    };
+    route(&mut sessions, loaded);
+    assert_eq!(paths(&sessions, 1), Some(vec!["a.md".to_string()]));
+    assert_eq!(paths(&sessions, 2), Some(vec!["b.md".to_string()]));
 }
 
 // TABS-14: a rename in zendo changes the tabs of the sessions that it names, and no other tabs; a

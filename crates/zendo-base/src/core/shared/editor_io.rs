@@ -130,7 +130,7 @@ pub enum Out {
     /// The float in front keeps the keys and the focus of the screen behind it (FLOAT-3,
     /// FLOAT-10).
     KeepsKeys,
-    /// End write mode as `done` ends it: the save, the front matter, the read cursor (TABS-16).
+    /// End write mode as `done` ends it: the save, the front matter, the read cursor (TABS-11).
     Finish,
     /// Start write mode with a new note.
     WriteNew,

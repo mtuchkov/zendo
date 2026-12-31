@@ -1,23 +1,25 @@
 //! The messages of the tabs that the root and the runtime send, built here so that they
 //! name no message of a child of the group (COMP-5, step S6). Each one is written by hand: the
 //! search of the code sees a function as an item, not one that a macro writes.
-use crate::core::docs::{Msg, editing};
+use crate::core::docs::session_tabs::TabsAct;
+use crate::core::docs::{Msg, Wish, editing};
 use crate::core::shared::saved_tabs::Saved;
 use crate::core::shared::state::LastDoc;
 use crate::core::shared::tab_row::Files;
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
 impl Msg {
-    /// The open document `doc` and its place go into the active tab of agent session `session`,
-    /// or into the tab that holds it already (TABS-2, TABS-4).
-    pub fn tab_sync(session: usize, doc: LastDoc) -> Msg {
-        Msg::Editing(editing::Msg::tab_sync(session, doc))
+    /// The place `doc` of the document on the screen goes into the active tab of agent session
+    /// `session` when that tab holds the document (TABS-24, TABS-25).
+    pub fn tab_place(session: usize, doc: LastDoc) -> Msg {
+        Msg::Editing(editing::Msg::tab_place(session, doc))
     }
 
     /// A link opens the document `key` in agent session `session`: its tab is active, else a new
     /// tab right of the active one (TABS-1, TABS-2, TABS-17).
     pub fn tab_open(session: usize, key: String) -> Msg {
-        Msg::Editing(editing::Msg::tab_open(session, key))
+        TabsAct::Open { session, key }.into()
     }
 
     /// The tab `i` of agent session `session` is active (TABS-8, TABS-18).
@@ -69,27 +71,52 @@ impl Msg {
         Msg::Editing(editing::Msg::tabs_follow(session, files))
     }
 
-    /// The note pane shows the document `path` of agent session `session`; `own_tab` while the
-    /// document of the active tab is missing only in the checkout of the session (TABS-4,
-    /// FILES-51, TABS-19).
-    pub(in crate::core::docs) fn tab_shown(session: usize, path: String, own_tab: bool) -> Msg {
-        Msg::Editing(editing::Msg::tab_shown(session, path, own_tab))
+    /// The note pane shows the document `path` of agent session `session`: the active tab takes
+    /// its place when it holds that document (TABS-24, TABS-25).
+    pub(in crate::core::docs) fn tab_shown(session: usize, path: String) -> Msg {
+        Msg::Editing(editing::Msg::tab_shown(session, path))
     }
 
-    /// The document `path` opens in agent session `session`: where another tab holds it, that tab
-    /// becomes active, at its place (TABS-4, TABS-16).
-    pub fn tab_of_open(session: usize, path: String) -> Msg {
-        Msg::Editing(editing::Msg::tab_of_open(session, path))
+    /// A delete in zendo of the file or the folder `0`: each session whose checkout holds it closes
+    /// the tabs of its files (TABS-33).
+    pub fn tabs_deleted(path: PathBuf) -> Msg {
+        TabsAct::Deleted(path).into()
     }
 
-    /// The tabs of the saved state replace the tabs of each session, at the start (TABS-13).
-    pub fn tabs_loaded(saved: BTreeMap<usize, Saved>) -> Msg {
-        Msg::Editing(editing::Msg::tabs_loaded(saved))
+    /// The open of the active tab of agent session `session` named a place, such as the line of a
+    /// link: when another tab of the same file takes its part, it takes the place too (TABS-2,
+    /// TABS-29).
+    pub fn tab_named(session: usize) -> Msg {
+        Msg::Editing(editing::Msg::tab_named(session))
     }
 
-    /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the
-    /// file, follow it (TABS-14).
-    pub fn tabs_renamed(old: String, new: String, sessions: Vec<usize>) -> Msg {
-        Msg::Editing(editing::Msg::tabs_renamed(old, new, sessions))
+    /// The user leaves the active tab of agent session `session`: it comes back in write mode when
+    /// the editor writes now (TABS-11, TABS-25).
+    pub fn tab_leave(session: usize) -> Msg {
+        Msg::Editing(editing::Msg::tab_leave(session))
+    }
+
+    /// The user opens the document `path` in agent session `session`: its tab, else a new tab
+    /// (TABS-1, TABS-2).
+    pub fn tab_of_open(session: usize, key: String) -> Msg {
+        TabsAct::OfOpen { session, key }.into()
+    }
+
+    /// The tabs of the saved state replace the tabs of each session, at the start; `last` has the
+    /// last documents that the state file of an older zendo keeps apart (TABS-13, FILES-50).
+    pub fn tabs_loaded(saved: BTreeMap<usize, Saved>, last: BTreeMap<usize, LastDoc>) -> Msg {
+        TabsAct::Loaded { saved, last }.into()
+    }
+
+    /// A rename or a move in zendo of `old` to `new`: the tabs of each session whose checkout holds
+    /// the file follow it (TABS-14).
+    pub fn tabs_renamed(old: PathBuf, new: PathBuf) -> Msg {
+        TabsAct::Renamed { old, new }.into()
+    }
+}
+
+impl From<TabsAct> for Msg {
+    fn from(act: TabsAct) -> Msg {
+        Msg::Wish(Wish::Tabs(act))
     }
 }
